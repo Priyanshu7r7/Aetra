@@ -1,0 +1,405 @@
+package handler
+
+import (
+	"net/http"
+	"strconv"
+
+	"exim-backend/internal/models"
+	"exim-backend/internal/service"
+
+	"github.com/gin-gonic/gin"
+)
+
+// LeadHandler handles HTTP requests for lead operations.
+type LeadHandler struct {
+	service *service.LeadService
+}
+
+// NewLeadHandler creates a new LeadHandler.
+func NewLeadHandler(s *service.LeadService) *LeadHandler {
+	return &LeadHandler{service: s}
+}
+
+// GetAll handles GET /api/leads
+func (h *LeadHandler) GetAll(c *gin.Context) {
+	leads, err := h.service.GetAllLeads()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, leads)
+}
+
+// GetByID handles GET /api/leads/:id
+func (h *LeadHandler) GetByID(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid lead ID"})
+		return
+	}
+
+	lead, err := h.service.GetLeadByID(uint(id))
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, lead)
+}
+
+// Create handles POST /api/leads
+func (h *LeadHandler) Create(c *gin.Context) {
+	var lead models.Lead
+	if err := c.ShouldBindJSON(&lead); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	if err := h.service.CreateLead(&lead); err != nil {
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusCreated, lead)
+}
+
+// AddPlatform handles PUT /api/leads/:id/platform
+func (h *LeadHandler) AddPlatform(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid lead ID"})
+		return
+	}
+
+	var input struct {
+		Platform string `json:"platform" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	history, err := h.service.AddPlatformHistory(uint(id), input.Platform)
+	if err != nil {
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, history)
+}
+
+// UpdateStatus handles PUT /api/leads/:id/status
+func (h *LeadHandler) UpdateStatus(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid lead ID"})
+		return
+	}
+
+	var input struct {
+		Status     string `json:"status" binding:"required"`
+		ScamReason string `json:"scam_reason"`
+		Remarks    string `json:"remarks"`
+		LeadRole   string `json:"lead_role"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	lead, err := h.service.UpdateLeadStatus(uint(id), input.Status, input.ScamReason, input.Remarks, input.LeadRole)
+	if err != nil {
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, lead)
+}
+
+// AddProduct handles POST /api/leads/:id/products
+func (h *LeadHandler) AddProduct(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid lead ID"})
+		return
+	}
+
+	var input struct {
+		ProductName     string `json:"product_name" binding:"required"`
+		Category        string `json:"category"`
+		SubCategory     string `json:"sub_category"`
+		PipelineStage   int    `json:"pipeline_stage"`
+		DestinationPort string `json:"destination_port"`
+		Specifications  string `json:"specifications"`
+		Incoterm        string `json:"incoterm"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	product, err := h.service.AddLeadProduct(uint(id), input.ProductName, input.Category, input.SubCategory, input.DestinationPort, input.Specifications, input.Incoterm)
+	if err != nil {
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusCreated, product)
+}
+
+// RemoveProduct handles DELETE /api/leads/products/:id
+func (h *LeadHandler) RemoveProduct(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid product ID"})
+		return
+	}
+
+	if err := h.service.RemoveLeadProduct(uint(id)); err != nil {
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusNoContent, nil)
+}
+
+// UpdateProduct handles PUT /api/leads/products/:id
+func (h *LeadHandler) UpdateProduct(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid product ID"})
+		return
+	}
+
+	var input struct {
+		ProductName     string `json:"product_name" binding:"required"`
+		Category        string `json:"category"`
+		SubCategory     string `json:"sub_category"`
+		PipelineStage   int    `json:"pipeline_stage"`
+		DestinationPort string `json:"destination_port"`
+		Specifications  string `json:"specifications"`
+		Incoterm        string `json:"incoterm"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	product, err := h.service.UpdateLeadProduct(uint(id), input.ProductName, input.Category, input.SubCategory, input.DestinationPort, input.Specifications, input.Incoterm, input.PipelineStage)
+	if err != nil {
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, product)
+}
+
+// UpdateProductStage handles PATCH /api/leads/products/:id/stage
+func (h *LeadHandler) UpdateProductStage(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid product ID"})
+		return
+	}
+
+	var input struct {
+		Stage int `json:"stage" binding:"required,min=1,max=9"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	if err := h.service.UpdateProductStage(uint(id), input.Stage); err != nil {
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status": "success", "stage": input.Stage})
+}
+
+// UpdateProductRFQ handles PATCH /api/leads/products/:id/rfq
+func (h *LeadHandler) UpdateProductRFQ(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid product ID"})
+		return
+	}
+
+	var input struct {
+		Quantity string `json:"quantity"`
+		Quality  string `json:"quality"`
+		Duration string `json:"duration"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	if err := h.service.UpdateProductRFQ(uint(id), input.Quantity, input.Quality, input.Duration); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"status": "success", "message": "RFQ details updated"})
+}
+
+// UploadProductDocument handles POST /api/leads/products/:id/documents
+func (h *LeadHandler) UploadProductDocument(c *gin.Context) {
+	productID, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid product ID"})
+		return
+	}
+
+	stage, _ := strconv.Atoi(c.PostForm("stage"))
+	if stage < 1 || stage > 8 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid stage"})
+		return
+	}
+
+	file, err := c.FormFile("document")
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "document file is required"})
+		return
+	}
+
+	// Get leadID to build path
+	leadID, err := h.service.GetLeadProductID(uint(productID))
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "product not found"})
+		return
+	}
+
+	// Save the file
+	filePath := h.service.BuildProductFilePath(leadID, uint(productID), stage, file.Filename)
+	if err := c.SaveUploadedFile(file, filePath); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to save file"})
+		return
+	}
+
+	// Persist metadata
+	doc, err := h.service.AddProductDocument(uint(productID), stage, file.Filename, filePath)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to save document metadata"})
+		return
+	}
+
+	c.JSON(http.StatusOK, doc)
+}
+
+// DeleteProductDocument handles DELETE /api/leads/products/:id/documents/:stage
+func (h *LeadHandler) DeleteProductDocument(c *gin.Context) {
+	productID, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid product ID"})
+		return
+	}
+
+	stage, err := strconv.Atoi(c.Param("stage"))
+	if err != nil || stage < 1 || stage > 8 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid stage"})
+		return
+	}
+
+	if err := h.service.DeleteProductDocument(uint(productID), stage); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"status": "success", "message": "document deleted"})
+}
+
+// GetDeleted handles GET /api/leads/deleted
+func (h *LeadHandler) GetDeleted(c *gin.Context) {
+	leads, err := h.service.GetDeletedLeads()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, leads)
+}
+
+// BulkDelete handles POST /api/leads/bulk-delete
+func (h *LeadHandler) BulkDelete(c *gin.Context) {
+	var input struct {
+		IDs []uint `json:"ids" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	if err := h.service.BulkDeleteLeads(input.IDs); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+// Restore handles POST /api/leads/:id/restore
+func (h *LeadHandler) Restore(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid lead ID"})
+		return
+	}
+
+	if err := h.service.RestoreLead(uint(id)); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+// PermanentDelete handles DELETE /api/leads/:id/permanent
+func (h *LeadHandler) PermanentDelete(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid lead ID"})
+		return
+	}
+
+	if err := h.service.PermanentDeleteLead(uint(id)); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+// EmptyDeleted handles DELETE /api/leads/deleted
+func (h *LeadHandler) EmptyDeleted(c *gin.Context) {
+	if err := h.service.EmptyRecycleBin(); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+// RestoreDeleted handles POST /api/leads/restore
+func (h *LeadHandler) RestoreDeleted(c *gin.Context) {
+	if err := h.service.RestoreRecycleBin(); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+// Update handles PUT /api/leads/:id
+func (h *LeadHandler) Update(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid lead ID"})
+		return
+	}
+
+	var input struct {
+		ContactName string `json:"contact_name" binding:"required"`
+		Email       string `json:"email"`
+		MobileNo    string `json:"mobile_no" binding:"required"`
+	}
+
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	lead, err := h.service.UpdateLeadDetails(uint(id), input.ContactName, input.Email, input.MobileNo)
+	if err != nil {
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, lead)
+}

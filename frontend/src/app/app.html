@@ -1,0 +1,32 @@
+<header class="main-header">
+  <div class="nav-container">
+    <div class="brand">
+      <a routerLink="/" class="brand-link">
+        <span class="brand-logo">A</span>
+        Aetra
+      </a>
+    </div>
+    
+    <nav class="main-nav">
+      <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}" class="nav-item">Dashboard</a>
+      <span class="nav-divider"></span>
+      <span class="nav-status-indicator">
+        <span class="dot pulse"></span>
+        System Active
+      </span>
+    </nav>
+
+    <div class="header-actions">
+      <div class="user-profile">
+        <span class="avatar">Y</span>
+        <span class="user-role">Super Admin</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="page-body">
+  <router-outlet></router-outlet>
+</main>
+
+<app-confirm-modal></app-confirm-modal>

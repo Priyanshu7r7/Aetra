@@ -1,0 +1,219 @@
+<div class="container">
+  <div class="header-bar">
+    <div>
+      <h1 class="title-gradient" style="font-size: 1.5rem; margin-bottom: 0.25rem;">Aetra</h1>
+      <p style="color: var(--text-tertiary); font-size: 0.8125rem;">EXIM lead management</p>
+    </div>
+    <div style="display: flex; gap: 0.75rem;">
+      <button class="btn btn-secondary btn-recycle" [class.has-items]="deletedLeads.length > 0" (click)="openRecycleBin()" style="display: flex; align-items: center; gap: 0.5rem; position: relative;">
+        <span class="icon">🗑️</span> Recycle Bin
+        <span class="hover-count" *ngIf="deletedLeads.length > 0">{{ deletedLeads.length }}</span>
+      </button>
+      <button class="btn btn-primary" (click)="openNewLeadModal()">
+        + New Lead
+      </button>
+    </div>
+  </div>
+
+  <div class="glass-panel" style="padding: 0; overflow: hidden;">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th style="width: 40px; text-align: center;">
+            <label class="checkbox-container">
+              <input type="checkbox" (change)="toggleSelectAll()" [checked]="selectedIds.size === leads.length && leads.length > 0">
+              <span class="checkmark"></span>
+            </label>
+          </th>
+          <th>Contact</th>
+          <th>Email</th>
+          <th>Products</th>
+          <th>Role</th>
+          <th>Platform</th>
+          <th>Status</th>
+          <th>SCOs</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let lead of leads" [class.selected-row]="selectedIds.has(lead.id)">
+          <td style="text-align: center;">
+            <label class="checkbox-container">
+              <input type="checkbox" (change)="toggleSelection(lead.id)" [checked]="selectedIds.has(lead.id)">
+              <span class="checkmark"></span>
+            </label>
+          </td>
+          <td style="color: var(--text); font-weight: 500;">{{ lead.contact_name }}</td>
+          <td style="color: var(--text-secondary); font-size: 0.8125rem;">{{ lead.email || '—' }}</td>
+          <td>
+            <span *ngFor="let p of lead.products; let last = last">{{ p.product_name }}{{ !last ? ', ' : '' }}</span>
+            <span *ngIf="!lead.products || lead.products.length === 0" style="color: var(--text-tertiary); font-style: italic;">—</span>
+          </td>
+          <td>
+            <span class="badge" [ngClass]="getRoleBadgeClass(lead.lead_role)">{{ lead.lead_role || 'Exporter' }}</span>
+          </td>
+          <td>
+            <span class="badge" [ngClass]="getPlatformBadgeClass(lead.current_platform)">{{ lead.current_platform }}</span>
+          </td>
+          <td>
+            <span class="badge" [ngClass]="getStatusBadgeClass(lead.status)">{{ lead.status === 'potential' ? 'Pending' : lead.status }}</span>
+          </td>
+          <td>{{ lead.scos.length || 0 }}</td>
+          <td>
+            <div style="display: flex; gap: 0.5rem;">
+              <button (click)="openEditModal(lead)" class="btn btn-secondary" style="padding: 0.3rem 0.5rem; font-size: 0.75rem;" title="Edit Lead">
+                ✏️
+              </button>
+              <a [routerLink]="['/lead', lead.id]" class="btn btn-secondary" style="padding: 0.3rem 0.625rem; font-size: 0.75rem;">
+                View
+              </a>
+            </div>
+          </td>
+        </tr>
+        <tr *ngIf="leads.length === 0">
+          <td colspan="7" style="text-align: center; padding: 3rem; color: var(--text-tertiary);">
+            No leads yet. Click "+ New Lead" to get started.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- New Lead Modal -->
+  <div *ngIf="showModal" class="modal-overlay">
+    <div class="glass-panel modal-content" style="padding: 2rem;">
+      <h2 style="font-size: 1.125rem; margin-bottom: 0.25rem;">{{ isEditMode ? 'Edit Lead' : 'New Lead' }}</h2>
+      <p style="color: var(--text-tertiary); font-size: 0.8125rem; margin-bottom: 1.5rem;">
+        {{ isEditMode ? 'Update ' + newContactName + '\'s contact information.' : 'Add a new contact to your pipeline.' }}
+      </p>
+      
+      <div class="form-group">
+        <label class="form-label">Contact / Company Name</label>
+        <input type="text" class="form-input" [(ngModel)]="newContactName" (blur)="onContactNameChange()" placeholder="e.g. Acme Corp / John Doe">
+      </div>
+
+      <div class="form-group" *ngIf="!isEditMode">
+        <label class="form-label">Product Name(s) <span style="font-weight: 400; color: var(--text-tertiary);">— comma separated</span></label>
+        <input type="text" class="form-input" [(ngModel)]="newProduct" placeholder="e.g. Sugar, Oil, Diesel">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Email Address</label>
+        <input type="email" class="form-input" [(ngModel)]="newEmail" placeholder="e.g. contact@example.com">
+      </div>
+
+      <div class="form-row">
+        <div class="form-col">
+          <div class="form-group">
+            <label class="form-label">Platform</label>
+            <input type="text" class="form-input" [(ngModel)]="newCurrentPlatform" (blur)="onPlatformChange()" placeholder="e.g. LinkedIn, WhatsApp">
+          </div>
+        </div>
+        <div class="form-col">
+          <div class="form-group">
+            <label class="form-label">Role</label>
+            <select class="form-input" [(ngModel)]="newLeadRole">
+              <option value="Exporter">Exporter</option>
+              <option value="Importer">Importer</option>
+              <option value="Broker">Broker</option>
+              <option value="Buyer Mandate">Buyer Mandate</option>
+              <option value="Seller Mandate">Seller Mandate</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-col" style="flex: 0 0 115px;">
+          <div class="form-group">
+            <label class="form-label">Country Code</label>
+            <app-country-select [(ngModel)]="newCountryCode"></app-country-select>
+          </div>
+        </div>
+        <div class="form-col">
+          <div class="form-group">
+            <label class="form-label">Mobile Number</label>
+            <input type="text" class="form-input" [(ngModel)]="newMobileNo" placeholder="1234567890">
+          </div>
+        </div>
+      </div>
+
+      <div style="display: flex; gap: 0.75rem; margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--border);">
+        <button class="btn btn-primary" style="flex: 2;" (click)="saveLead()" [disabled]="isSaving">
+          {{ isSaving ? (isEditMode ? 'Updating...' : 'Creating Lead...') : (isEditMode ? 'Update Lead' : 'Create Lead') }}
+        </button>
+        <button class="btn btn-secondary" style="flex: 1;" (click)="closeModal()" [disabled]="isSaving">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Floating Bulk Actions Bar -->
+<div *ngIf="selectedIds.size > 0" class="bulk-actions-bar">
+  <div class="actions-content">
+    <div class="selection-info">
+      <span class="count">{{ selectedIds.size }}</span>
+      <span class="label">Leads Selected</span>
+    </div>
+    <div style="display: flex; gap: 1rem;">
+      <button class="btn-bulk-cancel" (click)="clearSelection()">
+        Cancel
+      </button>
+      <button class="btn-bulk-delete" (click)="deleteSelected()" [disabled]="isSaving">
+        <span>🗑️</span>
+        <span>{{ isSaving ? 'Moving...' : 'Move to Recycle Bin' }}</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Recycle Bin Modal -->
+<div *ngIf="showRecycleBin" class="modal-overlay">
+  <div class="glass-panel modal-content" style="max-width: 800px; width: 90%; padding: 2rem;">
+    <div class="section-header" style="margin-bottom: 2rem;">
+      <div>
+        <h2 style="font-size: 1.25rem;">Recycle Bin</h2>
+        <p class="section-subtitle">Restore items or permanently delete them.</p>
+      </div>
+      <div style="display: flex; gap: 0.75rem;">
+        <button *ngIf="deletedLeads.length > 0" class="btn btn-secondary" (click)="restoreAllLeads()" style="font-weight: 600;">
+          🔄 Restore All
+        </button>
+        <button *ngIf="deletedLeads.length > 0" class="btn btn-danger-ghost" (click)="emptyRecycleBin()" style="font-weight: 600;">
+          🗑️ Empty Bin
+        </button>
+        <button class="btn btn-secondary" (click)="closeRecycleBin()">Close</button>
+      </div>
+    </div>
+
+    <div *ngIf="isFetchingDeleted" style="text-align: center; padding: 3rem;">
+      <div class="spinner"></div>
+      <p style="margin-top: 1rem; color: var(--text-tertiary);">Loading deleted leads...</p>
+    </div>
+
+    <div *ngIf="!isFetchingDeleted && deletedLeads.length === 0" style="text-align: center; padding: 4rem; color: var(--text-tertiary);">
+      <div style="font-size: 3rem; margin-bottom: 1rem; opacity: 0.2;">🗑️</div>
+      <p>The Recycle Bin is empty.</p>
+    </div>
+
+    <div *ngIf="!isFetchingDeleted && deletedLeads.length > 0" class="deleted-leads-list">
+      <div *ngFor="let lead of deletedLeads" class="deleted-lead-item">
+        <div class="item-info">
+          <div class="item-name">{{ lead.contact_name }}</div>
+          <div class="item-meta">
+            {{ lead.products.length }} products • {{ lead.current_platform }}
+          </div>
+        </div>
+        <div class="item-actions">
+          <button class="btn btn-secondary" (click)="restoreLead(lead.id)" title="Restore">
+            ♻️ Restore
+          </button>
+          <button class="btn btn-danger-ghost" (click)="permanentDeleteLead(lead.id)" title="Permanent Delete">
+            Delete Forever
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

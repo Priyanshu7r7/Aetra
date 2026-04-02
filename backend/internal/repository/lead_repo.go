@@ -1,0 +1,172 @@
+package repository
+
+import (
+	"exim-backend/internal/models"
+
+	"gorm.io/gorm"
+)
+
+// LeadRepository encapsulates all database operations for leads.
+type LeadRepository struct {
+	db *gorm.DB
+}
+
+// NewLeadRepository creates a new LeadRepository.
+func NewLeadRepository(db *gorm.DB) *LeadRepository {
+	return &LeadRepository{db: db}
+}
+
+// FindAll returns all leads with their associations.
+func (r *LeadRepository) FindAll() ([]models.Lead, error) {
+	var leads []models.Lead
+	err := r.db.Preload("Products.Documents").Preload("PlatformHistory").Preload("SCOs").Find(&leads).Error
+	return leads, err
+}
+
+// FindByID returns a single lead by ID with associations.
+func (r *LeadRepository) FindByID(id uint) (*models.Lead, error) {
+	var lead models.Lead
+	err := r.db.Preload("Products.Documents").Preload("PlatformHistory").Preload("SCOs").First(&lead, id).Error
+	if err != nil {
+		return nil, err
+	}
+	return &lead, nil
+}
+
+// Create inserts a new lead into the database.
+func (r *LeadRepository) Create(lead *models.Lead) error {
+	return r.db.Create(lead).Error
+}
+
+// Update saves changes to an existing lead.
+func (r *LeadRepository) Update(lead *models.Lead) error {
+	return r.db.Save(lead).Error
+}
+
+// CreatePlatformHistory inserts a new platform history entry.
+func (r *LeadRepository) CreatePlatformHistory(history *models.PlatformHistory) error {
+	return r.db.Create(history).Error
+}
+
+// CreateProduct inserts a new product entry for a lead.
+func (r *LeadRepository) CreateProduct(product *models.LeadProduct) error {
+	return r.db.Create(product).Error
+}
+
+// DeleteProduct removes a product entry by ID.
+func (r *LeadRepository) DeleteProduct(id uint) error {
+	return r.db.Delete(&models.LeadProduct{}, id).Error
+}
+
+// UpdateProduct updates an existing product entry.
+func (r *LeadRepository) UpdateProduct(product *models.LeadProduct) error {
+	return r.db.Model(product).Updates(product).Error
+}
+
+// FindProductByID returns a single product by its ID.
+func (r *LeadRepository) FindProductByID(id uint) (*models.LeadProduct, error) {
+	var product models.LeadProduct
+	err := r.db.Preload("Documents").First(&product, id).Error
+	if err != nil {
+		return nil, err
+	}
+	return &product, nil
+}
+
+// FindAllDeleted returns only soft-deleted leads with their associations.
+func (r *LeadRepository) FindAllDeleted() ([]models.Lead, error) {
+	var leads []models.Lead
+	// We use Unscoped() for both the main query AND the products preload because products can also be soft-deleted.
+	err := r.db.Unscoped().
+		Where("deleted_at IS NOT NULL").
+		Preload("Products", func(db *gorm.DB) *gorm.DB {
+			return db.Unscoped().Preload("Documents")
+		}).
+		Preload("PlatformHistory").
+		Preload("SCOs").
+		Find(&leads).Error
+	return leads, err
+}
+
+// DeleteBulk soft-deletes multiple leads by their IDs.
+func (r *LeadRepository) DeleteBulk(ids []uint) error {
+	return r.db.Delete(&models.Lead{}, ids).Error
+}
+
+// Restore removes the soft-delete flag from a lead.
+func (r *LeadRepository) Restore(id uint) error {
+	return r.db.Unscoped().Model(&models.Lead{}).Where("id = ?", id).Update("deleted_at", nil).Error
+}
+
+// DeletePermanently removes a lead record entirely from the database.
+func (r *LeadRepository) DeletePermanently(id uint) error {
+	return r.db.Unscoped().Delete(&models.Lead{}, id).Error
+}
+
+// EmptyAllDeleted removes all soft-deleted lead records and their associations permanently.
+func (r *LeadRepository) EmptyAllDeleted() error {
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		// 1. Find all IDs of the soft-deleted leads
+		var leadIDs []uint
+		if err := tx.Unscoped().Model(&models.Lead{}).Where("deleted_at IS NOT NULL").Pluck("id", &leadIDs).Error; err != nil {
+			return err
+		}
+
+		if len(leadIDs) == 0 {
+			return nil
+		}
+
+		// 2. Permanently delete all associations for these leads
+		// We use Unscoped() for associations that also have soft-delete (like LeadProduct)
+		if err := tx.Unscoped().Where("lead_id IN ?", leadIDs).Delete(&models.LeadProduct{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Unscoped().Where("lead_id IN ?", leadIDs).Delete(&models.PlatformHistory{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Unscoped().Where("lead_id IN ?", leadIDs).Delete(&models.SCO{}).Error; err != nil {
+			return err
+		}
+
+		// 2.1 Permanently delete product documents for these leads' products
+		if err := tx.Unscoped().Exec("DELETE FROM product_documents WHERE product_id IN (SELECT id FROM lead_products WHERE lead_id IN ?)", leadIDs).Error; err != nil {
+			return err
+		}
+
+		// 3. Permanently delete the leads themselves
+		if err := tx.Unscoped().Where("id IN ?", leadIDs).Delete(&models.Lead{}).Error; err != nil {
+			return err
+		}
+
+		return nil
+	})
+}
+
+// RestoreAllDeleted removes the soft-delete flag from all leads in the bin.
+func (r *LeadRepository) RestoreAllDeleted() error {
+	return r.db.Unscoped().Model(&models.Lead{}).Where("deleted_at IS NOT NULL").Update("deleted_at", nil).Error
+}
+
+// CreateProductDocument inserts a new document for a product interest.
+func (r *LeadRepository) CreateProductDocument(doc *models.ProductDocument) error {
+	return r.db.Create(doc).Error
+}
+
+// FindDocumentsByProductID returns all documents for a specific product interest.
+func (r *LeadRepository) FindDocumentsByProductID(productID uint) ([]models.ProductDocument, error) {
+	var docs []models.ProductDocument
+	err := r.db.Where("product_id = ?", productID).Find(&docs).Error
+	return docs, err
+}
+
+// FindDocumentByStage returns a specific document for a product and stage.
+func (r *LeadRepository) FindDocumentByStage(productID uint, stage int) (*models.ProductDocument, error) {
+	var doc models.ProductDocument
+	err := r.db.Where("product_id = ? AND stage = ?", productID, stage).First(&doc).Error
+	return &doc, err
+}
+
+// DeleteProductDocument removes a document metadata record from the database.
+func (r *LeadRepository) DeleteProductDocument(productID uint, stage int) error {
+	return r.db.Where("product_id = ? AND stage = ?", productID, stage).Delete(&models.ProductDocument{}).Error
+}

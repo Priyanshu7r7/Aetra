@@ -1,0 +1,40 @@
+<div class="country-select-container" (mousedown)="$event.stopPropagation()">
+  <!-- Selected Aspect -->
+  <div class="selected-country" (click)="toggleDropdown()">
+    <span class="flag-emoji" *ngIf="selectedCountry">{{ selectedCountry.flag }}</span>
+    <span class="country-name" *ngIf="selectedCountry">{{ selectedCountry.phoneCode }}</span>
+    <span class="no-selection" *ngIf="!selectedCountry">Select Country</span>
+    <span style="margin-left: auto; opacity: 0.5;">▼</span>
+  </div>
+
+  <!-- Dropdown Area -->
+  <div class="dropdown-menu" *ngIf="isOpen">
+    <div class="search-container">
+      <input 
+        type="text" 
+        class="search-input" 
+        placeholder="Search country or code..." 
+        [(ngModel)]="searchQuery" 
+        (input)="filterCountries()"
+        autofocus
+      >
+    </div>
+
+    <ul class="country-list">
+      <li 
+        *ngFor="let country of filteredCountries" 
+        class="country-option" 
+        (click)="selectCountry(country)"
+      >
+        <div class="country-info">
+          <span class="flag-emoji">{{ country.flag }}</span>
+          <span class="country-name">{{ country.name }}</span>
+        </div>
+        <span class="phone-code">{{ country.phoneCode }}</span>
+      </li>
+      <li *ngIf="filteredCountries.length === 0" class="no-results">
+        No results found for "{{ searchQuery }}"
+      </li>
+    </ul>
+  </div>
+</div>

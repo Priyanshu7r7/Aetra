@@ -1,0 +1,20 @@
+import { PlatformHistory } from './platform-history.interface';
+import { SCO } from './sco.interface';
+import { LeadProduct } from './lead-product.interface';
+
+export interface Lead {
+  id: number;
+  user_id: number;
+  contact_name: string;
+  mobile_no: string;
+  email: string;
+  current_platform: string;
+  products: LeadProduct[];
+  product?: string; // Legacy support for DB column
+  lead_role: string;
+  status: string;
+  scam_reason?: string;
+  remarks?: string;
+  platform_history: PlatformHistory[];
+  scos: SCO[];
+}
