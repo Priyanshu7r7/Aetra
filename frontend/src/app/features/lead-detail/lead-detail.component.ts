@@ -8,11 +8,13 @@ import { Lead } from '../../core/models/lead.interface';
 import { LeadProduct } from '../../core/models/lead-product.interface';
 import { ProductDocument } from '../../core/models/product-document.interface';
 import { finalize } from 'rxjs/operators';
+import { PIPELINE_STAGES } from '../../core/constants/pipeline.constants';
+import { TradeAcademyHubComponent } from '../../shared/components/trade-academy-hub/trade-academy-hub.component';
 
 @Component({
   selector: 'app-lead-detail',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule],
+  imports: [CommonModule, FormsModule, RouterModule, TradeAcademyHubComponent],
   templateUrl: './lead-detail.component.html',
   styleUrls: ['./lead-detail.css']
 })
@@ -24,11 +26,44 @@ export class LeadDetailComponent implements OnInit {
   
   viewingStageIdMap: { [productId: number]: number } = {};
   
+  showEducationHub = false;
+  activeAcademyTab: 'process' | 'docs' | 'incoterms' = 'process';
+
+  // RFQ Modal Logic (Restored Original)
+  openRfqModal(product: any) {
+    this.rfqProductId = product.id;
+    this.rfqQuantity = product.rfq_quantity || '';
+    this.rfqQuality = product.rfq_quality || '';
+    this.rfqDuration = product.rfq_duration || '';
+    this.isRfqModalOpen = true;
+    this.cdr.detectChanges();
+  }
+
+  saveRfqDetails() {
+    if (!this.rfqProductId) return;
+    this.isSaving = true;
+    
+    this.api.updateProductRFQ(this.rfqProductId, {
+      quantity: this.rfqQuantity,
+      quality: this.rfqQuality,
+      duration: this.rfqDuration
+    }).subscribe({
+      next: () => {
+        this.isRfqModalOpen = false;
+        this.isSaving = false;
+        this.fetchLeadDetails(); // refresh
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.error(err);
+        this.isSaving = false;
+        this.cdr.detectChanges();
+      }
+    });
+  }
+  
   newPlatform = '';
   
-  scoPrice = 500;
-  scoTimeline = 30;
-  scoFile: File | null = null;
   newProductName = '';
   newProductCategory = '';
   newProductSubCategory = '';
@@ -69,55 +104,6 @@ export class LeadDetailComponent implements OnInit {
   isUpdatingProduct = false;
   isUploadingDoc = false;
   isDeletingDoc = false;
-  showEducationHub = false;
-  activeAcademyTab = 'process'; // process, docs, incoterms
-
-  // Pipeline Stages (Buyer Tracked)
-  pipelineStages = [
-    { 
-      id: 1, label: 'RFQ', icon: '📩', sub: 'Inquiry',
-      description: 'The buyer sends an **RFQ (Request for Quotation)**. You reply with a **Soft Corporate Offer (SCO)**. This document contains your rough price, quantity, and payment terms.',
-      tip: 'An SCO is a preliminary offer. It helps you see if the buyer is serious before you reveal your production secrets.'
-    },
-    { 
-      id: 2, label: 'LOI & BCL', icon: '📜', sub: 'Funds', crucial: true,
-      description: 'The buyer sends a **Letter of Intent (LOI)**. You MUST demand a **Bank Comfort Letter (BCL)** from their bank. This proves they actually have the money to pay for your goods.',
-      tip: 'CRITICAL: Never skip the BCL. Many fake buyers waste time without funds. The BCL is your first line of defense.'
-    },
-    { 
-      id: 3, label: 'ICPO', icon: '📝', sub: 'Order',
-      description: 'Once funds are verified, you send a **Full Corporate Offer (FCO)**. The buyer accepts by sending an **Irrevocable Corporate Purchase Order (ICPO)**—the official order.',
-      tip: 'The ICPO is a binding commitment. Make sure the unit prices and total values are exactly as agreed.'
-    },
-    { 
-      id: 4, label: 'Signed SPA', icon: '🤝', sub: 'Contract',
-      description: 'Both parties sign the **Sales & Purchase Agreement (SPA)**—the main contract. You then issue a **Proforma Invoice (PI)** so the buyer can apply for their Letter of Credit.',
-      tip: 'Review every clause in the SPA carefully. It is your main legal safety net if something goes wrong.'
-    },
-    { 
-      id: 5, label: 'Active L/C', icon: '🔒', sub: 'Payment Locked', crucial: true,
-      description: 'The buyer’s bank opens a **Letter of Credit (L/C)**. Once your bank confirms the **Instrument (SBLC or DLC)** is active, the money is LOCKED and waiting for you.',
-      tip: 'STOP! Do not manufacturer or load anything until your bank says the L/C is 100% active and verifiable.'
-    },
-    { 
-      id: 6, label: 'SGS REPORT', icon: '🏗️', sub: 'Inspection',
-      description: 'An SGS inspection is an independent inspection service that can be initiated by either the buyer or the seller, depending on the contract terms. However, in most international trade, the buyer requests it to ensure quality, and the seller arranges for the inspector to visit their facility.',
-      tip: 'An SGS report prevents the buyer from claiming the goods were bad later on. It is mandatory for safe export.'
-    },
-    { 
-      id: 7, label: 'Bill of Lading', icon: '🚢', sub: 'Proof',
-      description: 'Load the goods. The ship captain gives you the **Bill of Lading (B/L)**. You also prepare the **Commercial Invoice**, **Packing List**, and **Certificate of Origin**.',
-      tip: 'The B/L is your proof of title. Whoever holds the original B/L owns the cargo. Only release it when the terms are met.'
-    },
-    { 
-      id: 8, label: 'PAID', icon: '💰', sub: 'Settled',
-      description: 'You submit all documents to the bank. They release the funds via **Swift MT103**. Payment is settled and you receive the **Payment Advice** from your bank.',
-      tip: 'Congratulations! You have successfully completed a secure export deal using international bank standards.'
-    }
-  ];
-
-
-
   statusUpdateMode = false;
   selectedStatus = 'potential';
   statusReason = '';
@@ -126,11 +112,21 @@ export class LeadDetailComponent implements OnInit {
   isSaving = false;
   isAddingProduct = false;
 
+  // RFQ Modal State (Restored Original)
   isRfqModalOpen = false;
   rfqProductId: number | null = null;
   rfqQuantity = '';
   rfqQuality = '';
   rfqDuration = '';
+
+  // Pipeline Stages (Buyer Tracked)
+  pipelineStages = PIPELINE_STAGES;
+
+  // Map for quick access to stage labels in the table
+  pipelineStagesMap: { [key: number]: string } = {
+    1: 'RFQ', 2: 'LOI & BCL', 3: 'ICPO', 4: 'Signed SPA', 
+    5: 'Active L/C', 6: 'SGS REPORT', 7: 'Bill of Lading', 8: 'PAID', 9: 'Completed'
+  };
 
   constructor(
     private route: ActivatedRoute,
@@ -149,43 +145,6 @@ export class LeadDetailComponent implements OnInit {
     });
   }
 
-  getViewedStage(productId: number): number {
-    return this.viewingStageIdMap[productId] || 1;
-  }
-
-  selectStage(productId: number, stageId: number) {
-    this.viewingStageIdMap[productId] = stageId;
-    this.cdr.detectChanges();
-  }
-
-  openRfqModal(product: LeadProduct) {
-    this.rfqProductId = product.id;
-    this.rfqQuantity = product.rfq_quantity || '';
-    this.rfqQuality = product.rfq_quality || '';
-    this.rfqDuration = product.rfq_duration || '';
-    this.isRfqModalOpen = true;
-  }
-
-  saveRfqDetails() {
-    if (!this.rfqProductId) return;
-    this.isSaving = true;
-    
-    this.api.updateProductRFQ(this.rfqProductId, {
-      quantity: this.rfqQuantity,
-      quality: this.rfqQuality,
-      duration: this.rfqDuration
-    }).subscribe({
-      next: () => {
-        this.isRfqModalOpen = false;
-        this.isSaving = false;
-        this.fetchLeadDetails(); // refresh
-      },
-      error: (err) => {
-        console.error(err);
-        this.isSaving = false;
-      }
-    });
-  }
 
   fetchLeadDetails() {
     this.loading = true;
@@ -193,25 +152,43 @@ export class LeadDetailComponent implements OnInit {
     this.api.getLead(this.leadId).subscribe({
       next: (lead) => {
         this.zone.run(() => {
-          console.log('Fetched lead detail:', lead);
-          this.lead = lead;
-          this.lead.platform_history?.sort((a,b) => new Date(b.date_added).getTime() - new Date(a.date_added).getTime());
-          
-          if (this.lead && this.lead.products) {
-            this.lead.products.forEach(p => {
-              if (this.viewingStageIdMap[p.id] === undefined) {
-                this.viewingStageIdMap[p.id] = p.pipeline_stage || 1;
-              }
-            });
-          }
+          try {
+            console.log('Fetched lead detail:', lead);
+            if (!lead) {
+              this.errorMessage = 'Empty lead data returned from server.';
+              this.loading = false;
+              return;
+            }
 
-          this.selectedStatus = lead.status || 'potential';
-          this.statusReason = lead.scam_reason || '';
-          this.statusRemarks = lead.remarks || '';
-          this.selectedRole = lead.lead_role || 'Exporter';
-          
-          this.loading = false;
-          this.cdr.detectChanges();
+            this.lead = lead;
+            
+            // Defensive Sort
+            if (this.lead.platform_history && Array.isArray(this.lead.platform_history)) {
+              this.lead.platform_history.sort((a,b) => {
+                const dateA = a.date_added ? new Date(a.date_added).getTime() : 0;
+                const dateB = b.date_added ? new Date(b.date_added).getTime() : 0;
+                return dateB - dateA;
+              });
+            }
+            
+            if (this.lead.products && Array.isArray(this.lead.products)) {
+              // Assign products directly instead of grouping
+              // Sort by descending ID just for default visibility
+              this.lead.products.sort((a,b) => (b.id || 0) - (a.id || 0));
+            }
+
+            this.selectedStatus = lead.status || 'potential';
+            this.statusReason = lead.scam_reason || '';
+            this.statusRemarks = lead.remarks || '';
+            this.selectedRole = lead.lead_role || 'Exporter';
+            
+          } catch (e) {
+            console.error('Error processing lead data:', e);
+            this.errorMessage = 'Error processing lead data. Please contact support.';
+          } finally {
+            this.loading = false;
+            this.cdr.detectChanges();
+          }
         });
       },
       error: (err) => {
@@ -396,238 +373,13 @@ export class LeadDetailComponent implements OnInit {
     });
   }
 
-  async updateProductStage(product: any, newStage: number) {
-    if (newStage < 1 || newStage > 9 || this.isUpdatingProduct) return;
-    
-    // Check if current stage is incomplete
-    const currentStageId = product.pipeline_stage || 1;
-    const isAdvancing = newStage > currentStageId;
-    
-    if (isAdvancing && !this.canAdvanceStage(product, currentStageId)) {
-      const stageName = this.pipelineStages.find(s => s.id === currentStageId)?.label || 'Current Stage';
-      const confirmed = await this.confirmSvc.confirm({
-        title: 'Industry Safety Warning',
-        message: `You are moving to the next milestone without completing the "${stageName}" requirements. This is a high-risk action in international trade. Advance anyway?`,
-        type: 'warning',
-        confirmLabel: 'Advance Anyway',
-        cancelLabel: 'Go Back'
-      });
-      if (!confirmed) return;
-    }
-
-    // Stage 5 Specific Restriction (Crucial Milestone)
-    if (newStage === 5 && currentStageId < 5) {
-      const confirmed = await this.confirmSvc.confirm({
-        title: '🚨 Final Payment Selection',
-        message: 'Once you move to "Active L/C", the buyer\'s bank locks the funds and the deal enters production. Are you 100% sure the Letter of Credit is verified?',
-        type: 'danger',
-        confirmLabel: 'Yes, Funds Locked',
-        cancelLabel: 'Double Check'
-      });
-      if (!confirmed) return;
-    }
-    if (newStage === 9) {
-      this.completeTransaction(product);
-      return;
-    }
-
-    this.isUpdatingProduct = true;
-    this.api.updateProductStage(product.id, newStage).subscribe({
-      next: () => {
-        this.zone.run(() => {
-          if (this.lead && this.lead.products) {
-            // "Reference Swap" logic: Update the actual array item and trigger Change Detection
-            this.lead.products = this.lead.products.map(p => {
-              if (p.id === product.id) {
-                return { ...p, pipeline_stage: newStage };
-              }
-              return p;
-            });
-          }
-          this.isUpdatingProduct = false;
-          this.cdr.detectChanges();
-        });
-      },
-      error: (err) => {
-        this.zone.run(() => {
-          console.error('Update failed:', err);
-          this.isUpdatingProduct = false;
-          this.cdr.detectChanges();
-        });
-      }
-    });
-  }
-
-  async completeTransaction(product: LeadProduct) {
-    const summary = `
-      Product: ${product.product_name}
-      Destination Port: ${product.destination_port || 'Not Specified'}
-      Incoterm: ${product.incoterm || 'FOB'}
-      Documents Verified: ${product.documents?.length || 0} / 8
-      
-      Congratulations on successfully closing this international trade agreement through the Aetra Enterprise Pipeline.
-    `;
-
-    const confirmed = await this.confirmSvc.confirm({
-      title: '🤝 Transaction Closed Successfully',
-      message: summary,
-      type: 'success',
-      confirmLabel: 'Close Deal 🔗',
-      cancelLabel: 'Keep Viewing'
-    });
-
-    if (confirmed) {
-      // OPTIMISTIC UPDATE: Hide hub instantly in UI
-      this.isUpdatingProduct = true;
-      this.cdr.detectChanges();
-
-      this.api.updateProductStage(product.id, 9).subscribe({
-        next: () => {
-          this.zone.run(() => {
-            if (this.lead && this.lead.products) {
-              // Forced Deep Reference Update to trigger all *ngIf blocks instantly
-              this.lead.products = [...this.lead.products.map(p => 
-                p.id === product.id ? { ...p, pipeline_stage: 9 } : p
-              )];
-            }
-            this.isUpdatingProduct = false;
-            this.cdr.detectChanges();
-          });
-        },
-        error: (err) => {
-          this.zone.run(() => {
-            console.error('Failed to close deal:', err);
-            this.isUpdatingProduct = false;
-            this.cdr.markForCheck();
-            this.cdr.detectChanges();
-          });
-        }
-      });
-    }
-  }
-
-  getDocForStage(product: LeadProduct, stage: number): ProductDocument | undefined {
-    return product.documents?.find(d => d.stage === stage);
-  }
-
-  canAdvanceStage(product: LeadProduct, stageId: number): boolean {
-    if (stageId === 1) {
-      // Stage 1 (RFQ) is complete if it has a document OR the structured data
-      const hasDoc = !!this.getDocForStage(product, 1);
-      const hasData = !!(product.rfq_quantity && product.rfq_quality && product.rfq_duration);
-      return hasDoc || hasData;
-    }
-    // Stages 2-8 still require a document (verified standard)
-    return !!this.getDocForStage(product, stageId);
-  }
-
-  onDocSelected(event: any, product: LeadProduct, stage: number) {
-    const file = event.target.files[0];
-    if (!file) return;
-
-    this.isUploadingDoc = true;
-    const formData = new FormData();
-    formData.append('document', file);
-    formData.append('stage', stage.toString());
-
-    this.api.uploadProductDocument(product.id, formData).pipe(
-      finalize(() => {
-        this.zone.run(() => {
-          this.isUploadingDoc = false;
-          // IMPORTANT: Reset input value to allow re-uploading same file
-          if (event.target) event.target.value = '';
-          this.cdr.detectChanges();
-        });
-      })
-    ).subscribe({
-      next: (doc) => {
-        this.zone.run(() => {
-          console.log('Document uploaded successfully:', doc);
-          // Instead of manual patching, we use Full Refetch to ensure state sync
-          this.fetchLeadDetails(); 
-          this.cdr.detectChanges();
-        });
-      },
-      error: (err) => {
-        this.zone.run(() => {
-          console.error('Upload failed:', err);
-          this.isUploadingDoc = false;
-          this.cdr.detectChanges();
-          alert("Failed to upload document. Please ensure it is a valid PDF.");
-        });
-      }
-    });
-  }
-
-  async removeDocument(product: LeadProduct, stage: number) {
-    const stageName = this.pipelineStages.find(s => s.id === stage)?.label || 'Document';
-    const confirmed = await this.confirmSvc.confirm({
-      title: 'Delete Document?',
-      message: `Are you sure you want to permanently remove the ${stageName} document? Other parties may still have a copy.`,
-      type: 'danger',
-      confirmLabel: 'Delete Permanently',
-      cancelLabel: 'Cancel'
-    });
-
-    if (!confirmed || this.isDeletingDoc) return;
-    
-    this.isDeletingDoc = true;
-    this.api.deleteProductDocument(product.id, stage).pipe(
-      finalize(() => {
-        this.zone.run(() => {
-          this.isDeletingDoc = false;
-          this.cdr.detectChanges();
-        });
-      })
-    ).subscribe({
-      next: () => {
-        this.zone.run(() => {
-          if (this.lead && this.lead.products) {
-            this.lead.products = this.lead.products.map(p => {
-              if (p.id === product.id) {
-                const newDocs = (p.documents || []).filter(d => d.stage !== stage);
-                return { ...p, documents: newDocs };
-              }
-              return p;
-            });
-          }
-        });
-      },
-      error: (err) => console.error('Error deleting document:', err)
-    });
-  }
-
-
   openDocument(doc: ProductDocument) {
     // Files are served at http://localhost:8080/uploads/...
     const url = `http://localhost:8080/${doc.file_path}`;
     window.open(url, '_blank');
   }
 
-  onFileChange(event: any) {
-    if (event.target.files.length > 0) {
-      this.scoFile = event.target.files[0];
-    }
-  }
 
-  uploadSCO() {
-    if (!this.scoFile || !this.scoPrice || !this.scoTimeline) return;
-
-    const formData = new FormData();
-    formData.append('scoFile', this.scoFile);
-    formData.append('price', this.scoPrice.toString());
-    formData.append('timelineDays', this.scoTimeline.toString());
-
-    this.api.uploadSCO(this.leadId, formData).subscribe({
-      next: () => {
-        this.scoFile = null;
-        this.scoPrice = 0;
-        this.scoTimeline = 30;
-        this.fetchLeadDetails();
-      },
-      error: (err) => console.error(err)
-    });
-  }
 
   getPlatformBadgeClass(platform: string): string {
     const p = platform.toLowerCase();
@@ -750,4 +502,6 @@ export class LeadDetailComponent implements OnInit {
       this.editIncotermDropdownOpen = false;
     }, 200);
   }
+
+
 }

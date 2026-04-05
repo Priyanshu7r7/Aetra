@@ -27,9 +27,7 @@ export class ApiService {
     return this.http.put(`${this.apiUrl}/leads/${leadId}/platform`, { platform });
   }
 
-  uploadSCO(leadId: number, formData: FormData): Observable<any> {
-    return this.http.post(`${this.apiUrl}/leads/${leadId}/sco`, formData);
-  }
+
 
   updateLeadStatus(id: number, status: string, reason: string, remarks: string, role: string): Observable<Lead> {
     return this.http.put<Lead>(`${this.apiUrl}/leads/${id}/status`, { status, scam_reason: reason, remarks, lead_role: role });
@@ -89,6 +87,19 @@ export class ApiService {
 
   deleteProductDocument(productId: number, stage: number): Observable<any> {
     return this.http.delete(`${this.apiUrl}/leads/products/${productId}/documents/${stage}`);
+  }
+
+  // Deal Activity endpoints (per product)
+  addDealActivity(productId: number, data: any): Observable<any> {
+    return this.http.post(`${this.apiUrl}/leads/products/${productId}/activities`, data);
+  }
+
+  getDealActivities(productId: number): Observable<any[]> {
+    return this.http.get<any[]>(`${this.apiUrl}/leads/products/${productId}/activities`);
+  }
+
+  deleteDealActivity(activityId: number): Observable<any> {
+    return this.http.delete(`${this.apiUrl}/leads/activities/${activityId}`);
   }
 }
 

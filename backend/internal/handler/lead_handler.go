@@ -196,7 +196,7 @@ func (h *LeadHandler) UpdateProductStage(c *gin.Context) {
 	}
 
 	var input struct {
-		Stage int `json:"stage" binding:"required,min=1,max=9"`
+		Stage int `json:"stage" binding:"required"`
 	}
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -207,7 +207,7 @@ func (h *LeadHandler) UpdateProductStage(c *gin.Context) {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"status": "success", "stage": input.Stage})
+	c.Status(http.StatusNoContent)
 }
 
 // UpdateProductRFQ handles PATCH /api/leads/products/:id/rfq
@@ -402,4 +402,48 @@ func (h *LeadHandler) Update(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, lead)
+}
+
+// AddActivity handles POST /api/leads/products/:id/activities
+func (h *LeadHandler) AddActivity(c *gin.Context) {
+	productID, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid product ID"})
+		return
+	}
+
+	var input struct {
+		Platform string `json:"platform" binding:"required"`
+		Summary  string `json:"summary" binding:"required"`
+		StageID  int    `json:"stage_id" binding:"required"`
+	}
+
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	activity, err := h.service.AddProductActivity(uint(productID), input.Platform, input.Summary, input.StageID)
+	if err != nil {
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusCreated, activity)
+}
+
+// DeleteActivity handles DELETE /api/leads/activities/:id
+func (h *LeadHandler) DeleteActivity(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid activity ID"})
+		return
+	}
+
+	if err := h.service.DeleteProductActivity(uint(id)); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.Status(http.StatusNoContent)
 }

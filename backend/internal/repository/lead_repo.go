@@ -19,14 +19,14 @@ func NewLeadRepository(db *gorm.DB) *LeadRepository {
 // FindAll returns all leads with their associations.
 func (r *LeadRepository) FindAll() ([]models.Lead, error) {
 	var leads []models.Lead
-	err := r.db.Preload("Products.Documents").Preload("PlatformHistory").Preload("SCOs").Find(&leads).Error
+	err := r.db.Preload("Products.Documents").Preload("Products.Activities").Preload("Products.StageHistory").Preload("PlatformHistory").Preload("SCOs").Find(&leads).Error
 	return leads, err
 }
 
 // FindByID returns a single lead by ID with associations.
 func (r *LeadRepository) FindByID(id uint) (*models.Lead, error) {
 	var lead models.Lead
-	err := r.db.Preload("Products.Documents").Preload("PlatformHistory").Preload("SCOs").First(&lead, id).Error
+	err := r.db.Preload("Products.Documents").Preload("Products.Activities").Preload("Products.StageHistory").Preload("PlatformHistory").Preload("SCOs").First(&lead, id).Error
 	if err != nil {
 		return nil, err
 	}
@@ -66,7 +66,7 @@ func (r *LeadRepository) UpdateProduct(product *models.LeadProduct) error {
 // FindProductByID returns a single product by its ID.
 func (r *LeadRepository) FindProductByID(id uint) (*models.LeadProduct, error) {
 	var product models.LeadProduct
-	err := r.db.Preload("Documents").First(&product, id).Error
+	err := r.db.Preload("Documents").Preload("Activities").Preload("StageHistory").First(&product, id).Error
 	if err != nil {
 		return nil, err
 	}
@@ -80,7 +80,7 @@ func (r *LeadRepository) FindAllDeleted() ([]models.Lead, error) {
 	err := r.db.Unscoped().
 		Where("deleted_at IS NOT NULL").
 		Preload("Products", func(db *gorm.DB) *gorm.DB {
-			return db.Unscoped().Preload("Documents")
+			return db.Unscoped().Preload("Documents").Preload("Activities").Preload("StageHistory")
 		}).
 		Preload("PlatformHistory").
 		Preload("SCOs").
@@ -96,6 +96,21 @@ func (r *LeadRepository) DeleteBulk(ids []uint) error {
 // Restore removes the soft-delete flag from a lead.
 func (r *LeadRepository) Restore(id uint) error {
 	return r.db.Unscoped().Model(&models.Lead{}).Where("id = ?", id).Update("deleted_at", nil).Error
+}
+
+// CreateActivity adds a new communication log for a product.
+func (r *LeadRepository) CreateActivity(activity *models.DealActivity) error {
+	return r.db.Create(activity).Error
+}
+
+// CreateStageHistory adds a record of a product moving to a new stage.
+func (r *LeadRepository) CreateStageHistory(history *models.ProductStageHistory) error {
+	return r.db.Create(history).Error
+}
+
+// DeleteActivity removes an activity log.
+func (r *LeadRepository) DeleteActivity(id uint) error {
+	return r.db.Delete(&models.DealActivity{}, id).Error
 }
 
 // DeletePermanently removes a lead record entirely from the database.

@@ -176,14 +176,23 @@ func (s *LeadService) UpdateLeadProduct(id uint, name, category, subCategory, de
 	return product, nil
 }
 
-// UpdateProductStage updates just the pipeline stage of a product interest.
+// UpdateProductStage updates just the pipeline stage of a product interest and logs history.
 func (s *LeadService) UpdateProductStage(id uint, stage int) error {
 	product, err := s.repo.FindProductByID(id)
 	if err != nil {
 		return err
 	}
 	product.PipelineStage = stage
-	return s.repo.UpdateProduct(product)
+	if err := s.repo.UpdateProduct(product); err != nil {
+		return err
+	}
+
+	// Log Stage history for the timeline
+	history := &models.ProductStageHistory{
+		ProductID: id,
+		StageID:   stage,
+	}
+	return s.repo.CreateStageHistory(history)
 }
 
 // UpdateProductRFQ updates the RFQ inquiry details (quantity, quality, duration).
@@ -301,4 +310,30 @@ func (s *LeadService) UpdateLeadDetails(id uint, name, email, mobileNo string) (
 // RestoreRecycleBin removes the soft-delete flag from all leads.
 func (s *LeadService) RestoreRecycleBin() error {
 	return s.repo.RestoreAllDeleted()
+}
+
+// AddProductActivity logs a new communication update for a product.
+func (s *LeadService) AddProductActivity(productID uint, platform, summary string, stage int) (*models.DealActivity, error) {
+	if summary == "" {
+		return nil, errors.New("activity summary is required")
+	}
+
+	activity := &models.DealActivity{
+		ProductID:    productID,
+		Platform:     platform,
+		Summary:      summary,
+		StageID:      uint(stage),
+		ActivityType: "Interaction",
+	}
+
+	if err := s.repo.CreateActivity(activity); err != nil {
+		return nil, fmt.Errorf("failed to log activity: %w", err)
+	}
+
+	return activity, nil
+}
+
+// DeleteProductActivity removes a specific activity log.
+func (s *LeadService) DeleteProductActivity(id uint) error {
+	return s.repo.DeleteActivity(id)
 }

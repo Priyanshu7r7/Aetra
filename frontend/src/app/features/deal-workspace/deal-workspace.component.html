@@ -1,0 +1,400 @@
+<div class="container" style="padding-top: 1rem;" *ngIf="lead && product && !loading">
+  
+  <!-- Deal Context Header -->
+  <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 2rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--border);">
+    <div>
+      <a [routerLink]="['/lead', lead.id]" class="btn btn-secondary" style="font-size: 0.75rem; padding: 0.5rem 1rem; border-radius: 6px; margin-bottom: 1rem; display: inline-flex;  align-items: center; gap: 0.5rem;">
+        &larr; Back to Lead Profile
+      </a>
+      <h1 style="font-size: 1.5rem; font-weight: 800; color: #fff; margin: 0; letter-spacing: -0.02em; display: flex; align-items: center; gap: 0.75rem;">
+        Contract #{{ product.id }}: {{ product.product_name }}
+        <span *ngIf="isClosed()" style="font-size: 0.625rem; background: #22c55e; color: white; padding: 4px 10px; border-radius: 20px; text-transform: uppercase;">Closed Success</span>
+      </h1>
+      <div style="display: flex; align-items: center; gap: 1rem; margin-top: 0.5rem;">
+        <span class="text-sm text-muted">Buyer: {{ lead.contact_name }}</span>
+        <span class="text-sm text-muted" *ngIf="product.destination_port">&bull; {{ product.destination_port }}</span>
+        <span class="text-sm text-muted" *ngIf="product.incoterm">&bull; {{ product.incoterm }}</span>
+      </div>
+    </div>
+    <div>
+      <button class="btn btn-primary" (click)="showEducationHub = true" style="padding: 0.75rem 1.25rem; font-weight: 800; border-radius: 12px; background: rgba(99, 102, 241, 0.1); color: var(--accent); border: 1px solid rgba(99, 102, 241, 0.3);">
+        🎓 Trade Academy Guide
+      </button>
+    </div>
+  </div>
+
+  <!-- Trade Pipeline Stepper -->
+  <div style="background: var(--surface); padding: 2.5rem; border-radius: 16px; border: 1px solid var(--border); box-shadow: 0 10px 40px rgba(0,0,0,0.5);">
+    
+    <!-- 1. Horizontal Roadmap Navigator -->
+    <div style="width: 100%; display: flex; justify-content: space-between; align-items: center; margin-bottom: 3.5rem; position: relative;">
+      
+      <!-- Background Connecting Line -->
+      <div style="position: absolute; top: 22px; left: 2rem; right: 2rem; height: 4px; background: rgba(255,255,255,0.05); border-radius: 4px; z-index: 1;">
+        <div style="height: 100%; background: var(--success); border-radius: 4px; transition: width 0.5s ease; box-shadow: 0 0 15px var(--success-muted);"
+             [style.width.%]="(((product.pipeline_stage || 1) > 8 ? 8 : (product.pipeline_stage || 1)) - 1) * 14.285"></div>
+      </div>
+
+      <div *ngFor="let stage of pipelineStages" 
+           style="position: relative; z-index: 2; cursor: pointer; display: flex; flex-direction: column; align-items: center;"
+           (click)="selectStage(stage.id)">
+        
+        <!-- Roadmap Node -->
+        <div [ngStyle]="{
+          'width': '44px',
+          'height': '44px',
+          'border-radius': '50%',
+          'background': (product.pipeline_stage || 1) > stage.id ? (canAdvanceStage(stage.id) ? 'var(--success)' : 'var(--warning)') : ((product.pipeline_stage || 1) === stage.id ? 'var(--accent-muted)' : 'var(--surface-elevated)'),
+          'display': 'flex',
+          'align-items': 'center',
+          'justify-content': 'center',
+          'font-size': '1.25rem',
+          'border': '3px solid ' + (viewingStageId === stage.id ? 'var(--accent)' : 'rgba(255,255,255,0.1)'),
+          'box-shadow': viewingStageId === stage.id ? '0 0 20px var(--accent-muted)' : 'none',
+          'transform': (product.pipeline_stage || 1) === stage.id ? 'scale(1.2)' : 'scale(1)',
+          'transition': 'all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275)'
+        }">
+          <span *ngIf="(product.pipeline_stage || 1) > stage.id">
+            <span *ngIf="canAdvanceStage(stage.id)" style="color: white; font-weight: 900; font-size: 0.875rem;">✓</span>
+            <span *ngIf="!canAdvanceStage(stage.id)" style="filter: drop-shadow(0 0 5px rgba(245,158,11,0.5)); font-size: 1.25rem;">⚠️</span>
+          </span>
+          <span *ngIf="(product.pipeline_stage || 1) <= stage.id" style="font-size: 1.125rem;">{{ stage.icon }}</span>
+        </div>
+        
+        <!-- Roadmap Label -->
+        <div [ngStyle]="{
+          'margin-top': '12px',
+          'font-size': '0.6875rem',
+          'font-weight': viewingStageId === stage.id ? '900' : '600',
+          'color': viewingStageId === stage.id ? 'var(--text)' : 'var(--text-tertiary)',
+          'text-transform': 'uppercase',
+          'letter-spacing': '0.08em',
+          'opacity': (product.pipeline_stage || 1) === stage.id ? '1' : '0.6'
+        }">{{ stage.label }}</div>
+      </div>
+    </div>
+
+    <!-- 2. The Fused Action Hub & Deal Story -->
+    <div *ngFor="let stage of pipelineStages">
+      <div *ngIf="viewingStageId === stage.id" class="fused-story-container" style="display: flex; flex-direction: column; align-items: center; gap: 3rem;">
+      
+        <!-- [A] THE ACTION CARD -->
+        <div class="glass-panel action-card-premium" style="width: 100%; background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.12) 0%, rgba(0,0,0,0.2) 100%); border: 1px solid rgba(var(--accent-rgb), 0.3); padding: 3rem; text-align: center; border-radius: 24px; box-shadow: 0 20px 50px rgba(0,0,0,0.5);">
+            
+            <div style="margin-bottom: 2rem;">
+              <div style="display: flex; align-items: center; justify-content: center; gap: 1rem; margin-bottom: 1rem;">
+                <div style="width: 70px; height: 70px; background: var(--accent-muted); border-radius: 20px; display: flex; align-items: center; justify-content: center; font-size: 2.5rem; border: 1px solid rgba(var(--accent-rgb),0.3); box-shadow: 0 8px 32px rgba(0,0,0,0.3);">
+                  {{ stage.icon }}
+                </div>
+                <div style="text-align: left;">
+                  <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 2px;">
+                    <div style="font-size: 0.75rem; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 0.15em;">
+                      {{ (product.pipeline_stage || 1) === stage.id ? 'Current Progress' : 'Inspecting Milestone' }}
+                    </div>
+                    <span *ngIf="(product.pipeline_stage || 1) !== stage.id"
+                          style="font-size: 0.5625rem; background: rgba(255,255,255,0.05); color: var(--text-tertiary); padding: 2px 6px; border-radius: 4px; font-weight: 800;">
+                      HISTORY PREVIEW
+                    </span>
+                  </div>
+                  <h2 style="font-size: 1.75rem; color: var(--text); font-weight: 900; letter-spacing: -0.02em;">{{ stage.label }} ({{ stage.sub }})</h2>
+                </div>
+              </div>
+              <p style="font-size: 1.125rem; color: var(--text-secondary); max-width: 600px; margin: 0 auto; line-height: 1.6;">
+                Current Task: {{ stage.description.split('.')[0] }}.
+              </p>
+            </div>
+
+            <div style="max-width: 600px; margin: 0 auto; display: flex; flex-direction: column; gap: 1rem;">
+              
+              <div *ngIf="stage.id === 1 && (product.rfq_quantity || product.rfq_duration)" style="display: flex; gap: 0.75rem; justify-content: center; margin-bottom: 0.5rem;">
+                <span class="badge" style="background: var(--surface-elevated); border: 1px solid var(--border); font-size: 0.875rem; padding: 0.625rem 1.25rem; border-radius: 12px; color: var(--text-secondary);">⚖️ {{ product.rfq_quantity || '??' }} MT</span>
+                <span class="badge" style="background: var(--surface-elevated); border: 1px solid var(--border); font-size: 0.875rem; padding: 0.625rem 1.25rem; border-radius: 12px; color: var(--text-secondary);">⏳ {{ product.rfq_duration || '??' }} Mo</span>
+              </div>
+
+              <input type="file" #docInputHub style="display: none;" (change)="onDocSelected($event, stage.id)">
+
+              <div style="display: grid; grid-template-columns: 1fr; gap: 1rem;">
+                <button *ngIf="stage.id === 1" (click)="openRfqModal()" 
+                        style="padding: 1.25rem; background: var(--accent); color: white; border: none; border-radius: 14px; font-size: 1rem; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; transition: all 0.3s; box-shadow: 0 4px 20px rgba(var(--accent-rgb), 0.3);">
+                  📝 MANAGE {{ stage.label }} DATA
+                </button>
+
+                <div *ngIf="!getDocForStage(stage.id)">
+                  <button (click)="docInputHub.click()" 
+                          [disabled]="isUploadingDoc || isDeletingDoc"
+                          style="width: 100%; padding: 1.5rem; background: transparent; border: 2px dashed rgba(255, 255, 255, 0.1); color: var(--text-tertiary); border-radius: 14px; font-size: 1rem; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; transition: all 0.3s;">
+                    <span *ngIf="!isUploadingDoc">📤 ATTACH {{ stage.label }} DOCUMENT (PDF)</span>
+                    <span *ngIf="isUploadingDoc" class="pulse">⏳ UPLOADING DOCUMENT...</span>
+                  </button>
+                </div>
+
+                <div *ngIf="getDocForStage(stage.id) as doc" style="display: flex; gap: 0.75rem;">
+                  <button (click)="openDocument(doc)" [disabled]="isDeletingDoc" style="flex: 1; padding: 1.5rem; background: var(--success); color: white; border: none; border-radius: 14px; font-size: 1rem; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; box-shadow: 0 4px 20px rgba(34, 197, 94, 0.3);">
+                    ✅ VIEW {{ stage.label }} DOC
+                  </button>
+                  <button (click)="removeDocument(stage.id)" title="Remove" [disabled]="isDeletingDoc"
+                          style="width: 72px; height: 72px; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.2); color: var(--danger); border-radius: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 1.5rem;">
+                    <span>🗑️</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Stage Progress Control -->
+              <div *ngIf="viewingStageId === (product.pipeline_stage || 1)" style="display: flex; gap: 0.75rem; margin-top: 1.5rem;">
+                <button class="btn btn-secondary" style="flex: 1; padding: 1.25rem; border-radius: 12px; font-weight: 700; font-size: 1rem;" 
+                        (click)="updateProductStage((product.pipeline_stage || 1) - 1)" 
+                        [disabled]="(product.pipeline_stage || 1) <= 1 || isUpdatingProduct">
+                  &larr; Revert
+                </button>
+                <button class="btn btn-primary" style="flex: 2; padding: 1.25rem; border-radius: 12px; font-weight: 900; font-size: 1rem; background: var(--accent);" 
+                        (click)="updateProductStage((product.pipeline_stage || 1) + 1)" 
+                        [disabled]="(product.pipeline_stage || 1) >= 9 || isUpdatingProduct">
+                  Advance Milestone &rarr;
+                </button>
+              </div>
+            </div>
+
+            <!-- Mentor Block -->
+            <div style="margin-top: 3rem; padding: 1.5rem; background: rgba(255,255,255,0.02); border-radius: 14px; border: 1px solid var(--border); text-align: left;">
+              <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.75rem;">
+                <span style="font-size: 1.5rem;">🧑‍🏫</span>
+                <div style="font-size: 0.8125rem; font-weight: 800; color: var(--text); text-transform: uppercase;">Aetra Trade Mentor</div>
+              </div>
+              <div style="font-size: 0.875rem; color: var(--text-secondary); line-height: 1.6;">{{ stage.description }}</div>
+            </div>
+        </div>
+
+        <!-- [C] THE DEAL STORY FEED -->
+        <div class="fused-timeline-feed" style="width: 100%; max-width: 800px; display: flex; position: relative;">
+          
+          <div class="vertical-anchor-line" style="position: absolute; left: 1.5rem; top: 0; bottom: 0; width: 2px; background: rgba(255,255,255,0.1);"></div>
+
+          <div style="flex: 1; padding-left: 4rem;">
+            <div *ngFor="let group of groupedStory">
+              <div *ngIf="group.totalUpdates > 0 || group.isCurrent" class="stage-block" [class.stage-active]="group.isCurrent" style="margin-bottom: 2rem;">
+              
+              <!-- STAGE HEADER -->
+              <div class="stage-header" (click)="toggleStageCollapse(group.stageId)" style="display: flex; justify-content: space-between; cursor: pointer; padding: 1rem; background: rgba(255,255,255,0.03); border-radius: 12px; margin-bottom: 1rem;">
+                <div style="display: flex; align-items: center; gap: 0.625rem;">
+                  <span class="stage-status-dot" [class.status-active]="group.isCurrent" [class.status-completed]="!group.isCurrent && group.totalUpdates > 0" style="width: 12px; height: 12px; border-radius: 50%; background: var(--text-tertiary);"></span>
+                  <span class="stage-name" style="font-weight: 800;">Milestone {{ group.stageId }}: {{ group.label }}</span>
+                </div>
+                
+                <div class="summary-badges" style="display: flex; gap: 0.5rem; align-items: center;">
+                  <span *ngIf="group.hasDocument" class="badge" style="background: rgba(34, 197, 94, 0.1); color: var(--success);">
+                    📄 Doc Uploaded
+                  </span>
+                  <span *ngIf="!group.hasDocument && group.isCurrent" class="badge" style="background: rgba(245, 158, 11, 0.1); color: var(--warning);">
+                    ⚠️ Awaiting Doc
+                  </span>
+                  <span *ngIf="group.durationDays > 0" class="badge">⏳ {{ group.durationDays }}d</span>
+                  <span *ngIf="group.totalUpdates > 0" class="badge">💬 {{ group.totalUpdates }}</span>
+                </div>
+              </div>
+
+              <!-- STAGE CONTENT -->
+              <div class="stage-content" *ngIf="group.isExpanded" style="padding-left: 1rem;">
+                
+                <!-- 1. LOG NEW UPDATE -->
+                <div *ngIf="group.isCurrent" class="log-form-fused" style="background: rgba(0,0,0,0.2); padding: 1rem; border-radius: 12px; margin-bottom: 1rem; border: 1px solid var(--border);">
+                  <div style="font-size: 0.75rem; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase; margin-bottom: 1rem;">Log Communication Today</div>
+                  <div style="display: grid; grid-template-columns: 140px 1fr 160px; gap: 0.75rem;">
+                    <select class="form-input" [(ngModel)]="activityPlatform" style="padding: 0.625rem; font-size: 0.8125rem;">
+                      <option value="WhatsApp">WhatsApp</option>
+                      <option value="LinkedIn">LinkedIn</option>
+                      <option value="Email">Email</option>
+                      <option value="Call">Voice Call</option>
+                    </select>
+                    <input type="text" class="form-input" [(ngModel)]="activitySummary" placeholder="Summary of discussion..." style="padding: 0.625rem; font-size: 0.8125rem;">
+                    <button class="btn btn-primary" (click)="addActivity(group.stageId)" [disabled]="!activitySummary.trim() || isAddingActivity" style="padding: 0.625rem; font-size: 0.8125rem; font-weight: 900;">
+                      LOG UPDATE
+                    </button>
+                  </div>
+                </div>
+
+                <!-- 2. STAGE SPECIFIC EVENTS -->
+                <div style="display: flex; flex-direction: column; gap: 1rem;">
+                  <div *ngFor="let event of group.events">
+                    <!-- MILESTONE -->
+                    <div *ngIf="event.type === 'milestone'" style="display: flex; align-items: center; gap: 0.5rem; background: rgba(34, 197, 94, 0.05); padding: 0.75rem; border-radius: 8px;">
+                      <span style="font-size: 0.875rem;">🚩</span>
+                      <span style="font-size: 0.75rem; font-weight: 800; color: var(--success); text-transform: uppercase;">{{ event.label }}</span>
+                      <span style="font-size: 0.625rem; color: var(--text-tertiary); margin-left: auto;">{{ event.timestamp | date:'shortTime' }}</span>
+                    </div>
+
+                    <!-- MACRO (DOC) -->
+                    <div *ngIf="event.type === 'macro'" style="display: flex; align-items: center; gap: 0.75rem; background: rgba(255,255,255,0.03); border: 1px solid var(--border); padding: 0.75rem; border-radius: 8px;">
+                      <span style="font-size: 1rem;">📄</span>
+                      <div style="flex: 1;">
+                        <div style="font-size: 0.8125rem; font-weight: 800; color: #fff;">{{ event.label }}</div>
+                        <div style="font-size: 0.625rem; color: var(--text-tertiary);">{{ event.timestamp | date:'shortTime' }} • {{ getRelativeTime(event.timestamp) }}</div>
+                      </div>
+                    </div>
+
+                    <!-- MICRO (CHAT) -->
+                    <div *ngIf="event.type === 'micro'" style="padding: 1rem; background: rgba(99, 102, 241, 0.05); border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0;">
+                      <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
+                        <span>{{ getPlatformIcon(event.platform) }}</span>
+                        <span style="font-size: 0.75rem; font-weight: 700; color: var(--text-secondary);">{{ event.platform }} Update</span>
+                        <span style="margin-left: auto; font-size: 0.625rem; color: var(--text-tertiary);">{{ event.timestamp | date:'shortTime' }}</span>
+                      </div>
+                      <div style="font-size: 0.875rem; color: var(--text);">{{ event.summary }}</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div *ngIf="group.events.length === 0 && !group.isCurrent" 
+                     style="padding: 1rem; color: var(--text-tertiary); font-style: italic; font-size: 0.75rem; text-align: center;">
+                  No activity recorded for this milestone.
+                </div>
+
+              </div> <!-- End Stage Content -->
+            </div>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+    </div> <!-- End Pipeline Stage Loop -->
+
+    <!-- 3. CLOSED DEAL SUMMARY HUB -->
+    <div *ngIf="viewingStageId === 9" style="margin-top: 2rem; display: flex; flex-direction: column; gap: 3rem;">
+      
+      <!-- [A] THE SUCCESS BANNER -->
+      <div class="glass-panel" style="width: 100%; position: relative; overflow: hidden; background: linear-gradient(135deg, rgba(34, 197, 94, 0.15) 0%, rgba(20, 83, 45, 0.3) 100%); border: 1px solid rgba(34, 197, 94, 0.4); padding: 4rem; text-align: center; border-radius: 32px; box-shadow: 0 30px 60px rgba(0,0,0,0.6);">
+        
+        <!-- Decoration -->
+        <div style="position: absolute; top: -50px; right: -50px; width: 200px; height: 200px; background: radial-gradient(circle, rgba(34, 197, 94, 0.2) 0%, transparent 70%); filter: blur(40px);"></div>
+        <div style="position: absolute; bottom: -50px; left: -50px; width: 200px; height: 200px; background: radial-gradient(circle, rgba(34, 197, 94, 0.15) 0%, transparent 70%); filter: blur(40px);"></div>
+
+        <div style="position: relative; z-index: 2;">
+          <div style="font-size: 5rem; margin-bottom: 1.5rem; filter: drop-shadow(0 0 20px rgba(34, 197, 94, 0.4));">🤝</div>
+          <h2 style="font-size: 2.5rem; font-weight: 950; color: #fff; margin-bottom: 1rem; letter-spacing: -0.03em;">Transaction Fully Settled</h2>
+          <p style="font-size: 1.25rem; color: #a7f3d0; max-width: 700px; margin: 0 auto; line-height: 1.6; font-weight: 500;">
+            This international trade agreement has been successfully completed, verified, and settled. All contractual obligations have been met by both the buyer and the seller.
+          </p>
+          
+          <!-- Key Stats Grid -->
+          <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.5rem; margin-top: 3.5rem;">
+            <div style="background: rgba(0,0,0,0.3); padding: 1.5rem; border-radius: 20px; border: 1px solid rgba(255,255,255,0.05);">
+              <div style="font-size: 0.625rem; font-weight: 800; color: #22c55e; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 0.5rem;">Total Quantity</div>
+              <div style="font-size: 1.25rem; font-weight: 900; color: #fff;">{{ product.rfq_quantity || '10,000 MT' }}</div>
+            </div>
+            <div style="background: rgba(0,0,0,0.3); padding: 1.5rem; border-radius: 20px; border: 1px solid rgba(255,255,255,0.05);">
+              <div style="font-size: 0.625rem; font-weight: 800; color: #22c55e; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 0.5rem;">Verified Port</div>
+              <div style="font-size: 1.25rem; font-weight: 900; color: #fff;">{{ product.destination_port || 'FOB' }}</div>
+            </div>
+            <div style="background: rgba(0,0,0,0.3); padding: 1.5rem; border-radius: 20px; border: 1px solid rgba(255,255,255,0.05);">
+              <div style="font-size: 0.625rem; font-weight: 800; color: #22c55e; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 0.5rem;">Incoterm Used</div>
+              <div style="font-size: 1.25rem; font-weight: 900; color: #fff;">{{ product.incoterm || 'FOB' }}</div>
+            </div>
+            <div style="background: rgba(0,0,0,0.3); padding: 1.5rem; border-radius: 20px; border: 1px solid rgba(255,255,255,0.05);">
+              <div style="font-size: 0.625rem; font-weight: 800; color: #22c55e; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 0.5rem;">Process Status</div>
+              <div style="font-size: 1.25rem; font-weight: 900; color: #fff;">ARCHIVED</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- [B] THE DOCUMENT VAULT -->
+      <div style="width: 100%;">
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 2rem;">
+          <div>
+            <h3 style="font-size: 1.5rem; font-weight: 900; color: #fff; margin: 0;">📜 Global Document Vault</h3>
+            <p style="color: var(--text-tertiary); font-size: 0.875rem; margin-top: 0.25rem;">All verified legal documents from this transaction</p>
+          </div>
+          <button class="btn btn-secondary" style="font-size: 0.75rem; padding: 0.75rem 1.5rem; border-radius: 10px;">
+            🖨️ EXPORT AUDIT LOG
+          </button>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.5rem;">
+          <div *ngFor="let stage of pipelineStages" class="glass-panel" 
+               style="padding: 1.5rem; border-radius: 20px; background: rgba(255,255,255,0.02); border: 1px solid var(--border); transition: transform 0.3s ease;"
+               [style.opacity]="getDocForStage(stage.id) ? '1' : '0.5'">
+            <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem;">
+              <div style="width: 50px; height: 50px; background: rgba(99, 102, 241, 0.1); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem;">
+                {{ stage.icon }}
+              </div>
+              <div>
+                <div style="font-size: 0.625rem; font-weight: 800; color: var(--accent); text-transform: uppercase;">{{ stage.label }}</div>
+                <div style="font-size: 0.875rem; font-weight: 700; color: #fff;">{{ stage.sub }} Document</div>
+              </div>
+            </div>
+
+            <div *ngIf="getDocForStage(stage.id) as doc">
+              <button (click)="openDocument(doc)" style="width: 100%; padding: 0.75rem; background: var(--success); color: white; border: none; border-radius: 10px; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;">
+                <span>👁️</span> VIEW DOCUMENT
+              </button>
+            </div>
+            <div *ngIf="!getDocForStage(stage.id)" style="padding: 0.75rem; text-align: center; color: var(--text-tertiary); font-size: 0.75rem; font-weight: 700; border: 1px dashed rgba(255,255,255,0.1); border-radius: 10px;">
+              NOT UPLOADED
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div> <!-- End Pipeline Stepper Container -->
+
+</div>
+
+<!-- Loading State -->
+<div class="container" style="padding: 4rem; text-align: center;" *ngIf="loading">
+  <div class="glass-panel">
+    <h2 style="font-size: 1rem; margin-bottom: 0.25rem;">Loading Workspace...</h2>
+    <p class="text-sm text-muted">Fetching deal context from server.</p>
+  </div>
+</div>
+
+<!-- Error State -->
+<div class="container" style="padding: 4rem; text-align: center;" *ngIf="!loading && (!lead || !product)">
+  <div class="glass-panel">
+    <h2 style="font-size: 1rem; color: var(--danger); margin-bottom: 0.5rem;">Error</h2>
+    <p class="text-sm" style="color: var(--text-secondary); margin-bottom: 1.5rem;">{{ errorMessage || 'Could not load deal context.' }}</p>
+    <a routerLink="/" class="btn btn-primary">Return to Dashboard</a>
+  </div>
+</div>
+
+<!-- RFQ MODAL (Copied over) -->
+<div *ngIf="isRfqModalOpen" 
+     style="position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.85); backdrop-filter: blur(10px);">
+  <div class="glass-panel" 
+       style="width: 100%; max-width: 450px; padding: 2.5rem; border-radius: 20px; border: 1px solid var(--accent-muted); box-shadow: 0 20px 50px rgba(0,0,0,0.5), 0 0 30px rgba(99, 102, 241, 0.1);">
+    
+    <div style="text-align: center; margin-bottom: 2rem;">
+      <div style="width: 50px; height: 50px; background: rgba(99, 102, 241, 0.1); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin: 0 auto 1rem;">📝</div>
+      <h2 style="font-size: 1.25rem; font-weight: 800; color: var(--text); margin: 0;">RFQ Inquiry Details</h2>
+      <p style="font-size: 0.75rem; color: var(--text-tertiary); margin-top: 0.5rem;">Enter the buyer's requested volume and terms</p>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+      <div>
+        <label style="display: block; font-size: 0.625rem; font-weight: 700; color: var(--accent); text-transform: uppercase; margin-bottom: 0.5rem;">Requested Quantity</label>
+        <input type="text" [(ngModel)]="rfqQuantity" placeholder="e.g. 100,000 MT" class="form-input">
+      </div>
+      <div>
+        <label style="display: block; font-size: 0.625rem; font-weight: 700; color: var(--accent); text-transform: uppercase; margin-bottom: 0.5rem;">Quality Specifications</label>
+        <input type="text" [(ngModel)]="rfqQuality" placeholder="e.g. ICUMSA 45 / Grade A" class="form-input">
+      </div>
+      <div>
+        <label style="display: block; font-size: 0.625rem; font-weight: 700; color: var(--accent); text-transform: uppercase; margin-bottom: 0.5rem;">Contract Duration</label>
+        <input type="text" [(ngModel)]="rfqDuration" placeholder="e.g. 12 Months / Spot Trial" class="form-input">
+      </div>
+    </div>
+
+    <div style="display: flex; gap: 1rem; margin-top: 2.5rem;">
+      <button class="btn btn-secondary" style="flex: 1; padding: 0.75rem;" (click)="isRfqModalOpen = false">Cancel</button>
+      <button class="btn btn-primary" style="flex: 2; padding: 0.75rem; font-weight: 800;" 
+              [disabled]="isSaving" (click)="saveRfqDetails()">
+        {{ isSaving ? 'Saving...' : 'SECURE DETAILS' }}
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ================================================================================= -->
+<!-- SHARED TRADE ACADEMY HUB -->
+<!-- ================================================================================= -->
+<app-trade-academy-hub [isOpen]="showEducationHub" (close)="showEducationHub = false"></app-trade-academy-hub>

@@ -21,6 +21,8 @@ type LeadProduct struct {
 	RfqQuality     string            `json:"rfq_quality"`
 	RfqDuration    string            `json:"rfq_duration"`
 	Documents      []ProductDocument `gorm:"foreignKey:ProductID" json:"documents"`
+	Activities     []DealActivity    `gorm:"foreignKey:ProductID" json:"activities"`
+	StageHistory   []ProductStageHistory `gorm:"foreignKey:ProductID" json:"stage_history"`
 	CreatedAt      time.Time         `json:"created_at"`
 	UpdatedAt   time.Time      `json:"updated_at"`
 	DeletedAt   gorm.DeletedAt `gorm:"index" json:"-"`

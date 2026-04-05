@@ -1,0 +1,602 @@
+<div *ngIf="isOpen" class="academy-overlay" (click)="onClose()">
+  <!-- Ambient Ocean Waves -->
+  <div class="ocean">
+    <div class="wave wave-1"></div>
+    <div class="wave wave-2"></div>
+    <div class="wave wave-3"></div>
+  </div>
+  <!-- Floating particles -->
+  <div class="particle p1"></div>
+  <div class="particle p2"></div>
+  <div class="particle p3"></div>
+  <div class="particle p4"></div>
+  <div class="particle p5"></div>
+
+  <div class="academy-shell" (click)="$event.stopPropagation()">
+
+    <!-- ─── HEADER ─── -->
+    <header class="academy-head">
+      <div class="head-left">
+        <div class="logo-ring">
+          <div class="logo-core">🎓</div>
+        </div>
+        <div>
+          <h2 class="head-title">Aetra Trade Academy</h2>
+          <p class="head-sub">Master the 360° lifecycle of an international export deal</p>
+        </div>
+      </div>
+      <button class="close-btn" (click)="onClose()" aria-label="Close">&times;</button>
+    </header>
+
+    <!-- ─── TABS ─── -->
+    <nav class="tab-bar">
+      <button (click)="setTab('process')" [class.tab-active]="activeTab === 'process'" class="tab">
+        <span class="tab-icon">🗺️</span> Process Roadmap
+      </button>
+      <button (click)="setTab('docs')" [class.tab-active]="activeTab === 'docs'" class="tab">
+        <span class="tab-icon">📑</span> Document Masterclass
+      </button>
+      <button (click)="setTab('incoterms')" [class.tab-active]="activeTab === 'incoterms'" class="tab">
+        <span class="tab-icon">🚢</span> Incoterms
+      </button>
+    </nav>
+
+    <!-- ─── CONTENT ─── -->
+    <main class="academy-body">
+
+      <!-- ═══════ PROCESS TAB ═══════ -->
+      <section *ngIf="activeTab === 'process'" class="fade-in">
+
+        <div class="hero-banner">
+          <div class="hero-glow"></div>
+          <h3 class="hero-title">The A-Z Elite Export Journey</h3>
+          <p class="hero-desc">Follow this professional document flow to close multi-million dollar deals with total bank security. Our pipeline follows the standard 8-step global compliance protocol.</p>
+          <div class="hero-chips">
+            <span class="chip chip-accent">8 Milestones</span>
+            <span class="chip chip-success">Bank Secured</span>
+            <span class="chip chip-warning">Verified Funds</span>
+          </div>
+        </div>
+
+        <div class="timeline">
+          <div class="timeline-rail"></div>
+
+          <!-- PHASE 1: RFQ -->
+          <div class="tl-item">
+            <div class="tl-node node-indigo"><span>01</span></div>
+            <div class="tl-card card-indigo">
+              <div class="tl-card-head">
+                <span class="phase-tag">PHASE 01 · INITIAL INQUIRY</span>
+                <h4>RFQ & Preliminary Offer (SCO)</h4>
+              </div>
+              <p class="tl-card-body">
+                The trade begins with an inquiry. The buyer sends an <strong>RFQ (Request for Quotation)</strong>. You reply with a <strong>Soft Corporate Offer (SCO)</strong>. This document establishes your rough price, delivery terms (Incoterms), and payment expectations.
+              </p>
+              <div class="io-row">
+                <div class="io-chip io-in">
+                  <span class="io-dir">📥 RECEIVED FROM BUYER</span>
+                  <span class="io-doc">Request for Quotation (RFQ)</span>
+                </div>
+                <div class="io-chip io-out io-out-indigo">
+                  <span class="io-dir">📤 YOU SEND</span>
+                  <span class="io-doc">Soft Corporate Offer (SCO)</span>
+                </div>
+              </div>
+              <div class="mentor-tip">
+                <span class="tip-badge">💡 MENTOR TIP</span>
+                An SCO is your first filter. Use it to gauge if the buyer's budget matches your production costs before spending effort on detailed quotes.
+              </div>
+            </div>
+          </div>
+
+          <!-- PHASE 2: LOI & BCL -->
+          <div class="tl-item">
+            <div class="tl-node node-amber"><span>02</span></div>
+            <div class="tl-card card-amber">
+              <div class="tl-card-head">
+                <span class="phase-tag tag-amber">PHASE 02 · PROOF OF FUNDS</span>
+                <h4>Buyer Intent & Verification</h4>
+                <span class="critical-badge">⚠️ CRITICAL</span>
+              </div>
+              <p class="tl-card-body">
+                Trust but verify. The buyer sends a <strong>Letter of Intent (LOI)</strong>. You MUST demand a <strong>Bank Comfort Letter (BCL)</strong> from their bank. This proves they have the liquidity to actually pay for the contract volume they are requesting.
+              </p>
+              <div class="io-row">
+                <div class="io-chip io-in io-in-amber">
+                  <span class="io-dir">📥 RECEIVED FROM BUYER</span>
+                  <span class="io-doc">LOI + Bank Comfort Letter (BCL)</span>
+                </div>
+                <div class="io-chip io-out">
+                  <span class="io-dir">📤 YOU SEND</span>
+                  <span class="io-doc">Engagement Confirmation</span>
+                </div>
+              </div>
+              <div class="mentor-tip tip-amber">
+                <span class="tip-badge">⚠️ CRITICAL</span>
+                Never skip the BCL. It's the only way to distinguish a real multi-million dollar buyer from a dreamer or a middle-man with no backing.
+              </div>
+            </div>
+          </div>
+
+          <!-- PHASE 3: ICPO -->
+          <div class="tl-item">
+            <div class="tl-node node-indigo"><span>03</span></div>
+            <div class="tl-card card-indigo">
+              <div class="tl-card-head">
+                <span class="phase-tag">PHASE 03 · OFFICIAL ORDER</span>
+                <h4>Full Corporate Offer & ICPO</h4>
+              </div>
+              <p class="tl-card-body">
+                Once funds are verified, you issue the <strong>Full Corporate Offer (FCO)</strong>. The buyer accepts this by sending an <strong>Irrevocable Corporate Purchase Order (ICPO)</strong>. This is their binding commitment to the deal.
+              </p>
+              <div class="io-row">
+                <div class="io-chip io-out io-out-indigo">
+                  <span class="io-dir">📤 YOU SEND [OFFICIAL]</span>
+                  <span class="io-doc">Full Corporate Offer (FCO)</span>
+                </div>
+                <div class="io-chip io-in">
+                  <span class="io-dir">📥 RECEIVED FROM BUYER</span>
+                  <span class="io-doc">Official Order (ICPO)</span>
+                </div>
+              </div>
+              <div class="mentor-tip">
+                <span class="tip-badge">💡 MENTOR TIP</span>
+                The ICPO is a high-stakes document. Ensure it includes the buyer's full bank coordinates and signature from the authorized signatory.
+              </div>
+            </div>
+          </div>
+
+          <!-- PHASE 4: SPA -->
+          <div class="tl-item">
+            <div class="tl-node node-cyan"><span>04</span></div>
+            <div class="tl-card card-cyan">
+              <div class="tl-card-head">
+                <span class="phase-tag tag-cyan">PHASE 04 · CONTRACTING</span>
+                <h4>Sales Agreement & Signing</h4>
+              </div>
+              <p class="tl-card-body">
+                Now move to the legal track. Both parties sign the <strong>Sales & Purchase Agreement (SPA)</strong>. This is the master contract. You then issue a <strong>Proforma Invoice (PI)</strong> which the buyer uses at their bank to trigger the payment instrument.
+              </p>
+              <div class="io-row">
+                <div class="io-chip io-out io-out-cyan">
+                  <span class="io-dir">📤 YOU SEND [LEGAL]</span>
+                  <span class="io-doc">SPA Contract + Proforma Invoice</span>
+                </div>
+                <div class="io-chip io-in">
+                  <span class="io-dir">📥 RECEIVED FROM BUYER</span>
+                  <span class="io-doc">Executed SPA + PI Confirmation</span>
+                </div>
+              </div>
+              <div class="mentor-tip tip-cyan">
+                <span class="tip-badge">💼 ADVICE</span>
+                The SPA is your armor. Ensure it has strong clauses on dispute resolution (e.g., ICC in Paris or London) and quality tolerances.
+              </div>
+            </div>
+          </div>
+
+          <!-- PHASE 5: L/C -->
+          <div class="tl-item">
+            <div class="tl-node node-red"><span>05</span></div>
+            <div class="tl-card card-red">
+              <div class="tl-card-head">
+                <span class="phase-tag tag-red">PHASE 05 · PAYMENT SECURITY</span>
+                <h4>Letter of Credit Activation</h4>
+                <span class="critical-badge badge-red">🔒 SECURITY GATE</span>
+              </div>
+              <p class="tl-card-body">
+                The buyer's bank issues a <strong>Letter of Credit (L/C)</strong>. Once your bank confirms the instrument (SBLC or DLC) is active and verifiable via Swift, the deal is financially "locked". No one can take the money back until you ship.
+              </p>
+              <div class="io-row">
+                <div class="io-chip io-in io-in-red">
+                  <span class="io-dir">📥 FROM BUYER BANK</span>
+                  <span class="io-doc">Active Security Instrument (L/C)</span>
+                </div>
+                <div class="io-chip io-out">
+                  <span class="io-dir">📤 YOU SEND (OPTIONAL)</span>
+                  <span class="io-doc">Performance Bond (2% PB)</span>
+                </div>
+              </div>
+              <div class="mentor-tip tip-red">
+                <span class="tip-badge">🛑 STOP</span>
+                Do NOT manufacture or load anything until your bank confirms the payment instrument is 100% active. Verbal promises don't count here.
+              </div>
+            </div>
+          </div>
+
+          <!-- PHASE 6: SGS -->
+          <div class="tl-item">
+            <div class="tl-node node-cyan"><span>06</span></div>
+            <div class="tl-card card-cyan">
+              <div class="tl-card-head">
+                <span class="phase-tag tag-cyan">PHASE 06 · QUALITY ASSURANCE</span>
+                <h4>Third-Party Inspection (SGS)</h4>
+              </div>
+              <p class="tl-card-body">
+                Independent verification is key. You hire <strong>SGS</strong> or <strong>Bureau Veritas</strong> to inspect the cargo at the loading site. They verify the quality and quantity match the contract exactly. Their report is required by the bank for payment.
+              </p>
+              <div class="io-row">
+                <div class="io-chip io-out io-out-cyan">
+                  <span class="io-dir">📤 YOU ARRANGE [SITE]</span>
+                  <span class="io-doc">Verified SGS / Inspection Report</span>
+                </div>
+                <div class="io-chip io-in">
+                  <span class="io-dir">📥 RECEIVED FROM LAB</span>
+                  <span class="io-doc">Quality Analysis Results</span>
+                </div>
+              </div>
+              <div class="mentor-tip tip-cyan">
+                <span class="tip-badge">💡 MENTOR TIP</span>
+                The SGS report protects YOU from the buyer later claiming the goods were sub-standard. It is your ultimate proof of quality at loading.
+              </div>
+            </div>
+          </div>
+
+          <!-- PHASE 7: B/L -->
+          <div class="tl-item">
+            <div class="tl-node node-emerald"><span>07</span></div>
+            <div class="tl-card card-emerald">
+              <div class="tl-card-head">
+                <span class="phase-tag tag-emerald">PHASE 07 · LOGISTICS</span>
+                <h4>Loading & Bill of Lading</h4>
+              </div>
+              <p class="tl-card-body">
+                Load the cargo. The ship captain issues the <strong>Bill of Lading (B/L)</strong> — your proof of title. You also prepare the Commercial Invoice, Packing List, and Certificate of Origin (COO). These are presented to the bank.
+              </p>
+              <div class="io-row">
+                <div class="io-chip io-out io-out-emerald">
+                  <span class="io-dir">📤 YOU PRESENT [DOCS]</span>
+                  <span class="io-doc">Bill of Lading + Shipping Docs</span>
+                </div>
+                <div class="io-chip io-in">
+                  <span class="io-dir">📥 FROM CAPTAIN</span>
+                  <span class="io-doc">Final Shipping Receipt</span>
+                </div>
+              </div>
+              <div class="mentor-tip tip-emerald">
+                <span class="tip-badge">💡 MENTOR TIP</span>
+                The B/L is the most valuable document now. It proves the goods are on their way. Only release it once the bank settles the funds.
+              </div>
+            </div>
+          </div>
+
+          <!-- PHASE 8: PAID -->
+          <div class="tl-item">
+            <div class="tl-node node-gold"><span>💰</span></div>
+            <div class="tl-card card-gold">
+              <div class="tl-card-head">
+                <span class="phase-tag tag-gold">PHASE 08 · SETTLEMENT</span>
+                <h4>Final Settlement & Payout</h4>
+              </div>
+              <p class="tl-card-body">
+                The grand finale. You submit all shipping documents to the bank. They perform a final compliance check and release the funds to your account via <strong>Swift MT103</strong>. The deal is officially settled.
+              </p>
+              <div class="settle-block">
+                <span class="settle-label">📥 CREDITED TO YOUR ACCOUNT</span>
+                <span class="settle-amount">100% Deal Settlement Cleared ✓</span>
+              </div>
+              <div class="mentor-tip tip-gold">
+                <span class="tip-badge">🎉 CONGRATULATIONS</span>
+                You've successfully piloted a secure, professional export transaction. Your funds are cleared and the cargo is in transit.
+              </div>
+            </div>
+          </div>
+
+        </div> <!-- /.timeline -->
+      </section>
+
+      <!-- ═══════ DOCS TAB ═══════ -->
+      <section *ngIf="activeTab === 'docs'" class="fade-in">
+        <div class="hero-banner">
+          <div class="hero-glow"></div>
+          <h3 class="hero-title">Document Masterclass</h3>
+          <p class="hero-desc">Every document you'll send and receive during an international export deal — explained in plain language.</p>
+        </div>
+
+        <div class="exchange-workspace">
+          <!-- PHASE A: THE NEGOTIATION -->
+          <div class="ex-phase">
+            <div class="ex-phase-head">
+              <span class="ex-phase-num">PHASE A</span>
+              <h4>The Initial Negotiation</h4>
+            </div>
+            <div class="ex-row">
+              <!-- Inbound -->
+              <div class="ex-card ex-in">
+                <div class="ex-card-tag tag-standard">BANK GRADE: STANDARD</div>
+                <div class="ex-card-main">
+                  <div class="ex-abbr">RFQ</div>
+                  <div class="ex-info">
+                    <strong class="ex-name">Request for Quotation</strong>
+                    <p class="ex-desc">The buyer's initial inquiry. Details quantity, target price, and destination port.</p>
+                  </div>
+                </div>
+                <div class="ex-strategy"><span>🔍 CHECK FOR:</span> Clear specs and target price realism.</div>
+              </div>
+              <div class="ex-connector">↔</div>
+              <!-- Outbound -->
+              <div class="ex-card ex-out">
+                <div class="ex-card-tag tag-aetra">AETRA TEMPLATE AVAILABLE</div>
+                <div class="ex-card-main">
+                  <div class="ex-abbr">SCO</div>
+                  <div class="ex-info">
+                    <strong class="ex-name">Soft Corporate Offer</strong>
+                    <p class="ex-desc">Your rough price and terms reply. Non-binding but professional.</p>
+                  </div>
+                </div>
+                <div class="ex-strategy"><span>🎯 STRATEGY:</span> Use this to weed out "window shoppers."</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- PHASE B: VETTING -->
+          <div class="ex-phase">
+            <div class="ex-phase-head">
+              <span class="ex-phase-num">PHASE B</span>
+              <h4>Due Diligence & Vetting</h4>
+            </div>
+            <div class="ex-row">
+              <div class="ex-card ex-in">
+                <div class="ex-card-tag tag-high">BANK GRADE: HIGH</div>
+                <div class="ex-card-main">
+                  <div class="ex-abbr">BCL</div>
+                  <div class="ex-info">
+                    <strong class="ex-name">Bank Comfort Letter</strong>
+                    <p class="ex-desc">Letter from the buyer's bank confirming they have the funds to pay you.</p>
+                  </div>
+                </div>
+                <div class="ex-strategy"><span>🛑 CRITICAL:</span> No BCL = No deal. Do not move forward without this.</div>
+              </div>
+              <div class="ex-connector">↔</div>
+              <div class="ex-card ex-out">
+                <div class="ex-card-tag tag-aetra">AETRA TEMPLATE AVAILABLE</div>
+                <div class="ex-card-main">
+                  <div class="ex-abbr">FCO</div>
+                  <div class="ex-info">
+                    <strong class="ex-name">Full Corporate Offer</strong>
+                    <p class="ex-desc">The official, binding offer. Only sent after buyer funds are proven via BCL.</p>
+                  </div>
+                </div>
+                <div class="ex-strategy"><span>📌 NOTE:</span> Includes your full company details and banking info.</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- PHASE C: THE BINDING ORDER -->
+          <div class="ex-phase">
+            <div class="ex-phase-head">
+              <span class="ex-phase-num">PHASE C</span>
+              <h4>The Binding Commitment</h4>
+            </div>
+            <div class="ex-row">
+              <div class="ex-card ex-in">
+                <div class="ex-card-tag tag-critical">BANK GRADE: CRITICAL</div>
+                <div class="ex-card-main">
+                  <div class="ex-abbr">ICPO</div>
+                  <div class="ex-info">
+                    <strong class="ex-name">Irrevocable Order</strong>
+                    <p class="ex-desc">The binding purchase order. The buyer's signature and seal confirm the order.</p>
+                  </div>
+                </div>
+                <div class="ex-strategy"><span>✍️ VALIDATE:</span> Must be signed by the authorized company director.</div>
+              </div>
+              <div class="ex-connector">↔</div>
+              <div class="ex-card ex-out">
+                <div class="ex-card-tag tag-aetra">AETRA TEMPLATE AVAILABLE</div>
+                <div class="ex-card-main">
+                  <div class="ex-abbr">SPA</div>
+                  <div class="ex-info">
+                    <strong class="ex-name">Sales & Purchase Agreement</strong>
+                    <p class="ex-desc">The master contract. Covers price, specs, transit laws, and force majeure.</p>
+                  </div>
+                </div>
+                <div class="ex-strategy"><span>🛡️ PROTECTION:</span> Defines which country's law applies to disputes.</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- PHASE D: THE BANKING LOCK -->
+          <div class="ex-phase">
+            <div class="ex-phase-head">
+              <span class="ex-phase-num">PHASE D</span>
+              <h4>Financial Foundation</h4>
+            </div>
+            <div class="ex-row">
+              <div class="ex-card ex-out">
+                <div class="ex-card-tag tag-aetra">AETRA TEMPLATE AVAILABLE</div>
+                <div class="ex-card-main">
+                  <div class="ex-abbr">PI</div>
+                  <div class="ex-info">
+                    <strong class="ex-name">Proforma Invoice</strong>
+                    <p class="ex-desc">The pre-invoice required by the buyer bank to issue the payment instrument.</p>
+                  </div>
+                </div>
+                <div class="ex-strategy"><span>📜 USAGE:</span> This mirrors the SPA terms for the bank's benefit.</div>
+              </div>
+              <div class="ex-connector">↔</div>
+              <div class="ex-card ex-in">
+                <div class="ex-card-tag tag-critical">BANK GRADE: CRITICAL</div>
+                <div class="ex-card-main">
+                  <div class="ex-abbr">L/C</div>
+                  <div class="ex-info">
+                    <strong class="ex-name">Letter of Credit</strong>
+                    <p class="ex-desc">The bank's guarantee of payment. Issued once PI and SPA are submitted.</p>
+                  </div>
+                </div>
+                <div class="ex-strategy"><span>💰 PAYOUT:</span> This becomes your payment once you ship the goods.</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- PHASE E: EXECUTION -->
+          <div class="ex-phase">
+            <div class="ex-phase-head">
+              <span class="ex-phase-num">PHASE E</span>
+              <h4>Fulfilment & Payout</h4>
+            </div>
+            <div class="ex-row">
+              <div class="ex-card ex-out">
+                <div class="ex-card-tag tag-critical">BANK GRADE: CRITICAL</div>
+                <div class="ex-card-main">
+                  <div class="ex-abbr">B/L</div>
+                  <div class="ex-info">
+                    <strong class="ex-name">Bill of Lading</strong>
+                    <p class="ex-desc">The ship captain's receipt. Your proof that the cargo is actually in transit.</p>
+                  </div>
+                </div>
+                <div class="ex-strategy"><span>🚢 TITLE:</span> Whoever holds the original B/L owns the cargo.</div>
+              </div>
+              <div class="ex-connector">↔</div>
+              <div class="ex-card ex-in">
+                <div class="ex-card-tag tag-standard">BANK GRADE: STANDARD</div>
+                <div class="ex-card-main">
+                  <div class="ex-abbr">MT103</div>
+                  <div class="ex-info">
+                    <strong class="ex-name">Payment Advice</strong>
+                    <p class="ex-desc">The Swift proof showing funds have been settled to your bank account.</p>
+                  </div>
+                </div>
+                <div class="ex-strategy"><span>✅ DONE:</span> This is the final receipt of your deal payout.</div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- ═══════ INCOTERMS TAB ═══════ -->
+      <section *ngIf="activeTab === 'incoterms'" class="fade-in">
+        <div class="hero-banner">
+          <div class="hero-glow"></div>
+          <h3 class="hero-title">Incoterms — The Shipping Bible</h3>
+          <p class="hero-desc">The universal language of international logistics. These rules define exactly where your responsibility ends and the buyer's multi-million dollar risk begins.</p>
+        </div>
+
+        <div class="incoterm-master-grid">
+          
+          <!-- FOB: THE EXPORTER'S FAVORITE -->
+          <div class="inc-card card-fob">
+            <div class="inc-badge">EXPORTER'S CHOICE • RECOMMENDED</div>
+            <div class="inc-head">
+              <h4>FOB</h4>
+              <span>Free On Board</span>
+            </div>
+            <p class="inc-primary-desc">You deliver the goods to the port and load them onto the buyer's ship. Once the cargo crosses the ship's rail, your risk is ZERO.</p>
+            
+            <div class="inc-blueprint">
+              <div class="bp-segment">
+                <span class="bp-title">RISK TRANSFER</span>
+                <span class="bp-value">Port of Loading (On Board)</span>
+              </div>
+              <div class="bp-matrix">
+                <div class="matrix-item you"><span>🏭 ORIGIN</span><strong>YOU PAY</strong></div>
+                <div class="matrix-item buyer"><span>🚢 FREIGHT</span><strong>BUYER PAYS</strong></div>
+                <div class="matrix-item buyer"><span>🛡️ INSURANCE</span><strong>BUYER PAYS</strong></div>
+                <div class="matrix-item buyer"><span>🛂 CUSTOMS</span><strong>BUYER PAYS</strong></div>
+              </div>
+            </div>
+            
+            <div class="inc-strategy">
+              <span class="strat-label">💡 MENTOR WISDOM</span>
+              FOB is the safest for beginners. You control the local logistics but don't have to worry about ships sinking in the middle of the ocean.
+            </div>
+          </div>
+
+          <!-- CIF: THE HIGH-SERVICE CHOICE -->
+          <div class="inc-card card-cif">
+            <div class="inc-badge badge-blue">MARKET STANDARD • HIGH SERVICE</div>
+            <div class="inc-head">
+              <h4>CIF</h4>
+              <span>Cost, Insurance & Freight</span>
+            </div>
+            <p class="inc-primary-desc">You pay for the ship and the insurance all the way to the buyer's port. You control the shipping line, which gives you leverage.</p>
+            
+            <div class="inc-blueprint">
+              <div class="bp-segment">
+                <span class="bp-title">RISK TRANSFER</span>
+                <span class="bp-value">Port of Loading (On Board)</span>
+              </div>
+              <div class="bp-matrix">
+                <div class="matrix-item you"><span>🏭 ORIGIN</span><strong>YOU PAY</strong></div>
+                <div class="matrix-item you"><span>🚢 FREIGHT</span><strong>YOU PAY</strong></div>
+                <div class="matrix-item you"><span>🛡️ INSURANCE</span><strong>YOU PAY</strong></div>
+                <div class="matrix-item buyer"><span>🛂 CUSTOMS</span><strong>BUYER PAYS</strong></div>
+              </div>
+            </div>
+
+            <div class="inc-strategy">
+              <span class="strat-label">💡 MENTOR WISDOM</span>
+              Many buyers prefer CIF because you handle the headache of booking the ship. You can often make a small extra profit on the freight margin.
+            </div>
+          </div>
+
+          <!-- EXW: ZERO EXPORTER EFFORT -->
+          <div class="inc-card card-exw">
+            <div class="inc-badge badge-dim">MINIMUM EFFORT • BUYER COLLECTS</div>
+            <div class="inc-head">
+              <h4>EXW</h4>
+              <span>Ex Works</span>
+            </div>
+            <p class="inc-primary-desc">The buyer picks up the goods from your warehouse. You do nothing after production. You have the least control over the logistics flow.</p>
+            
+            <div class="inc-blueprint">
+              <div class="bp-segment">
+                <span class="bp-title">RISK TRANSFER</span>
+                <span class="bp-value">Your Factory Door</span>
+              </div>
+              <div class="bp-matrix">
+                <div class="matrix-item buyer"><span>🏭 ORIGIN</span><strong>BUYER PAYS</strong></div>
+                <div class="matrix-item buyer"><span>🚢 FREIGHT</span><strong>BUYER PAYS</strong></div>
+                <div class="matrix-item buyer"><span>🛡️ INSURANCE</span><strong>BUYER PAYS</strong></div>
+                <div class="matrix-item buyer"><span>🛂 CUSTOMS</span><strong>BUYER PAYS</strong></div>
+              </div>
+            </div>
+
+            <div class="inc-strategy">
+              <span class="strat-label">💡 MENTOR WISDOM</span>
+              Only use EXW if you have no logistics capacity. It's safe, but you lose the chance to ensure the cargo is handled professionally at the port.
+            </div>
+          </div>
+
+          <!-- DDP: THE LUXURY OPTION -->
+          <div class="inc-card card-ddp">
+            <div class="inc-badge badge-red">MAXIMUM RISK • ULTIMATE SERVICE</div>
+            <div class="inc-head">
+              <h4>DDP</h4>
+              <span>Delivered Duty Paid</span>
+            </div>
+            <p class="inc-primary-desc">You handle EVERYTHING including destination taxes and customs. The goods are delivered to the buyer's door. High risk, high reward.</p>
+            
+            <div class="inc-blueprint">
+              <div class="bp-segment">
+                <span class="bp-title">RISK TRANSFER</span>
+                <span class="bp-value">Buyer's Final Address</span>
+              </div>
+              <div class="bp-matrix">
+                <div class="matrix-item you"><span>🏭 ORIGIN</span><strong>YOU PAY</strong></div>
+                <div class="matrix-item you"><span>🚢 FREIGHT</span><strong>YOU PAY</strong></div>
+                <div class="matrix-item you"><span>🛡️ INSURANCE</span><strong>YOU PAY</strong></div>
+                <div class="matrix-item you"><span>🛂 CUSTOMS</span><strong>YOU PAY</strong></div>
+              </div>
+            </div>
+
+            <div class="inc-strategy">
+              <span class="strat-label">🛑 DANGER</span>
+              Never use DDP unless you have a local agent in the buyer's country. Customs delays can lead to massive demurrage charges that eat your profit.
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+    </main>
+
+    <!-- ─── FOOTER ─── -->
+    <footer class="academy-foot">
+      <button class="cta-btn" (click)="onClose()">
+        <span class="cta-pulse"></span>
+        I Understand the Process
+      </button>
+    </footer>
+
+  </div>
+</div>

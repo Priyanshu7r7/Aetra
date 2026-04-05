@@ -50,6 +50,8 @@ func Setup(leadHandler *handler.LeadHandler, scoHandler *handler.SCOHandler, upl
 		api.POST("/leads/products/:id/documents", leadHandler.UploadProductDocument)
 		api.DELETE("/leads/products/:id/documents/:stage", leadHandler.DeleteProductDocument)
 		api.DELETE("/leads/products/:id", leadHandler.RemoveProduct)
+		api.POST("/leads/products/:id/activities", leadHandler.AddActivity)
+		api.DELETE("/leads/activities/:id", leadHandler.DeleteActivity)
 
 
 		// SCO routes
