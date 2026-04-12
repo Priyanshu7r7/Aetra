@@ -2,6 +2,7 @@ import { Component, OnInit, ChangeDetectorRef, NgZone } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { AuthService } from '../../core/services/auth.service';
+import { Router } from '@angular/router';
 
 @Component({
   selector: 'app-admin-dashboard',
@@ -15,21 +16,34 @@ export class AdminDashboardComponent implements OnInit {
   filteredOwners: any[] = [];
   loading = true;
   searchTerm = '';
-  
+  userName = '';
+  userInitial = '';
+
   // Modal state
   showDeleteModal = false;
   ownerToDelete: any = null;
   deleting = false;
 
   constructor(
-    private http: HttpClient, 
+    private http: HttpClient,
     private authService: AuthService,
     private cdr: ChangeDetectorRef,
-    private zone: NgZone
+    private zone: NgZone,
+    private router: Router
   ) {}
 
   ngOnInit() {
+    const user = this.authService.getCurrentUser();
+    if (user) {
+      this.userName = user.name || 'Admin';
+      this.userInitial = this.userName.charAt(0).toUpperCase();
+    }
     this.fetchFirmOwners();
+  }
+
+  logout() {
+    this.authService.logout();
+    this.router.navigate(['/auth']);
   }
 
   fetchFirmOwners() {

@@ -1,3 +1,27 @@
+<!-- Super Admin Top Navigation Bar -->
+<nav class="admin-topnav">
+  <div class="topnav-brand">
+    <div class="topnav-logo">A</div>
+    <div class="topnav-brand-text">
+      <span class="topnav-name">AETRA</span>
+      <span class="topnav-sub">SUPER ADMIN</span>
+    </div>
+  </div>
+  <div class="topnav-center">
+    <a class="topnav-link active" href="#">Dashboard</a>
+    <a class="topnav-link" href="#">Firm Registry</a>
+    <a class="topnav-link" href="#">Platform Health</a>
+    <a class="topnav-link" href="#">Audit Logs</a>
+  </div>
+  <div class="topnav-right">
+    <div class="topnav-user">
+      <div class="topnav-avatar">{{ userInitial }}</div>
+      <span class="topnav-username">{{ userName }}</span>
+    </div>
+    <button class="topnav-logout" (click)="logout()">⎋ Logout</button>
+  </div>
+</nav>
+
 <div class="container animate-fadedown">
   <!-- Top Header Section -->
   <div class="dashboard-header">
