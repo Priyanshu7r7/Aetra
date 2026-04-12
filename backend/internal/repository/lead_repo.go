@@ -50,6 +50,14 @@ func (r *LeadRepository) CreatePlatformHistory(history *models.PlatformHistory) 
 
 // CreateProduct inserts a new product entry for a lead.
 func (r *LeadRepository) CreateProduct(product *models.LeadProduct) error {
+	var maxDealNumber int
+	// Find the current maximum deal number for this lead, including soft-deleted ones to avoid reuse
+	r.db.Unscoped().Model(&models.LeadProduct{}).
+		Where("lead_id = ?", product.LeadID).
+		Select("COALESCE(MAX(deal_number), 0)").
+		Scan(&maxDealNumber)
+
+	product.DealNumber = maxDealNumber + 1
 	return r.db.Create(product).Error
 }
 
@@ -184,4 +192,17 @@ func (r *LeadRepository) FindDocumentByStage(productID uint, stage int) (*models
 // DeleteProductDocument removes a document metadata record from the database.
 func (r *LeadRepository) DeleteProductDocument(productID uint, stage int) error {
 	return r.db.Where("product_id = ? AND stage = ?", productID, stage).Delete(&models.ProductDocument{}).Error
+}
+
+// FindLeadByProductID returns the parent lead for a given product ID.
+func (r *LeadRepository) FindLeadByProductID(productID uint) (*models.Lead, error) {
+	var product models.LeadProduct
+	if err := r.db.First(&product, productID).Error; err != nil {
+		return nil, err
+	}
+	var lead models.Lead
+	if err := r.db.First(&lead, product.LeadID).Error; err != nil {
+		return nil, err
+	}
+	return &lead, nil
 }

@@ -1,415 +1,213 @@
-<div class="container" *ngIf="lead">
-  <!-- Hero Header -->
-  <div style="margin-bottom: 2.5rem; text-align: center;">
-    <div style="display: flex; justify-content: flex-start; margin-bottom: 1.5rem;">
-      <a routerLink="/" class="btn btn-secondary" style="font-size: 0.75rem; padding: 0.3rem 0.625rem; border-radius: 20px;">&larr; Back to Dashboard</a>
-    </div>
-
-    <div style="display: inline-flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem; background: var(--surface-elevated); padding: 0.25rem 0.75rem; border-radius: 30px; border: 1px solid var(--border);">
-      <span class="badge" [ngClass]="getRoleBadgeClass(lead.lead_role)" style="font-size: 0.6875rem;">{{ lead.lead_role || 'Exporter' }}</span>
-      <div style="width: 1px; height: 12px; background: var(--border);"></div>
-      <span class="badge" [ngClass]="getStatusBadgeClass(lead.status)" style="font-size: 0.6875rem;">{{ lead.status === 'potential' ? 'Pending' : lead.status }}</span>
-    </div>
-
-    <h1 style="font-size: 2.25rem; font-weight: 800; letter-spacing: -0.03em; margin: 0.5rem 0 1.25rem; color: #fff;">{{ lead.contact_name }}</h1>
-    
-    <!-- Modern Contact Ribbon -->
-    <div style="display: flex; justify-content: center; gap: 2rem; flex-wrap: wrap; margin-bottom: 2rem;">
-      <div *ngIf="lead.email" style="display: flex; align-items: center; gap: 0.625rem; background: rgba(255,255,255,0.03); padding: 0.5rem 1rem; border-radius: 12px; border: 1px solid var(--border);">
-        <span style="font-size: 1rem; filter: grayscale(0.2);">📧</span>
-        <span style="color: var(--text-secondary); font-size: 0.875rem; font-weight: 500;">{{ lead.email }}</span>
+<div class="content-viewport" *ngIf="lead">
+  
+  <!-- 2060 Hero Header -->
+  <header class="header-2060 detail-hero">
+    <div class="header-info">
+      <div class="back-nav">
+         <a routerLink="../" class="btn-2060 btn-secondary-2060 mini">&larr; Dashboard</a>
       </div>
-      <div *ngIf="lead.mobile_no" style="display: flex; align-items: center; gap: 0.625rem; background: rgba(255,255,255,0.03); padding: 0.5rem 1rem; border-radius: 12px; border: 1px solid var(--border);">
-        <span style="font-size: 1rem; filter: grayscale(0.2);">📱</span>
-        <span style="color: var(--text-secondary); font-size: 0.875rem; font-weight: 500;">{{ lead.mobile_no }}</span>
+      <div class="hero-id-strip">
+         <span class="badge-2060" [ngClass]="getRoleBadgeClass(lead.lead_role)">{{ lead.lead_role || 'Exporter' }}</span>
+         <div class="status-pulse" [ngClass]="getStatusBadgeClass(lead.status)">
+           <span class="dot"></span> {{ lead.status === 'potential' ? 'Pending' : lead.status }}
+         </div>
       </div>
-      <div *ngIf="lead.current_platform" style="display: flex; align-items: center; gap: 0.625rem; background: rgba(255,255,255,0.03); padding: 0.5rem 1rem; border-radius: 12px; border: 1px solid var(--border);">
-        <span style="font-size: 1rem; filter: grayscale(0.2);">🌐</span>
-        <span class="badge" [ngClass]="getPlatformBadgeClass(lead.current_platform)" style="font-size: 0.75rem;">{{ lead.current_platform }}</span>
-      </div>
-      <button class="btn btn-primary" (click)="showEducationHub = true" 
-              style="padding: 0.5rem 1.25rem; font-weight: 800; border-radius: 12px; background: rgba(99, 102, 241, 0.1); color: var(--accent); border: 1px solid rgba(99, 102, 241, 0.3); font-size: 0.75rem; display: flex; align-items: center; gap: 0.5rem;">
-        🎓 Trade Academy Guide
-      </button>
-    </div>
-
-    <!-- Global Process Roadmap -->
-    <div class="glass-panel" style="background: rgba(255,255,255,0.02); border: 1px dashed rgba(255,255,255,0.1); padding: 1.5rem; border-radius: 16px; margin-top: 1rem;">
-      <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1.5rem; justify-content: center;">
-        <span style="font-size: 0.75rem; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.1em;">Standard EXIM Trade Roadmap 🔗</span>
-      </div>
-      <div style="display: flex; justify-content: space-between; position: relative;">
-        <!-- Connecting Line -->
-        <div style="position: absolute; top: 18px; left: 2rem; right: 2rem; height: 1px; background: rgba(255,255,255,0.1); z-index: 1;"></div>
-        
-        <div *ngFor="let stage of pipelineStages" style="position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 0.5rem; width: 12%;">
-          <div [style.background]="'var(--surface-elevated)'" 
-               style="width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1rem; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 4px 10px rgba(0,0,0,0.3);">
-            {{ stage.icon }}
-          </div>
-          <div style="font-size: 0.5625rem; font-weight: 700; color: var(--text-tertiary); text-align: center; text-transform: uppercase;">
-            {{ stage.label }}
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Product Interests -->
-  <div class="glass-panel" style="margin-bottom: 2rem; border-color: rgba(99, 102, 241, 0.2);">
-    <div class="section-header">
-      <div style="display: flex; align-items: center; gap: 0.875rem;">
-        <div style="width: 40px; height: 40px; background: var(--accent-muted); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1.25rem;">📦</div>
-        <div>
-          <h2 style="font-size: 1.125rem;">Lead Interst Products</h2>
-          <p class="section-subtitle">Manage product interests and requirements for this lead.</p>
-        </div>
-      </div>
-    </div>
-    
-    <!-- Add Product Form -->
-    <div style="background: var(--bg); padding: 1.5rem; border-radius: var(--radius-lg); border: 1px solid var(--border); margin-bottom: 2rem; display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.25rem;">
-      <div class="form-group" style="margin-bottom: 0;">
-        <label class="form-label">Product Name *</label>
-        <input type="text" class="form-input" [(ngModel)]="newProductName" (blur)="onProductNameChange()" placeholder="e.g. White Sugar" [disabled]="isAddingProduct">
-      </div>
-      <div class="form-group" style="margin-bottom: 0;">
-        <label class="form-label">Destination Port</label>
-        <input type="text" class="form-input" [(ngModel)]="newProductDestinationPort" (blur)="onDestinationPortChange()" placeholder="e.g. Rotterdam Port" [disabled]="isAddingProduct">
-      </div>
-      <div class="form-group" style="margin-bottom: 0;">
-        <label class="form-label">Category</label>
-        <div *ngIf="!showOtherCategory; else otherCategoryInput">
-          <select class="form-input" [(ngModel)]="newProductCategory" (change)="onCategoryChange()" [disabled]="isAddingProduct">
-            <option value="">Select Category</option>
-            <option *ngFor="let cat of categoryOptions" [value]="cat">{{ cat }}</option>
-          </select>
-        </div>
-        <ng-template #otherCategoryInput>
-          <div style="display: flex; gap: 0.5rem; align-items: center;">
-            <input type="text" class="form-input" [(ngModel)]="newProductCategory" (blur)="onCategoryChange()" placeholder="Custom Category" [disabled]="isAddingProduct">
-            <button class="btn btn-secondary" style="padding: 0.5rem; border-radius: 8px;" (click)="showOtherCategory = false; newProductCategory = ''" title="Back to list">↺</button>
-          </div>
-        </ng-template>
-      </div>
-
-      <div class="form-group" style="margin-bottom: 0;">
-        <label class="form-label">Sub Category</label>
-        <div *ngIf="!showOtherSubCategory; else otherSubCategoryInput">
-          <select class="form-input" [(ngModel)]="newProductSubCategory" (change)="onSubCategoryChange()" [disabled]="isAddingProduct || (!subCategoryOptions.length && !showOtherCategory)">
-            <option value="">Select Sub Category</option>
-            <option *ngFor="let sub of subCategoryOptions" [value]="sub">{{ sub }}</option>
-            <option value="Other">Other</option>
-          </select>
-        </div>
-        <ng-template #otherSubCategoryInput>
-          <div style="display: flex; gap: 0.5rem; align-items: center;">
-            <input type="text" class="form-input" [(ngModel)]="newProductSubCategory" (blur)="onSubCategoryChange()" placeholder="Custom Sub-Category" [disabled]="isAddingProduct">
-            <button class="btn btn-secondary" style="padding: 0.5rem; border-radius: 8px;" (click)="showOtherSubCategory = false; newProductSubCategory = ''" title="Back to list">↺</button>
-          </div>
-        </ng-template>
-      </div>
-      <div class="form-group" style="margin-bottom: 0;">
-        <label class="form-label">Incoterm</label>
-        <div class="combobox-container">
-          <input type="text" class="form-input form-input-with-arrow" 
-                 [(ngModel)]="newProductIncoterm" 
-                 placeholder="Select or type..." 
-                 (focus)="incotermDropdownOpen = true"
-                 (blur)="hideIncotermDropdownWithDelay()"
-                 [disabled]="isAddingProduct">
-          <div class="dropdown-arrow" (click)="toggleIncotermDropdown()">▼</div>
-          <ul class="dropdown-list" *ngIf="incotermDropdownOpen">
-            <li *ngFor="let opt of incotermOptions" class="dropdown-item" (click)="selectIncoterm(opt)">{{ opt }}</li>
-          </ul>
-        </div>
-      </div>
-      <div class="form-group" style="margin-bottom: 0; grid-column: 1 / -1;">
-        <label class="form-label">Specifications</label>
-        <textarea class="form-input" [(ngModel)]="newProductSpecs" rows="2" placeholder="e.g. Grade A only, 500 MT minimum..." [disabled]="isAddingProduct"></textarea>
-      </div>
-      <button class="btn btn-primary" style="grid-column: 1 / -1; margin-top: 0.5rem;" (click)="addProduct()" [disabled]="!newProductName || isSaving">
-        <span *ngIf="isSaving">Adding...</span>
-        <span *ngIf="!isSaving">+ Add Product to Portfolio</span>
-      </button>
-    </div>
-
-    <!-- Product List (Portfolio Table / Master View) -->
-    <div style="display: flex; flex-direction: column; gap: 1.5rem;">
-      <div *ngIf="lead.products && lead.products.length > 0; else noProducts" 
-           style="background: var(--surface); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.1);">
-        <table style="width: 100%; border-collapse: collapse; text-align: left;">
-          <thead>
-            <tr style="background: rgba(255,255,255,0.03); border-bottom: 1px solid var(--border);">
-              <th style="padding: 1rem 1.5rem; font-size: 0.75rem; text-transform: uppercase; color: var(--text-tertiary); letter-spacing: 0.05em; font-weight: 800;">Deal ID</th>
-              <th style="padding: 1rem 1.5rem; font-size: 0.75rem; text-transform: uppercase; color: var(--text-tertiary); letter-spacing: 0.05em; font-weight: 800;">Product</th>
-              <th style="padding: 1rem 1.5rem; font-size: 0.75rem; text-transform: uppercase; color: var(--text-tertiary); letter-spacing: 0.05em; font-weight: 800;">Logistics</th>
-              <th style="padding: 1rem 1.5rem; font-size: 0.75rem; text-transform: uppercase; color: var(--text-tertiary); letter-spacing: 0.05em; font-weight: 800;">Current Stage</th>
-              <th style="padding: 1rem 1.5rem; font-size: 0.75rem; text-transform: uppercase; color: var(--text-tertiary); letter-spacing: 0.05em; font-weight: 800; text-align: right;">Workspace</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr *ngFor="let p of lead.products" style="border-bottom: 1px solid var(--border); transition: background 0.2s; background: rgba(255,255,255,0.01);" onmouseover="this.style.background='rgba(255,255,255,0.04)'" onmouseout="this.style.background='rgba(255,255,255,0.01)'">
-              <td style="padding: 1.25rem 1.5rem; font-size: 0.875rem; font-weight: 700; color: var(--text-secondary);">
-                #{{ p.id }}
-              </td>
-              <td style="padding: 1.25rem 1.5rem;">
-                <div style="font-weight: 700; color: var(--text); font-size: 0.9375rem; margin-bottom: 0.25rem;">{{ p.product_name }}</div>
-                <div style="display: flex; gap: 0.5rem; align-items: center;">
-                  <span class="badge" style="background: var(--accent-muted); color: var(--accent); padding: 0.125rem 0.5rem; font-size: 0.625rem; border-radius: 4px;">{{ p.category || 'General' }}</span>
-                </div>
-              </td>
-              <td style="padding: 1.25rem 1.5rem;">
-                <div style="font-size: 0.8125rem; color: var(--text-secondary); margin-bottom: 0.25rem;">
-                  <span style="opacity: 0.5;">To:</span> {{ p.destination_port || 'TBD' }}
-                </div>
-                <div style="font-size: 0.75rem; color: var(--success); font-weight: 700; margin-bottom: 0.25rem;">
-                  {{ p.incoterm || 'FOB' }}
-                </div>
-                <!-- Restored RFQ Detail Preview -->
-                <div *ngIf="p.rfq_quantity || p.rfq_quality" style="margin-top: 0.5rem; display: flex; flex-direction: column; gap: 0.25rem;">
-                  <div style="font-size: 0.625rem; color: var(--accent); font-weight: 700;">
-                    {{ p.rfq_quantity }} | {{ p.rfq_quality }}
-                  </div>
-                  <button class="btn btn-secondary" style="font-size: 0.625rem; padding: 0.15rem 0.4rem; border-radius: 4px; align-self: flex-start;" (click)="openRfqModal(p)">
-                    ✏️ Edit Inquiry
-                  </button>
-                </div>
-                <button *ngIf="!p.rfq_quantity && !p.rfq_quality" class="btn btn-secondary" style="margin-top: 0.4rem; font-size: 0.625rem; padding: 0.15rem 0.4rem; border-radius: 4px;" (click)="openRfqModal(p)">
-                  ➕ Add Inquiry Specs (RFQ)
-                </button>
-              </td>
-              <td style="padding: 1.25rem 1.5rem;">
-                <div style="display: flex; flex-direction: column; gap: 0.5rem;">
-                  <span style="display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.75rem; font-weight: 800; color: var(--text);">
-                    <span class="pulse-dot" [style.background]="p.pipeline_stage === 9 ? 'var(--success)' : 'var(--warning)'" style="width: 8px; height: 8px;"></span>
-                    {{ p.pipeline_stage === 9 ? 'Deal Completed' : 'Stage ' + (p.pipeline_stage || 1) + ': ' + pipelineStagesMap[p.pipeline_stage || 1] }}
-                  </span>
-                  <!-- Progress Bar -->
-                  <div style="width: 100%; height: 4px; background: rgba(255,255,255,0.05); border-radius: 2px; overflow: hidden;">
-                    <div [style.width.%]="(p.pipeline_stage || 1) * 11.11" 
-                         [style.background]="p.pipeline_stage === 9 ? 'var(--success)' : 'var(--accent)'" 
-                         style="height: 100%; transition: width 0.3s ease;"></div>
-                  </div>
-                  <span style="font-size: 0.625rem; color: var(--text-tertiary); font-weight: 700; text-transform: uppercase;">
-                    {{ p.pipeline_stage === 9 ? '100% Complete' : (p.pipeline_stage || 1) + ' / 8 Milestones' }}
-                  </span>
-                </div>
-              </td>
-              <td style="padding: 1.25rem 1.5rem; text-align: right;">
-                <a [routerLink]="['/lead', lead.id, 'deal', p.id]" class="btn btn-primary" style="padding: 0.5rem 1.25rem; font-size: 0.8125rem; font-weight: 800; border-radius: 8px;">
-                  Open Deal Workspace &rarr;
-                </a>
-                <button (click)="removeProduct(p.id)" class="btn btn-secondary" style="margin-left: 0.5rem; padding: 0.5rem; border-radius: 8px; color: var(--danger); font-size: 1rem; line-height: 1;" title="Delete Deal">
-                  &times;
-                </button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <ng-template #noProducts>
-        <div style="color: var(--text-tertiary); padding: 4rem 2rem; text-align: center; border: 2px dashed rgba(255,255,255,0.1); border-radius: 16px; font-size: 0.9375rem;">
-          <div style="font-size: 2.5rem; margin-bottom: 1rem; opacity: 0.5;">📭</div>
-          No active deals or products in portfolio yet.<br>Use the form above to add an interest.
-        </div>
-      </ng-template>
-    </div> <!-- closing product list container -->
-  </div> <!-- closing 34 (glass panel) -->
-
-  <!-- Lead Verification -->
-  <div class="glass-panel" style="margin-bottom: 2rem; border-color: rgba(34, 197, 94, 0.1);">
-    <div class="section-header">
-      <div style="display: flex; align-items: center; gap: 0.875rem;">
-        <div style="width: 40px; height: 40px; background: rgba(34, 197, 94, 0.08); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1.25rem;">🛡️</div>
-        <div>
-          <h2 style="font-size: 1.125rem;">Verification & Trust</h2>
-          <p class="section-subtitle">Manage the trust and deal status of this lead.</p>
-        </div>
-      </div>
-      <button class="btn btn-secondary" style="font-size: 0.75rem; padding: 0.3rem 0.625rem; border-radius: 6px;" (click)="statusUpdateMode = !statusUpdateMode">
-        {{ statusUpdateMode ? 'Cancel' : 'Update' }}
-      </button>
-    </div>
-
-    <!-- View Mode -->
-    <div *ngIf="!statusUpdateMode">
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
-        <div>
-          <div class="text-xs text-muted" style="text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 0.375rem;">Status</div>
-          <span class="badge" [ngClass]="getStatusBadgeClass(lead.status)" style="padding: 0.25rem 0.625rem; font-size: 0.75rem;">
-            {{ lead.status === 'potential' ? 'Pending' : lead.status }}
-          </span>
-          
-          <div *ngIf="lead.status === 'scam' || lead.status === 'suspicious'" style="margin-top: 1rem;">
-            <div class="text-xs" style="color: var(--danger); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 0.25rem;">Reason</div>
-            <p class="text-sm" style="font-style: italic; color: var(--text-secondary);">"{{ lead.scam_reason || 'No reason specified' }}"</p>
-          </div>
-        </div>
-        <div>
-          <div class="text-xs text-muted" style="text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 0.375rem;">Remarks</div>
-          <p class="text-sm" style="color: var(--text-secondary);">{{ lead.remarks || 'No remarks added yet.' }}</p>
-          
-          <button *ngIf="lead.status !== 'verified'" class="btn btn-success" style="margin-top: 1rem; width: 100%; font-size: 0.8125rem;" (click)="markAsVerified()">
-            Mark as Verified
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Edit Mode -->
-    <div *ngIf="statusUpdateMode" style="background: var(--bg); padding: 1.25rem; border-radius: var(--radius);">
-      <div class="form-row">
-        <div class="form-col">
-          <div class="form-group">
-            <label class="form-label">Lead Role</label>
-            <select class="form-input" [(ngModel)]="selectedRole">
-              <option value="Exporter">Exporter</option>
-              <option value="Importer">Importer</option>
-              <option value="Broker">Broker</option>
-              <option value="Buyer Mandate">Buyer Mandate</option>
-              <option value="Seller Mandate">Seller Mandate</option>
-              <option value="Other">Other</option>
-            </select>
-          </div>
-        </div>
-        <div class="form-col">
-          <div class="form-group">
-            <label class="form-label">Classification</label>
-            <select class="form-input" [(ngModel)]="selectedStatus">
-              <option value="potential">Pending</option>
-              <option value="verified">Verified</option>
-              <option value="suspicious">Suspicious</option>
-              <option value="scam">Scam</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <div class="form-group" *ngIf="selectedStatus === 'scam' || selectedStatus === 'suspicious'">
-        <label class="form-label">Reason for Classification</label>
-        <input type="text" class="form-input" [(ngModel)]="statusReason" placeholder="e.g. Asking for money upfront...">
-      </div>
-
-      <div class="form-group">
-        <label class="form-label">Internal Remarks</label>
-        <textarea class="form-input" [(ngModel)]="statusRemarks" rows="2" placeholder="Add any notes..."></textarea>
-      </div>
-
-      <button class="btn btn-primary" style="width: 100%;" (click)="updateStatus()">Save Verification</button>
-    </div>
-  </div>
-
-  <!-- Platform Row -->
-  <div style="display: grid; grid-template-columns: 1fr; gap: 1.5rem; margin-bottom: 3rem;">
-
-    <div class="glass-panel" style="border-color: rgba(234, 179, 8, 0.1);">
-      <div class="section-header">
-        <div style="display: flex; align-items: center; gap: 0.875rem;">
-          <div style="width: 40px; height: 40px; background: rgba(234, 179, 8, 0.08); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1.25rem;">📜</div>
-          <div>
-            <h2 style="font-size: 1.125rem;">Communication Platforms</h2>
-            <p class="section-subtitle">Track various communication channels.</p>
-          </div>
-        </div>
-      </div>
+      <h1 class="glow-text lead-name">{{ lead.contact_name }}</h1>
       
-      <div style="display: flex; gap: 0.5rem; margin-bottom: 1.25rem;">
-        <input type="text" class="form-input" [(ngModel)]="newPlatform" (blur)="onPlatformChange()" placeholder="e.g. Email, WhatsApp" style="flex: 1;">
-        <button class="btn btn-primary" style="padding: 0.5rem 1rem;" (click)="addPlatform()" [disabled]="isSaving">
-          {{ isSaving ? 'Adding...' : 'Add' }}
+      <!-- Tech Ribbon -->
+      <div class="tech-ribbon">
+        <div *ngIf="lead.email" class="ribbon-item">
+          <span class="icon">📧</span>
+          <span class="val">{{ lead.email }}</span>
+        </div>
+        <div *ngIf="lead.mobile_no" class="ribbon-item">
+          <span class="icon">📱</span>
+          <span class="val">{{ lead.mobile_no }}</span>
+        </div>
+        <div *ngIf="lead.current_platform" class="ribbon-item">
+          <span class="icon">🌐</span>
+          <span class="badge-2060" [ngClass]="getPlatformBadgeClass(lead.current_platform)">{{ lead.current_platform }}</span>
+        </div>
+        <button class="btn-2060 btn-accent-glow mini" (click)="showEducationHub = true">
+          🎓 Academy Guide
         </button>
       </div>
+    </div>
+  </header>
 
-      <div style="border-left: 2px solid var(--border); padding-left: 1rem; margin-left: 0.25rem;">
-        <div *ngFor="let hist of lead.platform_history" style="margin-bottom: 1rem; position: relative;">
-          <div style="position: absolute; left: -1.3rem; top: 0.25rem; width: 8px; height: 8px; border-radius: 50%; background: var(--accent);"></div>
-          <span class="badge" [ngClass]="getPlatformBadgeClass(hist.platform)" style="margin-bottom: 0.125rem;">{{ hist.platform }}</span>
-          <p class="text-xs text-muted" style="margin-top: 0.125rem;">{{ hist.date_added | date:'medium' }}</p>
-        </div>
-        <div *ngIf="!lead.platform_history.length" class="text-sm text-muted" style="font-style: italic;">
-          No platform history.
+  <!-- Product Portfolio Section -->
+  <section class="portfolio-section glass-morph-2060">
+    <div class="section-head">
+      <div class="sh-info">
+        <div class="sh-icon">📦</div>
+        <div>
+          <h3>Entity Portfolio</h3>
+          <p>Managed product interests and active deal pipelines</p>
         </div>
       </div>
     </div>
+
+    <!-- Product Grid Table -->
+    <div class="table-v-2060">
+      <table class="grid-table-2060">
+        <thead>
+          <tr>
+            <th>DEAL_ID</th>
+            <th>PRODUCT_SPEC</th>
+            <th>LOGISTICS_HUB</th>
+            <th>PIPELINE_STATUS</th>
+            <th class="text-right">OPERATION</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let p of lead.products">
+            <td class="col-id">#{{ p.deal_number }}</td>
+            <td class="col-prod">
+              <div class="p-name">{{ p.product_name }}</div>
+              <span class="p-cat-badge">{{ p.category || 'General' }}</span>
+            </td>
+            <td class="col-log">
+              <div class="log-info"><span class="lbl">DEST:</span> {{ p.destination_port || 'TBD' }}</div>
+              <div class="log-incoterm">{{ p.incoterm || 'FOB' }}</div>
+              
+              <!-- Inquiry Status -->
+              <button *ngIf="!p.rfq_quantity" class="btn-ghost-2060" (click)="openRfqModal(p)">+ Add RFQ</button>
+              <div *ngIf="p.rfq_quantity" class="rfq-summary" (click)="openRfqModal(p)">
+                <span class="rfq-val">{{ p.rfq_quantity }}</span>
+                <span class="rfq-edit">✏️ Edit</span>
+              </div>
+            </td>
+            <td class="col-stage">
+              <div class="stage-meter">
+                <div class="meter-text">
+                  <span class="pulse-dot-2060" [ngClass]="p.pipeline_stage === 9 ? 'complete' : 'active'"></span>
+                  {{ p.pipeline_stage === 9 ? 'Resolved' : 'Stage ' + (p.pipeline_stage || 1) }}
+                </div>
+                <div class="meter-bar">
+                   <div class="fill" [style.width.%]="(p.pipeline_stage || 1) * 11" [ngClass]="p.pipeline_stage === 9 ? 'complete' : 'active'"></div>
+                </div>
+                <span class="milestone-text">{{ p.pipeline_stage === 9 ? '100% SUCCESSFUL' : pipelineStagesMap[p.pipeline_stage || 1] }}</span>
+              </div>
+            </td>
+            <td class="col-action text-right">
+              <div class="deal-action-strip">
+                <a [routerLink]="['deal', p.id]" class="view-profile-link">
+                  Open Workspace &rarr;
+                </a>
+                <button (click)="removeProduct(p.id)" class="btn-icon-2060 danger" title="Abort Deal">&times;</button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      
+      <div *ngIf="lead.products.length === 0" class="empty-state">
+        <div class="empty-icon-2060">📭</div>
+        <p>No active trade modules identified for this entity.</p>
+      </div>
+    </div>
+
+    <!-- Expansion Trigger -->
+    <div class="expansion-form-hub">
+      <button class="btn-2060 btn-primary-2060 full" (click)="showProductForm = !showProductForm">
+        {{ showProductForm ? 'ABORT DATA ENTRY' : '+ INITIALIZE NEW TRADE MODULE' }}
+      </button>
+
+      <div *ngIf="showProductForm" class="form-grid-2060 slide-down">
+         <!-- Data Fields -->
+         <div class="f-field"><label>PRODUCT_NAME</label><input [(ngModel)]="newProductName" placeholder="e.g. EN590 Diesel"></div>
+         <div class="f-field"><label>PORT_OF_DEST</label><input [(ngModel)]="newProductDestinationPort" placeholder="e.g. Fujairah"></div>
+         <div class="f-field"><label>QUANTITY_EST</label><input [(ngModel)]="newEstimatedQty" placeholder="e.g. 50,000 MT"></div>
+         <div class="f-field"><label>TARGET_PRICE</label><input [(ngModel)]="newTargetPrice" placeholder="e.g. 450 USD"></div>
+         <div class="f-field full"><label>TECH_SPECS</label><textarea [(ngModel)]="newProductSpecs" placeholder="Grade A, Lab-certified..."></textarea></div>
+         
+         <button class="btn-2060 btn-accent-glow full" (click)="addProduct()" [disabled]="!newProductName || isSaving">
+           CONFIRM TRADE INITIALIZATION
+         </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Sidecar Modules -->
+  <div class="sidecar-grid">
+    <!-- Trust Module -->
+    <div class="side-card-2060 glass-morph-2060">
+       <div class="card-head" style="margin-bottom: 2rem;">
+         <span class="icon">🛡️</span>
+         <h4>Verification Protocol</h4>
+       </div>
+       <div class="card-body">
+          <div class="trust-status" style="margin-bottom: 1.5rem;">
+             <span class="label">CLASSIFICATION</span>
+             <span class="badge-2060 wide" [ngClass]="getStatusBadgeClass(lead.status)">{{ lead.status }}</span>
+          </div>
+          <div *ngIf="lead.scam_reason" class="reason-box">
+             <span class="label">THREAT_INTEL</span>
+             <p>"{{ lead.scam_reason }}"</p>
+          </div>
+          <button *ngIf="lead.status !== 'verified'" class="btn-2060 btn-primary-2060 full mini" (click)="markAsVerified()">
+             VALIDATE ENTITY
+          </button>
+       </div>
+    </div>
+
+    <!-- Communication Platforms / Daily Updates Module -->
+    <div class="side-card-2060 glass-morph-2060" style="grid-column: span 2;">
+      <div class="card-head" style="margin-bottom: 2rem;">
+        <span class="icon">📜</span>
+        <h4>Communication Tracker</h4>
+      </div>
+      <div class="card-body" style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem;">
+        <div>
+          <label class="label" style="display: block; margin-bottom: 0.5rem; letter-spacing: 0.1em;">LOG NEW CONTACT</label>
+          <div style="display: flex; gap: 0.5rem; margin-bottom: 1.5rem;">
+            <input type="text" [(ngModel)]="newPlatform" (blur)="onPlatformChange()" 
+                   placeholder="WhatsApp, Email..." 
+                   style="flex: 1; background: rgba(255,255,255,0.03); border: 1px solid var(--glass-border); border-radius: 8px; padding: 0.5rem 0.75rem; color: #fff; font-size: 0.75rem;">
+            <button class="btn-2060 btn-primary-2060 mini" (click)="addPlatform()" [disabled]="isSaving" style="padding: 0.5rem 0.75rem; border-radius: 8px;">
+              {{ isSaving ? '...' : '+ LOG' }}
+            </button>
+          </div>
+        </div>
+
+        <div>
+           <label class="label" style="display: block; margin-bottom: 1rem; letter-spacing: 0.1em;">ACTIVITY TIMELINE</label>
+           <div style="border-left: 1px solid rgba(255,255,255,0.1); padding-left: 1rem; position: relative;">
+             <div *ngFor="let hist of lead.platform_history" style="position: relative; margin-bottom: 1.25rem;">
+               <div style="position: absolute; left: -1.3rem; top: 0.25rem; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent-glow);"></div>
+                <span class="badge-2060" [ngClass]="getPlatformBadgeClass(hist.platform)" style="font-size: 0.6rem;">{{ hist.platform }}</span>
+                <div style="font-size: 0.65rem; color: var(--text-dim); margin-top: 0.25rem;">{{ hist.date_added | date:'medium' }}</div>
+             </div>
+             <div *ngIf="!lead.platform_history || !lead.platform_history.length" style="font-size: 0.7rem; color: var(--text-muted); font-style: italic;">
+               No daily updates logged.
+             </div>
+           </div>
+        </div>
+      </div>
+    </div>
+
   </div>
 </div>
 
-<!-- ================================================================================= -->
-<!-- SHARED TRADE ACADEMY HUB -->
-<!-- ================================================================================= -->
 <app-trade-academy-hub [isOpen]="showEducationHub" (close)="showEducationHub = false"></app-trade-academy-hub>
 
-<!-- RFQ DATA ENTRY MODAL (2060 High-Fidelity) -->
-<div *ngIf="isRfqModalOpen" 
-     style="position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.85); backdrop-filter: blur(10px); animation: fadeIn 0.3s ease;">
-  
-  <div class="glass-panel" 
-       style="width: 100%; max-width: 450px; padding: 2.5rem; border-radius: 20px; border: 1px solid var(--accent-muted); box-shadow: 0 20px 50px rgba(0,0,0,0.5), 0 0 30px rgba(99, 102, 241, 0.1); animation: slideUp 0.4s ease;">
-    
-    <!-- Modal Header -->
-    <div style="text-align: center; margin-bottom: 2rem;">
-      <div style="width: 50px; height: 50px; background: rgba(99, 102, 241, 0.1); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin: 0 auto 1rem;">📝</div>
-      <h2 style="font-size: 1.25rem; font-weight: 800; color: var(--text); letter-spacing: 0.02em; margin: 0;">RFQ Inquiry Details</h2>
-      <p style="font-size: 0.75rem; color: var(--text-tertiary); margin-top: 0.5rem;">Enter the buyer's requested volume and terms</p>
+<!-- Modal remains consistent -->
+<div *ngIf="isRfqModalOpen" class="modal-overlay-2060 backdrop-blur">
+  <div class="modal-card-2060 glass-morph shadow-glow">
+    <div class="m-header">
+       <h2>RFQ Intel</h2>
+       <p>Update technical inquiry specifications</p>
     </div>
-
-    <!-- Modal Body -->
-    <div style="display: flex; flex-direction: column; gap: 1.5rem;">
-      <!-- Quantity Field -->
-      <div>
-        <label style="display: block; font-size: 0.625rem; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.5rem;">Requested Quantity</label>
-        <input type="text" [(ngModel)]="rfqQuantity" placeholder="e.g. 100,000 MT"
-               class="form-input" style="width: 100%;">
-      </div>
-
-      <!-- Quality Field -->
-      <div>
-        <label style="display: block; font-size: 0.625rem; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.5rem;">Quality Specifications</label>
-        <input type="text" [(ngModel)]="rfqQuality" placeholder="e.g. ICUMSA 45 / Grade A"
-               class="form-input" style="width: 100%;">
-      </div>
-
-      <!-- Duration Field -->
-      <div>
-        <label style="display: block; font-size: 0.625rem; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.5rem;">Contract Duration</label>
-        <input type="text" [(ngModel)]="rfqDuration" placeholder="e.g. 12 Months / Spot Trial"
-               class="form-input" style="width: 100%;">
-      </div>
+    <div class="m-body">
+       <div class="f-grid">
+          <div class="f-field"><label>VOLUME</label><input [(ngModel)]="rfqQuantity" placeholder="10k MT"></div>
+          <div class="f-field"><label>QUALITY</label><input [(ngModel)]="rfqQuality" placeholder="ICUMSA 45"></div>
+          <div class="f-field full"><label>DURATION</label><input [(ngModel)]="rfqDuration" placeholder="12 Months"></div>
+       </div>
     </div>
-
-    <!-- Modal Footer -->
-    <div style="display: flex; gap: 1rem; margin-top: 2.5rem;">
-      <button class="btn btn-secondary" style="flex: 1; padding: 0.75rem;" (click)="isRfqModalOpen = false">Cancel</button>
-      <button class="btn btn-primary" style="flex: 2; padding: 0.75rem; font-weight: 800; letter-spacing: 0.05em;" 
-              [disabled]="isSaving" (click)="saveRfqDetails()">
-        {{ isSaving ? 'Saving...' : 'SECURE & LOCK DETAILS' }}
-      </button>
+    <div class="m-footer">
+       <button class="btn-2060 btn-primary-2060" (click)="saveRfqDetails()">SYNC RFQ</button>
+       <button class="btn-2060 btn-secondary-2060" (click)="isRfqModalOpen = false">EXIT</button>
     </div>
   </div>
 </div>
-
-<style>
-  @keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-</style>
-
-<!-- Loading State -->
-<div class="container" style="padding: 4rem; text-align: center;" *ngIf="loading">
-  <div class="glass-panel">
-    <h2 style="font-size: 1rem; margin-bottom: 0.25rem;">Loading...</h2>
-    <p class="text-sm text-muted">Fetching lead details from server.</p>
-  </div>
-</div>
-
-<!-- Error State -->
-<div class="container" style="padding: 4rem; text-align: center;" *ngIf="!loading && !lead">
-  <div class="glass-panel">
-    <h2 style="font-size: 1rem; color: var(--danger); margin-bottom: 0.5rem;">Error</h2>
-    <p class="text-sm" style="color: var(--text-secondary); margin-bottom: 1.5rem;">{{ errorMessage || 'Could not find the requested lead.' }}</p>
-    <a routerLink="/" class="btn btn-primary">Return to Dashboard</a>
-  </div>
-</div>
-
-

@@ -301,7 +301,7 @@
             </div>
             <div class="ex-row">
               <!-- Inbound -->
-              <div class="ex-card ex-in">
+              <div class="ex-card ex-in" (click)="openDocPreview('RFQ')">
                 <div class="ex-card-tag tag-standard">BANK GRADE: STANDARD</div>
                 <div class="ex-card-main">
                   <div class="ex-abbr">RFQ</div>
@@ -314,7 +314,7 @@
               </div>
               <div class="ex-connector">↔</div>
               <!-- Outbound -->
-              <div class="ex-card ex-out">
+              <div class="ex-card ex-out" (click)="openDocPreview('SCO')">
                 <div class="ex-card-tag tag-aetra">AETRA TEMPLATE AVAILABLE</div>
                 <div class="ex-card-main">
                   <div class="ex-abbr">SCO</div>
@@ -335,7 +335,7 @@
               <h4>Due Diligence & Vetting</h4>
             </div>
             <div class="ex-row">
-              <div class="ex-card ex-in">
+              <div class="ex-card ex-in" (click)="openDocPreview('BCL')">
                 <div class="ex-card-tag tag-high">BANK GRADE: HIGH</div>
                 <div class="ex-card-main">
                   <div class="ex-abbr">BCL</div>
@@ -347,7 +347,7 @@
                 <div class="ex-strategy"><span>🛑 CRITICAL:</span> No BCL = No deal. Do not move forward without this.</div>
               </div>
               <div class="ex-connector">↔</div>
-              <div class="ex-card ex-out">
+              <div class="ex-card ex-out" (click)="openDocPreview('FCO')">
                 <div class="ex-card-tag tag-aetra">AETRA TEMPLATE AVAILABLE</div>
                 <div class="ex-card-main">
                   <div class="ex-abbr">FCO</div>
@@ -368,7 +368,7 @@
               <h4>The Binding Commitment</h4>
             </div>
             <div class="ex-row">
-              <div class="ex-card ex-in">
+              <div class="ex-card ex-in" (click)="openDocPreview('ICPO')">
                 <div class="ex-card-tag tag-critical">BANK GRADE: CRITICAL</div>
                 <div class="ex-card-main">
                   <div class="ex-abbr">ICPO</div>
@@ -380,7 +380,7 @@
                 <div class="ex-strategy"><span>✍️ VALIDATE:</span> Must be signed by the authorized company director.</div>
               </div>
               <div class="ex-connector">↔</div>
-              <div class="ex-card ex-out">
+              <div class="ex-card ex-out" (click)="openDocPreview('SPA')">
                 <div class="ex-card-tag tag-aetra">AETRA TEMPLATE AVAILABLE</div>
                 <div class="ex-card-main">
                   <div class="ex-abbr">SPA</div>
@@ -401,7 +401,7 @@
               <h4>Financial Foundation</h4>
             </div>
             <div class="ex-row">
-              <div class="ex-card ex-out">
+              <div class="ex-card ex-out" (click)="openDocPreview('PI')">
                 <div class="ex-card-tag tag-aetra">AETRA TEMPLATE AVAILABLE</div>
                 <div class="ex-card-main">
                   <div class="ex-abbr">PI</div>
@@ -413,7 +413,7 @@
                 <div class="ex-strategy"><span>📜 USAGE:</span> This mirrors the SPA terms for the bank's benefit.</div>
               </div>
               <div class="ex-connector">↔</div>
-              <div class="ex-card ex-in">
+              <div class="ex-card ex-in" (click)="openDocPreview('LC')">
                 <div class="ex-card-tag tag-critical">BANK GRADE: CRITICAL</div>
                 <div class="ex-card-main">
                   <div class="ex-abbr">L/C</div>
@@ -434,7 +434,7 @@
               <h4>Fulfilment & Payout</h4>
             </div>
             <div class="ex-row">
-              <div class="ex-card ex-out">
+              <div class="ex-card ex-out" (click)="openDocPreview('BL')">
                 <div class="ex-card-tag tag-critical">BANK GRADE: CRITICAL</div>
                 <div class="ex-card-main">
                   <div class="ex-abbr">B/L</div>
@@ -446,7 +446,7 @@
                 <div class="ex-strategy"><span>🚢 TITLE:</span> Whoever holds the original B/L owns the cargo.</div>
               </div>
               <div class="ex-connector">↔</div>
-              <div class="ex-card ex-in">
+              <div class="ex-card ex-in" (click)="openDocPreview('MT103')">
                 <div class="ex-card-tag tag-standard">BANK GRADE: STANDARD</div>
                 <div class="ex-card-main">
                   <div class="ex-abbr">MT103</div>
@@ -461,6 +461,7 @@
           </div>
 
         </div>
+
       </section>
 
       <!-- ═══════ INCOTERMS TAB ═══════ -->

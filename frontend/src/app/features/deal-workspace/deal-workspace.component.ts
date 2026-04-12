@@ -52,6 +52,21 @@ export class DealWorkspaceComponent implements OnInit {
   // Real-time Deal Story Cache
   groupedStory: any[] = [];
 
+  // Phase 5 Document Generation UI State Stubs
+  activeWorkspaceTab = 'pipeline';
+  generatedDocs: any[] = [];
+  isGeneratingDoc = false;
+  viewingGenDoc: any = null;
+  parsedDocData: any = null;
+  
+  loadGeneratedDocs() {}
+  generateDoc(type: string) {}
+  finalizeDoc(id: number) {}
+  viewGeneratedDoc(doc: any) {}
+  deleteGenDoc(id: number) {}
+  printDocument() {}
+  getVerificationProgress() { return 0; }
+
   constructor(
     private route: ActivatedRoute,
     private router: Router,
@@ -502,3 +517,5 @@ export class DealWorkspaceComponent implements OnInit {
     return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
   }
 }
+
+// Injecting missing UI state variables to satisfy the template compiler

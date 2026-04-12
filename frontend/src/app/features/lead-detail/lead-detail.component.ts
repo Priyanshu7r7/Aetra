@@ -16,7 +16,7 @@ import { TradeAcademyHubComponent } from '../../shared/components/trade-academy-
   standalone: true,
   imports: [CommonModule, FormsModule, RouterModule, TradeAcademyHubComponent],
   templateUrl: './lead-detail.component.html',
-  styleUrls: ['./lead-detail.css']
+  styleUrls: ['./lead-detail.component.css']
 })
 export class LeadDetailComponent implements OnInit {
   leadId!: number;
@@ -28,6 +28,7 @@ export class LeadDetailComponent implements OnInit {
   
   showEducationHub = false;
   activeAcademyTab: 'process' | 'docs' | 'incoterms' = 'process';
+  showProductForm = false;
 
   // RFQ Modal Logic (Restored Original)
   openRfqModal(product: any) {
@@ -118,6 +119,17 @@ export class LeadDetailComponent implements OnInit {
   rfqQuantity = '';
   rfqQuality = '';
   rfqDuration = '';
+
+  // Enhanced trade fields
+  newEstimatedQty = '';
+  newEstimatedQtyUnit = 'MT';
+  newTargetPrice = '';
+  newTargetCurrency = 'USD';
+  newOriginCountry = '';
+  newDestinationCountry = '';
+  newPackagingType = '';
+  newLoadingPort = '';
+  newValidityPeriod = '';
 
   // Pipeline Stages (Buyer Tracked)
   pipelineStages = PIPELINE_STAGES;
@@ -319,7 +331,16 @@ export class LeadDetailComponent implements OnInit {
       sub_category: this.formatTitleCase(this.newProductSubCategory),
       destination_port: this.formatTitleCase(this.newProductDestinationPort),
       specifications: this.newProductSpecs,
-      incoterm: this.newProductIncoterm
+      incoterm: this.newProductIncoterm,
+      estimated_qty: this.newEstimatedQty,
+      estimated_qty_unit: this.newEstimatedQtyUnit,
+      target_price: this.newTargetPrice,
+      target_currency: this.newTargetCurrency,
+      origin_country: this.formatTitleCase(this.newOriginCountry),
+      destination_country: this.formatTitleCase(this.newDestinationCountry),
+      packaging_type: this.newPackagingType,
+      loading_port: this.formatTitleCase(this.newLoadingPort),
+      validity_period: this.newValidityPeriod
     };
 
     this.isSaving = true;
@@ -338,6 +359,15 @@ export class LeadDetailComponent implements OnInit {
             this.newProductDestinationPort = '';
             this.newProductSpecs = '';
             this.newProductIncoterm = 'FOB';
+            this.newEstimatedQty = '';
+            this.newEstimatedQtyUnit = 'MT';
+            this.newTargetPrice = '';
+            this.newTargetCurrency = 'USD';
+            this.newOriginCountry = '';
+            this.newDestinationCountry = '';
+            this.newPackagingType = '';
+            this.newLoadingPort = '';
+            this.newValidityPeriod = '';
             this.cdr.detectChanges();
           }
         });

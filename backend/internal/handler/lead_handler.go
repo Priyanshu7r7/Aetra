@@ -121,21 +121,49 @@ func (h *LeadHandler) AddProduct(c *gin.Context) {
 	}
 
 	var input struct {
-		ProductName     string `json:"product_name" binding:"required"`
-		Category        string `json:"category"`
-		SubCategory     string `json:"sub_category"`
-		PipelineStage   int    `json:"pipeline_stage"`
-		DestinationPort string `json:"destination_port"`
-		Specifications  string `json:"specifications"`
-		Incoterm        string `json:"incoterm"`
+		ProductName        string `json:"product_name" binding:"required"`
+		Category           string `json:"category"`
+		SubCategory        string `json:"sub_category"`
+		PipelineStage      int    `json:"pipeline_stage"`
+		DestinationPort    string `json:"destination_port"`
+		Specifications     string `json:"specifications"`
+		Incoterm           string `json:"incoterm"`
+		EstimatedQty       string `json:"estimated_qty"`
+		EstimatedQtyUnit   string `json:"estimated_qty_unit"`
+		TargetPrice        string `json:"target_price"`
+		TargetCurrency     string `json:"target_currency"`
+		DestinationCountry string `json:"destination_country"`
+		OriginCountry      string `json:"origin_country"`
+		PackagingType      string `json:"packaging_type"`
+		LoadingPort        string `json:"loading_port"`
+		ValidityPeriod     string `json:"validity_period"`
 	}
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
-	product, err := h.service.AddLeadProduct(uint(id), input.ProductName, input.Category, input.SubCategory, input.DestinationPort, input.Specifications, input.Incoterm)
-	if err != nil {
+	product := &models.LeadProduct{
+		LeadID:             uint(id),
+		ProductName:        input.ProductName,
+		Category:           input.Category,
+		SubCategory:        input.SubCategory,
+		DestinationPort:    input.DestinationPort,
+		Specifications:     input.Specifications,
+		Incoterm:           input.Incoterm,
+		EstimatedQty:       input.EstimatedQty,
+		EstimatedQtyUnit:   input.EstimatedQtyUnit,
+		TargetPrice:        input.TargetPrice,
+		TargetCurrency:     input.TargetCurrency,
+		DestinationCountry: input.DestinationCountry,
+		OriginCountry:      input.OriginCountry,
+		PackagingType:      input.PackagingType,
+		LoadingPort:        input.LoadingPort,
+		ValidityPeriod:     input.ValidityPeriod,
+		PipelineStage:      1,
+	}
+
+	if err := h.service.CreateLeadProduct(product); err != nil {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
 		return
 	}
@@ -446,4 +474,49 @@ func (h *LeadHandler) DeleteActivity(c *gin.Context) {
 	}
 
 	c.Status(http.StatusNoContent)
+}
+
+// GetAnalytics handles GET /api/analytics/dashboard — returns pipeline stats.
+func (h *LeadHandler) GetAnalytics(c *gin.Context) {
+	leads, err := h.service.GetAllLeads()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	totalLeads := len(leads)
+	totalDeals := 0
+	activeDeals := 0
+	completedDeals := 0
+	verifiedLeads := 0
+	scamLeads := 0
+	totalDocs := 0
+
+	for _, lead := range leads {
+		if lead.Status == "verified" {
+			verifiedLeads++
+		}
+		if lead.Status == "scam" {
+			scamLeads++
+		}
+		for _, p := range lead.Products {
+			totalDeals++
+			if p.PipelineStage >= 9 {
+				completedDeals++
+			} else {
+				activeDeals++
+			}
+			totalDocs += len(p.Documents)
+		}
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"total_leads":     totalLeads,
+		"total_deals":     totalDeals,
+		"active_deals":    activeDeals,
+		"completed_deals": completedDeals,
+		"verified_leads":  verifiedLeads,
+		"scam_leads":      scamLeads,
+		"total_docs":      totalDocs,
+	})
 }

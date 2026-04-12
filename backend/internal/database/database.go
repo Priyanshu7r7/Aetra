@@ -3,10 +3,12 @@ package database
 import (
 	"fmt"
 	"log"
+	"os"
 
 	"exim-backend/internal/config"
 	"exim-backend/internal/models"
 
+	"golang.org/x/crypto/bcrypt"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
@@ -32,10 +34,53 @@ func Connect(cfg *config.Config) *gorm.DB {
 		&models.ProductDocument{},
 		&models.DealActivity{},
 		&models.ProductStageHistory{},
+		&models.FirmProfile{},
+		&models.GeneratedDocument{},
 	); err != nil {
 		log.Fatalf("Failed to run database migrations: %v", err)
 	}
 	log.Println("Database migrations completed")
 
+	// Seed super_admin if none exists
+	seedSuperAdmin(db)
+
 	return db
+}
+
+// seedSuperAdmin creates the platform owner account if it doesn't exist.
+func seedSuperAdmin(db *gorm.DB) {
+	email := os.Getenv("ADMIN_EMAIL")
+	if email == "" {
+		email = "admin@aetra.com"
+	}
+	password := os.Getenv("ADMIN_PASSWORD")
+	if password == "" {
+		password = "admin123"
+	}
+
+	var count int64
+	db.Model(&models.User{}).Where("role = ?", "super_admin").Count(&count)
+	if count > 0 {
+		log.Println("Super Admin already exists, skipping seed")
+		return
+	}
+
+	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	if err != nil {
+		log.Printf("Failed to hash super admin password: %v", err)
+		return
+	}
+
+	admin := &models.User{
+		Name:         "Super Admin",
+		Email:        email,
+		PasswordHash: string(hashedPassword),
+		Role:         "super_admin",
+	}
+
+	if err := db.Create(admin).Error; err != nil {
+		log.Printf("Failed to seed super admin: %v", err)
+		return
+	}
+	log.Printf("Super Admin seeded: %s", email)
 }

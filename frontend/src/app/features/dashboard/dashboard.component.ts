@@ -2,22 +2,23 @@ import { Component, OnInit, ChangeDetectorRef, NgZone } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { ApiService } from '../../core/services/api.service';
 import { Lead } from '../../core/models/lead.interface';
-import { CountrySelectComponent } from '../../shared/components/country-select/country-select.component';
 import { finalize, timeout } from 'rxjs/operators';
 import { ConfirmService } from '../../shared/components/confirm-modal/confirm.service';
+import { AuthService } from '../../core/services/auth.service';
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, CountrySelectComponent],
-  templateUrl: './dashboard.component.html'
+  imports: [CommonModule, FormsModule, RouterModule],
+  templateUrl: './dashboard.component.html',
+  styleUrl: './dashboard.component.css'
 })
 export class DashboardComponent implements OnInit {
   leads: Lead[] = [];
   
-  showModal = false;
   newContactName = '';
   newProduct = '';
   newEmail = '';
@@ -25,8 +26,10 @@ export class DashboardComponent implements OnInit {
   newCountryCode = '+91';
   newCurrentPlatform = '';
   newLeadRole = 'Exporter';
-  isSaving = false;
+  showModal = false;
+  activeCard = '';
   isEditMode = false;
+  isSaving = false;
   editingLeadId: number | null = null;
   
   // Multi-select state
@@ -37,16 +40,22 @@ export class DashboardComponent implements OnInit {
   deletedLeads: Lead[] = [];
   isFetchingDeleted = false;
 
+  // Analytics state
+  analytics: any = { total_leads: 0, total_deals: 0, active_deals: 0, completed_deals: 0, verified_leads: 0, scam_leads: 0, total_docs: 0 };
+
   constructor(
     private api: ApiService,
+    private http: HttpClient,
     private cdr: ChangeDetectorRef,
     private zone: NgZone,
-    private confirmService: ConfirmService
+    private confirmService: ConfirmService,
+    private authService: AuthService
   ) {}
 
   ngOnInit() {
     this.fetchLeads();
     this.fetchDeletedLeads();
+    this.fetchAnalytics();
   }
 
   fetchLeads() {
@@ -173,7 +182,7 @@ export class DashboardComponent implements OnInit {
         mobile_no: this.newCountryCode + ' ' + this.newMobileNo,
         current_platform: this.formatTitleCase(this.newCurrentPlatform),
         lead_role: this.newLeadRole,
-        user_id: 1 
+        user_id: this.authService.getCurrentUser()?.id || 1 
       }).pipe(
         finalize(() => {
           this.zone.run(() => {
@@ -402,5 +411,18 @@ export class DashboardComponent implements OnInit {
       case 'verified': return 'badge-success';
       default: return 'badge-potential';
     }
+  }
+
+  // ── Analytics (Phase 6) ──────────────────────────────────────
+  fetchAnalytics() {
+    this.api.getDashboardAnalytics().subscribe({
+      next: (data: any) => {
+        this.zone.run(() => {
+          this.analytics = data;
+          this.cdr.detectChanges();
+        });
+      },
+      error: () => {} // Fail silently — analytics are non-critical
+    });
   }
 }

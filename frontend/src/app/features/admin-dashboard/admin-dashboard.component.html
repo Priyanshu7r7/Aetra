@@ -1,0 +1,177 @@
+<div class="container animate-fadedown">
+  <!-- Top Header Section -->
+  <div class="dashboard-header">
+    <div class="header-content">
+      <div class="title-section">
+        <h1 class="premium-title">Platform Control</h1>
+        <div class="status-chip">
+          <span class="pulse-dot"></span>
+          Live Monitoring
+        </div>
+      </div>
+      <p class="subtitle">Global overview of registered firms and platform health.</p>
+    </div>
+    <div class="header-actions">
+      <button class="btn btn-refresh" (click)="fetchFirmOwners()">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+        Sync Data
+      </button>
+    </div>
+  </div>
+
+  <!-- Performance Stats -->
+  <div class="stats-grid">
+    <div class="stat-card-premium total">
+      <div class="stat-icon">
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h18v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/><path d="m3 9 2.45-4.91A2 2 0 0 1 7.24 3h9.52a2 2 0 0 1 1.8 1.09L21 9"/><path d="M12 3v6"/></svg>
+      </div>
+      <div class="stat-info">
+        <span class="stat-label">Total Registered Firms</span>
+        <h2 class="stat-value">{{ firmOwners.length }}</h2>
+      </div>
+      <div class="stat-decoration"></div>
+    </div>
+
+    <div class="stat-card-premium active">
+      <div class="stat-icon">
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+      </div>
+      <div class="stat-info">
+        <span class="stat-label">Active Subscriptions</span>
+        <h2 class="stat-value">{{ firmOwners.length }}</h2>
+      </div>
+      <div class="stat-decoration"></div>
+    </div>
+
+    <div class="stat-card-premium health">
+      <div class="stat-icon">
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>
+      </div>
+      <div class="stat-info">
+        <span class="stat-label">Platform Health</span>
+        <h2 class="stat-value">99.9%</h2>
+      </div>
+      <div class="stat-decoration"></div>
+    </div>
+  </div>
+
+  <!-- Data Explorers Section -->
+  <div class="explorer-card glass-morphism">
+    <div class="explorer-header">
+      <div class="search-container">
+        <svg class="search-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input 
+          type="text" 
+          class="premium-input" 
+          placeholder="Search by firm name, email or ID..." 
+          [value]="searchTerm"
+          (input)="onSearch($event)">
+      </div>
+      <div class="filter-actions">
+        <!-- Add more filters here if needed -->
+      </div>
+    </div>
+
+    <div class="table-container">
+      <table class="premium-table">
+        <thead>
+          <tr>
+            <th>Firm & Owner</th>
+            <th>Contact Identity</th>
+            <th>Onboarding Date</th>
+            <th>Status</th>
+            <th class="text-right">Operations</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let owner of filteredOwners" class="table-row">
+            <td>
+              <div class="firm-identity">
+                <div class="avatar-premium">{{ getInitial(owner.name) }}</div>
+                <div class="identity-info">
+                  <span class="primary-name">{{ owner.name }}</span>
+                  <span class="secondary-id">ID: AE-{{ owner.id || owner.ID }}</span>
+                </div>
+              </div>
+            </td>
+            <td>
+              <div class="email-identity">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                {{ owner.email }}
+              </div>
+            </td>
+            <td>
+              <div class="date-identity">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                {{ getTimeSince(owner.created_at) }}
+              </div>
+            </td>
+            <td>
+              <span class="badge-premium success">
+                <span class="indicator"></span>
+                Active
+              </span>
+            </td>
+            <td>
+              <div class="action-group">
+                <button class="action-btn edit" title="Edit Firm">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>
+                </button>
+                <button class="action-btn delete" (click)="confirmDelete(owner)" title="Delete Account">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+                </button>
+              </div>
+            </td>
+          </tr>
+
+          <!-- Empty State -->
+          <tr *ngIf="!loading && filteredOwners.length === 0">
+            <td colspan="5">
+              <div class="empty-state">
+                <div class="empty-icon">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6"/><path d="M8 11h6"/></svg>
+                </div>
+                <h3>No firms found</h3>
+                <p>We couldn't find any firms matching your search criteria.</p>
+                <button class="btn btn-secondary mt-4" (click)="searchTerm = ''; applyFilter()">Clear Search</button>
+              </div>
+            </td>
+          </tr>
+
+          <!-- Loading State -->
+          <tr *ngIf="loading">
+            <td colspan="5">
+              <div class="loading-state">
+                <div class="premium-spinner"></div>
+                <p>Orchestrating platform data...</p>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Premium Deletion Modal -->
+<div class="modal-overlay animate-fadein" *ngIf="showDeleteModal">
+  <div class="modal-card animate-scaleup">
+    <div class="modal-header">
+      <div class="warning-icon">
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      </div>
+      <h2>Destructive Action</h2>
+    </div>
+    <div class="modal-body">
+      <p>Are you absolutely sure you want to delete <strong>{{ ownerToDelete?.name }}</strong>?</p>
+      <p class="warning-text">This action is irreversible and will purge all associated firm data from the platform.</p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" (click)="closeModal()" [disabled]="deleting">Cancel</button>
+      <button class="btn btn-danger" (click)="deleteFirmOwner()" [disabled]="deleting">
+        <span *ngIf="!deleting">Confirm Termination</span>
+        <span *ngIf="deleting" class="spinner-small"></span>
+      </button>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,146 @@
+<div class="auth-container">
+  
+  <!-- Left Side: Immersive 3D Visuals -->
+  <div class="visual-panel">
+    <div class="background-layers">
+      <div class="ocean-currents"></div>
+      <div class="topographic-grid"></div>
+      <div class="telemetry-particles"></div>
+      <div class="scanline-overlay"></div>
+    </div>
+
+    <!-- WebGL Exim Tracker -->
+    <div class="exim-tracker">
+      <div #globeContainer class="globe-container"></div>
+      
+      <div class="security-overlay">
+        <!-- Crosshairs & Security Modules -->
+        <div class="tech-crosshair top-left"></div>
+        <div class="tech-crosshair top-right"></div>
+        <div class="tech-crosshair bottom-left"></div>
+        <div class="tech-crosshair bottom-right"></div>
+
+        <div class="security-module mod-scam">
+          <div class="mod-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+          </div>
+          <div class="mod-data">
+            <div class="mod-title">FRAUD DEFENSE</div>
+            <div class="mod-status">ACTIVE</div>
+          </div>
+        </div>
+
+        <div class="security-module mod-data-enc">
+          <div class="mod-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+          </div>
+          <div class="mod-data">
+            <div class="mod-title">DATA PROTOCOL</div>
+            <div class="mod-status">MIL-SPEC</div>
+          </div>
+        </div>
+        
+        <div class="security-module mod-trade">
+          <div class="mod-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="2" y1="12" x2="22" y2="12"></line>
+              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+            </svg>
+          </div>
+          <div class="mod-data">
+            <div class="mod-title">GLOBAL TRADE</div>
+            <div class="mod-status">SECURED</div>
+          </div>
+        </div>
+
+        <div class="center-encryption-hub">
+          <div class="hub-rings"><div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div><div class="radar-sweep"></div></div>
+          <div class="hub-lock-container">
+            <svg class="hud-shield" viewBox="0 0 100 100">
+              <circle cx="50" cy="50" r="45" class="circle-outer" stroke-dasharray="280 10" />
+              <path d="M50 20 L20 35 V60 C20 75 50 85 50 85 C50 85 80 75 80 60 V35 L50 20Z" class="shield-plate" />
+              <circle cx="50" cy="50" r="10" class="core-node" />
+            </svg>
+          </div>
+        </div>
+      </div>
+      <div class="exim-dock"></div>
+    </div>
+
+    <!-- Branding -->
+    <div class="branding-overlay">
+      <h1 class="company-name">AETRA</h1>
+      <div class="metrics-cluster">
+        <div class="metric-card"><span class="m-label">GLOBAL_VESSELS</span><span class="m-value">1,422</span></div>
+        <div class="metric-card"><span class="m-label">SECURE_ROUTES</span><span class="m-value">28/28</span></div>
+        <div class="status-strip"><span class="status-pip"></span> CLEARANCE: LEVEL_IV</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Side: Unified Auth/Enrollment Form -->
+  <div class="functional-panel">
+    <div class="form-wrapper" [class.glitch-active]="isGlitching">
+      <div class="enrollment-form">
+        <div class="form-header">
+          <h2>{{ isLogin ? 'SYSTEM ACCESS' : 'ENROLLMENT' }}</h2>
+          <p>{{ isLogin ? 'Authorize your Exim trade clearance' : (accountType === 'firm' ? 'Onboard your firm to the 2060 network' : 'Secure your personal Exim gateway') }}</p>
+        </div>
+        
+        <div *ngIf="errorMessage" class="error-bubble">{{ errorMessage }}</div>
+
+        <!-- Mode-Specific Header UI -->
+        <div class="entity-selector" *ngIf="!isLogin">
+          <button type="button" class="selector-btn" [class.active]="accountType === 'firm'" (mousedown)="setAccountType('firm', $event)">
+            <span class="btn-pip"></span> FIRM
+          </button>
+          <button type="button" class="selector-btn" [class.active]="accountType === 'individual'" (mousedown)="setAccountType('individual', $event)">
+            <span class="btn-pip"></span> INDIVIDUAL
+          </button>
+        </div>
+
+        <!-- Common Identity Field -->
+        <div class="form-field" *ngIf="!isLogin">
+          <label class="field-label">{{ accountType === 'firm' ? 'FIRM_NAME' : 'FULL_NAME' }}</label>
+          <input type="text" class="field-input" [(ngModel)]="signupData.name" required [placeholder]="accountType === 'firm' ? 'e.g. Acme Corp' : 'e.g. John Doe'">
+        </div>
+
+        <!-- Identity Field -->
+        <div class="form-field">
+          <label class="field-label">{{ isLogin ? 'IDENTITY_EMAIL' : 'COMM_CHANNEL' }}</label>
+          <ng-container *ngIf="isLogin">
+            <input type="email" class="field-input" [(ngModel)]="loginData.email" required placeholder="name@firm.com">
+          </ng-container>
+          <ng-container *ngIf="!isLogin">
+            <input type="email" class="field-input" [(ngModel)]="signupData.email" required [placeholder]="accountType === 'firm' ? 'name@firm.com' : 'personal@email.com'">
+          </ng-container>
+        </div>
+
+        <div class="form-field">
+          <label class="field-label">{{ isLogin ? 'SECURITY_PASSPHRASE' : 'MASTER_KEY' }}</label>
+          <ng-container *ngIf="isLogin">
+            <input type="password" class="field-input" [(ngModel)]="loginData.password" required placeholder="••••••••">
+          </ng-container>
+          <ng-container *ngIf="!isLogin">
+            <input type="password" class="field-input" [(ngModel)]="signupData.password" required placeholder="••••••••">
+          </ng-container>
+        </div>
+
+        <button class="primary-btn" (click)="isLogin ? onLogin() : onSignup()" [disabled]="loading">
+          <span class="btn-text">{{ loading ? 'PROCESSING...' : (isLogin ? 'AUTHORIZE ACCESS' : 'INITIALIZE ENROLLMENT') }}</span>
+        </button>
+
+        <div class="auth-toggle">
+          {{ isLogin ? 'NEW_ENTITY?' : 'REGISTERED?' }} 
+          <button type="button" class="link-btn" (mousedown)="toggleMode($event)">
+            {{ isLogin ? 'REGISTER_PROTOCOL' : 'INITIATE_LOGIN' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

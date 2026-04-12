@@ -1,0 +1,85 @@
+<div class="content-container">
+  <div class="header-bar">
+    <div class="header-text">
+      <h1 class="page-title">Access Control</h1>
+      <p class="page-subtitle">Manage administrative managers and team permissions</p>
+    </div>
+    <button class="btn btn-accent-glow" (click)="openTeamModal()">
+      + Add Manager
+    </button>
+  </div>
+
+  <div class="glass-table-wrapper">
+    <table class="premium-table">
+      <thead>
+        <tr>
+          <th>Authorized User</th>
+          <th>Official Email</th>
+          <th>System Role</th>
+          <th class="actions-col"></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let member of team">
+          <td>
+            <div class="user-identity">
+              <div class="mini-avatar">{{ getTeamInitial(member.name) }}</div>
+              <span class="primary-text">{{ member.name }}</span>
+            </div>
+          </td>
+          <td class="secondary-text">{{ member.email }}</td>
+          <td>
+            <span class="badge-premium role-badge shadow-glow-mini">{{ member.role }}</span>
+          </td>
+          <td class="actions-col">
+            <button class="btn-icon-blur" title="Manage Permissions">⚙️</button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    
+    <div *ngIf="team.length === 0" class="empty-state-container">
+      <div class="empty-icon shadow-glow">👥</div>
+      <h3>Team is currently empty</h3>
+      <p>Assign managers to help oversee trade pipelines and document verification.</p>
+    </div>
+  </div>
+</div>
+
+<!-- Create Manager Modal -->
+<div *ngIf="showTeamModal" class="premium-modal-overlay">
+  <div class="premium-modal glass-morph">
+    <div class="modal-header">
+       <h2>Register New Manager</h2>
+       <p>Create a secure access point for a new firm administrator.</p>
+    </div>
+    
+    <div class="modal-body">
+      <div *ngIf="teamError" class="alert-premium danger">
+        {{ teamError }}
+      </div>
+
+      <div class="form-grid">
+        <div class="form-field full">
+          <label>Full Legal Name</label>
+          <input type="text" [(ngModel)]="newTeamMember.name" placeholder="Jane Smith">
+        </div>
+        <div class="form-field full">
+          <label>Official Email Address</label>
+          <input type="email" [(ngModel)]="newTeamMember.email" placeholder="jane@yourfirm.com">
+        </div>
+        <div class="form-field full">
+          <label>Access Password</label>
+          <input type="password" [(ngModel)]="newTeamMember.password" placeholder="Minimum 6 characters">
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn btn-accent-glow" (click)="createManager()" [disabled]="isCreatingMember">
+        {{ isCreatingMember ? 'Authorizing...' : 'Grant Access' }}
+      </button>
+      <button class="btn btn-secondary-glass" (click)="closeTeamModal()">Cancel</button>
+    </div>
+  </div>
+</div>

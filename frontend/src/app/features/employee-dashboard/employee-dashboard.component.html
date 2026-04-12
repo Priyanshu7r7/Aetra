@@ -1,0 +1,62 @@
+<div class="employee-container">
+  <div class="operator-header">
+    <div class="sector-stamp">AETRA_OPERATOR_CHASSIS_09</div>
+    <h1 class="operator-title">WELCOME, {{ userName }}</h1>
+    <p style="color: var(--text-tertiary); font-size: 0.85rem; margin-top: 0.5rem;">Operational status: Active | Synchronized with Global Node</p>
+  </div>
+
+  <!-- Operator Stats -->
+  <div class="stats-grid">
+    <div class="stat-unit card-tilt">
+      <div class="stat-value">{{ leads.length }}</div>
+      <div class="stat-label">Assigned Lead Payloads</div>
+    </div>
+    <div class="stat-unit card-tilt">
+      <div class="stat-value">64%</div>
+      <div class="stat-label">System Efficiency Rating</div>
+    </div>
+  </div>
+
+  <!-- Lead Queue Module -->
+  <div class="data-module">
+    <div class="module-header">
+      <h2>LEAD_QUEUE_SYNCHRONIZATION</h2>
+    </div>
+    <div class="glass-panel" style="padding: 0; overflow: hidden;">
+      <table class="terminal-table">
+        <thead>
+          <tr>
+            <th>Target Contact</th>
+            <th>Comm Channel</th>
+            <th>Payload Payload</th>
+            <th>Access Platform</th>
+            <th>Entity Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let lead of leads">
+            <td style="font-weight: 700;">{{ lead.contact_name }}</td>
+            <td style="color: var(--text-secondary); font-family: monospace;">{{ lead.email || '—' }}</td>
+            <td>
+              <span *ngFor="let p of lead.products; let last = last">{{ p.product_name }}{{ !last ? ', ' : '' }}</span>
+              <span *ngIf="!lead.products || lead.products.length === 0" style="color: var(--text-tertiary);">—</span>
+            </td>
+            <td><span class="status-tag">{{ lead.current_platform }}</span></td>
+            <td><span class="sector-stamp" style="font-size: 0.6rem; color: var(--accent);">{{ lead.status }}</span></td>
+          </tr>
+          <tr *ngIf="!loading && leads.length === 0">
+            <td colspan="5" style="text-align: center; padding: 4rem; color: var(--text-tertiary);">
+              NO ASSIGNED PAYLOADS DETECTED. STANDBY FOR MANAGER COMMANDS.
+            </td>
+          </tr>
+          <tr *ngIf="loading">
+            <td colspan="5" style="text-align: center; padding: 4rem; color: var(--text-tertiary);">
+              <div class="spinner"></div>
+              <p style="margin-top: 1.5rem; letter-spacing: 0.1em; font-size: 0.7rem;">UPLINKING TO CORE...</p>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

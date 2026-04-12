@@ -1,0 +1,5 @@
+/* All global navigation has been moved to MainLayoutComponent Sidebar */
+.page-body {
+  min-height: 100vh;
+  background: #050508;
+}

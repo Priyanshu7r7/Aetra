@@ -35,7 +35,8 @@
               "entry": "src/server.ts"
             },
             "allowedCommonJsDependencies": [
-              "country-phonecode-flag/dist"
+              "country-phonecode-flag/dist",
+              "frame-ticker"
             ]
           },
             "configurations": {

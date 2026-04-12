@@ -1,0 +1,77 @@
+<div class="layout-wrapper" [class.sidebar-collapsed]="!sidebarOpen">
+  
+  <!-- Mobile Header (Visible only on small screens) -->
+  <header class="mobile-header">
+    <div class="brand">
+      <div class="brand-logo shadow-glow">A</div>
+      <span class="brand-name">Aetra</span>
+    </div>
+    <button class="menu-toggle" (click)="toggleSidebar()">
+      <span class="icon">{{ sidebarOpen ? '✕' : '☰' }}</span>
+    </button>
+  </header>
+
+  <!-- Modern Sidebar -->
+  <aside class="sidebar" [class.open]="sidebarOpen">
+    <div class="sidebar-header">
+      <div class="brand-group">
+        <div class="brand-logo shadow-glow">A</div>
+        <div class="brand-text">
+          <span class="brand-name">AETRA</span>
+          <span class="brand-sub">ENTERPRISE</span>
+        </div>
+      </div>
+      <button class="sidebar-close-btn" (click)="toggleSidebar()">✕</button>
+    </div>
+    
+    <nav class="sidebar-nav">
+       <div class="nav-section">
+         <div class="nav-label-caps">CORE PIPELINE</div>
+         <a routerLink="/firm" routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}" class="nav-item">
+           <i class="nav-icon">📊</i>
+           <span class="nav-text">Dashboard View</span>
+           <span class="active-indicator"></span>
+         </a>
+       </div>
+
+       <div class="nav-section">
+         <div class="nav-label-caps">ADMINISTRATION</div>
+         <a routerLink="/firm/profile" routerLinkActive="active" class="nav-item">
+           <i class="nav-icon">🏢</i>
+           <span class="nav-text">Firm Profile</span>
+           <span class="active-indicator"></span>
+         </a>
+         <a routerLink="/firm/team" routerLinkActive="active" class="nav-item">
+           <i class="nav-icon">👥</i>
+           <span class="nav-text">Team Access</span>
+           <span class="active-indicator"></span>
+         </a>
+       </div>
+    </nav>
+    
+    <div class="sidebar-footer">
+       <div class="user-card">
+          <div class="avatar-ring">
+            <div class="avatar">{{ userInitial }}</div>
+          </div>
+          <div class="user-info">
+             <div class="name">{{ userName }}</div>
+             <div class="role-chip">{{ userRole }}</div>
+          </div>
+       </div>
+       <button class="action-btn logout-glow" (click)="logout()">
+         <span class="icon">⎋</span> LOGOUT
+       </button>
+    </div>
+  </aside>
+
+  <!-- Content Overlay for mobile -->
+  <div class="sidebar-overlay" *ngIf="sidebarOpen" (click)="toggleSidebar()"></div>
+
+  <!-- Main Content Area -->
+  <main class="main-content">
+    <div class="content-viewport">
+       <router-outlet></router-outlet>
+    </div>
+  </main>
+</div>

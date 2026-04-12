@@ -1,0 +1,136 @@
+<div class="content-container">
+  <div class="header-bar">
+    <div class="header-text">
+      <h1 class="page-title">Firm Configuration</h1>
+      <p class="page-subtitle">Setup your company identity for international trade documents</p>
+    </div>
+  </div>
+
+  <div class="glass-table-wrapper" style="padding: 2.5rem;">
+    <!-- Section: Identity -->
+    <div class="form-section">
+      <h3 class="section-indicator">Company Identity</h3>
+      <div class="form-grid">
+        <div class="form-field">
+          <label>Company Name *</label>
+          <input type="text" [(ngModel)]="firmProfile.company_name" placeholder="Aetra Global Exports Ltd.">
+        </div>
+        <div class="form-field">
+          <label>IEC Code</label>
+          <input type="text" [(ngModel)]="firmProfile.iec_code" placeholder="0312345678">
+        </div>
+        <div class="form-field">
+          <label>GSTIN / Tax ID</label>
+          <input type="text" [(ngModel)]="firmProfile.gstin" placeholder="27AABCU1234F1Z1">
+        </div>
+        <div class="form-field">
+          <label>AD Code (Authorized Dealer)</label>
+          <input type="text" [(ngModel)]="firmProfile.ad_code" placeholder="Bank's AD Code">
+        </div>
+        <div class="form-field full">
+          <label>Registered Office Address</label>
+          <textarea [(ngModel)]="firmProfile.company_address" rows="2" placeholder="Full legal address"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section: Banking -->
+    <div class="form-section" style="margin-top: 3rem;">
+      <h3 class="section-indicator">Banking & Settlement</h3>
+      <div class="form-grid">
+        <div class="form-field">
+          <label>Beneficiary Bank</label>
+          <input type="text" [(ngModel)]="firmProfile.bank_name" placeholder="HSBC Middle East">
+        </div>
+        <div class="form-field">
+          <label>Branch Details</label>
+          <input type="text" [(ngModel)]="firmProfile.bank_branch" placeholder="DIFC, Dubai">
+        </div>
+        <div class="form-field">
+          <label>Account Number</label>
+          <input type="text" [(ngModel)]="firmProfile.bank_account_no" placeholder="000-000000-000">
+        </div>
+        <div class="form-field">
+          <label>SWIFT / BIC</label>
+          <input type="text" [(ngModel)]="firmProfile.bank_swift" placeholder="HSBCAEASXXXX">
+        </div>
+        <div class="form-field full">
+          <label>IBAN (International Bank Account Number)</label>
+          <input type="text" [(ngModel)]="firmProfile.bank_iban" placeholder="AE1204000001234...">
+        </div>
+      </div>
+    </div>
+
+    <!-- Section: Trade Defaults -->
+    <div class="form-section" style="margin-top: 3rem;">
+      <h3 class="section-indicator">Trade Engine Defaults</h3>
+      <div class="form-grid">
+        <div class="form-field">
+          <label>Default Loading Port</label>
+          <input type="text" [(ngModel)]="firmProfile.default_loading_port" placeholder="Port of Santos">
+        </div>
+        <div class="form-field">
+          <label>Payment Term</label>
+          <select [(ngModel)]="firmProfile.default_payment_term">
+            <option value="">Select</option>
+            <option value="LC at Sight">LC at Sight</option>
+            <option value="TT">Telegraphic Transfer (TT)</option>
+            <option value="DP">Documents against Payment (DP)</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label>Incoterm</label>
+          <select [(ngModel)]="firmProfile.default_incoterm">
+            <option value="">Select</option>
+            <option value="FOB">FOB</option>
+            <option value="CIF">CIF</option>
+            <option value="EXW">EXW</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label>RoDTEP Rate %</label>
+          <input type="text" [(ngModel)]="firmProfile.rodtep_rate" placeholder="0.5">
+        </div>
+      </div>
+    </div>
+
+    <!-- Section: Assets -->
+    <div class="form-section" style="margin-top: 3rem;">
+      <h3 class="section-indicator">Company Assets</h3>
+      <div class="assets-grid">
+        <div class="asset-uploader">
+          <div class="asset-info">
+            <label>Corporate Stamp</label>
+            <p>High quality PNG recommended</p>
+          </div>
+          <button class="btn btn-secondary-glass" (click)="stampInput.click()">
+            {{ firmProfile.company_stamp_path ? '🔄 Update Stamp' : '📤 Upload Stamp' }}
+          </button>
+          <input #stampInput type="file" style="display: none;" accept="image/*" (change)="uploadFirmFile($event, 'stamp')">
+          <div class="status-indicator success" *ngIf="firmProfile.company_stamp_path">
+            <span class="dot"></span> Active
+          </div>
+        </div>
+        <div class="asset-uploader">
+          <div class="asset-info">
+            <label>Authorized Dignitary Signature</label>
+            <p>Transparent background required</p>
+          </div>
+          <button class="btn btn-secondary-glass" (click)="signatureInput.click()">
+            {{ firmProfile.signature_path ? '🔄 Update Sig' : '📤 Upload Sig' }}
+          </button>
+          <input #signatureInput type="file" style="display: none;" accept="image/*" (change)="uploadFirmFile($event, 'signature')">
+          <div class="status-indicator success" *ngIf="firmProfile.signature_path">
+            <span class="dot"></span> Active
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div style="margin-top: 4rem;">
+      <button class="btn btn-accent-glow" style="width: 100%; padding: 1.25rem;" (click)="saveFirmProfile()" [disabled]="isSavingFirm">
+        {{ isSavingFirm ? 'Synchronizing Data...' : '💾 PERSIST FIRM CONFIGURATION' }}
+      </button>
+    </div>
+  </div>
+</div>

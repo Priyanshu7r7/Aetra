@@ -1,0 +1,23 @@
+package models
+
+import (
+	"time"
+
+	"gorm.io/gorm"
+)
+
+// GeneratedDocument tracks system-generated trade documents (PI, SPA, Packing List, etc.)
+// linked to a specific deal (LeadProduct).
+type GeneratedDocument struct {
+	ID          uint           `gorm:"primaryKey" json:"id"`
+	ProductID   uint           `gorm:"not null;index" json:"product_id"`
+	DocType     string         `gorm:"not null" json:"doc_type"` // PI, SPA, PackingList, CommercialInvoice, CoO, ShippingInstructions, BillOfExchange, etc.
+	DocVersion  int            `gorm:"default:1" json:"doc_version"`
+	Status      string         `gorm:"default:draft" json:"status"` // draft, final, amended
+	FilePath    string         `json:"file_path"`                   // Path to generated PDF if applicable
+	DocData     string         `gorm:"type:text" json:"doc_data"`   // JSON blob of the document content for rendering
+	GeneratedAt time.Time      `json:"generated_at"`
+	CreatedAt   time.Time      `json:"created_at"`
+	UpdatedAt   time.Time      `json:"updated_at"`
+	DeletedAt   gorm.DeletedAt `gorm:"index" json:"-"`
+}

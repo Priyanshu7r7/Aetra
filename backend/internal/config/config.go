@@ -16,6 +16,7 @@ type Config struct {
 	DBHost     string
 	DBPort     string
 	UploadDir  string
+	JWTSecret  string
 }
 
 // Load reads configuration from .env and environment variables.
@@ -39,6 +40,7 @@ func Load() *Config {
 		DBHost:     getEnv("DB_HOST", "localhost"),
 		DBPort:     getEnv("DB_PORT", "5432"),
 		UploadDir:  getEnv("UPLOAD_DIR", "uploads"),
+		JWTSecret:  getEnv("JWT_SECRET", "super-secret-key-2060"),
 	}
 	log.Printf("Config loaded: Port=%s, DBUser=%s, DBName=%s, DBHost=%s, DBPort=%s", cfg.Port, cfg.DBUser, cfg.DBName, cfg.DBHost, cfg.DBPort)
 	return cfg

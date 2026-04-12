@@ -1,0 +1,120 @@
+.content-viewport {
+  max-width: 1400px;
+  margin: 0 auto;
+  min-height: 100%;
+}
+
+/* --- Hero Section Fixes --- */
+.detail-hero {
+  padding: 2rem 0;
+  margin-bottom: 3rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.back-nav { margin-bottom: 1rem; }
+
+.lead-name {
+  font-size: 3rem !important;
+  font-weight: 900 !important;
+  margin: 0.5rem 0 !important;
+  color: #fff !important;
+  text-shadow: 0 0 20px rgba(255, 255, 255, 0.1);
+}
+
+.hero-id-strip {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.tech-ribbon {
+  display: flex;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+  margin-top: 1rem;
+}
+
+.ribbon-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  background: rgba(255, 255, 255, 0.03);
+  padding: 0.75rem 1.5rem;
+  border-radius: 12px;
+  border: 1px solid var(--glass-border);
+  color: #fff;
+}
+
+.ribbon-item .val { font-weight: 600; font-size: 0.9rem; }
+
+/* --- Portfolio Table Robustness --- */
+.portfolio-section {
+  background: rgba(255, 255, 255, 0.01);
+  backdrop-filter: blur(20px);
+  border: 1px solid var(--glass-border);
+  border-radius: 32px;
+  padding: 3rem;
+  margin-bottom: 3rem;
+}
+
+.section-head { margin-bottom: 2.5rem; }
+.sh-info h3 { font-size: 1.75rem; font-weight: 900; margin-bottom: 0.5rem; color: #fff; }
+.sh-info p { color: var(--text-muted); font-size: 0.95rem; }
+
+.grid-table-2060 {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 12px;
+}
+
+.grid-table-2060 th {
+  padding: 1.5rem;
+  text-align: left;
+  font-size: 0.65rem;
+  font-weight: 950;
+  letter-spacing: 0.2em;
+  color: var(--text-dim);
+  text-transform: uppercase;
+}
+
+.grid-table-2060 td {
+  padding: 1.75rem 1.5rem;
+  background: rgba(255, 255, 255, 0.015);
+  transition: 0.3s;
+  color: #fff;
+  vertical-align: middle;
+}
+
+.grid-table-2060 tr td:first-child { border-radius: 20px 0 0 20px; }
+.grid-table-2060 tr td:last-child { border-radius: 0 20px 20px 0; }
+
+.p-name { font-weight: 800; font-size: 1.15rem; color: #fff; margin-bottom: 0.25rem; }
+
+/* Stage Meter Fix */
+.stage-meter { display: flex; flex-direction: column; gap: 0.75rem; min-width: 240px; }
+.meter-text { font-size: 0.8rem; font-weight: 900; color: #fff; }
+.meter-bar { height: 6px; background: rgba(255,255,255,0.05); border-radius: 10px; overflow: hidden; }
+.meter-bar .fill { height: 100%; background: var(--accent); box-shadow: 0 0 15px var(--accent-glow); }
+
+/* --- Sidecar Modules --- */
+.sidecar-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2rem;
+}
+
+.side-card-2060 {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--glass-border);
+  border-radius: 24px;
+  padding: 2rem;
+}
+
+.card-head h4 { font-size: 1.2rem; font-weight: 900; color: #fff; }
+.label { font-size: 0.65rem; font-weight: 900; color: var(--text-dim); margin-bottom: 0.5rem; }
+
+/* Global Typography Shield */
+* { color-scheme: dark; }
+h1, h2, h3, h4, h5, h6 { color: #fff !important; }

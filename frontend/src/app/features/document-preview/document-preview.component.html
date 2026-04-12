@@ -1,0 +1,1422 @@
+<div class="viewer-root" *ngIf="doc">
+
+  <!-- TOOLBAR -->
+  <header class="toolbar">
+    <button class="tb-back" (click)="goBack()">← Back</button>
+    <span class="tb-name">{{ doc.name }} — {{ doc.abbr }}.pdf</span>
+    <div class="tb-zoom">
+      <button (click)="changeZoom(-10)">−</button>
+      <span>{{ zoomLevel }}%</span>
+      <button (click)="changeZoom(10)">+</button>
+    </div>
+    <button class="tb-print" (click)="printDoc()">🖨 Print</button>
+  </header>
+
+  <div class="main-area">
+
+    <!-- ═══════ DOCUMENT CANVAS ═══════ -->
+    <div class="canvas">
+      <div class="scaler" [style.transform]="'scale(' + zoomLevel / 100 + ')'">
+
+        <!-- ────────────────────────────────────────────────
+             BCL — BANK LETTERHEAD FORMAT
+        ─────────────────────────────────────────────────── -->
+        <ng-container *ngIf="doc.id === 'BCL'">
+          <div class="page letter-page">
+            <!-- Bank Letterhead -->
+            <div class="lh-bar"></div>
+            <div class="lh-head">
+              <div class="lh-logo-block">
+                <div class="lh-logo">🏛</div>
+                <div>
+                  <div class="lh-bank-name">EMIRATES NBD</div>
+                  <div class="lh-bank-sub">BANK P.J.S.C. — CORPORATE BANKING DIVISION</div>
+                  <div class="lh-bank-addr">Main Branch, Deira, Dubai, UAE · SWIFT: EBILAEAD</div>
+                </div>
+              </div>
+              <div class="lh-ref-block">
+                <div>Ref: ENBD/BCL/2024/29810-B</div>
+                <div>Date: October 18, 2024</div>
+              </div>
+            </div>
+            <div class="lh-bar"></div>
+
+            <div class="letter-body">
+              <div class="lt-to">
+                <strong>To:</strong> Aetra Global Exports Ltd.<br>
+                15 Trade Tower, DAFZA, Dubai, UAE<br>
+                <strong>Attn:</strong> Managing Director
+              </div>
+
+              <div class="lt-subject">
+                RE: BANK COMFORT LETTER — GLOBAL TRADE &amp; COMMODITIES LLC
+              </div>
+
+              <p>Dear Sir/Madam,</p>
+
+              <p>At the request of our valued client, <strong>Global Trade &amp; Commodities LLC</strong>, registered under Commercial License No. 789456-DU, maintaining Account No. <strong>AE070260001015887253802</strong> with this bank, we are pleased to confirm the following:</p>
+
+              <ol class="lt-points">
+                <li><strong>Banking Relationship:</strong> The client has maintained a satisfactory banking relationship with Emirates NBD Bank P.J.S.C. for a period exceeding seven (7) years. The account has been operated in a regular and satisfactory manner.</li>
+                <li><strong>Credit Facility:</strong> The client has an approved trade finance credit facility of <strong>USD 15,000,000.00</strong> (Fifteen Million United States Dollars) designated for commodity procurement and import transactions.</li>
+                <li><strong>Financial Standing:</strong> Based on our experience with the client and our review of their financial records, the client is in good financial standing. The client has sufficient funds and/or credit lines to support the issuance of trade finance instruments for the transaction value described herein.</li>
+                <li><strong>Account Status:</strong> The account has no record of default, delinquency, regulatory restriction, or pending litigation as of the date of this letter. No freezing order, lien, or encumbrance exists on the account.</li>
+              </ol>
+
+              <p>This bank is aware that the above-named client intends to enter into a commercial transaction for the procurement of a commodity (details on page 2 of this letter).</p>
+            </div>
+            <div class="lg-page-num">Page 1 of 2</div>
+          </div>
+
+          <!-- BCL PAGE 2 — TRANSACTION DETAILS & DECLARATION -->
+          <div class="page letter-page" style="margin-top: 40px;">
+            <div class="letter-body" style="padding-top: 32px;">
+              <h4 class="gen-section-title">TRANSACTION DETAILS</h4>
+              <div class="gen-fields" style="padding: 12px; border: 1px solid #1a3c6e; background: #f8f9fc;">
+                <div class="gen-field"><span class="gen-f-label" style="color: #1a3c6e;">Commodity:</span><span class="gen-f-value gen-bold">Refined White Cane Sugar — ICUMSA 45</span></div>
+                <div class="gen-field"><span class="gen-f-label" style="color: #1a3c6e;">Estimated Qty:</span><span class="gen-f-value">12,500 Metric Tons per monthly shipment (150,000 MT annually)</span></div>
+                <div class="gen-field"><span class="gen-f-label" style="color: #1a3c6e;">Estimated Value:</span><span class="gen-f-value gen-bold">Up to USD 5,250,000.00 per shipment</span></div>
+                <div class="gen-field"><span class="gen-f-label" style="color: #1a3c6e;">Payment Method:</span><span class="gen-f-value">Documentary Letter of Credit (DLC) — Irrevocable, at Sight</span></div>
+                <div class="gen-field"><span class="gen-f-label" style="color: #1a3c6e;">Incoterms:</span><span class="gen-f-value">CIF — Port of Jebel Ali, Dubai, UAE (Incoterms® 2020)</span></div>
+                <div class="gen-field"><span class="gen-f-label" style="color: #1a3c6e;">Seller (Beneficiary):</span><span class="gen-f-value">Aetra Global Exports Ltd., 15 Trade Tower, DAFZA, Dubai, UAE</span></div>
+              </div>
+
+              <h4 class="gen-section-title">DECLARATION — READY, WILLING &amp; ABLE</h4>
+              <div class="gen-clauses">
+                <div class="gen-clause"><p>This bank hereby confirms that its client, Global Trade &amp; Commodities LLC, is <strong>ready, willing, and able</strong> to proceed with the above-described transaction. Upon receipt of a valid Full Corporate Offer (FCO) and execution of a Sales &amp; Purchase Agreement (SPA), this bank is prepared to issue an Irrevocable Documentary Letter of Credit (MT700) via SWIFT in full compliance with <strong>UCP 600 (ICC Publication No. 600, 2007 Revision)</strong>.</p></div>
+              </div>
+
+              <h4 class="gen-section-title">DISCLAIMERS &amp; CONDITIONS</h4>
+              <div class="gen-clauses" style="font-size: 9pt;">
+                <div class="gen-clause"><strong class="gen-clause-head">i.</strong><p>This Bank Comfort Letter is issued for <strong>information and comfort purposes only</strong>. It does NOT constitute, and shall not be construed as: a bank guarantee, a standby letter of credit, a promise of payment, or any binding financial obligation on the part of Emirates NBD Bank P.J.S.C.</p></div>
+                <div class="gen-clause"><strong class="gen-clause-head">ii.</strong><p>The issuance of any Letter of Credit or other trade finance instrument remains subject to the bank's standard approval process, satisfactory documentation, and compliance with all applicable UAE and international regulatory requirements, including anti-money laundering (AML) and know-your-customer (KYC) regulations.</p></div>
+                <div class="gen-clause"><strong class="gen-clause-head">iii.</strong><p>This letter is valid for a period of <strong>30 (Thirty) Calendar Days</strong> from the date of issuance and is intended exclusively for the named beneficiary. Any disclosure to, or reliance upon by, third parties without the prior written consent of this bank is strictly prohibited.</p></div>
+              </div>
+
+              <h4 class="gen-section-title">VERIFICATION</h4>
+              <div class="gen-clauses" style="font-size: 9pt;">
+                <div class="gen-clause"><p>For independent verification of this Bank Comfort Letter, the beneficiary may: (a) contact the undersigned officers directly at the telephone numbers provided below; or (b) submit a verification request via <strong>SWIFT MT199 or MT999</strong> (free-format message) to BIC code <strong>EBILAEAD</strong>, referencing BCL Ref: ENBD/BCL/2024/29810-B.</p></div>
+              </div>
+
+              <div class="lt-sig-row" style="margin-top:24px">
+                <div class="lt-sig">
+                  <div class="sig-scribble">~ ƒ. Al Rashidi ~</div>
+                  <div class="sig-line-h"></div>
+                  <div><strong>Ms. Fatima Al Rashidi</strong></div>
+                  <div>Vice President, Corporate Banking</div>
+                  <div>Direct: +971 4 201 2600 Ext. 8872</div>
+                  <div style="font-size:8pt; color:#666;">fatima.alrashidi@emiratesnbd.com</div>
+                </div>
+                <div class="lt-sig">
+                  <div class="sig-scribble">~ H. Al Maktoum ~</div>
+                  <div class="sig-line-h"></div>
+                  <div><strong>Mr. Hassan Al Maktoum</strong></div>
+                  <div>Senior Manager, Trade Finance</div>
+                  <div>Direct: +971 4 201 2600 Ext. 8891</div>
+                  <div style="font-size:8pt; color:#666;">hassan.almaktoum@emiratesnbd.com</div>
+                </div>
+              </div>
+
+              <div style="text-align: center; margin-top: 16px;">
+                <div class="stamp-outer" style="display: inline-block;">
+                  <div class="stamp-ring">
+                    <span>EMIRATES NBD</span>
+                    <span class="stamp-star">★</span>
+                    <span>OFFICIAL SEAL</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="page-foot">
+              <div class="lh-bar"></div>
+              <div class="pf-text">Emirates NBD Bank P.J.S.C. · Regulated by the Central Bank of the UAE (CBUAE) · P.O. Box 777, Dubai, UAE · SWIFT: EBILAEAD</div>
+            </div>
+            <div class="lg-page-num">Page 2 of 2</div>
+          </div>
+        </ng-container>
+
+        <!-- ────────────────────────────────────────────────
+             LC — SWIFT MT700 TERMINAL FORMAT
+        ─────────────────────────────────────────────────── -->
+        <ng-container *ngIf="doc.id === 'LC'">
+          <div class="page swift-page">
+            <div class="sw-header">
+              <div class="sw-logo">S.W.I.F.T.</div>
+              <div class="sw-title">MT 700 — ISSUE OF A DOCUMENTARY CREDIT</div>
+              <div class="sw-meta">Network: SWIFT FIN · Priority: NORMAL · Delivery: NON-DELIVERY WARNING</div>
+            </div>
+            <div class="sw-envelope">
+              <div class="sw-env-row"><span class="sw-lbl">Sender:</span> EBILAEAD — EMIRATES NBD BANK PJSC, DUBAI AE</div>
+              <div class="sw-env-row"><span class="sw-lbl">Receiver:</span> HSBCAEASXXXX — HSBC BANK MIDDLE EAST LTD, DUBAI AE</div>
+            </div>
+            <pre class="sw-body">
+:27:  1/1
+:40A: IRREVOCABLE
+:20:  LC2024-ENBD-98201
+:31C: 241101
+:40E: UCP LATEST VERSION
+:31D: 251201 DUBAI, UAE
+:50:  GLOBAL TRADE &amp; COMMODITIES LLC
+      P.O. BOX 23812, DUBAI, UAE
+:59:  /AE120400000123456789012
+      AETRA GLOBAL EXPORTS LTD.
+      15 TRADE TOWER, DAFZA, DUBAI, UAE
+:32B: USD5,250,000.00
+:39A: 10/10
+:41A: HSBCAEASXXXX BY NEGOTIATION
+:42C: SIGHT
+:43P: ALLOWED
+:43T: ALLOWED
+:44A: PORT OF SANTOS, BRAZIL
+:44B: PORT OF JEBEL ALI, DUBAI, UAE
+:44C: 241215
+:45A: +REFINED WHITE CANE SUGAR ICUMSA 45
+      50 KG PP BAGS, HEAT-SEALED, PALLETIZED
+      12,500 MT AT USD 420.00 PER MT CIF JEBEL ALI
+:46A: +DOCUMENTS REQUIRED
+      1) FULL SET (3/3) ORIGINAL CLEAN ON BOARD OCEAN
+         BILLS OF LADING MADE OUT TO ORDER OF
+         ISSUING BANK, MARKED FREIGHT PREPAID,
+         NOTIFY APPLICANT.
+      2) SIGNED COMMERCIAL INVOICE IN TRIPLICATE
+         SHOWING LC NUMBER AND GOODS DESCRIPTION.
+      3) PACKING LIST IN TRIPLICATE.
+      4) SGS INSPECTION CERTIFICATE AT LOADING PORT,
+         CERTIFYING ICUMSA 45, MOISTURE MAX 0.04%.
+      5) CERTIFICATE OF ORIGIN ISSUED BY CHAMBER OF
+         COMMERCE OF EXPORTING COUNTRY.
+      6) PHYTOSANITARY CERTIFICATE.
+      7) BENEFICIARY CERTIFICATE CONFIRMING COPIES OF
+         ALL DOCS SENT TO APPLICANT WITHIN 5 DAYS.
+:47A: +ADDITIONAL CONDITIONS
+      - DOCUMENTS MUST BE PRESENTED WITHIN 21 DAYS
+        OF B/L DATE BUT WITHIN LC VALIDITY.
+      - THIRD PARTY DOCS ACCEPTABLE EXCEPT INVOICE.
+      - ALL BANK CHARGES OUTSIDE UAE FOR ACCOUNT
+        OF BENEFICIARY.
+      - THIS CREDIT IS SUBJECT TO UCP 600,
+        ICC PUBLICATION NO. 600 (2007 REVISION).
+:71B: ALL CHARGES OUTSIDE UAE FOR BENEFICIARY
+:78:  UPON RECEIPT OF COMPLYING DOCUMENTS WE SHALL
+      REMIT PROCEEDS AS INSTRUCTED. ISSUING BANK
+      UNDERTAKES TO HONOUR PER UCP 600 ART 15(a).
+            </pre>
+            <div class="sw-footer">
+              <span>— END OF SWIFT MESSAGE —</span>
+              <span>MAC: 8A2F91B3 · CHK: 9E20C7D15A4B</span>
+            </div>
+            <div class="lg-page-num" style="color:#0f0;">Page 1 of 2</div>
+          </div>
+
+          <!-- LC PAGE 2 — FIELD-BY-FIELD REFERENCE GUIDE -->
+          <div class="page letter-page" style="margin-top: 40px;">
+            <div class="letter-body" style="padding-top: 32px;">
+              <h3 class="gen-doc-title" style="color:#1a3c6e; border-bottom: 2px solid #1a3c6e; padding-bottom: 8px;">MT700 FIELD-BY-FIELD REFERENCE GUIDE</h3>
+              <p style="font-size:9pt; color:#555; margin-bottom: 16px;">This reference page explains every SWIFT field tag used in the MT700 documentary credit on page 1. Understanding each field is essential for verifying LC authenticity and detecting fraud.</p>
+
+              <table class="inv-table" style="font-size: 8pt;">
+                <thead><tr><th style="width:12%">FIELD</th><th style="width:28%">NAME</th><th>VALUE IN THIS LC &amp; EXPLANATION</th></tr></thead>
+                <tbody>
+                  <tr><td><strong>:27</strong></td><td>Sequence of Total</td><td>1/1 — This LC fits in a single MT700 message. If >10,000 chars, continuation uses MT701 (e.g., 1/2, 2/2).</td></tr>
+                  <tr><td><strong>:40A</strong></td><td>Form of Credit</td><td><strong>IRREVOCABLE</strong> — Cannot be cancelled or amended without Beneficiary's consent. UCP 600 Art. 3: All credits are irrevocable.</td></tr>
+                  <tr><td><strong>:20</strong></td><td>LC Number</td><td>LC2024-ENBD-98201 — The unique reference assigned by Issuing Bank. Use this for all correspondence.</td></tr>
+                  <tr><td><strong>:31C</strong></td><td>Date of Issue</td><td>241101 (1 November 2024) — YYMMDD format. LC is effective from this date.</td></tr>
+                  <tr><td><strong>:40E</strong></td><td>Applicable Rules</td><td>UCP LATEST VERSION — Governed by UCP 600 (ICC Publication No. 600, 2007 Revision).</td></tr>
+                  <tr><td><strong>:31D</strong></td><td>Expiry Date &amp; Place</td><td>251201 DUBAI, UAE — LC expires 1 Dec 2025 in Dubai. Docs must be presented before this date per UCP 600 Art. 6(d).</td></tr>
+                  <tr><td><strong>:50</strong></td><td>Applicant (Buyer)</td><td>GLOBAL TRADE &amp; COMMODITIES LLC — The party who requested the LC issuance from their bank.</td></tr>
+                  <tr><td><strong>:59</strong></td><td>Beneficiary (Seller)</td><td>AETRA GLOBAL EXPORTS LTD. — The party in whose favour the LC is issued and who will receive payment.</td></tr>
+                  <tr><td><strong>:32B</strong></td><td>Amount</td><td><strong>USD 5,250,000.00</strong> — Total value of the LC. Must match PI/SPA value exactly. Per UCP 600 Art. 18(a).</td></tr>
+                  <tr><td><strong>:39A</strong></td><td>Tolerance %</td><td>10/10 — ±10% variance allowed on amount and quantity. Standard for bulk commodity shipments.</td></tr>
+                  <tr><td><strong>:41A</strong></td><td>Available With/By</td><td>HSBCAEASXXXX BY NEGOTIATION — LC is available at HSBC Dubai by negotiation of compliant documents.</td></tr>
+                  <tr><td><strong>:42C</strong></td><td>Drafts At</td><td>SIGHT — Payment is due immediately upon presentation of compliant documents (no deferred payment).</td></tr>
+                  <tr><td><strong>:43P/:43T</strong></td><td>Partial/Transshipment</td><td>ALLOWED/ALLOWED — Partial shipments and transshipment via intermediate ports are permitted.</td></tr>
+                  <tr><td><strong>:44A/:44B</strong></td><td>Loading/Discharge</td><td>SANTOS, BRAZIL → JEBEL ALI, DUBAI — Defines the shipping route. B/L must show these exact ports.</td></tr>
+                  <tr><td><strong>:44C</strong></td><td>Latest Shipment</td><td>241215 (15 Dec 2024) — Goods must be loaded on board by this date. Late shipment = discrepancy.</td></tr>
+                  <tr><td><strong>:45A</strong></td><td>Goods Description</td><td>REFINED WHITE SUGAR ICUMSA 45 — Must match Commercial Invoice description exactly per UCP 600 Art. 18(c).</td></tr>
+                  <tr><td><strong>:46A</strong></td><td>Documents Required</td><td>7 documents required (B/L, Invoice, Packing List, SGS Cert, COO, Phyto, Beneficiary Cert). See page 1.</td></tr>
+                  <tr><td><strong>:47A</strong></td><td>Additional Conditions</td><td>21-day presentation period, third party docs OK except invoice, UCP 600 compliance statement.</td></tr>
+                  <tr><td><strong>:71B</strong></td><td>Charges</td><td>All bank charges outside UAE for Beneficiary account. Issuing bank charges for Applicant.</td></tr>
+                  <tr><td><strong>:78</strong></td><td>Instructions to Bank</td><td>Issuing Bank undertakes to honour per UCP 600 Art. 15(a) upon receipt of complying presentation.</td></tr>
+                </tbody>
+              </table>
+
+              <div style="margin-top: 16px; padding: 10px; border: 1px solid #d35400; background: #fef9f4; font-size: 8pt;">
+                <strong>⚠️ CRITICAL VERIFICATION NOTE:</strong> This field guide is for educational understanding only. The ONLY way to verify an LC is authentic is to have YOUR BANK send a SWIFT MT999/MT199 free-format message to the Issuing Bank's BIC code to confirm the credit is live, operative, and unmodified. Never ship goods based on a PDF or email of an LC.
+              </div>
+            </div>
+            <div class="page-foot">
+              <div class="lh-bar"></div>
+              <div class="pf-text">SWIFT MT700 Field Reference — UCP 600 (ICC Publication No. 600, 2007 Revision)</div>
+            </div>
+            <div class="lg-page-num">Page 2 of 2</div>
+          </div>
+        </ng-container>
+
+        <!-- ────────────────────────────────────────────────
+             B/L — BOX-FORM GRID FORMAT
+        ─────────────────────────────────────────────────── -->
+        <ng-container *ngIf="doc.id === 'BL'">
+          <div class="page bl-page">
+            <!-- Carrier Banner -->
+            <div class="bl-carrier-bar">
+              <div class="bl-carrier-logo">⚓</div>
+              <div>
+                <div class="bl-carrier-name">CMA CGM</div>
+                <div class="bl-carrier-sub">COMBINED TRANSPORT BILL OF LADING</div>
+              </div>
+              <div class="bl-bl-no">
+                B/L No.<br><strong>CMAU-7730291</strong>
+              </div>
+            </div>
+
+            <!-- Box Grid -->
+            <div class="bl-grid">
+              <div class="bl-cell bl-cell-half">
+                <div class="bl-label">SHIPPER / EXPORTER</div>
+                <div class="bl-val">AETRA GLOBAL EXPORTS LTD.<br>15 Trade Tower, DAFZA<br>Dubai, UAE<br>Tel: +971 4 123 4567</div>
+              </div>
+              <div class="bl-cell bl-cell-half">
+                <div class="bl-label">BOOKING NO.</div>
+                <div class="bl-val">BKG-2024-CMA-99012</div>
+                <div class="bl-label" style="margin-top:8px">EXPORT REFERENCES</div>
+                <div class="bl-val">SPA/AGE/GTC/2024/001</div>
+              </div>
+            </div>
+            <div class="bl-grid">
+              <div class="bl-cell bl-cell-half">
+                <div class="bl-label">CONSIGNEE (TO ORDER OF)</div>
+                <div class="bl-val">TO THE ORDER OF<br><strong>EMIRATES NBD BANK P.J.S.C.</strong><br>SWIFT: EBILAEAD<br>Baniyas Road, Deira, Dubai, UAE</div>
+              </div>
+              <div class="bl-cell bl-cell-half">
+                <div class="bl-label">NOTIFY PARTY (NO CLAIM AGAINST CARRIER)</div>
+                <div class="bl-val">GLOBAL TRADE &amp; COMMODITIES LLC<br>P.O. Box 23812<br>Dubai, UAE<br>Tel: +971 4 987 6543</div>
+              </div>
+            </div>
+            <div class="bl-grid bl-grid-4">
+              <div class="bl-cell"><div class="bl-label">VESSEL / VOY. NO.</div><div class="bl-val">CMA CGM LIBRA<br>VOY. 112E</div></div>
+              <div class="bl-cell"><div class="bl-label">PORT OF LOADING</div><div class="bl-val bl-port-red">SANTOS,<br>BRAZIL</div></div>
+              <div class="bl-cell"><div class="bl-label">PORT OF DISCHARGE</div><div class="bl-val">JEBEL ALI,<br>DUBAI, UAE</div></div>
+              <div class="bl-cell"><div class="bl-label">PLACE OF DELIVERY</div><div class="bl-val">JEBEL ALI<br>FREE ZONE</div></div>
+            </div>
+
+            <!-- Cargo Table -->
+            <table class="bl-table">
+              <thead>
+                <tr>
+                  <th>CONTAINER NO.</th>
+                  <th>SEAL NO.</th>
+                  <th>NO. OF PKGS</th>
+                  <th>DESCRIPTION OF GOODS</th>
+                  <th>GROSS WEIGHT (KG)</th>
+                  <th>MEASUREMENT (CBM)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>CMAU 712298-1</td><td>SG992812</td><td>500 BAGS</td><td>REFINED WHITE SUGAR<br>ICUMSA 45 — 50KG PP BAGS</td><td>25,000</td><td>18.00</td></tr>
+                <tr><td>CMAU 712298-2</td><td>SG992813</td><td>500 BAGS</td><td>REFINED WHITE SUGAR<br>ICUMSA 45 — 50KG PP BAGS</td><td>25,000</td><td>18.00</td></tr>
+                <tr><td>CMAU 712298-3</td><td>SG992814</td><td>500 BAGS</td><td>REFINED WHITE SUGAR<br>ICUMSA 45 — 50KG PP BAGS</td><td>25,000</td><td>18.00</td></tr>
+                <tr class="bl-cont-row"><td colspan="6">... AND 22 MORE CONTAINERS (TOTAL 25 × 40' HC CONTAINERS)</td></tr>
+                <tr class="bl-total-row">
+                  <td colspan="2"><strong>TOTAL</strong></td>
+                  <td><strong>12,500 BAGS</strong></td>
+                  <td><strong>SAID TO CONTAIN: 12,500 MT</strong></td>
+                  <td><strong>12,500,000</strong></td>
+                  <td><strong>900.00</strong></td>
+                </tr>
+              </tbody>
+            </table>
+
+            <div class="bl-grid">
+              <div class="bl-cell bl-cell-half">
+                <div class="bl-label">FREIGHT &amp; CHARGES</div>
+                <div class="bl-val bl-freight">FREIGHT PREPAID</div>
+              </div>
+              <div class="bl-cell bl-cell-half">
+                <div class="bl-label">NUMBER OF ORIGINAL B/Ls</div>
+                <div class="bl-val"><strong>THREE (3)</strong> — One of which being accomplished, the others to stand void.</div>
+              </div>
+            </div>
+
+            <div class="bl-grid">
+              <div class="bl-cell bl-cell-half">
+                <div class="bl-label">SHIPPED ON BOARD DATE</div>
+                <div class="bl-val bl-onboard">CLEAN ON BOARD — November 15, 2024</div>
+              </div>
+              <div class="bl-cell bl-cell-half">
+                <div class="bl-label">PLACE &amp; DATE OF ISSUE</div>
+                <div class="bl-val">Santos, Brazil · November 15, 2024</div>
+                <div class="bl-sig">
+                  <div class="sig-scribble">~ CMA CGM Agent ~</div>
+                  <div class="sig-line-h"></div>
+                  <div class="bl-sig-title">For the Master / As Agent for the Carrier</div>
+                </div>
+              </div>
+            </div>
+            <div class="lg-page-num">Page 1 of 2</div>
+          </div>
+
+          <!-- BL PAGE 2 — TERMS & CONDITIONS (BACK SIDE) -->
+          <div class="page letter-page" style="margin-top: 40px;">
+            <div class="letter-body" style="padding-top: 32px;">
+              <h3 class="gen-doc-title" style="color:#1a3c6e; border-bottom: 2px solid #1a3c6e; padding-bottom: 8px;">TERMS AND CONDITIONS OF CARRIAGE</h3>
+              <p style="font-size:7.5pt; color:#555; margin-bottom:12px;">This page constitutes the reverse (back) of the Bill of Lading and forms an integral part of the contract of carriage. All terms herein are legally binding.</p>
+
+              <div class="gen-clauses" style="font-size: 8pt; line-height: 1.5;">
+                <div class="gen-clause"><strong class="gen-clause-head">1. DEFINITIONS</strong><p>"Carrier" means CMA CGM S.A., on whose behalf this Bill of Lading has been signed. "Merchant" includes the Shipper, Consignee, Receiver, Holder of this Bill of Lading, or any person having a present or future interest in the Goods. "Goods" means the cargo accepted from the Shipper, including any Container not supplied by or on behalf of the Carrier. "Container" includes any container, trailer, transportable tank, flat, pallet, or any similar article of transport.</p></div>
+
+                <div class="gen-clause"><strong class="gen-clause-head">2. CARRIER'S TARIFF</strong><p>The terms of the Carrier's applicable tariff are incorporated herein. Copies of the relevant provisions of the applicable tariff are obtainable from the Carrier or its agents upon request. In the case of inconsistency between this Bill of Lading and the applicable tariff, this Bill of Lading shall prevail.</p></div>
+
+                <div class="gen-clause"><strong class="gen-clause-head">3. WARRANTY — MERCHANT'S RESPONSIBILITY</strong><p>The Merchant warrants that in agreeing to the terms hereof, it is, or has the authority of, the person owning or entitled to the possession of the Goods or this Bill of Lading. The Merchant warrants the accuracy of all particulars relating to the Goods provided by or on behalf of the Merchant, and shall indemnify the Carrier against all loss, damage, and expenses arising from inaccuracies in such particulars.</p></div>
+
+                <div class="gen-clause"><strong class="gen-clause-head">4. CARRIER'S LIABILITY — HAGUE-VISBY RULES</strong><p>The Carrier's liability for loss of or damage to the Goods shall be determined in accordance with the Hague-Visby Rules (the International Convention for the Unification of Certain Rules of Law relating to Bills of Lading, as amended by the Protocol of 23 February 1968). The Carrier shall not be liable for loss or damage arising from: (a) Act, neglect, or default of the Master, mariner, pilot, or servants of the Carrier in the navigation or management of the vessel; (b) Fire, unless caused by actual fault or privity of the Carrier; (c) Perils, dangers, and accidents of the sea; (d) Act of God; (e) Act of war; (f) Act of public enemies; (g) Seizure under legal process; (h) Quarantine restrictions; (i) Strikes, lockouts, or restraints of labour.</p></div>
+
+                <div class="gen-clause"><strong class="gen-clause-head">5. LIMITATION OF LIABILITY</strong><p>The Carrier's liability shall in no event exceed 2 SDR (Special Drawing Rights) per kilogram of gross weight of the Goods lost or damaged, or 666.67 SDR per package or shipping unit, whichever is higher, unless the nature and value of the Goods have been declared by the Shipper before shipment and inserted in this Bill of Lading.</p></div>
+
+                <div class="gen-clause"><strong class="gen-clause-head">6. GENERAL AVERAGE</strong><p>General Average shall be adjusted, stated, and settled according to the York-Antwerp Rules 2016 at any port or place at the option of the Carrier, and as to matters not provided for by those rules, according to the laws and usages at the port of New York. If the Carrier's vessel is involved in a salvage operation, the Merchant shall pay a proportionate share of all salvage and other related expenditure.</p></div>
+
+                <div class="gen-clause"><strong class="gen-clause-head">7. DANGEROUS GOODS</strong><p>The Merchant shall comply with rules which are mandatory according to the national law or by reason of international convention relating to the carriage of Goods of a dangerous nature. The Merchant shall inform the Carrier in writing of the exact classification and nature of such Goods before tender for shipment. Failure to do so shall make the Merchant liable for all loss, damage, or expenses arising from the shipment of such Goods.</p></div>
+
+                <div class="gen-clause"><strong class="gen-clause-head">8. LIEN</strong><p>The Carrier shall have a lien on the Goods and any documents relating thereto for all sums payable to the Carrier under this contract and for General Average contributions. The Carrier may exercise this lien at any time and any place in its sole discretion, whether the sums have been incurred in respect of Goods carried under this Bill of Lading or any other contract.</p></div>
+
+                <div class="gen-clause"><strong class="gen-clause-head">9. LAW AND JURISDICTION</strong><p>Any dispute arising under this Bill of Lading shall be exclusively decided according to the law of France and determined by the Commercial Court of Marseille (Tribunal de Commerce de Marseille), unless the Carrier elects in writing to institute proceedings at any other court of competent jurisdiction.</p></div>
+              </div>
+            </div>
+            <div class="page-foot">
+              <div class="lh-bar"></div>
+              <div class="pf-text">CMA CGM S.A. — Registered Office: 4 Quai d'Arenc, 13002 Marseille, France — Terms subject to Hague-Visby Rules</div>
+            </div>
+            <div class="lg-page-num">Page 2 of 2</div>
+          </div>
+        </ng-container>
+
+        <!-- ────────────────────────────────────────────────
+             MT103 — SWIFT TERMINAL FORMAT
+        ─────────────────────────────────────────────────── -->
+        <ng-container *ngIf="doc.id === 'MT103'">
+          <div class="page swift-page">
+            <div class="sw-header">
+              <div class="sw-logo">S.W.I.F.T.</div>
+              <div class="sw-title">MT 103 — SINGLE CUSTOMER CREDIT TRANSFER</div>
+              <div class="sw-meta">Network: SWIFT FIN · Type: 103 · Priority: NORMAL</div>
+            </div>
+            <div class="sw-envelope">
+              <div class="sw-env-row"><span class="sw-lbl">Sender:</span> EBILAEAD — EMIRATES NBD BANK PJSC, DUBAI AE</div>
+              <div class="sw-env-row"><span class="sw-lbl">Receiver:</span> HSBCAEASXXXX — HSBC BANK MIDDLE EAST LTD, DUBAI AE</div>
+            </div>
+            <pre class="sw-body">
+:20:  GTC/PAY/2024/INV001
+:23B: CRED
+:32A: 241120USD5,250,000.00
+:33B: USD5,250,000.00
+:50K: /AE070260001015887253802
+      GLOBAL TRADE &amp; COMMODITIES LLC
+      P.O. BOX 23812, DUBAI, UAE
+:52A: EBILAEAD
+      EMIRATES NBD BANK P.J.S.C.
+      MAIN BRANCH, DEIRA, DUBAI, UAE
+:53B: /AE001122334455667788
+:56A: DEUTDEDBFRA
+      DEUTSCHE BANK AG, FRANKFURT
+      (CORRESPONDENT BANK)
+:57A: HSBCAEASXXXX
+      HSBC BANK MIDDLE EAST LTD.
+      DUBAI, UAE
+:59:  /AE120400000123456789012
+      AETRA GLOBAL EXPORTS LTD.
+      15 TRADE TOWER, DAFZA, DUBAI, UAE
+:70:  /INV/PI-GLP-2024-001
+      /SPA/AGE-GTC-2024-001
+      PAYMENT FOR SUGAR ICUMSA 45
+      12,500 MT — LC REF: LC2024-ENBD-98201
+:71A: OUR
+:71F: USD125.00
+:72:  /BNF/ PAYMENT AGAINST LC DOCUMENTS
+      /ACC/ COMPLIANT DOCUMENTS RECEIVED 241119
+            </pre>
+            <div class="sw-footer">
+              <span>— END OF SWIFT MESSAGE —</span>
+              <span>MAC: D4E291A7 · CHK: 7B30F8C24E19</span>
+            </div>
+            <div class="lg-page-num" style="color:#0f0;">Page 1 of 2</div>
+          </div>
+
+          <!-- MT103 PAGE 2 — FIELD REFERENCE GUIDE -->
+          <div class="page letter-page" style="margin-top: 40px;">
+            <div class="letter-body" style="padding-top: 32px;">
+              <h3 class="gen-doc-title" style="color:#1a3c6e; border-bottom: 2px solid #1a3c6e; padding-bottom: 8px;">MT103 FIELD-BY-FIELD REFERENCE GUIDE</h3>
+              <p style="font-size:9pt; color:#555; margin-bottom: 16px;">Each field tag in the SWIFT MT103 message carries specific banking information. Understanding these fields is critical for verifying payment authenticity.</p>
+
+              <table class="inv-table" style="font-size: 8pt;">
+                <thead><tr><th style="width:12%">FIELD</th><th style="width:28%">NAME</th><th>VALUE IN THIS MT103 &amp; EXPLANATION</th></tr></thead>
+                <tbody>
+                  <tr><td><strong>:20</strong></td><td>Transaction Reference</td><td>GTC/PAY/2024/INV001 — Unique reference assigned by the Ordering Bank. Use this to track the payment through SWIFT GPI.</td></tr>
+                  <tr><td><strong>:23B</strong></td><td>Bank Operation Code</td><td>CRED — Standard credit transfer. Other codes: SPAY (special payment), SSTD (same-day settlement).</td></tr>
+                  <tr><td><strong>:32A</strong></td><td>Value Date / Currency / Amount</td><td><strong>20 Nov 2024 / USD / 5,250,000.00</strong> — The date funds are available to the Beneficiary. Format: YYMMDD+CCY+Amount.</td></tr>
+                  <tr><td><strong>:33B</strong></td><td>Currency / Instructed Amount</td><td>USD 5,250,000.00 — The original amount instructed by the Ordering Customer before any deduction of charges.</td></tr>
+                  <tr><td><strong>:50K</strong></td><td>Ordering Customer (Sender)</td><td>GLOBAL TRADE &amp; COMMODITIES LLC — The company that instructed their bank to send the payment. Must match SPA buyer name.</td></tr>
+                  <tr><td><strong>:52A</strong></td><td>Ordering Institution</td><td>EBILAEAD — Emirates NBD Bank, the Sender's bank. This is the bank debiting the sender's account.</td></tr>
+                  <tr><td><strong>:53B</strong></td><td>Sender's Correspondent</td><td>/AE001122334455667788 — The sender bank's nostro account used for USD clearing (optional field).</td></tr>
+                  <tr><td><strong>:56A</strong></td><td>Intermediary Institution</td><td>DEUTDEDBFRA — Deutsche Bank AG, Frankfurt — The correspondent bank routing the USD transfer between sender and receiver banks.</td></tr>
+                  <tr><td><strong>:57A</strong></td><td>Account With Institution</td><td>HSBCAEASXXXX — HSBC Bank ME, Dubai — The bank where the Beneficiary holds their account.</td></tr>
+                  <tr><td><strong>:59</strong></td><td>Beneficiary (Receiver)</td><td>AETRA GLOBAL EXPORTS LTD. — The company receiving the funds. IBAN: AE120400000123456789012. Name must match exactly.</td></tr>
+                  <tr><td><strong>:70</strong></td><td>Remittance Information</td><td>Payment references: PI number, SPA number, LC reference. This is how the Beneficiary identifies what the payment is for.</td></tr>
+                  <tr><td><strong>:71A</strong></td><td>Details of Charges</td><td><strong>OUR</strong> — All bank charges paid by the Ordering Customer (sender). Other options: BEN (beneficiary pays), SHA (shared).</td></tr>
+                  <tr><td><strong>:71F</strong></td><td>Sender's Charges</td><td>USD 125.00 — The fee charged by the sending bank for processing this transfer.</td></tr>
+                  <tr><td><strong>:72</strong></td><td>Sender to Receiver Info</td><td>/BNF/ — Payment against LC documents. /ACC/ — Compliant documents were received 19 Nov 2024.</td></tr>
+                </tbody>
+              </table>
+
+              <div style="margin-top: 16px;">
+                <h4 class="gen-section-title" style="font-size: 9pt;">HOW TO VERIFY THIS MT103 IS REAL</h4>
+                <div class="gen-clauses" style="font-size: 8pt;">
+                  <div class="gen-clause"><strong class="gen-clause-head">Step 1 — Contact YOUR Bank</strong><p>Call your bank's Treasury/SWIFT desk. Ask: "Have you received an inbound MT103 with reference GTC/PAY/2024/INV001 for USD 5,250,000.00?" Get written confirmation of credit.</p></div>
+                  <div class="gen-clause"><strong class="gen-clause-head">Step 2 — Check UETR</strong><p>Ask your bank for the UETR (Unique End-to-End Transaction Reference). All MT103 messages since November 2018 include a UETR that can be tracked via SWIFT GPI Tracker.</p></div>
+                  <div class="gen-clause"><strong class="gen-clause-head">Step 3 — Verify Field :59</strong><p>Confirm your company name and IBAN in Field :59 are exactly correct. A single character mismatch can cause the payment to be rejected or routed to the wrong account.</p></div>
+                  <div class="gen-clause"><strong class="gen-clause-head">Step 4 — Never Trust Screenshots</strong><p>An MT103 screenshot sent via email or WhatsApp has ZERO evidentiary value. SWIFT messages can only be verified through authenticated bank channels.</p></div>
+                </div>
+              </div>
+            </div>
+            <div class="page-foot">
+              <div class="lh-bar"></div>
+              <div class="pf-text">MT103 Field Reference — SWIFT Standards · ISO 15022 · Industry migration: ISO 20022 (pacs.008)</div>
+            </div>
+            <div class="lg-page-num">Page 2 of 2</div>
+          </div>
+        </ng-container>
+
+        <!-- ────────────────────────────────────────────────
+             SPA — LEGAL CONTRACT FORMAT
+        ─────────────────────────────────────────────────── -->
+        <ng-container *ngIf="doc.id === 'SPA'">
+          <!-- Page 1 -->
+          <div class="page legal-page">
+            <div class="lg-title-block">
+              <div class="lg-title">SALES &amp; PURCHASE AGREEMENT</div>
+              <div class="lg-contract-no">Contract No. AGE/GTC/SPA/2024/001</div>
+            </div>
+
+            <div class="lg-parties">
+              <p>This Sales &amp; Purchase Agreement (hereinafter "Agreement") is entered into on <strong>October 25, 2024</strong>, by and between:</p>
+
+              <div class="lg-party-row">
+                <div class="lg-party-box">
+                  <div class="lg-party-label">THE SELLER</div>
+                  <strong>Aetra Global Exports Ltd.</strong><br>
+                  15 Trade Tower, DAFZA, Dubai, UAE<br>
+                  Reg. No.: DAFZA/CORP/2019/00872
+                </div>
+                <div class="lg-party-box">
+                  <div class="lg-party-label">THE BUYER</div>
+                  <strong>Global Trade &amp; Commodities LLC</strong><br>
+                  P.O. Box 23812, Dubai, UAE<br>
+                  License No.: 789456-DU
+                </div>
+              </div>
+            </div>
+
+            <div class="lg-article"><h4>ARTICLE 1 — DEFINITIONS</h4><p>In this Agreement, unless the context otherwise requires: (a) "Commodity" means Refined White Cane Sugar conforming to ICUMSA 45; (b) "Contract Quantity" means 150,000 Metric Tons ± 5%; (c) "LC" means Irrevocable Documentary Letter of Credit compliant with UCP 600; (d) "Banking Day" means a day on which banks are open for business in Dubai, UAE and London, UK; (e) "Shipment" means the loading of Goods on board the carrying vessel at the Port of Loading; (f) "Documents" means the shipping documents specified in Article 7.</p></div>
+            <div class="lg-article"><h4>ARTICLE 2 — THE COMMODITY</h4><p>Seller agrees to sell and Buyer agrees to purchase: Refined White Cane Sugar conforming to ICUMSA 45 maximum color units, minimum 99.8% sucrose purity, maximum 0.04% moisture content, maximum 0.04% ash content, maximum 0.03% reducing sugars, SO₂ maximum 20 mg/kg, colour sparkling white, in accordance with Codex Alimentarius international standards for food-grade agricultural commodities.</p></div>
+            <div class="lg-article"><h4>ARTICLE 3 — QUANTITY &amp; DELIVERY</h4><p>3.1 Total Contract Quantity: <strong>150,000 Metric Tons (MT) ± 5%</strong> at Seller's option. Monthly shipment: 12,500 MT.<br>3.2 Delivery schedule subject to mutual written agreement no less than 30 days prior to each shipment month.<br>3.3 Origin: Brazil (Primary) / Thailand (Alternate). Any change of origin requires Buyer's prior written consent.<br>3.4 Packing: 50 Kg New Polypropylene Bags, heat-sealed, palletized on standard export pallets.</p></div>
+            <div class="lg-article"><h4>ARTICLE 4 — PRICE</h4><p>Contract Price: <strong>USD 420.00</strong> (Four Hundred and Twenty United States Dollars) per Metric Ton, <strong>CIF Port of Jebel Ali, Dubai, UAE</strong>, Incoterms® 2020. Total contract value: approximately USD 63,000,000.00. Price is fixed for the Contract Duration and shall not be subject to re-negotiation unless mutually agreed in writing.</p></div>
+            <div class="lg-article"><h4>ARTICLE 5 — PAYMENT TERMS</h4><p>5.1 Payment by 100% Irrevocable, Confirmed Documentary Letter of Credit (DLC) at Sight.<br>5.2 LC to be issued by a Top 25 internationally rated bank acceptable to Seller, transmitted via SWIFT MT700.<br>5.3 LC shall be fully compliant with <strong>UCP 600 (ICC Publication No. 600, 2007 Revision)</strong> and ISBP 821 (ICC Publication No. 821).<br>5.4 The LC shall be issued within 10 banking days of signing this Agreement.<br>5.5 LC validity shall be minimum 90 days from date of issuance. Document presentation period: 21 days from B/L date, within LC validity.</p></div>
+
+            <div class="lg-page-num">Page 1 of 4</div>
+          </div>
+
+          <!-- Page 2 -->
+          <div class="page legal-page" style="margin-top: 40px;">
+            <div class="lg-article"><h4>ARTICLE 6 — INSPECTION</h4><p>6.1 Commodity to be inspected at port of loading by <strong>SGS S.A.</strong> or Bureau Veritas, at Seller's cost.<br>6.2 Inspection shall cover quality parameters (ICUMSA color, sucrose purity, moisture, ash, SO₂) and quantity (weight).<br>6.3 The inspection certificate issued at port of loading shall be final and binding on both parties with respect to quality and quantity.<br>6.4 Buyer may, at their own cost, appoint an independent supervisor to attend loading. Presence or absence of Buyer's representative shall not affect the finality of the SGS/BV certificate.</p></div>
+            <div class="lg-article"><h4>ARTICLE 7 — SHIPPING DOCUMENTS</h4><p>Seller shall provide the following documents to the Advising/Nominated Bank for LC negotiation:<br>(a) Full set (3/3) original Clean-On-Board Ocean Bills of Lading, issued to the order of Issuing Bank, marked "Freight Prepaid," notify Applicant.<br>(b) Signed Commercial Invoice in triplicate, quoting LC number, goods description, and CIF value.<br>(c) Packing List in triplicate, showing bag count, bag weight, and net/gross weight per container.<br>(d) SGS or Bureau Veritas Quality &amp; Weight Inspection Certificate (original).<br>(e) Certificate of Origin issued by the Chamber of Commerce of the exporting country (original).<br>(f) Phytosanitary Certificate issued by the relevant health authority of the producing country.<br>(g) Marine Insurance Certificate covering 110% of CIF invoice value, Institute Cargo Clauses (A), in transferable form.<br>(h) Beneficiary Certificate confirming non-negotiable copies of all documents sent to Applicant within 5 days of B/L date.</p></div>
+            <div class="lg-article"><h4>ARTICLE 8 — SHIPPING &amp; INSURANCE</h4><p>8.1 Seller shall arrange ocean freight from the Port of Loading to the Port of Discharge (Jebel Ali, Dubai, UAE).<br>8.2 Seller shall obtain marine insurance under Institute Cargo Clauses (A), 2009 revision, covering a minimum of 110% of the CIF invoice value.<br>8.3 Insurance certificate shall be issued in transferable and endorsable form, naming the Buyer or their bank as loss payee.<br>8.4 Vessel to be nominated by Seller. Vessel shall be classified by a recognized classification society and shall comply with ISM Code requirements.</p></div>
+            <div class="lg-article"><h4>ARTICLE 9 — REPRESENTATIONS &amp; WARRANTIES</h4><p>9.1 Each party represents and warrants that: (a) it is duly organized and validly existing under the laws of its jurisdiction; (b) it has full corporate power and authority to enter into and perform this Agreement; (c) the execution and performance of this Agreement does not conflict with any law, regulation, or other contractual obligation.<br>9.2 Seller further represents that the Commodity is free from all liens, encumbrances, and claims, and is fit for human consumption in accordance with applicable food safety standards.</p></div>
+
+            <div class="lg-page-num">Page 2 of 4</div>
+          </div>
+
+          <!-- Page 3 -->
+          <div class="page legal-page" style="margin-top: 40px;">
+            <div class="lg-article"><h4>ARTICLE 10 — FORCE MAJEURE</h4><p>10.1 Neither party shall be liable for failure or delay in performing its obligations under this Agreement if such failure or delay results from a Force Majeure Event.<br>10.2 "Force Majeure Event" means any event beyond the reasonable control of the affected party, including but not limited to: acts of God, fire, flood, earthquake, epidemic or pandemic (as declared by WHO), war, terrorism, civil insurrection, nuclear contamination, government-imposed trade sanctions or embargoes, port closures, blockades, strikes (except by employees of the affected party), and failure of third-party transportation.<br>10.3 The affected party must notify the other party in writing within 5 (five) Business Days of the Force Majeure Event, providing details of the event and an estimate of its expected duration.<br>10.4 If the Force Majeure Event continues for a period exceeding 60 (sixty) consecutive days, either party shall have the right to terminate this Agreement by giving 10 days' written notice, without liability for damages.</p></div>
+            <div class="lg-article"><h4>ARTICLE 11 — DEFAULT &amp; TERMINATION</h4><p>11.1 A party shall be deemed in default of this Agreement if: (a) it fails to perform any material obligation; (b) it becomes insolvent, bankrupt, or enters into liquidation; (c) any representation or warranty proves to have been materially inaccurate.<br>11.2 The non-defaulting party shall give written notice of default, and the defaulting party shall have 15 Banking Days to cure the default.<br>11.3 If the default is not cured within the cure period, the non-defaulting party may terminate this Agreement and pursue remedies available under the governing law and the arbitration clause.</p></div>
+            <div class="lg-article"><h4>ARTICLE 12 — DISPUTE RESOLUTION — ARBITRATION</h4><p>12.1 All disputes, controversies, or claims arising out of or in connection with this Agreement, including its existence, validity, interpretation, performance, breach, or termination, shall be referred to and finally resolved by arbitration under the <strong>Rules of Arbitration of the International Chamber of Commerce (ICC)</strong>.<br>12.2 The seat (legal place) of arbitration shall be <strong>London, United Kingdom</strong>.<br>12.3 The number of arbitrators shall be three (3), appointed in accordance with the ICC Rules.<br>12.4 The language of the arbitral proceedings shall be English.<br>12.5 The arbitral award shall be final and binding on both parties and enforceable in any court of competent jurisdiction under the New York Convention on the Recognition and Enforcement of Foreign Arbitral Awards (1958).</p></div>
+            <div class="lg-article"><h4>ARTICLE 13 — GOVERNING LAW</h4><p>This Agreement shall be governed by and construed in accordance with the <strong>Laws of England and Wales</strong>, without regard to its conflict of laws provisions, and without prejudice to any mandatory provisions of the law of the country of shipment.</p></div>
+
+            <div class="lg-page-num">Page 3 of 4</div>
+          </div>
+
+          <!-- Page 4 -->
+          <div class="page legal-page" style="margin-top: 40px;">
+            <div class="lg-article"><h4>ARTICLE 14 — CONFIDENTIALITY</h4><p>14.1 Each party agrees to treat as confidential and not to disclose to any third party (other than its professional advisors, banks, and insurers) the terms of this Agreement or any information received from the other party in connection with this Agreement.<br>14.2 This obligation of confidentiality shall survive the termination or expiry of this Agreement for a period of 2 (two) years.</p></div>
+            <div class="lg-article"><h4>ARTICLE 15 — NOTICES</h4><p>15.1 All notices required under this Agreement shall be in writing and delivered by: (a) registered mail; (b) international courier (DHL, FedEx, or equivalent); or (c) authenticated SWIFT message (for banking-related notices).<br>15.2 Notices to Seller: Aetra Global Exports Ltd., 15 Trade Tower, DAFZA, Dubai, UAE — trade@aetra-exports.com<br>15.3 Notices to Buyer: Global Trade &amp; Commodities LLC, P.O. Box 23812, Deira, Dubai, UAE — procurement@gtcllc.ae</p></div>
+            <div class="lg-article"><h4>ARTICLE 16 — ASSIGNMENT</h4><p>Neither party may assign, transfer, or subcontract any of its rights or obligations under this Agreement without the prior written consent of the other party, except that the Seller may assign its right to receive payment to its bank as part of the LC negotiation process.</p></div>
+            <div class="lg-article"><h4>ARTICLE 17 — AMENDMENTS</h4><p>No amendment or modification of this Agreement shall be valid unless made in writing and signed by the authorized representatives of both parties.</p></div>
+            <div class="lg-article"><h4>ARTICLE 18 — ENTIRE AGREEMENT</h4><p>This SPA, together with all schedules and annexures attached hereto, constitutes the entire agreement between the parties with respect to its subject matter. It supersedes all prior negotiations, representations, warranties, and agreements relating thereto, whether written or oral.</p></div>
+
+            <div class="lg-sig-section">
+              <div class="lg-sig-box">
+                <div class="lg-sig-label">FOR THE SELLER</div>
+                <div class="sig-scribble">~ A. Rahman ~</div>
+                <div class="sig-line-h"></div>
+                <strong>Aetra Global Exports Ltd.</strong><br>
+                Name: Ahmed Rahman<br>
+                Title: Managing Director<br>
+                Date: October 25, 2024
+              </div>
+              <div class="lg-sig-box">
+                <div class="lg-sig-label">FOR THE BUYER</div>
+                <div class="sig-scribble">~ K. Singh ~</div>
+                <div class="sig-line-h"></div>
+                <strong>Global Trade &amp; Commodities LLC</strong><br>
+                Name: Karim Singh<br>
+                Title: Chief Executive Officer<br>
+                Date: October 25, 2024
+              </div>
+            </div>
+
+            <div class="page-foot">
+              <div class="lh-bar"></div>
+              <div class="pf-text">Contract No. AGE/GTC/SPA/2024/001 — Governed by Laws of England &amp; Wales — ICC Arbitration, London</div>
+            </div>
+            <div class="lg-page-num">Page 4 of 4</div>
+          </div>
+        </ng-container>
+
+        <!-- ────────────────────────────────────────────────
+             PI — PROFORMA INVOICE FORMAT
+        ─────────────────────────────────────────────────── -->
+        <ng-container *ngIf="doc.id === 'PI'">
+          <div class="page inv-page">
+            <!-- Invoice Header -->
+            <div class="inv-header">
+              <div class="inv-company">
+                <div class="inv-logo-block">
+                  <div class="inv-logo">⬡</div>
+                  <div>
+                    <div class="inv-co-name">AETRA GLOBAL EXPORTS LTD.</div>
+                    <div class="inv-co-sub">15 Trade Tower, DAFZA, Dubai, UAE · DAFZA/CORP/2019/00872</div>
+                    <div class="inv-co-sub">Tel: +971 4 123 4567 · trade&#64;aetra-exports.com</div>
+                  </div>
+                </div>
+              </div>
+              <div class="inv-title-block">
+                <div class="inv-title">PROFORMA INVOICE</div>
+                <table class="inv-meta-table">
+                  <tr><td>PI NUMBER</td><td><strong>AGE/PI/2024/001</strong></td></tr>
+                  <tr><td>DATE</td><td>October 26, 2024</td></tr>
+                  <tr><td>SPA REF.</td><td>AGE/GTC/SPA/2024/001</td></tr>
+                  <tr><td>VALIDITY</td><td>10 Banking Days</td></tr>
+                </table>
+              </div>
+            </div>
+            <div class="inv-divider"></div>
+
+            <!-- Parties Row -->
+            <div class="inv-parties">
+              <div class="inv-party">
+                <div class="inv-party-label">SELLER (EXPORTER)</div>
+                <div class="inv-party-name">Aetra Global Exports Ltd.</div>
+                <div>15 Trade Tower, DAFZA, Dubai, UAE</div>
+                <div>Trade Lic: DAFZA/CORP/2019/00872</div>
+                <div>Bank: HSBC Bank ME · SWIFT: HSBCAEASXXXX</div>
+                <div>IBAN: AE120400000123456789012</div>
+              </div>
+              <div class="inv-party">
+                <div class="inv-party-label">BUYER (IMPORTER)</div>
+                <div class="inv-party-name">Global Trade &amp; Commodities LLC</div>
+                <div>P.O. Box 23812, Deira, Dubai, UAE</div>
+                <div>License: 789456-DU</div>
+                <div>PAYMENT: 100% Irrevocable L/C at Sight</div>
+                <div class="inv-lc-badge">UCP 600 COMPLIANT</div>
+              </div>
+            </div>
+
+            <!-- Invoice Table -->
+            <table class="inv-table">
+              <thead>
+                <tr>
+                  <th class="inv-th-desc">DESCRIPTION OF GOODS</th>
+                  <th>QTY</th>
+                  <th>UNIT</th>
+                  <th>UNIT PRICE</th>
+                  <th>AMOUNT (USD)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>
+                    <strong>Refined White Cane Sugar — ICUMSA 45</strong><br>
+                    Min. 99.8% Sucrose · Max. 0.04% Moisture · Max. 0.04% Ash<br>
+                    50 Kg New Polypropylene Bags, Heat-Sealed, Palletized<br>
+                    Country of Origin: Brazil · HS Code: 1701.99<br>
+                    Loading Port: Port of Santos, Brazil
+                  </td>
+                  <td>12,500</td>
+                  <td>MT</td>
+                  <td>USD 420.00</td>
+                  <td>5,250,000.00</td>
+                </tr>
+                <tr class="inv-sub-row">
+                  <td>Ocean Freight (Santos → Jebel Ali)</td>
+                  <td colspan="3">Lump Sum — Seller arranges</td>
+                  <td class="inv-included">INCLUDED (CIF)</td>
+                </tr>
+                <tr class="inv-sub-row">
+                  <td>Marine Insurance (ICC Clause A — 110% CIF Value)</td>
+                  <td colspan="3">Lump Sum — Seller arranges</td>
+                  <td class="inv-included">INCLUDED (CIF)</td>
+                </tr>
+                <tr class="inv-sub-row">
+                  <td>SGS Quality &amp; Weight Inspection at Port of Loading</td>
+                  <td colspan="3">Lump Sum</td>
+                  <td class="inv-included">SELLER'S A/C</td>
+                </tr>
+              </tbody>
+              <tfoot>
+                <tr class="inv-total-row">
+                  <td colspan="4"><strong>TOTAL CIF VALUE — PORT OF JEBEL ALI, DUBAI (UAE)</strong></td>
+                  <td><strong>USD 5,250,000.00</strong></td>
+                </tr>
+                <tr class="inv-words-row">
+                  <td colspan="5"><em>Five Million, Two Hundred Fifty Thousand United States Dollars Only (CIF Jebel Ali)</em></td>
+                </tr>
+              </tfoot>
+            </table>
+
+            <!-- Shipping Details -->
+            <div class="inv-shipping-row">
+              <div class="inv-ship-col">
+                <div class="inv-sh-label">SHIPPING DETAILS</div>
+                <div class="inv-sh-row"><span>Country of Origin:</span> Brazil</div>
+                <div class="inv-sh-row"><span>Port of Loading:</span> Port of Santos, Brazil</div>
+                <div class="inv-sh-row"><span>Port of Discharge:</span> Jebel Ali, Dubai, UAE</div>
+                <div class="inv-sh-row"><span>Incoterms 2020:</span> CIF Jebel Ali</div>
+                <div class="inv-sh-row"><span>Expected Shipment:</span> Within 21 banking days of LC</div>
+                <div class="inv-sh-row"><span>HS Code:</span> 1701.99 (Refined Cane Sugar)</div>
+              </div>
+              <div class="inv-ship-col">
+                <div class="inv-sh-label">REQUIRED DOCUMENTS FOR LC</div>
+                <ol class="inv-doc-list">
+                  <li>Commercial Invoice (3 originals)</li>
+                  <li>Full set (3/3) Original Clean-On-Board B/L</li>
+                  <li>Packing List (3 originals)</li>
+                  <li>SGS/BV Quality &amp; Weight Certificate</li>
+                  <li>Certificate of Origin (Chamber of Commerce)</li>
+                  <li>Phytosanitary Certificate</li>
+                  <li>Marine Insurance Certificate (transferable)</li>
+                  <li>Beneficiary's Certificate</li>
+                </ol>
+              </div>
+            </div>
+
+            <!-- Signature -->
+            <div class="inv-sig-row">
+              <div class="inv-note">
+                <strong>Note:</strong> This Proforma Invoice is issued to enable the Buyer to open the required Documentary Letter of Credit. It is NOT a final commercial invoice.
+              </div>
+              <div class="lt-sig">
+                <div class="sig-scribble">~ A. Rahman ~</div>
+                <div class="sig-line-h"></div>
+                <strong>Aetra Global Exports Ltd.</strong><br>
+                Ahmed Rahman — Managing Director
+              </div>
+            </div>
+            <div class="lg-page-num">Page 1 of 2</div>
+          </div>
+
+          <!-- PI PAGE 2 — BANKING DETAILS & TERMS -->
+          <div class="page letter-page" style="margin-top: 40px;">
+            <div class="letter-body" style="padding-top: 32px;">
+              <h4 class="gen-section-title">PAYMENT &amp; BANKING DETAILS</h4>
+              <div class="gen-fields" style="padding: 12px; border: 1px solid #1a3c6e; background: #f8f9fc;">
+                <div class="gen-field"><span class="gen-f-label" style="color: #1a3c6e;">Beneficiary:</span><span class="gen-f-value gen-bold">Aetra Global Exports Ltd.</span></div>
+                <div class="gen-field"><span class="gen-f-label" style="color: #1a3c6e;">Bank Name:</span><span class="gen-f-value gen-bold">HSBC Bank Middle East Ltd.</span></div>
+                <div class="gen-field"><span class="gen-f-label" style="color: #1a3c6e;">Bank Address:</span><span class="gen-f-value">DIFC, Gate Village 8, Dubai, UAE</span></div>
+                <div class="gen-field"><span class="gen-f-label" style="color: #1a3c6e;">SWIFT/BIC:</span><span class="gen-f-value gen-bold">HSBCAEASXXXX</span></div>
+                <div class="gen-field"><span class="gen-f-label" style="color: #1a3c6e;">IBAN:</span><span class="gen-f-value gen-bold">AE120400000123456789012</span></div>
+                <div class="gen-field"><span class="gen-f-label" style="color: #1a3c6e;">Account Type:</span><span class="gen-f-value">Corporate Current — USD</span></div>
+                <div class="gen-field"><span class="gen-f-label" style="color: #1a3c6e;">Correspondent Bank:</span><span class="gen-f-value">Deutsche Bank AG, Frankfurt (DEUTDEDBFRA)</span></div>
+              </div>
+
+              <h4 class="gen-section-title">LC INSTRUCTIONS</h4>
+              <div class="gen-clauses">
+                <div class="gen-clause"><strong class="gen-clause-head">1.</strong><p>Buyer is requested to instruct their bank to issue an Irrevocable Documentary Letter of Credit (MT700) within <strong>10 Banking Days</strong> of receiving this Proforma Invoice.</p></div>
+                <div class="gen-clause"><strong class="gen-clause-head">2.</strong><p>LC shall be transmitted via SWIFT MT700 to Seller's Advising Bank: <strong>HSBCAEASXXXX</strong> — HSBC Bank Middle East Ltd., Dubai, UAE.</p></div>
+                <div class="gen-clause"><strong class="gen-clause-head">3.</strong><p>LC must bear the following mandatory terms: (a) UCP 600 compliance, (b) At Sight presentation, (c) 21-day document presentation period from B/L date, (d) Tolerance ±10% on amount and quantity.</p></div>
+                <div class="gen-clause"><strong class="gen-clause-head">4.</strong><p>LC expiry date must be minimum 90 days from date of issuance. Place of expiry: Dubai, UAE.</p></div>
+                <div class="gen-clause"><strong class="gen-clause-head">5.</strong><p>Partial shipments and transshipment must be ALLOWED in the LC. Failure to include these terms will result in a discrepant LC.</p></div>
+              </div>
+
+              <h4 class="gen-section-title">COMMODITY SPECIFICATIONS SUMMARY</h4>
+              <table class="inv-table" style="font-size: 8pt;">
+                <thead><tr><th>PARAMETER</th><th>SPECIFICATION</th><th>TEST METHOD</th></tr></thead>
+                <tbody>
+                  <tr><td>ICUMSA Colour</td><td>Max. 45 IU</td><td>ICUMSA GS2/3-9</td></tr>
+                  <tr><td>Sucrose Content</td><td>Min. 99.80%</td><td>Polarimetry (ICUMSA GS2/3-1)</td></tr>
+                  <tr><td>Moisture</td><td>Max. 0.04%</td><td>Karl Fischer / Oven Drying</td></tr>
+                  <tr><td>Ash Content</td><td>Max. 0.04%</td><td>Conductivity Ash (ICUMSA GS2/3-17)</td></tr>
+                  <tr><td>Reducing Sugars</td><td>Max. 0.03%</td><td>Lane-Eynon Method</td></tr>
+                  <tr><td>SO₂</td><td>Max. 20 mg/kg</td><td>Modified Monier-Williams</td></tr>
+                  <tr><td>Granulation</td><td>0.3mm – 2.0mm (fine)</td><td>Sieve Analysis</td></tr>
+                  <tr><td>Radiation</td><td>Within WHO safe limits</td><td>Gamma Spectroscopy</td></tr>
+                  <tr><td>Shelf Life</td><td>Min. 24 months</td><td>—</td></tr>
+                </tbody>
+              </table>
+
+              <h4 class="gen-section-title">DECLARATION</h4>
+              <div class="gen-clauses">
+                <div class="gen-clause"><p>We hereby certify that the prices, quantities, and commodity specifications stated in this Proforma Invoice are true and correct. This PI is issued for the sole purpose of enabling the Buyer to establish the documentary Letter of Credit as specified in Sales &amp; Purchase Agreement Ref: AGE/GTC/SPA/2024/001.</p></div>
+                <div class="gen-clause"><p>This document is valid for <strong>10 Banking Days</strong> from the date of issuance. Upon the expiry of the validity period, Seller reserves the right to revise the terms herein. This Proforma Invoice does not constitute a tax invoice or final commercial invoice.</p></div>
+              </div>
+
+              <div class="lt-sig-row" style="margin-top:24px">
+                <div class="lt-sig">
+                  <div class="sig-scribble">~ A. Rahman ~</div>
+                  <div class="sig-line-h"></div>
+                  <div><strong>Ahmed Rahman</strong></div>
+                  <div>Managing Director</div>
+                  <div>Aetra Global Exports Ltd.</div>
+                  <div style="font-size: 8pt; color: #666; margin-top: 4px;">Date: October 26, 2024</div>
+                </div>
+                <div class="lt-stamp">
+                  <div class="stamp-outer"><div class="stamp-ring"><span>AETRA</span><span class="stamp-star">★</span><span>COMPANY SEAL</span></div></div>
+                </div>
+              </div>
+            </div>
+            <div class="page-foot">
+              <div class="lh-bar"></div>
+              <div class="pf-text">Aetra Global Exports Ltd. · DAFZA Free Zone · Trade License: DAFZA/CORP/2019/00872 · Dubai, UAE</div>
+            </div>
+            <div class="lg-page-num">Page 2 of 2</div>
+          </div>
+        </ng-container>
+
+        <!-- ────────────────────────────────────────────────
+             RFQ — 2-PAGE BUYER INQUIRY FORMAT
+        ─────────────────────────────────────────────────── -->
+        <ng-container *ngIf="doc.id === 'RFQ'">
+          <!-- PAGE 1 -->
+          <div class="page letter-page">
+            <div class="lh-bar"></div>
+            <div class="lh-head">
+              <div class="lh-logo-block">
+                <div class="lh-logo">🏢</div>
+                <div>
+                  <div class="lh-bank-name">GLOBAL TRADE &amp; COMMODITIES LLC</div>
+                  <div class="lh-bank-sub">INTERNATIONAL PROCUREMENT DIVISION</div>
+                  <div class="lh-bank-addr">P.O. Box 23812, Deira, Dubai, UAE · License: 789456-DU · Tel: +971 4 987 6543</div>
+                </div>
+              </div>
+              <div class="lh-ref-block">
+                <div>Ref: GTC/RFQ/2024/0098</div>
+                <div>Date: October 14, 2024</div>
+                <div>Classification: COMMERCIAL</div>
+              </div>
+            </div>
+            <div class="lh-bar"></div>
+
+            <div class="letter-body">
+              <div class="lt-to">
+                <strong>To:</strong> Aetra Global Exports Ltd.<br>
+                15 Trade Tower, DAFZA, Dubai, UAE<br>
+                <strong>Attn:</strong> Managing Director — International Trade Division
+              </div>
+
+              <div class="lt-subject">
+                REQUEST FOR QUOTATION (RFQ)<br>
+                REFINED WHITE CANE SUGAR — ICUMSA 45
+              </div>
+
+              <p>Dear Sir/Madam,</p>
+
+              <p>We, <strong>Global Trade &amp; Commodities LLC</strong>, a registered trading entity under the Department of Economic Development, Dubai (Commercial Registration No. 1128872-DU), hereby submit this formal Request for Quotation for the procurement of Refined White Cane Sugar conforming to the specifications detailed below.</p>
+
+              <p>Interested suppliers are requested to respond with their best offer within <strong>3 (Three) Business Days</strong> of receipt of this RFQ.</p>
+
+              <h4 class="gen-section-title">1. PRODUCT SPECIFICATIONS</h4>
+              <div class="gen-fields">
+                <div class="gen-field"><span class="gen-f-label">Product:</span><span class="gen-f-value">Refined White Cane Sugar</span></div>
+                <div class="gen-field"><span class="gen-f-label">Grade:</span><span class="gen-f-value gen-bold">ICUMSA 45 (Maximum 45 IU)</span></div>
+                <div class="gen-field"><span class="gen-f-label">Sucrose Purity:</span><span class="gen-f-value">Min. 99.80%</span></div>
+                <div class="gen-field"><span class="gen-f-label">Moisture:</span><span class="gen-f-value">Max. 0.04%</span></div>
+                <div class="gen-field"><span class="gen-f-label">Ash Content:</span><span class="gen-f-value">Max. 0.04%</span></div>
+                <div class="gen-field"><span class="gen-f-label">Reducing Sugars:</span><span class="gen-f-value">Max. 0.03%</span></div>
+                <div class="gen-field"><span class="gen-f-label">Colour:</span><span class="gen-f-value">Sparkling white (Codex Alimentarius compliant)</span></div>
+                <div class="gen-field"><span class="gen-f-label">Granulation:</span><span class="gen-f-value">Fine grain — 0.3mm to 2.0mm</span></div>
+                <div class="gen-field"><span class="gen-f-label">SO₂:</span><span class="gen-f-value">Max. 20 mg/kg</span></div>
+                <div class="gen-field"><span class="gen-f-label">Packing:</span><span class="gen-f-value">50 Kg Polypropylene Bags (Heat-Sealed) on standard export pallets</span></div>
+                <div class="gen-field"><span class="gen-f-label">Shelf Life:</span><span class="gen-f-value">Min. 24 months from date of production</span></div>
+              </div>
+
+              <h4 class="gen-section-title">2. QUANTITY &amp; SCHEDULE</h4>
+              <div class="gen-fields">
+                <div class="gen-field"><span class="gen-f-label">First Shipment:</span><span class="gen-f-value gen-bold">12,500 Metric Tons (MT)</span></div>
+                <div class="gen-field"><span class="gen-f-label">Monthly Volume:</span><span class="gen-f-value">12,500 MT per month</span></div>
+                <div class="gen-field"><span class="gen-f-label">Contract Duration:</span><span class="gen-f-value">12 (Twelve) Months</span></div>
+                <div class="gen-field"><span class="gen-f-label">Total Annual Volume:</span><span class="gen-f-value gen-bold">Approximately 150,000 MT</span></div>
+                <div class="gen-field"><span class="gen-f-label">Tolerance:</span><span class="gen-f-value">± 5% at Seller's option</span></div>
+                <div class="gen-field"><span class="gen-f-label">First Delivery:</span><span class="gen-f-value">Within 30–45 days of LC activation</span></div>
+              </div>
+            </div>
+            <div class="lg-page-num">Page 1 of 2</div>
+          </div>
+
+          <!-- PAGE 2 -->
+          <div class="page letter-page" style="margin-top: 40px;">
+            <div class="letter-body" style="padding-top: 40px;">
+              <h4 class="gen-section-title">3. COMMERCIAL TERMS</h4>
+              <div class="gen-fields">
+                <div class="gen-field"><span class="gen-f-label">Incoterms 2020:</span><span class="gen-f-value gen-bold">CIF — Port of Jebel Ali, Dubai, UAE</span></div>
+                <div class="gen-field"><span class="gen-f-label">Target Price:</span><span class="gen-f-value">USD 410.00 per Metric Ton (CIF Jebel Ali)</span></div>
+                <div class="gen-field"><span class="gen-f-label">Acceptable Origin:</span><span class="gen-f-value">Brazil (Primary) / Thailand (Acceptable)</span></div>
+                <div class="gen-field"><span class="gen-f-label">Payment Method:</span><span class="gen-f-value gen-bold">100% Irrevocable Documentary Letter of Credit (DLC) at Sight</span></div>
+                <div class="gen-field"><span class="gen-f-label">LC Compliance:</span><span class="gen-f-value">UCP 600 (ICC Publication No. 600, 2007 Revision)</span></div>
+                <div class="gen-field"><span class="gen-f-label">Inspection:</span><span class="gen-f-value">SGS S.A. or Bureau Veritas at Port of Loading</span></div>
+              </div>
+
+              <h4 class="gen-section-title">4. REQUIRED SHIPPING DOCUMENTS</h4>
+              <div class="gen-clauses">
+                <div class="gen-clause"><p>Suppliers must confirm ability to provide the following at time of shipment:</p></div>
+                <div class="gen-clause"><strong class="gen-clause-head">a)</strong><p>Full Set (3/3) Original Clean-On-Board Ocean Bills of Lading, issued to order of Issuing Bank</p></div>
+                <div class="gen-clause"><strong class="gen-clause-head">b)</strong><p>Signed Commercial Invoice in triplicate showing LC number and full goods description</p></div>
+                <div class="gen-clause"><strong class="gen-clause-head">c)</strong><p>Packing List showing net/gross weight per container</p></div>
+                <div class="gen-clause"><strong class="gen-clause-head">d)</strong><p>SGS or Bureau Veritas Quality &amp; Weight Certificate at Port of Loading</p></div>
+                <div class="gen-clause"><strong class="gen-clause-head">e)</strong><p>Certificate of Origin issued by the Chamber of Commerce of the exporting country</p></div>
+                <div class="gen-clause"><strong class="gen-clause-head">f)</strong><p>Phytosanitary Certificate from the relevant health authority</p></div>
+                <div class="gen-clause"><strong class="gen-clause-head">g)</strong><p>Marine Insurance Certificate (110% CIF value, Institute Cargo Clauses A)</p></div>
+              </div>
+
+              <h4 class="gen-section-title">5. EVALUATION CRITERIA</h4>
+              <div class="gen-clauses">
+                <div class="gen-clause"><p>Responses will be evaluated on: (i) Price competitiveness, (ii) Verifiable supply track record, (iii) Lead time, (iv) Quality assurance certifications, (v) Payment term flexibility. This RFQ does not constitute a commitment to purchase. GTC LLC reserves the right to accept, reject, or negotiate any offer.</p></div>
+              </div>
+
+              <h4 class="gen-section-title">6. RESPONSE INSTRUCTIONS</h4>
+              <div class="gen-clauses">
+                <div class="gen-clause"><p>Interested suppliers are requested to submit their best offer via <strong>Soft Corporate Offer (SCO)</strong> within <strong>3 (Three) Business Days</strong> of receipt. Any deviations from the above specifications or terms must be clearly stated. Response must include: (a) Company profile, (b) DAFZA/DMCC/DED Trade License copy, (c) SCO on company letterhead.</p></div>
+              </div>
+
+              <div class="lt-sig-row" style="margin-top:48px">
+                <div class="lt-sig">
+                  <div class="sig-scribble">~ K. Singh ~</div>
+                  <div class="sig-line-h"></div>
+                  <div><strong>Karim Singh</strong></div>
+                  <div>Chief Executive Officer</div>
+                  <div>Global Trade &amp; Commodities LLC</div>
+                </div>
+                <div class="lt-stamp">
+                  <div class="stamp-outer"><div class="stamp-ring"><span>GTC LLC</span><span class="stamp-star">★</span><span>COMPANY SEAL</span></div></div>
+                </div>
+              </div>
+            </div>
+            <div class="page-foot">
+              <div class="lh-bar"></div>
+              <div class="pf-text">Global Trade &amp; Commodities LLC · Registered with Dubai DED · Comm. Reg. No. 1128872-DU</div>
+            </div>
+            <div class="lg-page-num">Page 2 of 2</div>
+          </div>
+        </ng-container>
+
+        <!-- ────────────────────────────────────────────────
+             SCO — 3-PAGE SELLER'S NON-BINDING OFFER
+        ─────────────────────────────────────────────────── -->
+        <ng-container *ngIf="doc.id === 'SCO'">
+          <!-- PAGE 1 -->
+          <div class="page letter-page">
+            <div class="lh-bar"></div>
+            <div class="lh-head">
+              <div class="lh-logo-block">
+                <div class="lh-logo">⬡</div>
+                <div>
+                  <div class="lh-bank-name">AETRA GLOBAL EXPORTS LTD.</div>
+                  <div class="lh-bank-sub">COMMODITY TRADING &amp; EXPORT DIVISION</div>
+                  <div class="lh-bank-addr">15 Trade Tower, DAFZA, Dubai, UAE · DAFZA/CORP/2019/00872 · +971 4 123 4567</div>
+                </div>
+              </div>
+              <div class="lh-ref-block">
+                <div>SCO Ref: AGE/SCO/2024-0192/INT</div>
+                <div>Date: October 15, 2024</div>
+                <div>Validity: 5 Banking Days</div>
+                <div>Status: NON-BINDING</div>
+              </div>
+            </div>
+            <div class="lh-bar"></div>
+
+            <div class="letter-body">
+              <div class="lt-to">
+                <strong>To:</strong> Global Trade &amp; Commodities LLC<br>
+                P.O. Box 23812, Deira, Dubai, UAE<br>
+                <strong>Attn:</strong> Mr. Karim Singh — CEO
+              </div>
+
+              <div class="lt-subject">
+                SOFT CORPORATE OFFER (SCO)<br>
+                ICUMSA 45 REFINED WHITE SUGAR — 12,500 MT CIF JEBEL ALI
+              </div>
+
+              <p>Dear Mr. Singh,</p>
+
+              <p>In response to your Request for Quotation Ref: GTC/RFQ/2024/0098 dated October 14, 2024, we, <strong>Aetra Global Exports Ltd.</strong>, a duly registered commodity trading company operating under DAFZA Free Zone License No. DAFZA/CORP/2019/00872, hereby present this Soft Corporate Offer to supply Refined White Cane Sugar as specified below.</p>
+
+              <p>This offer is <strong>non-binding</strong> and subject to the issuance of proper banking instruments by the buyer and the execution of a formal Sales &amp; Purchase Agreement (SPA) by both parties.</p>
+
+              <h4 class="gen-section-title">1. COMMODITY SPECIFICATIONS</h4>
+              <div class="gen-fields">
+                <div class="gen-field"><span class="gen-f-label">Product:</span><span class="gen-f-value">Refined White Cane Sugar</span></div>
+                <div class="gen-field"><span class="gen-f-label">Grade:</span><span class="gen-f-value gen-bold">ICUMSA 45 (Max. 45 IU) — Codex Alimentarius Compliant</span></div>
+                <div class="gen-field"><span class="gen-f-label">Sucrose Content:</span><span class="gen-f-value">Min. 99.80%</span></div>
+                <div class="gen-field"><span class="gen-f-label">ICUMSA Color:</span><span class="gen-f-value">≤ 45 IU</span></div>
+                <div class="gen-field"><span class="gen-f-label">Moisture:</span><span class="gen-f-value">Max. 0.04%</span></div>
+                <div class="gen-field"><span class="gen-f-label">Ash Content:</span><span class="gen-f-value">Max. 0.04%</span></div>
+                <div class="gen-field"><span class="gen-f-label">Reducing Sugars:</span><span class="gen-f-value">Max. 0.03%</span></div>
+                <div class="gen-field"><span class="gen-f-label">SO₂:</span><span class="gen-f-value">Max. 20 mg/kg</span></div>
+                <div class="gen-field"><span class="gen-f-label">Colour:</span><span class="gen-f-value">Sparkling White</span></div>
+                <div class="gen-field"><span class="gen-f-label">Radiation:</span><span class="gen-f-value">Normal (within WHO safe limits)</span></div>
+                <div class="gen-field"><span class="gen-f-label">Packing:</span><span class="gen-f-value">50 Kg New Polypropylene Bags, Heat-Sealed, Palletized on Std Pallets</span></div>
+              </div>
+            </div>
+            <div class="lg-page-num">Page 1 of 3</div>
+          </div>
+
+          <!-- PAGE 2 -->
+          <div class="page letter-page" style="margin-top: 40px;">
+            <div class="letter-body" style="padding-top: 40px;">
+              <h4 class="gen-section-title">2. QUANTITY &amp; DELIVERY</h4>
+              <div class="gen-fields">
+                <div class="gen-field"><span class="gen-f-label">Monthly Shipment:</span><span class="gen-f-value gen-bold">12,500 Metric Tons (MT)</span></div>
+                <div class="gen-field"><span class="gen-f-label">Annual Volume:</span><span class="gen-f-value">Up to 150,000 MT over 12 months</span></div>
+                <div class="gen-field"><span class="gen-f-label">Tolerance:</span><span class="gen-f-value">± 5% at Seller's option</span></div>
+                <div class="gen-field"><span class="gen-f-label">Origin:</span><span class="gen-f-value">Brazil (Primary) / Thailand (Alternate)</span></div>
+                <div class="gen-field"><span class="gen-f-label">Loading Port:</span><span class="gen-f-value">Port of Santos, Brazil / Laem Chabang, Thailand</span></div>
+                <div class="gen-field"><span class="gen-f-label">Discharge Port:</span><span class="gen-f-value">Port of Jebel Ali, Dubai, UAE</span></div>
+                <div class="gen-field"><span class="gen-f-label">Lead Time:</span><span class="gen-f-value">First shipment within 30–45 days of LC activation</span></div>
+              </div>
+
+              <h4 class="gen-section-title">3. PRICE &amp; COMMERCIAL TERMS</h4>
+              <div class="gen-fields">
+                <div class="gen-field"><span class="gen-f-label">Offered Price:</span><span class="gen-f-value gen-bold">USD 425.00 per Metric Ton (CIF Jebel Ali)</span></div>
+                <div class="gen-field"><span class="gen-f-label">Incoterms:</span><span class="gen-f-value">CIF — Port of Jebel Ali, Dubai, UAE (Incoterms® 2020)</span></div>
+                <div class="gen-field"><span class="gen-f-label">Inspection:</span><span class="gen-f-value">SGS S.A. or Bureau Veritas at Port of Loading — at Seller's cost. Certificate final &amp; binding.</span></div>
+                <div class="gen-field"><span class="gen-f-label">Insurance:</span><span class="gen-f-value">Marine Insurance — Institute Cargo Clauses (A) — 110% CIF, Seller arranges</span></div>
+              </div>
+
+              <h4 class="gen-section-title">4. PAYMENT TERMS</h4>
+              <div class="gen-fields">
+                <div class="gen-field"><span class="gen-f-label">Method:</span><span class="gen-f-value gen-bold">100% Irrevocable, Confirmed Documentary Letter of Credit (DLC) at Sight</span></div>
+                <div class="gen-field"><span class="gen-f-label">Transmission:</span><span class="gen-f-value">Via SWIFT MT700 — bank-to-bank</span></div>
+                <div class="gen-field"><span class="gen-f-label">Issuing Bank:</span><span class="gen-f-value">Top 25 internationally rated bank acceptable to Seller</span></div>
+                <div class="gen-field"><span class="gen-f-label">LC Compliance:</span><span class="gen-f-value">UCP 600 (ICC Publication No. 600, 2007 Revision)</span></div>
+                <div class="gen-field"><span class="gen-f-label">Presentation:</span><span class="gen-f-value">Docs to be presented within 21 days of B/L date, within LC validity</span></div>
+              </div>
+
+              <h4 class="gen-section-title">5. TRANSACTION PROCEDURES</h4>
+              <div class="gen-clauses">
+                <div class="gen-clause"><strong class="gen-clause-head">Step 01 — Buyer Response</strong><p>Buyer issues Letter of Intent (LOI) accompanied by a Bank Comfort Letter (BCL) from their bank confirming available funds and willingness to issue LC for the contract value.</p></div>
+                <div class="gen-clause"><strong class="gen-clause-head">Step 02 — BCL Verification</strong><p>Seller's bank verifies the BCL via SWIFT MT199/MT999. Upon satisfactory verification, Seller issues the Full Corporate Offer (FCO).</p></div>
+                <div class="gen-clause"><strong class="gen-clause-head">Step 03 — Buyer Issues ICPO</strong><p>Buyer accepts FCO and issues Irrevocable Corporate Purchase Order (ICPO) on company letterhead, signed by CEO/Director, with corporate seal.</p></div>
+                <div class="gen-clause"><strong class="gen-clause-head">Step 04 — Contract Execution</strong><p>Both parties sign the Sales &amp; Purchase Agreement (SPA). Seller issues Proforma Invoice (PI) within 2 banking days.</p></div>
+                <div class="gen-clause"><strong class="gen-clause-head">Step 05 — Payment Instrument</strong><p>Buyer's bank issues Documentary LC (MT700) to Seller's Advising Bank. Shipment commences upon SWIFT confirmation of active LC.</p></div>
+              </div>
+            </div>
+            <div class="lg-page-num">Page 2 of 3</div>
+          </div>
+
+          <!-- PAGE 3 -->
+          <div class="page letter-page" style="margin-top: 40px;">
+            <div class="letter-body" style="padding-top: 40px;">
+              <h4 class="gen-section-title">6. SHIPPING DOCUMENTS</h4>
+              <div class="gen-clauses">
+                <div class="gen-clause"><p>Upon shipment, Seller warrants to provide the following documents to the Nominated/Advising Bank for LC negotiation:</p></div>
+                <div class="gen-clause"><strong class="gen-clause-head">i.</strong><p>Full set (3/3) Original Clean-On-Board Ocean Bills of Lading, issued to the order of Issuing Bank, marked "Freight Prepaid," notify Applicant.</p></div>
+                <div class="gen-clause"><strong class="gen-clause-head">ii.</strong><p>Signed Commercial Invoice in triplicate quoting LC number, goods description, and CIF value.</p></div>
+                <div class="gen-clause"><strong class="gen-clause-head">iii.</strong><p>Packing List in triplicate showing number of bags, bag weight, total net/gross weight per container.</p></div>
+                <div class="gen-clause"><strong class="gen-clause-head">iv.</strong><p>SGS or Bureau Veritas original Inspection Certificate confirming ICUMSA 45, moisture max. 0.04%, issued at port of loading.</p></div>
+                <div class="gen-clause"><strong class="gen-clause-head">v.</strong><p>Certificate of Origin (COO) issued by the Chamber of Commerce of the exporting country.</p></div>
+                <div class="gen-clause"><strong class="gen-clause-head">vi.</strong><p>Phytosanitary Certificate issued by the relevant health authority of the producing country.</p></div>
+                <div class="gen-clause"><strong class="gen-clause-head">vii.</strong><p>Marine Insurance Certificate covering 110% CIF value under Institute Cargo Clauses (A), issued in transferable form.</p></div>
+                <div class="gen-clause"><strong class="gen-clause-head">viii.</strong><p>Beneficiary Certificate confirming non-negotiable copies of all documents sent to Applicant within 5 days of B/L date.</p></div>
+              </div>
+
+              <h4 class="gen-section-title">7. DISCLAIMER &amp; CONDITIONS</h4>
+              <div class="gen-clauses">
+                <div class="gen-clause"><p>This Soft Corporate Offer is issued in good faith as a preliminary indication of Seller's ability and willingness to supply. <strong>It is non-binding and does not constitute a firm offer, a guarantee of supply, or a commitment to deliver at the stated price.</strong></p></div>
+                <div class="gen-clause"><p>This SCO becomes binding only upon the execution of a bilateral Sales &amp; Purchase Agreement (SPA) duly signed by authorized representatives of both parties. The Seller reserves the right to withdraw or modify this offer at any time prior to the signing of the SPA.</p></div>
+                <div class="gen-clause"><p>This document is confidential and issued exclusively to the named recipient. Disclosure to third parties without written consent from Aetra Global Exports Ltd. is strictly prohibited.</p></div>
+              </div>
+
+              <div class="lt-sig-row" style="margin-top:40px">
+                <div class="lt-sig">
+                  <div class="sig-scribble">~ A. Rahman ~</div>
+                  <div class="sig-line-h"></div>
+                  <div><strong>Ahmed Rahman</strong></div>
+                  <div>Managing Director</div>
+                  <div>Aetra Global Exports Ltd.</div>
+                  <div style="font-size: 8pt; color: #666; margin-top: 4px;">Date: October 15, 2024</div>
+                </div>
+                <div class="lt-stamp">
+                  <div class="stamp-outer"><div class="stamp-ring"><span>AETRA</span><span class="stamp-star">★</span><span>COMPANY SEAL</span></div></div>
+                </div>
+              </div>
+            </div>
+            <div class="page-foot">
+              <div class="lh-bar"></div>
+              <div class="pf-text">Aetra Global Exports Ltd. · DAFZA Free Zone · Trade License: DAFZA/CORP/2019/00872 · Dubai, UAE</div>
+            </div>
+            <div class="lg-page-num">Page 3 of 3</div>
+          </div>
+        </ng-container>
+
+        <!-- ────────────────────────────────────────────────
+             FCO — 3-PAGE BINDING CORPORATE OFFER
+        ─────────────────────────────────────────────────── -->
+        <ng-container *ngIf="doc.id === 'FCO'">
+          <!-- PAGE 1 -->
+          <div class="page letter-page">
+            <div class="lh-bar"></div>
+            <div class="lh-head">
+              <div class="lh-logo-block">
+                <div class="lh-logo">⬡</div>
+                <div>
+                  <div class="lh-bank-name">AETRA GLOBAL EXPORTS LTD.</div>
+                  <div class="lh-bank-sub">COMMODITY TRADING &amp; EXPORT DIVISION</div>
+                  <div class="lh-bank-addr">15 Trade Tower, DAFZA, Dubai, UAE · DAFZA/CORP/2019/00872 · +971 4 123 4567</div>
+                </div>
+              </div>
+              <div class="lh-ref-block">
+                <div>FCO Ref: AGE/FCO/2024-0045/GTC</div>
+                <div>Date: October 20, 2024</div>
+                <div>Validity: 3 Banking Days</div>
+                <div>Status: <strong>BINDING UPON ICPO</strong></div>
+              </div>
+            </div>
+            <div class="lh-bar"></div>
+
+            <div class="letter-body">
+              <div class="lt-to">
+                <strong>To:</strong> Global Trade &amp; Commodities LLC<br>
+                P.O. Box 23812, Deira, Dubai, UAE<br>
+                <strong>Attn:</strong> Mr. Karim Singh — Chief Executive Officer
+              </div>
+
+              <div class="lt-subject">
+                FULL CORPORATE OFFER (FCO)<br>
+                ICUMSA 45 REFINED WHITE SUGAR — 12,500 MT CIF JEBEL ALI
+              </div>
+
+              <p>Dear Mr. Singh,</p>
+
+              <p>Following the receipt and satisfactory verification of your Bank Comfort Letter (BCL Ref: ENBD/BCL/2024/29810-B, issued by Emirates NBD Bank P.J.S.C.), we, <strong>Aetra Global Exports Ltd.</strong>, hereby issue this Full Corporate Offer (FCO) to supply Refined White Cane Sugar as specified herein.</p>
+
+              <p>We hereby declare, under full corporate responsibility, that we are <strong>ready, willing, and able</strong> to supply the commodity described under the terms and conditions set forth in this offer. <strong>This offer becomes binding upon acceptance via Irrevocable Corporate Purchase Order (ICPO).</strong></p>
+
+              <h4 class="gen-section-title">1. PRODUCT SPECIFICATIONS</h4>
+              <div class="gen-fields">
+                <div class="gen-field"><span class="gen-f-label">Commodity:</span><span class="gen-f-value">Refined White Cane Sugar</span></div>
+                <div class="gen-field"><span class="gen-f-label">Grade:</span><span class="gen-f-value gen-bold">ICUMSA 45 (Max. 45 IU) — Codex Alimentarius Compliant</span></div>
+                <div class="gen-field"><span class="gen-f-label">Sucrose Purity:</span><span class="gen-f-value">Min. 99.80%</span></div>
+                <div class="gen-field"><span class="gen-f-label">Moisture:</span><span class="gen-f-value">Max. 0.04%</span></div>
+                <div class="gen-field"><span class="gen-f-label">Ash Content:</span><span class="gen-f-value">Max. 0.04%</span></div>
+                <div class="gen-field"><span class="gen-f-label">Reducing Sugars:</span><span class="gen-f-value">Max. 0.03%</span></div>
+                <div class="gen-field"><span class="gen-f-label">SO₂:</span><span class="gen-f-value">Max. 20 mg/kg</span></div>
+                <div class="gen-field"><span class="gen-f-label">Colour:</span><span class="gen-f-value">Sparkling White</span></div>
+                <div class="gen-field"><span class="gen-f-label">Radiation:</span><span class="gen-f-value">Normal — within WHO/Codex safe limits</span></div>
+                <div class="gen-field"><span class="gen-f-label">Packing:</span><span class="gen-f-value">50 Kg New PP Bags, Heat-Sealed, Palletized on Standard Export Pallets</span></div>
+              </div>
+
+              <h4 class="gen-section-title">2. QUANTITY &amp; COMMERCIAL TERMS</h4>
+              <div class="gen-fields">
+                <div class="gen-field"><span class="gen-f-label">Monthly Quantity:</span><span class="gen-f-value gen-bold">12,500 MT per shipment</span></div>
+                <div class="gen-field"><span class="gen-f-label">Annual Contract:</span><span class="gen-f-value">150,000 MT ± 5% at Seller's option</span></div>
+                <div class="gen-field"><span class="gen-f-label">Contract Price:</span><span class="gen-f-value gen-bold">USD 425.00 per Metric Ton — CIF Jebel Ali</span></div>
+                <div class="gen-field"><span class="gen-f-label">Incoterms:</span><span class="gen-f-value">CIF — Port of Jebel Ali, Dubai, UAE (Incoterms® 2020)</span></div>
+                <div class="gen-field"><span class="gen-f-label">Origin:</span><span class="gen-f-value">Brazil (Primary) / Thailand (Alternate)</span></div>
+                <div class="gen-field"><span class="gen-f-label">Loading Port:</span><span class="gen-f-value">Port of Santos, Brazil</span></div>
+                <div class="gen-field"><span class="gen-f-label">Shipment:</span><span class="gen-f-value">Within 21 banking days of receipt of confirmed LC (MT700)</span></div>
+                <div class="gen-field"><span class="gen-f-label">Inspection:</span><span class="gen-f-value">SGS S.A. or Bureau Veritas at Port of Loading — Seller's cost. Certificate final &amp; binding.</span></div>
+              </div>
+            </div>
+            <div class="lg-page-num">Page 1 of 3</div>
+          </div>
+
+          <!-- PAGE 2 -->
+          <div class="page letter-page" style="margin-top: 40px;">
+            <div class="letter-body" style="padding-top: 40px;">
+              <h4 class="gen-section-title">3. PAYMENT &amp; BANKING TERMS</h4>
+              <div class="gen-fields">
+                <div class="gen-field"><span class="gen-f-label">Payment Method:</span><span class="gen-f-value gen-bold">100% Irrevocable, Confirmed Documentary LC at Sight — UCP 600</span></div>
+                <div class="gen-field"><span class="gen-f-label">LC Type:</span><span class="gen-f-value">MT700 via SWIFT — Irrevocable, Non-Transferable</span></div>
+                <div class="gen-field"><span class="gen-f-label">Issuing Bank:</span><span class="gen-f-value">Top 25 internationally rated bank (HSBC, Citi, BNP, Standard Chartered, etc.)</span></div>
+             </div>
+              <div class="gen-fields" style="margin-top: 12px; padding: 12px; border: 1px solid #1a3c6e; background: #f8f9fc;">
+                <div class="gen-field"><span class="gen-f-label" style="color: #1a3c6e;">SELLER'S BANK:</span><span class="gen-f-value gen-bold">HSBC Bank Middle East Ltd., Dubai, UAE</span></div>
+                <div class="gen-field"><span class="gen-f-label" style="color: #1a3c6e;">SWIFT CODE:</span><span class="gen-f-value gen-bold">HSBCAEASXXXX</span></div>
+                <div class="gen-field"><span class="gen-f-label" style="color: #1a3c6e;">IBAN:</span><span class="gen-f-value gen-bold">AE120400000123456789012</span></div>
+                <div class="gen-field"><span class="gen-f-label" style="color: #1a3c6e;">BENEFICIARY:</span><span class="gen-f-value">Aetra Global Exports Ltd., 15 Trade Tower, DAFZA, Dubai, UAE</span></div>
+              </div>
+
+              <h4 class="gen-section-title">4. TRANSACTION PROCEDURES</h4>
+              <div class="gen-clauses">
+                <div class="gen-clause"><strong class="gen-clause-head">Step 01 — Buyer Accepts FCO</strong><p>Buyer countersigns this FCO and issues an Irrevocable Corporate Purchase Order (ICPO) on company letterhead, signed by CEO/Director, sealed, dated, and addressed to Seller.</p></div>
+                <div class="gen-clause"><strong class="gen-clause-head">Step 02 — SPA Execution</strong><p>Both parties execute a bilateral Sales &amp; Purchase Agreement (SPA). Seller issues a Proforma Invoice (PI) within 2 banking days of SPA signing.</p></div>
+                <div class="gen-clause"><strong class="gen-clause-head">Step 03 — LC Issuance</strong><p>Buyer instructs their bank to issue the Documentary LC (MT700) to Seller's Advising Bank (HSBCAEASXXXX) within 10 banking days of SPA signing.</p></div>
+                <div class="gen-clause"><strong class="gen-clause-head">Step 04 — LC Verification</strong><p>Seller's Advising Bank (HSBC) authenticates the LC via SWIFT. Upon confirmation, Seller proceeds with production and loading.</p></div>
+                <div class="gen-clause"><strong class="gen-clause-head">Step 05 — Shipment &amp; Documents</strong><p>Seller loads the commodity and submits compliant shipping documents to the Nominated Bank within 21 days of B/L date as per UCP 600 Article 14(c).</p></div>
+                <div class="gen-clause"><strong class="gen-clause-head">Step 06 — Settlement</strong><p>Nominated Bank negotiates documents and remits proceeds to Seller. Issuing Bank undertakes to honour per UCP 600 Article 15(a).</p></div>
+              </div>
+
+              <h4 class="gen-section-title">5. SHIPPING DOCUMENTS TO BE PROVIDED</h4>
+              <div class="gen-clauses">
+                <div class="gen-clause"><strong class="gen-clause-head">a)</strong><p>Full set (3/3) Original Clean-On-Board Ocean B/Ls, to order of Issuing Bank, "Freight Prepaid"</p></div>
+                <div class="gen-clause"><strong class="gen-clause-head">b)</strong><p>Signed Commercial Invoice in triplicate</p></div>
+                <div class="gen-clause"><strong class="gen-clause-head">c)</strong><p>Packing List in triplicate</p></div>
+                <div class="gen-clause"><strong class="gen-clause-head">d)</strong><p>SGS or Bureau Veritas Quality &amp; Weight Inspection Certificate</p></div>
+                <div class="gen-clause"><strong class="gen-clause-head">e)</strong><p>Certificate of Origin (COO) — Chamber of Commerce</p></div>
+                <div class="gen-clause"><strong class="gen-clause-head">f)</strong><p>Phytosanitary Certificate</p></div>
+                <div class="gen-clause"><strong class="gen-clause-head">g)</strong><p>Marine Insurance Certificate (110% CIF, Institute Cargo Clauses A)</p></div>
+                <div class="gen-clause"><strong class="gen-clause-head">h)</strong><p>Beneficiary Certificate confirming docs sent to Applicant within 5 days of B/L date</p></div>
+              </div>
+            </div>
+            <div class="lg-page-num">Page 2 of 3</div>
+          </div>
+
+          <!-- PAGE 3 -->
+          <div class="page letter-page" style="margin-top: 40px;">
+            <div class="letter-body" style="padding-top: 40px;">
+              <h4 class="gen-section-title">6. PERFORMANCE BOND</h4>
+              <div class="gen-clauses">
+                <div class="gen-clause"><p>Seller is prepared, upon receipt of the Documentary Letter of Credit and its confirmation by Seller's Advising Bank, to issue a Performance Bond (PB) of 2% (Two Percent) of the total shipment invoice value via SWIFT MT760. The PB shall be issued by Seller's bank (HSBC ME) and shall be callable only in case of Seller's material breach of the SPA terms.</p></div>
+              </div>
+
+              <h4 class="gen-section-title">7. COMMISSION</h4>
+              <div class="gen-clauses">
+                <div class="gen-clause"><p>If applicable, all intermediary/broker commissions shall be governed by a separate Non-Circumvention/Non-Disclosure Agreement (NCNDA/IMFPA) executed between the relevant parties. Commission shall be paid from the proceeds of each shipment upon successful negotiation of documents, as per the NCNDA terms.</p></div>
+              </div>
+
+              <h4 class="gen-section-title">8. VALIDITY &amp; CONDITIONS</h4>
+              <div class="gen-clauses">
+                <div class="gen-clause"><p>This Full Corporate Offer is valid for <strong>3 (Three) Banking Days</strong> from the date of issuance. Failure to respond with a countersigned copy and ICPO within this period will render this offer null and void without further notice.</p></div>
+                <div class="gen-clause"><p>This FCO is confidential and issued exclusively to the named recipient. Disclosure to, or transfer by, third parties without written consent from Aetra Global Exports Ltd. is strictly prohibited.</p></div>
+                <div class="gen-clause"><p>Acceptance of this FCO via countersignature and ICPO constitutes the Buyer's agreement to enter into the SPA on the terms specified herein.</p></div>
+              </div>
+
+              <h4 class="gen-section-title">9. ACCEPTANCE</h4>
+              <div class="gen-fields" style="border: 1px dashed #999; padding: 16px; margin-top: 8px;">
+                <div class="gen-field"><span class="gen-f-label">Buyer Company Name:</span><span class="gen-f-value">________________________________________</span></div>
+                <div class="gen-field"><span class="gen-f-label">Authorized Signatory:</span><span class="gen-f-value">________________________________________</span></div>
+                <div class="gen-field"><span class="gen-f-label">Title:</span><span class="gen-f-value">________________________________________</span></div>
+                <div class="gen-field"><span class="gen-f-label">Date &amp; Seal:</span><span class="gen-f-value">________________________________________</span></div>
+              </div>
+
+              <div class="lt-sig-row" style="margin-top:36px">
+                <div class="lt-sig">
+                  <div class="sig-scribble">~ A. Rahman ~</div>
+                  <div class="sig-line-h"></div>
+                  <div><strong>Ahmed Rahman</strong></div>
+                  <div>Managing Director</div>
+                  <div>Aetra Global Exports Ltd.</div>
+                  <div style="font-size: 8pt; color: #666; margin-top: 4px;">Dated: October 20, 2024</div>
+                </div>
+                <div class="lt-stamp">
+                  <div class="stamp-outer"><div class="stamp-ring"><span>AETRA</span><span class="stamp-star">★</span><span>COMPANY SEAL</span></div></div>
+                </div>
+              </div>
+            </div>
+            <div class="page-foot">
+              <div class="lh-bar"></div>
+              <div class="pf-text">Aetra Global Exports Ltd. · DAFZA Free Zone · Trade License: DAFZA/CORP/2019/00872 · Dubai, UAE</div>
+            </div>
+            <div class="lg-page-num">Page 3 of 3</div>
+          </div>
+        </ng-container>
+
+        <!-- ────────────────────────────────────────────────
+             ICPO — 3-PAGE BUYER'S BINDING PURCHASE ORDER
+        ─────────────────────────────────────────────────── -->
+        <ng-container *ngIf="doc.id === 'ICPO'">
+          <!-- PAGE 1 -->
+          <div class="page letter-page">
+            <div class="lh-bar" style="background: linear-gradient(90deg, #7c3a10, #d35400, #7c3a10);"></div>
+            <div class="lh-head">
+              <div class="lh-logo-block">
+                <div class="lh-logo">🏢</div>
+                <div>
+                  <div class="lh-bank-name">GLOBAL TRADE &amp; COMMODITIES LLC</div>
+                  <div class="lh-bank-sub">INTERNATIONAL PROCUREMENT DIVISION</div>
+                  <div class="lh-bank-addr">P.O. Box 23812, Deira, Dubai, UAE · License: 789456-DU · Tel: +971 4 987 6543</div>
+                </div>
+              </div>
+              <div class="lh-ref-block">
+                <div>ICPO Ref: GTC/ICPO/2024/0071</div>
+                <div>Date: October 22, 2024</div>
+                <div>In Resp. to FCO: AGE/FCO/2024-0045</div>
+                <div>Status: <strong>IRREVOCABLE</strong></div>
+              </div>
+            </div>
+            <div class="lh-bar" style="background: linear-gradient(90deg, #7c3a10, #d35400, #7c3a10);"></div>
+
+            <div class="letter-body">
+              <div class="lt-to">
+                <strong>To:</strong> Aetra Global Exports Ltd.<br>
+                15 Trade Tower, DAFZA, Dubai, UAE<br>
+                <strong>Attn:</strong> Mr. Ahmed Rahman — Managing Director
+              </div>
+
+              <div class="lt-subject">
+                IRREVOCABLE CORPORATE PURCHASE ORDER (ICPO)<br>
+                Ref: FCO AGE/FCO/2024-0045/GTC — ICUMSA 45 REFINED WHITE SUGAR
+              </div>
+
+              <p>Dear Mr. Rahman,</p>
+
+              <p>We, <strong>Global Trade &amp; Commodities LLC</strong>, a duly registered and licensed trading company (Commercial Registration No. 789456-DU, Dubai DED), hereby issue this <strong>Irrevocable Corporate Purchase Order</strong> to Aetra Global Exports Ltd. (hereinafter "Seller") for the supply of Refined White Cane Sugar as detailed below.</p>
+
+              <p>This ICPO is issued under full corporate responsibility and under penalty of perjury. It is in strict accordance with the terms set forth in your Full Corporate Offer (FCO) Ref: AGE/FCO/2024-0045/GTC dated October 20, 2024. <strong>This document is irrevocable and legally binding upon the corporate seal and signature of the undersigned authorized signatory.</strong></p>
+
+              <h4 class="gen-section-title">1. COMMODITY DETAILS</h4>
+              <div class="gen-fields">
+                <div class="gen-field"><span class="gen-f-label">Commodity:</span><span class="gen-f-value">Refined White Cane Sugar — ICUMSA 45</span></div>
+                <div class="gen-field"><span class="gen-f-label">Grade:</span><span class="gen-f-value gen-bold">ICUMSA 45 Max — Codex Alimentarius Compliant</span></div>
+                <div class="gen-field"><span class="gen-f-label">Sucrose Purity:</span><span class="gen-f-value">Min. 99.80%</span></div>
+                <div class="gen-field"><span class="gen-f-label">Moisture:</span><span class="gen-f-value">Max. 0.04% · Ash: Max. 0.04% · SO₂: Max. 20 mg/kg</span></div>
+                <div class="gen-field"><span class="gen-f-label">Packing:</span><span class="gen-f-value">50 Kg New PP Bags, Heat-Sealed, Palletized</span></div>
+                <div class="gen-field"><span class="gen-f-label">Origin:</span><span class="gen-f-value">Brazil (Primary) / Thailand (Alternate)</span></div>
+              </div>
+
+              <h4 class="gen-section-title">2. ORDER VOLUME &amp; COMMERCIAL TERMS</h4>
+              <div class="gen-fields">
+                <div class="gen-field"><span class="gen-f-label">Quantity Per Shipment:</span><span class="gen-f-value gen-bold">12,500 Metric Tons (MT)</span></div>
+                <div class="gen-field"><span class="gen-f-label">Monthly Shipments:</span><span class="gen-f-value">12 consecutive monthly shipments</span></div>
+                <div class="gen-field"><span class="gen-f-label">Total Contract Volume:</span><span class="gen-f-value gen-bold">150,000 MT ± 5% over 12 months</span></div>
+                <div class="gen-field"><span class="gen-f-label">Agreed Price:</span><span class="gen-f-value gen-bold">USD 425.00 per MT — CIF Port of Jebel Ali, Dubai (UAE)</span></div>
+                <div class="gen-field"><span class="gen-f-label">Total Contract Value:</span><span class="gen-f-value gen-bold">USD 63,750,000.00 (Sixty-Three Million, Seven Hundred Fifty Thousand USD)</span></div>
+                <div class="gen-field"><span class="gen-f-label">Incoterms:</span><span class="gen-f-value">CIF — Port of Jebel Ali, Dubai, UAE — Incoterms® 2020</span></div>
+                <div class="gen-field"><span class="gen-f-label">Inspection:</span><span class="gen-f-value">SGS or Bureau Veritas at Port of Loading — Seller's cost</span></div>
+              </div>
+            </div>
+            <div class="lg-page-num">Page 1 of 3</div>
+          </div>
+
+          <!-- PAGE 2 -->
+          <div class="page letter-page" style="margin-top: 40px;">
+            <div class="letter-body" style="padding-top: 40px;">
+              <h4 class="gen-section-title">3. PAYMENT TERMS</h4>
+              <div class="gen-fields">
+                <div class="gen-field"><span class="gen-f-label">Payment Method:</span><span class="gen-f-value gen-bold">100% Irrevocable, Confirmed Documentary LC at Sight — UCP 600</span></div>
+                <div class="gen-field"><span class="gen-f-label">LC Transmission:</span><span class="gen-f-value">Via SWIFT MT700 — bank-to-bank</span></div>
+                <div class="gen-field"><span class="gen-f-label">LC Coverage:</span><span class="gen-f-value">100% of each monthly shipment CIF invoice value</span></div>
+                <div class="gen-field"><span class="gen-f-label">LC Issuance Deadline:</span><span class="gen-f-value">Within 10 banking days of SPA signing</span></div>
+              </div>
+
+              <h4 class="gen-section-title">4. BUYER'S BANKING DETAILS</h4>
+              <div class="gen-fields" style="padding: 12px; border: 1px solid #d35400; background: #fef9f4;">
+                <div class="gen-field"><span class="gen-f-label" style="color: #7c3a10;">Bank Name:</span><span class="gen-f-value gen-bold">Emirates NBD Bank P.J.S.C.</span></div>
+                <div class="gen-field"><span class="gen-f-label" style="color: #7c3a10;">Bank Address:</span><span class="gen-f-value">Baniyas Road, Deira, P.O. Box 777, Dubai, UAE</span></div>
+                <div class="gen-field"><span class="gen-f-label" style="color: #7c3a10;">SWIFT Code:</span><span class="gen-f-value gen-bold">EBILAEAD</span></div>
+                <div class="gen-field"><span class="gen-f-label" style="color: #7c3a10;">Account Number:</span><span class="gen-f-value gen-bold">AE070260001015887253802</span></div>
+                <div class="gen-field"><span class="gen-f-label" style="color: #7c3a10;">Account Name:</span><span class="gen-f-value">Global Trade &amp; Commodities LLC</span></div>
+                <div class="gen-field"><span class="gen-f-label" style="color: #7c3a10;">Account Type:</span><span class="gen-f-value">Corporate Current Account — USD</span></div>
+                <div class="gen-field"><span class="gen-f-label" style="color: #7c3a10;">Bank Officer:</span><span class="gen-f-value">Ms. Fatima Al Rashidi, VP Corporate Banking · Ext. 8872</span></div>
+              </div>
+
+              <h4 class="gen-section-title">5. BUYER UNDERTAKINGS</h4>
+              <div class="gen-clauses">
+                <div class="gen-clause"><strong class="gen-clause-head">5.1</strong><p>The Buyer undertakes to execute the Sales &amp; Purchase Agreement (SPA) with the Seller within <strong>3 (Three) Banking Days</strong> of the Seller's receipt of this ICPO.</p></div>
+                <div class="gen-clause"><strong class="gen-clause-head">5.2</strong><p>The Buyer undertakes to instruct Emirates NBD Bank P.J.S.C. to issue an Irrevocable, Confirmed Documentary Letter of Credit (MT700) via SWIFT to HSBCAEASXXXX within <strong>10 (Ten) Banking Days</strong> of signing the SPA.</p></div>
+                <div class="gen-clause"><strong class="gen-clause-head">5.3</strong><p>The Buyer undertakes that the LC shall cover 100% of the invoice value of each monthly shipment at sight presentation of compliant documents, in full compliance with UCP 600 (ICC Publication No. 600, 2007 Revision).</p></div>
+                <div class="gen-clause"><strong class="gen-clause-head">5.4</strong><p>The Buyer undertakes that the LC shall remain valid for a minimum of 90 days from date of issuance, with document presentation period of 21 days from the B/L date.</p></div>
+                <div class="gen-clause"><strong class="gen-clause-head">5.5</strong><p>The Buyer confirms that all information provided in this ICPO is accurate and that the undersigned holds the corporate authority to issue this Irrevocable Purchase Order on behalf of Global Trade &amp; Commodities LLC.</p></div>
+              </div>
+            </div>
+            <div class="lg-page-num">Page 2 of 3</div>
+          </div>
+
+          <!-- PAGE 3 -->
+          <div class="page letter-page" style="margin-top: 40px;">
+            <div class="letter-body" style="padding-top: 40px;">
+              <h4 class="gen-section-title">6. DISPUTE RESOLUTION &amp; GOVERNING LAW</h4>
+              <div class="gen-clauses">
+                <div class="gen-clause"><p>This document is issued under full corporate responsibility. Any breach of its terms shall be subject to international commercial arbitration in accordance with the <strong>Rules of Arbitration of the International Chamber of Commerce (ICC)</strong>, with the seat of arbitration in <strong>London, United Kingdom</strong>. The proceedings shall be in English and the award shall be final and binding on both parties.</p></div>
+                <div class="gen-clause"><p>This ICPO shall be governed by and construed in accordance with the Laws of England and Wales.</p></div>
+              </div>
+
+              <h4 class="gen-section-title">7. IRREVOCABILITY DECLARATION</h4>
+              <div class="gen-clauses">
+                <div class="gen-clause" style="border: 1px solid #d35400; padding: 12px; background: #fef9f4;">
+                  <p>We, the undersigned, hereby declare that this Corporate Purchase Order is <strong>irrevocable</strong> and constitutes a binding commitment by Global Trade &amp; Commodities LLC to purchase the specified commodity under the terms stated herein. This ICPO may not be withdrawn, cancelled, or amended without the prior written consent of the Seller.</p>
+                  <p style="margin-top: 8px;">We further declare, under penalty of perjury, that all representations made herein are true, correct, and complete to the best of our knowledge and belief.</p>
+                </div>
+              </div>
+
+              <h4 class="gen-section-title">8. AUTHORIZED SIGNATORY</h4>
+              <div class="lt-sig-row" style="margin-top:24px">
+                <div class="lt-sig">
+                  <div class="sig-scribble">~ K. Singh ~</div>
+                  <div class="sig-line-h"></div>
+                  <div><strong>Karim Singh</strong></div>
+                  <div>Chief Executive Officer</div>
+                  <div>Global Trade &amp; Commodities LLC</div>
+                  <div style="font-size: 8pt; color: #666; margin-top: 4px;">Date: October 22, 2024</div>
+                  <div style="font-size: 8pt; color: #666;">Place: Dubai, UAE</div>
+                </div>
+                <div class="lt-stamp">
+                  <div class="stamp-outer"><div class="stamp-ring" style="border-color: #d35400; color: #d35400;"><span>GTC LLC</span><span class="stamp-star">★</span><span>CORPORATE SEAL</span></div></div>
+                </div>
+              </div>
+
+              <div style="margin-top: 24px; padding: 12px; border-top: 1px solid #ccc; font-size: 8pt; color: #555;">
+                <strong>Witness (Optional):</strong><br><br>
+                Name: _________________________________ &nbsp;&nbsp; Title: _________________________________<br><br>
+                Signature: _________________________________ &nbsp;&nbsp; Date: _________________________________
+              </div>
+            </div>
+            <div class="page-foot">
+              <div class="lh-bar" style="background: linear-gradient(90deg, #7c3a10, #d35400, #7c3a10);"></div>
+              <div class="pf-text">Global Trade &amp; Commodities LLC · Registered with Dubai DED · Comm. Reg. No. 789456-DU · SWIFT: EBILAEAD</div>
+            </div>
+            <div class="lg-page-num">Page 3 of 3</div>
+          </div>
+        </ng-container>
+
+      </div>
+    </div>
+
+    <!-- ═══════ SIDEBAR ═══════ -->
+    <aside class="sidebar">
+      <div class="sb-head">
+        <span class="sb-tag">🛡️ SECURITY ANALYSIS</span>
+        <h3>How to Verify This {{ doc.abbr }}</h3>
+      </div>
+
+      <div class="sb-ucp" *ngIf="doc.ucpRef">
+        📖 {{ doc.ucpRef }}
+      </div>
+
+      <div class="sb-steps">
+        <div class="sb-step" *ngFor="let step of doc.howToVerify; let i = index">
+          <div class="sb-step-num">{{ i + 1 }}</div>
+          <p>{{ step }}</p>
+        </div>
+      </div>
+
+      <div class="sb-flags-head">⚠️ FRAUD RED FLAGS</div>
+      <div class="sb-flags">
+        <div class="sb-flag" *ngFor="let f of doc.redFlags"
+             [class.flag-stop]="f.icon === '🛑'"
+             [class.flag-warn]="f.icon === '⚠️'"
+             [class.flag-flag]="f.icon === '🚩'">
+          <span class="sf-icon">{{ f.icon }}</span>
+          <div>
+            <strong>{{ f.title }}</strong>
+            <p>{{ f.detail }}</p>
+          </div>
+        </div>
+      </div>
+
+      <button class="sb-back" (click)="goBack()">← Return to Academy</button>
+    </aside>
+
+  </div>
+</div>
+
+<div class="loading" *ngIf="!doc">
+  <div class="ld-spin"></div>
+  <p>Loading Document…</p>
+</div>

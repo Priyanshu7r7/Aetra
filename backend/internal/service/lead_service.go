@@ -114,7 +114,15 @@ func (s *LeadService) UpdateLeadStatus(id uint, status string, reason string, re
 	return lead, nil
 }
 
-// AddLeadProduct adds a new product interest to a lead.
+// CreateLeadProduct persists a fully-constructed LeadProduct struct (used by enhanced handler).
+func (s *LeadService) CreateLeadProduct(product *models.LeadProduct) error {
+	if product.ProductName == "" {
+		return errors.New("product name is required")
+	}
+	return s.repo.CreateProduct(product)
+}
+
+// AddLeadProduct adds a new product interest to a lead (legacy simple version).
 func (s *LeadService) AddLeadProduct(leadID uint, productName, category, subCategory, destinationPort, specifications, incoterm string) (*models.LeadProduct, error) {
 	if productName == "" {
 		return nil, errors.New("product name is required")
