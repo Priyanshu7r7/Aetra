@@ -19,7 +19,7 @@
     </div>
 
     <div style="display: flex; gap: 1rem;">
-      <button class="btn-2060 btn-secondary-2060" (click)="openRecycleBin()">
+      <button class="btn-2060 btn-archive-premium" (click)="openRecycleBin()">
         <span class="icon">📦</span> Archive
       </button>
       <button class="btn-2060 btn-primary-2060" (click)="openNewLeadModal()">
@@ -202,6 +202,52 @@
          {{ isSaving ? 'SYNCING...' : 'CONFIRM RECORD' }}
        </button>
        <button class="btn-2060 btn-secondary-2060" (click)="closeModal()">ABORT</button>
+    </div>
+  </div>
+</div>
+<!-- 2060 Archive / Recycle Bin Modal -->
+<div *ngIf="showRecycleBin" class="modal-overlay-2060 archive-backdrop">
+  <div class="modal-card-2060 glass-morph archive-modal shadow-glow slide-up-in">
+    <div class="m-header">
+       <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+         <div>
+           <h2>Archive Management</h2>
+           <p>Encrypted data cluster for previously removed records.</p>
+         </div>
+         <div class="archive-actions">
+           <button class="btn-2060 btn-secondary-2060 mini" (click)="restoreAllLeads()" [disabled]="isSaving || isFetchingDeleted || deletedLeads.length === 0">RESTORE ALL</button>
+           <button class="btn-2060 btn-danger-glow mini" (click)="emptyRecycleBin()" [disabled]="isSaving || isFetchingDeleted || deletedLeads.length === 0">PURGE CORE</button>
+         </div>
+       </div>
+    </div>
+    
+    <div class="m-body archive-list-body">
+      <div *ngIf="isFetchingDeleted" class="loading-state">
+        <div class="spinner"></div>
+        <p>RETRIEVING ARCHIVAL DATA...</p>
+      </div>
+
+      <div *ngIf="!isFetchingDeleted && deletedLeads.length === 0" class="empty-archive">
+        <div class="empty-icon-2060">📦</div>
+        <p>No archived records found in the current sector.</p>
+      </div>
+
+      <div class="archive-grid" *ngIf="!isFetchingDeleted && deletedLeads.length > 0">
+        <div *ngFor="let lead of deletedLeads" class="archive-item glass-morph-2060">
+          <div class="ai-info">
+             <span class="ai-name">{{ lead.contact_name }}</span>
+             <span class="ai-platform badge-2060 mini">{{ lead.current_platform }}</span>
+          </div>
+          <div class="ai-actions">
+             <button class="btn-icon-2060 success" (click)="restoreLead(lead.id)" title="Restore Record">♻️</button>
+             <button class="btn-icon-2060 danger" (click)="permanentDeleteLead(lead.id)" title="Burn Permanently">🔥</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="m-footer">
+       <button class="btn-2060 btn-secondary-2060" (click)="closeRecycleBin()">EXIT CONSOLE</button>
     </div>
   </div>
 </div>

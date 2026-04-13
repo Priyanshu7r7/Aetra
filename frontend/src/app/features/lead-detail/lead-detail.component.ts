@@ -130,6 +130,17 @@ export class LeadDetailComponent implements OnInit {
   isSaving = false;
   isAddingProduct = false;
 
+  get protocolProgress(): number {
+    if (!this.lead) return 0;
+    const s = this.lead.status ? this.lead.status.toLowerCase() : 'potential';
+    switch (s) {
+      case 'potential': return 33; // Audit Phase
+      case 'verified': return 100; // Secured Phase
+      case 'scam': return 100;      // Terminated Phase
+      default: return 33;
+    }
+  }
+
   // RFQ Modal State (Restored Original)
   isRfqModalOpen = false;
   rfqProductId: number | null = null;
@@ -238,6 +249,14 @@ export class LeadDetailComponent implements OnInit {
         });
       }
     });
+  }
+
+  toggleStatusUpdateMode() {
+    this.statusUpdateMode = !this.statusUpdateMode;
+    if (this.statusUpdateMode) {
+      // Sync local shadow state with actual lead status
+      this.selectedStatus = this.lead?.status || 'potential';
+    }
   }
 
   updateStatus() {

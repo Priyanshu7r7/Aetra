@@ -167,7 +167,7 @@ func (r *LeadRepository) EmptyAllDeleted(firmID uint) error {
 
 // RestoreAllDeleted removes the soft-delete flag from all leads in the bin.
 func (r *LeadRepository) RestoreAllDeleted(firmID uint) error {
-	return r.db.Unscoped().Model(&models.Lead{}).Where("firm_id = ? AND leads.deleted_at IS NOT NULL", firmID).Update("deleted_at", nil).Error
+	return r.db.Unscoped().Model(&models.Lead{}).Where("firm_id = ? AND leads.deleted_at IS NOT NULL", firmID).UpdateColumn("deleted_at", nil).Error
 }
 
 // CreateProductDocument inserts a new document for a product interest.

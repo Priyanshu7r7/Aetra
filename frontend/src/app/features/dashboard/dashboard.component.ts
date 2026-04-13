@@ -342,6 +342,7 @@ export class DashboardComponent implements OnInit {
   fetchDeletedLeads() {
     this.isFetchingDeleted = true;
     this.api.getDeletedLeads().pipe(
+      timeout(15000),
       finalize(() => {
         this.isFetchingDeleted = false;
         this.cdr.detectChanges();
@@ -432,6 +433,7 @@ export class DashboardComponent implements OnInit {
     if (confirmed) {
       this.isSaving = true;
       this.api.restoreAllLeads().pipe(
+        timeout(15000),
         finalize(() => {
           this.isSaving = false;
           this.cdr.detectChanges();
