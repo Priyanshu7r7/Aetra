@@ -26,6 +26,7 @@ export class DashboardComponent implements OnInit {
   newCountryCode = '+91';
   newCurrentPlatform = '';
   newLeadRole = 'Exporter';
+  searchTerm = '';
   showModal = false;
   activeCard = '';
   isEditMode = false;
@@ -39,6 +40,13 @@ export class DashboardComponent implements OnInit {
   showRecycleBin = false;
   deletedLeads: Lead[] = [];
   isFetchingDeleted = false;
+  
+  // Sorting state
+  sortKey: keyof Lead | 'entity' = 'entity';
+  sortDir: 'asc' | 'desc' = 'asc';
+
+  // Result cache to prevent CD loops
+  internalFilteredLeads: Lead[] = [];
 
   // Analytics state
   analytics: any = { total_leads: 0, total_deals: 0, active_deals: 0, completed_deals: 0, verified_leads: 0, scam_leads: 0, total_docs: 0 };
@@ -58,11 +66,64 @@ export class DashboardComponent implements OnInit {
     this.fetchAnalytics();
   }
 
+  get filteredLeads(): Lead[] {
+    return this.internalFilteredLeads;
+  }
+
+  applyFilters() {
+    const term = this.searchTerm.toLowerCase().trim();
+    let result = [...this.leads];
+    
+    if (term) {
+      result = result.filter(l => 
+        l.contact_name?.toLowerCase().includes(term) ||
+        l.email?.toLowerCase().includes(term) ||
+        l.products?.some(p => p.product_name?.toLowerCase().includes(term))
+      );
+    }
+    
+    // Apply Sorting
+    result.sort((a, b) => {
+      let valA: any, valB: any;
+      
+      if (this.sortKey === 'entity') {
+        valA = a.contact_name?.toLowerCase();
+        valB = b.contact_name?.toLowerCase();
+      } else {
+        valA = (a as any)[this.sortKey];
+        valB = (b as any)[this.sortKey];
+      }
+      
+      if (valA < valB) return this.sortDir === 'asc' ? -1 : 1;
+      if (valA > valB) return this.sortDir === 'asc' ? 1 : -1;
+      return 0;
+    });
+
+    this.internalFilteredLeads = result;
+  }
+
+  toggleSort(key: any) {
+    if (this.sortKey === key) {
+      this.sortDir = this.sortDir === 'asc' ? 'desc' : 'asc';
+    } else {
+      this.sortKey = key;
+      this.sortDir = 'asc';
+    }
+    this.applyFilters();
+    this.cdr.detectChanges();
+  }
+
+  onSearchChange() {
+    this.applyFilters();
+    this.cdr.detectChanges();
+  }
+
   fetchLeads() {
     this.api.getLeads().subscribe({
       next: (data) => {
         this.zone.run(() => {
           this.leads = data;
+          this.applyFilters();
           this.cdr.detectChanges();
         });
       },
@@ -155,6 +216,7 @@ export class DashboardComponent implements OnInit {
         current_platform: this.formatTitleCase(this.newCurrentPlatform),
         lead_role: this.newLeadRole
       }).pipe(
+        timeout(15000),
         finalize(() => {
           this.zone.run(() => {
             this.isSaving = false;
@@ -169,7 +231,7 @@ export class DashboardComponent implements OnInit {
         },
         error: (err) => {
           console.error('Update failed:', err);
-          alert('Failed to update lead. Please ensure the backend is restarted.');
+          alert('Update failed. Please check if the Mobile Number is correctly formatted (+CountryCode Number).');
         }
       });
     } else {
@@ -184,6 +246,7 @@ export class DashboardComponent implements OnInit {
         lead_role: this.newLeadRole,
         user_id: this.authService.getCurrentUser()?.id || 1 
       }).pipe(
+        timeout(15000),
         finalize(() => {
           this.zone.run(() => {
             this.isSaving = false;

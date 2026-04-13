@@ -21,13 +21,13 @@ func NewLeadService(repo *repository.LeadRepository) *LeadService {
 }
 
 // GetAllLeads returns all leads.
-func (s *LeadService) GetAllLeads() ([]models.Lead, error) {
-	return s.repo.FindAll()
+func (s *LeadService) GetAllLeads(firmID uint) ([]models.Lead, error) {
+	return s.repo.FindAll(firmID)
 }
 
 // GetLeadByID returns a single lead or an error if not found.
-func (s *LeadService) GetLeadByID(id uint) (*models.Lead, error) {
-	lead, err := s.repo.FindByID(id)
+func (s *LeadService) GetLeadByID(firmID uint, id uint) (*models.Lead, error) {
+	lead, err := s.repo.FindByID(firmID, id)
 	if err != nil {
 		return nil, fmt.Errorf("lead with ID %d not found", id)
 	}
@@ -65,12 +65,12 @@ func (s *LeadService) CreateLead(lead *models.Lead) error {
 }
 
 // AddPlatformHistory adds a new platform entry and updates the lead's current platform.
-func (s *LeadService) AddPlatformHistory(leadID uint, platform string) (*models.PlatformHistory, error) {
+func (s *LeadService) AddPlatformHistory(firmID uint, leadID uint, platform string) (*models.PlatformHistory, error) {
 	if platform == "" {
 		return nil, errors.New("platform name is required")
 	}
 
-	lead, err := s.repo.FindByID(leadID)
+	lead, err := s.repo.FindByID(firmID, leadID)
 	if err != nil {
 		return nil, fmt.Errorf("lead with ID %d not found", leadID)
 	}
@@ -94,8 +94,8 @@ func (s *LeadService) AddPlatformHistory(leadID uint, platform string) (*models.
 }
 
 // UpdateLeadStatus updates the status, scam reason, remarks, and role for a lead.
-func (s *LeadService) UpdateLeadStatus(id uint, status string, reason string, remarks string, role string) (*models.Lead, error) {
-	lead, err := s.repo.FindByID(id)
+func (s *LeadService) UpdateLeadStatus(firmID uint, id uint, status string, reason string, remarks string, role string) (*models.Lead, error) {
+	lead, err := s.repo.FindByID(firmID, id)
 	if err != nil {
 		return nil, fmt.Errorf("lead with ID %d not found", id)
 	}
@@ -270,36 +270,36 @@ func (s *LeadService) GetLeadProductID(productID uint) (uint, error) {
 }
 
 // GetDeletedLeads returns all soft-deleted leads.
-func (s *LeadService) GetDeletedLeads() ([]models.Lead, error) {
-	return s.repo.FindAllDeleted()
+func (s *LeadService) GetDeletedLeads(firmID uint) ([]models.Lead, error) {
+	return s.repo.FindAllDeleted(firmID)
 }
 
 // BulkDeleteLeads soft-deletes multiple leads.
-func (s *LeadService) BulkDeleteLeads(ids []uint) error {
+func (s *LeadService) BulkDeleteLeads(firmID uint, ids []uint) error {
 	if len(ids) == 0 {
 		return errors.New("no lead IDs provided for deletion")
 	}
-	return s.repo.DeleteBulk(ids)
+	return s.repo.DeleteBulk(firmID, ids)
 }
 
 // RestoreLead restores a soft-deleted lead.
-func (s *LeadService) RestoreLead(id uint) error {
-	return s.repo.Restore(id)
+func (s *LeadService) RestoreLead(firmID uint, id uint) error {
+	return s.repo.Restore(firmID, id)
 }
 
 // PermanentDeleteLead hard-deletes a lead.
-func (s *LeadService) PermanentDeleteLead(id uint) error {
-	return s.repo.DeletePermanently(id)
+func (s *LeadService) PermanentDeleteLead(firmID uint, id uint) error {
+	return s.repo.DeletePermanently(firmID, id)
 }
 
 // EmptyRecycleBin removes all soft-deleted leads permanently.
-func (s *LeadService) EmptyRecycleBin() error {
-	return s.repo.EmptyAllDeleted()
+func (s *LeadService) EmptyRecycleBin(firmID uint) error {
+	return s.repo.EmptyAllDeleted(firmID)
 }
 
-// UpdateLeadDetails modifies basic contact information for a lead.
-func (s *LeadService) UpdateLeadDetails(id uint, name, email, mobileNo string) (*models.Lead, error) {
-	lead, err := s.repo.FindByID(id)
+// UpdateLeadDetails modifies basic contact information and role data for a lead.
+func (s *LeadService) UpdateLeadDetails(firmID uint, id uint, name, email, mobileNo, platform, role string) (*models.Lead, error) {
+	lead, err := s.repo.FindByID(firmID, id)
 	if err != nil {
 		return nil, fmt.Errorf("lead with ID %d not found", id)
 	}
@@ -307,6 +307,8 @@ func (s *LeadService) UpdateLeadDetails(id uint, name, email, mobileNo string) (
 	lead.ContactName = name
 	lead.Email = email
 	lead.MobileNo = mobileNo
+	lead.CurrentPlatform = platform
+	lead.LeadRole = role
 
 	if err := s.repo.Update(lead); err != nil {
 		return nil, fmt.Errorf("failed to update lead: %w", err)
@@ -316,8 +318,8 @@ func (s *LeadService) UpdateLeadDetails(id uint, name, email, mobileNo string) (
 }
 
 // RestoreRecycleBin removes the soft-delete flag from all leads.
-func (s *LeadService) RestoreRecycleBin() error {
-	return s.repo.RestoreAllDeleted()
+func (s *LeadService) RestoreRecycleBin(firmID uint) error {
+	return s.repo.RestoreAllDeleted(firmID)
 }
 
 // AddProductActivity logs a new communication update for a product.

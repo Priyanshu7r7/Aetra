@@ -17,16 +17,16 @@ func NewLeadRepository(db *gorm.DB) *LeadRepository {
 }
 
 // FindAll returns all leads with their associations.
-func (r *LeadRepository) FindAll() ([]models.Lead, error) {
+func (r *LeadRepository) FindAll(firmID uint) ([]models.Lead, error) {
 	var leads []models.Lead
-	err := r.db.Preload("Products.Documents").Preload("Products.Activities").Preload("Products.StageHistory").Preload("PlatformHistory").Preload("SCOs").Find(&leads).Error
+	err := r.db.Preload("Products.Documents").Preload("Products.Activities").Preload("Products.StageHistory").Preload("PlatformHistory").Preload("SCOs").Where("firm_id = ?", firmID).Find(&leads).Error
 	return leads, err
 }
 
 // FindByID returns a single lead by ID with associations.
-func (r *LeadRepository) FindByID(id uint) (*models.Lead, error) {
+func (r *LeadRepository) FindByID(firmID uint, id uint) (*models.Lead, error) {
 	var lead models.Lead
-	err := r.db.Preload("Products.Documents").Preload("Products.Activities").Preload("Products.StageHistory").Preload("PlatformHistory").Preload("SCOs").First(&lead, id).Error
+	err := r.db.Preload("Products.Documents").Preload("Products.Activities").Preload("Products.StageHistory").Preload("PlatformHistory").Preload("SCOs").Where("firm_id = ?", firmID).First(&lead, id).Error
 	if err != nil {
 		return nil, err
 	}
@@ -82,28 +82,28 @@ func (r *LeadRepository) FindProductByID(id uint) (*models.LeadProduct, error) {
 }
 
 // FindAllDeleted returns only soft-deleted leads with their associations.
-func (r *LeadRepository) FindAllDeleted() ([]models.Lead, error) {
+func (r *LeadRepository) FindAllDeleted(firmID uint) ([]models.Lead, error) {
 	var leads []models.Lead
 	// We use Unscoped() for both the main query AND the products preload because products can also be soft-deleted.
 	err := r.db.Unscoped().
-		Where("deleted_at IS NOT NULL").
+		Where("firm_id = ? AND leads.deleted_at IS NOT NULL", firmID).
 		Preload("Products", func(db *gorm.DB) *gorm.DB {
 			return db.Unscoped().Preload("Documents").Preload("Activities").Preload("StageHistory")
 		}).
 		Preload("PlatformHistory").
 		Preload("SCOs").
-		Find(&leads).Error
+		Where("firm_id = ?", firmID).Find(&leads).Error
 	return leads, err
 }
 
 // DeleteBulk soft-deletes multiple leads by their IDs.
-func (r *LeadRepository) DeleteBulk(ids []uint) error {
-	return r.db.Delete(&models.Lead{}, ids).Error
+func (r *LeadRepository) DeleteBulk(firmID uint, ids []uint) error {
+	return r.db.Where("firm_id = ?", firmID).Delete(&models.Lead{}, ids).Error
 }
 
 // Restore removes the soft-delete flag from a lead.
-func (r *LeadRepository) Restore(id uint) error {
-	return r.db.Unscoped().Model(&models.Lead{}).Where("id = ?", id).Update("deleted_at", nil).Error
+func (r *LeadRepository) Restore(firmID uint, id uint) error {
+	return r.db.Unscoped().Model(&models.Lead{}).Where("firm_id = ? AND id = ?", firmID, id).Update("deleted_at", nil).Error
 }
 
 // CreateActivity adds a new communication log for a product.
@@ -122,16 +122,16 @@ func (r *LeadRepository) DeleteActivity(id uint) error {
 }
 
 // DeletePermanently removes a lead record entirely from the database.
-func (r *LeadRepository) DeletePermanently(id uint) error {
-	return r.db.Unscoped().Delete(&models.Lead{}, id).Error
+func (r *LeadRepository) DeletePermanently(firmID uint, id uint) error {
+	return r.db.Unscoped().Where("firm_id = ?", firmID).Delete(&models.Lead{}, id).Error
 }
 
 // EmptyAllDeleted removes all soft-deleted lead records and their associations permanently.
-func (r *LeadRepository) EmptyAllDeleted() error {
+func (r *LeadRepository) EmptyAllDeleted(firmID uint) error {
 	return r.db.Transaction(func(tx *gorm.DB) error {
 		// 1. Find all IDs of the soft-deleted leads
 		var leadIDs []uint
-		if err := tx.Unscoped().Model(&models.Lead{}).Where("deleted_at IS NOT NULL").Pluck("id", &leadIDs).Error; err != nil {
+		if err := tx.Unscoped().Model(&models.Lead{}).Where("firm_id = ? AND leads.deleted_at IS NOT NULL", firmID).Pluck("id", &leadIDs).Error; err != nil {
 			return err
 		}
 
@@ -166,8 +166,8 @@ func (r *LeadRepository) EmptyAllDeleted() error {
 }
 
 // RestoreAllDeleted removes the soft-delete flag from all leads in the bin.
-func (r *LeadRepository) RestoreAllDeleted() error {
-	return r.db.Unscoped().Model(&models.Lead{}).Where("deleted_at IS NOT NULL").Update("deleted_at", nil).Error
+func (r *LeadRepository) RestoreAllDeleted(firmID uint) error {
+	return r.db.Unscoped().Model(&models.Lead{}).Where("firm_id = ? AND leads.deleted_at IS NOT NULL", firmID).Update("deleted_at", nil).Error
 }
 
 // CreateProductDocument inserts a new document for a product interest.

@@ -9,6 +9,7 @@ import (
 // Lead represents a tracked contact/company and their product interest.
 type Lead struct {
 	ID              uint              `gorm:"primaryKey" json:"id"`
+	FirmID          uint              `gorm:"not null;default:0;index" json:"firm_id"`
 	UserID          uint              `gorm:"not null" json:"user_id"`
 	ContactName     string            `gorm:"not null" json:"contact_name"`
 	Product         string            `gorm:"column:product;default:''" json:"product"` // Legacy field

@@ -58,8 +58,18 @@ func (h *SCOHandler) Upload(c *gin.Context) {
 		return
 	}
 
+	// Determine firmID to prevent cross-tenant operations
+	firmIDVal, exists := c.Get("firm_id")
+	var firmID uint
+	if exists {
+		firmID = firmIDVal.(uint)
+	} else {
+		userIDVal, _ := c.Get("user_id")
+		firmID = userIDVal.(uint)
+	}
+
 	// Delegate business logic to service
-	sco, err := h.service.CreateSCORecord(uint(leadID), price, timeline, filePath)
+	sco, err := h.service.CreateSCORecord(firmID, uint(leadID), price, timeline, filePath)
 	if err != nil {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
 		return

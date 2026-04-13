@@ -38,9 +38,9 @@ func (s *SCOService) BuildFilePath(filename string) string {
 }
 
 // CreateSCORecord validates inputs and persists an SCO record.
-func (s *SCOService) CreateSCORecord(leadID uint, price float64, timelineDays int, filePath string) (*models.SCO, error) {
+func (s *SCOService) CreateSCORecord(firmID uint, leadID uint, price float64, timelineDays int, filePath string) (*models.SCO, error) {
 	// Validate lead exists
-	if _, err := s.leadRepo.FindByID(leadID); err != nil {
+	if _, err := s.leadRepo.FindByID(firmID, leadID); err != nil {
 		return nil, fmt.Errorf("lead with ID %d not found", leadID)
 	}
 

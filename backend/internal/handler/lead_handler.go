@@ -11,6 +11,20 @@ import (
 )
 
 // LeadHandler handles HTTP requests for lead operations.
+func getTargetFirmID(c *gin.Context) uint {
+	if firmID, exists := c.Get("firm_id"); exists {
+		if val, ok := firmID.(uint); ok {
+			return val
+		}
+	}
+	if userID, exists := c.Get("user_id"); exists {
+		if val, ok := userID.(uint); ok {
+			return val
+		}
+	}
+	return 0
+}
+
 type LeadHandler struct {
 	service *service.LeadService
 }
@@ -22,7 +36,7 @@ func NewLeadHandler(s *service.LeadService) *LeadHandler {
 
 // GetAll handles GET /api/leads
 func (h *LeadHandler) GetAll(c *gin.Context) {
-	leads, err := h.service.GetAllLeads()
+	leads, err := h.service.GetAllLeads(getTargetFirmID(c))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -38,7 +52,7 @@ func (h *LeadHandler) GetByID(c *gin.Context) {
 		return
 	}
 
-	lead, err := h.service.GetLeadByID(uint(id))
+	lead, err := h.service.GetLeadByID(getTargetFirmID(c), uint(id))
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
 		return
@@ -49,6 +63,9 @@ func (h *LeadHandler) GetByID(c *gin.Context) {
 // Create handles POST /api/leads
 func (h *LeadHandler) Create(c *gin.Context) {
 	var lead models.Lead
+	userID, _ := c.Get("user_id")
+	lead.UserID = userID.(uint)
+	lead.FirmID = getTargetFirmID(c)
 	if err := c.ShouldBindJSON(&lead); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
@@ -77,7 +94,7 @@ func (h *LeadHandler) AddPlatform(c *gin.Context) {
 		return
 	}
 
-	history, err := h.service.AddPlatformHistory(uint(id), input.Platform)
+	history, err := h.service.AddPlatformHistory(getTargetFirmID(c), uint(id), input.Platform)
 	if err != nil {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
 		return
@@ -104,7 +121,7 @@ func (h *LeadHandler) UpdateStatus(c *gin.Context) {
 		return
 	}
 
-	lead, err := h.service.UpdateLeadStatus(uint(id), input.Status, input.ScamReason, input.Remarks, input.LeadRole)
+	lead, err := h.service.UpdateLeadStatus(getTargetFirmID(c), uint(id), input.Status, input.ScamReason, input.Remarks, input.LeadRole)
 	if err != nil {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
 		return
@@ -332,7 +349,7 @@ func (h *LeadHandler) DeleteProductDocument(c *gin.Context) {
 
 // GetDeleted handles GET /api/leads/deleted
 func (h *LeadHandler) GetDeleted(c *gin.Context) {
-	leads, err := h.service.GetDeletedLeads()
+	leads, err := h.service.GetDeletedLeads(getTargetFirmID(c))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -350,7 +367,7 @@ func (h *LeadHandler) BulkDelete(c *gin.Context) {
 		return
 	}
 
-	if err := h.service.BulkDeleteLeads(input.IDs); err != nil {
+	if err := h.service.BulkDeleteLeads(getTargetFirmID(c), input.IDs); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
@@ -365,7 +382,7 @@ func (h *LeadHandler) Restore(c *gin.Context) {
 		return
 	}
 
-	if err := h.service.RestoreLead(uint(id)); err != nil {
+	if err := h.service.RestoreLead(getTargetFirmID(c), uint(id)); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
@@ -380,7 +397,7 @@ func (h *LeadHandler) PermanentDelete(c *gin.Context) {
 		return
 	}
 
-	if err := h.service.PermanentDeleteLead(uint(id)); err != nil {
+	if err := h.service.PermanentDeleteLead(getTargetFirmID(c), uint(id)); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
@@ -389,7 +406,7 @@ func (h *LeadHandler) PermanentDelete(c *gin.Context) {
 
 // EmptyDeleted handles DELETE /api/leads/deleted
 func (h *LeadHandler) EmptyDeleted(c *gin.Context) {
-	if err := h.service.EmptyRecycleBin(); err != nil {
+	if err := h.service.EmptyRecycleBin(getTargetFirmID(c)); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
@@ -398,7 +415,7 @@ func (h *LeadHandler) EmptyDeleted(c *gin.Context) {
 
 // RestoreDeleted handles POST /api/leads/restore
 func (h *LeadHandler) RestoreDeleted(c *gin.Context) {
-	if err := h.service.RestoreRecycleBin(); err != nil {
+	if err := h.service.RestoreRecycleBin(getTargetFirmID(c)); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
@@ -414,9 +431,11 @@ func (h *LeadHandler) Update(c *gin.Context) {
 	}
 
 	var input struct {
-		ContactName string `json:"contact_name" binding:"required"`
-		Email       string `json:"email"`
-		MobileNo    string `json:"mobile_no" binding:"required"`
+		ContactName     string `json:"contact_name" binding:"required"`
+		Email           string `json:"email"`
+		MobileNo        string `json:"mobile_no" binding:"required"`
+		CurrentPlatform string `json:"current_platform"`
+		LeadRole        string `json:"lead_role"`
 	}
 
 	if err := c.ShouldBindJSON(&input); err != nil {
@@ -424,7 +443,15 @@ func (h *LeadHandler) Update(c *gin.Context) {
 		return
 	}
 
-	lead, err := h.service.UpdateLeadDetails(uint(id), input.ContactName, input.Email, input.MobileNo)
+	lead, err := h.service.UpdateLeadDetails(
+		getTargetFirmID(c), 
+		uint(id), 
+		input.ContactName, 
+		input.Email, 
+		input.MobileNo,
+		input.CurrentPlatform,
+		input.LeadRole,
+	)
 	if err != nil {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
 		return
@@ -478,7 +505,7 @@ func (h *LeadHandler) DeleteActivity(c *gin.Context) {
 
 // GetAnalytics handles GET /api/analytics/dashboard — returns pipeline stats.
 func (h *LeadHandler) GetAnalytics(c *gin.Context) {
-	leads, err := h.service.GetAllLeads()
+	leads, err := h.service.GetAllLeads(getTargetFirmID(c))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return

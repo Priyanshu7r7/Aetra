@@ -4,8 +4,20 @@
   <header class="header-2060">
     <div class="header-info">
       <h1 class="glow-text">Management Console</h1>
-      <p class="subtitle">EXIM trade pipeline intelligence</p>
+      <div style="display: flex; align-items: center; gap: 1rem; margin-top: 0.25rem;">
+        <p class="subtitle">EXIM trade pipeline intelligence</p>
+        <div class="status-indicator verified" style="font-size: 0.65rem; background: rgba(16, 185, 129, 0.05); padding: 2px 8px; border-radius: 4px;">
+          <span class="dot"></span> NETWORK_STABLE
+        </div>
+      </div>
     </div>
+
+    <!-- Quick Search HUD -->
+    <div class="search-control-2060">
+      <span class="search-icon-2060">🔍</span>
+      <input type="text" [(ngModel)]="searchTerm" (ngModelChange)="onSearchChange()" placeholder="Search by Entity, Pipeline, or Email...">
+    </div>
+
     <div style="display: flex; gap: 1rem;">
       <button class="btn-2060 btn-secondary-2060" (click)="openRecycleBin()">
         <span class="icon">📦</span> Archive
@@ -19,20 +31,28 @@
   <!-- Real-time Analytics Grid -->
   <section class="stats-grid">
     <div class="stat-card glass-morph-2060">
+      <div style="font-size: 0.6rem; color: var(--accent-secondary); margin-bottom: 0.5rem; letter-spacing: 0.1em; font-weight: 800;">ACTIVE_PAYLOADS</div>
       <div class="stat-value indigo-glow">{{ analytics.total_leads }}</div>
       <div class="stat-label">Total Pipeline Leads</div>
+      <div style="margin-top: 1rem; font-size: 0.6rem; color: var(--success); font-weight: 800;">▴ 4% SYNC_UP</div>
     </div>
     <div class="stat-card glass-morph-2060">
+      <div style="font-size: 0.6rem; color: var(--accent-secondary); margin-bottom: 0.5rem; letter-spacing: 0.1em; font-weight: 800;">FLOW_CAPACITY</div>
       <div class="stat-value indigo-glow">{{ analytics.active_deals }}</div>
       <div class="stat-label">In-Progress Deals</div>
+      <div style="margin-top: 1rem; font-size: 0.6rem; color: var(--accent); font-weight: 800;">NOMINAL_LOAD</div>
     </div>
     <div class="stat-card glass-morph-2060">
+      <div style="font-size: 0.6rem; color: var(--accent-secondary); margin-bottom: 0.5rem; letter-spacing: 0.1em; font-weight: 800;">OUTPUT_YIELD</div>
       <div class="stat-value indigo-glow">{{ analytics.completed_deals }}</div>
       <div class="stat-label">Successful Transactions</div>
+      <div style="margin-top: 1rem; font-size: 0.6rem; color: var(--success); font-weight: 800;">OPT_EFFICIENCY</div>
     </div>
     <div class="stat-card glass-morph-2060">
+      <div style="font-size: 0.6rem; color: var(--danger); margin-bottom: 0.5rem; letter-spacing: 0.1em; font-weight: 800;">THREAT_DETECTION</div>
       <div class="stat-value warning-glow">{{ analytics.scam_leads }}</div>
       <div class="stat-label">Threat Alerts Detected</div>
+      <div style="margin-top: 1rem; font-size: 0.6rem; color: var(--text-dim); font-weight: 800;">ZERO_ACTIVE_BREACH</div>
     </div>
   </section>
 
@@ -47,17 +67,26 @@
               <span class="checkmark"></span>
             </label>
           </th>
-          <th>Identity / Entity</th>
+          <th (click)="toggleSort('entity')" style="cursor: pointer;">
+            Identity / Entity 
+            <span *ngIf="sortKey === 'entity'">{{ sortDir === 'asc' ? '▴' : '▾' }}</span>
+          </th>
           <th>Contact Point</th>
           <th>Commodities</th>
           <th>Designation</th>
-          <th>Source</th>
-          <th>Status</th>
+          <th (click)="toggleSort('current_platform')" style="cursor: pointer;">
+            Source
+            <span *ngIf="sortKey === 'current_platform'">{{ sortDir === 'asc' ? '▴' : '▾' }}</span>
+          </th>
+          <th (click)="toggleSort('status')" style="cursor: pointer;">
+            Status
+            <span *ngIf="sortKey === 'status'">{{ sortDir === 'asc' ? '▴' : '▾' }}</span>
+          </th>
           <th class="col-actions">Actions</th>
         </tr>
       </thead>
       <tbody>
-        <tr *ngFor="let lead of leads" [class.row-selected]="selectedIds.has(lead.id)">
+        <tr *ngFor="let lead of filteredLeads" [class.row-selected]="selectedIds.has(lead.id)">
           <td class="col-cb">
             <label class="checkbox-container-2060">
               <input type="checkbox" (change)="toggleSelection(lead.id)" [checked]="selectedIds.has(lead.id)">
@@ -96,10 +125,14 @@
       </tbody>
     </table>
 
-    <div *ngIf="leads.length === 0" class="empty-state-2060">
-      <div class="icon">📡</div>
-      <h3>No Pipeline Data Found</h3>
-      <p>Initialize your first trade lead to start AI monitoring.</p>
+    <div *ngIf="filteredLeads.length === 0" class="empty-state-2060 animate-fadedown">
+      <div class="radar-container">
+         <div class="radar-sweep"></div>
+         <div class="radar-dot" style="top: 20%; left: 30%;"></div>
+         <div class="radar-dot" style="top: 60%; left: 70%; animation-delay: 1s;"></div>
+      </div>
+      <h3>{{ searchTerm ? 'No Matching Encrypted Data' : 'No Pipeline Data Found' }}</h3>
+      <p>{{ searchTerm ? 'Try adjusting your frequency or entity criteria.' : 'Initialize your first trade lead to start AI monitoring.' }}</p>
     </div>
   </div>
 </div>
@@ -138,6 +171,13 @@
         <div class="f-field full">
           <label>NETWORK EMAIL</label>
           <input type="email" name="email" [(ngModel)]="newEmail" placeholder="ops@entity.io">
+        </div>
+        <div class="f-field full">
+          <label>MOBILE NUMBER</label>
+          <div style="display: flex; gap: 0.5rem;">
+            <input type="text" name="countryCode" [(ngModel)]="newCountryCode" placeholder="+91" style="width: 80px;">
+            <input type="text" name="mobileNo" [(ngModel)]="newMobileNo" placeholder="9876543210" style="flex: 1;">
+          </div>
         </div>
         <div class="f-row">
            <div class="f-field">

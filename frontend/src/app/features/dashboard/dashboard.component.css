@@ -10,6 +10,21 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
+@keyframes radarSweep {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes pulseAlpha {
+  0%, 100% { opacity: 0.15; }
+  50% { opacity: 0.4; }
+}
+
+@keyframes neonBorder {
+  0%, 100% { border-color: rgba(99, 102, 241, 0.2); }
+  50% { border-color: rgba(99, 102, 241, 0.5); }
+}
+
 /* --- 2060 Header --- */
 .header-2060 {
   display: flex;
@@ -33,6 +48,41 @@
   color: var(--text-muted);
   font-size: 0.95rem;
   font-weight: 500;
+}
+
+/* --- Search Integration --- */
+.search-control-2060 {
+  position: relative;
+  width: 380px;
+}
+
+.search-control-2060 input {
+  width: 100%;
+  padding: 0.85rem 1rem 0.85rem 3rem;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--glass-border);
+  border-radius: 14px;
+  color: #fff;
+  font-size: 0.85rem;
+  transition: var(--tm-fast);
+  backdrop-filter: blur(10px);
+}
+
+.search-control-2060 input:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: rgba(99, 102, 241, 0.05);
+  box-shadow: 0 0 20px rgba(99, 102, 241, 0.15);
+}
+
+.search-icon-2060 {
+  position: absolute;
+  left: 1.1rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-dim);
+  font-size: 1.1rem;
+  pointer-events: none;
 }
 
 /* --- Industrial Grid Table --- */
@@ -72,12 +122,20 @@
   background: rgba(255, 255, 255, 0.01);
   transition: var(--tm-fast);
   vertical-align: middle;
+  border-top: 1px solid transparent;
+  border-bottom: 1px solid transparent;
 }
 
-.grid-table tr td:first-child { border-radius: 16px 0 0 16px; }
-.grid-table tr td:last-child { border-radius: 0 16px 16px 0; }
+.grid-table tr td:first-child { border-radius: 16px 0 0 16px; border-left: 1px solid transparent; }
+.grid-table tr td:last-child { border-radius: 0 16px 16px 0; border-right: 1px solid transparent; }
 
-.grid-table tbody tr:hover td { background: rgba(255, 255, 255, 0.03); }
+.grid-table tbody tr:hover td { 
+  background: rgba(99, 102, 241, 0.04); 
+  border-color: rgba(99, 102, 241, 0.2);
+}
+
+.grid-table tbody tr:hover td:first-child { box-shadow: -10px 0 20px -10px var(--accent-glow); }
+.grid-table tbody tr:hover td:last-child { box-shadow: 10px 0 20px -10px var(--accent-glow); }
 
 /* --- Robust Action Strip --- */
 .action-strip {
@@ -199,10 +257,63 @@
 .stat-label { font-size: 0.7rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.15em; color: var(--text-muted); }
 
 .pill-2060 {
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(255, 255, 255, 0.04);
   border: 1px solid var(--glass-border);
-  padding: 0.3rem 0.75rem;
+  padding: 0.35rem 0.85rem;
   border-radius: 8px;
-  font-size: 0.75rem;
-  font-weight: 700;
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: rgba(255,255,255,0.7);
+  transition: var(--tm-fast);
+}
+
+.pill-2060:hover {
+  background: rgba(99, 102, 241, 0.1);
+  border-color: rgba(99, 102, 241, 0.3);
+  color: #fff;
+}
+
+/* --- Radar Empty State --- */
+.radar-container {
+  position: relative;
+  width: 120px;
+  height: 120px;
+  margin: 0 auto 2rem;
+  border: 2px solid rgba(99, 102, 241, 0.15);
+  border-radius: 50%;
+}
+
+.radar-sweep {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: conic-gradient(from 0deg, var(--accent) 0deg, transparent 90deg);
+  border-radius: 50%;
+  animation: radarSweep 4s linear infinite;
+  opacity: 0.4;
+}
+
+.radar-dot {
+  position: absolute;
+  width: 6px; height: 6px;
+  background: var(--accent-secondary);
+  border-radius: 50%;
+  box-shadow: 0 0 15px var(--accent-secondary);
+  animation: pulseAlpha 2s infinite;
+}
+
+.empty-state-2060 {
+  padding: 8rem 2rem;
+  text-align: center;
+}
+
+.empty-state-2060 h3 {
+  font-size: 1.5rem;
+  font-weight: 900;
+  margin-bottom: 0.75rem;
+  letter-spacing: -0.02em;
+}
+
+.empty-state-2060 p {
+  color: var(--text-muted);
+  font-size: 0.9rem;
 }

@@ -1,5 +1,5 @@
 import { Component, OnInit, ChangeDetectorRef, NgZone } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { CommonModule, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterModule, Router } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
@@ -29,6 +29,23 @@ export class LeadDetailComponent implements OnInit {
   showEducationHub = false;
   activeAcademyTab: 'process' | 'docs' | 'incoterms' = 'process';
   showProductForm = false;
+
+  currentFilter: 'all' | 'running' | 'closed' = 'all';
+
+  get filteredProducts() {
+    if (!this.lead || !this.lead.products) return [];
+    if (this.currentFilter === 'running') {
+      return this.lead.products.filter(p => (p.pipeline_stage || 1) < 9);
+    }
+    if (this.currentFilter === 'closed') {
+      return this.lead.products.filter(p => (p.pipeline_stage || 1) === 9);
+    }
+    return this.lead.products;
+  }
+
+  setFilter(filter: 'all' | 'running' | 'closed') {
+    this.currentFilter = filter;
+  }
 
   // RFQ Modal Logic (Restored Original)
   openRfqModal(product: any) {
@@ -145,8 +162,13 @@ export class LeadDetailComponent implements OnInit {
     private api: ApiService,
     private cdr: ChangeDetectorRef,
     private zone: NgZone,
-    private confirmSvc: ConfirmService
+    private confirmSvc: ConfirmService,
+    private location: Location
   ) {}
+
+  goBack() {
+    this.location.back();
+  }
 
   ngOnInit() {
     this.route.paramMap.subscribe(params => {
