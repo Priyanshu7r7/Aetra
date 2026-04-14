@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	"exim-backend/internal/models"
 	"exim-backend/internal/repository"
@@ -146,12 +147,19 @@ func (s *LeadService) AddLeadProduct(leadID uint, productName, category, subCate
 	return product, nil
 }
 
-// RemoveLeadProduct removes a product interest from a lead.
-func (s *LeadService) RemoveLeadProduct(productID uint) error {
-	if err := s.repo.DeleteProduct(productID); err != nil {
-		return fmt.Errorf("failed to remove product interest: %w", err)
-	}
-	return nil
+// RemoveProduct deletes a product entry for a lead.
+func (s *LeadService) RemoveProduct(firmID uint, productID uint) error {
+	return s.repo.DeleteProduct(firmID, productID)
+}
+
+// GetDeletedProductsByLead returns all soft-deleted products for a specific lead.
+func (s *LeadService) GetDeletedProductsByLead(firmID uint, leadID uint) ([]models.LeadProduct, error) {
+	return s.repo.FindDeletedProducts(firmID, leadID)
+}
+
+// RestoreProduct restores a soft-deleted product.
+func (s *LeadService) RestoreProduct(firmID uint, productID uint) error {
+	return s.repo.RestoreProduct(firmID, productID)
 }
 
 // UpdateLeadProduct updates an existing product interest.
@@ -323,7 +331,7 @@ func (s *LeadService) RestoreRecycleBin(firmID uint) error {
 }
 
 // AddProductActivity logs a new communication update for a product.
-func (s *LeadService) AddProductActivity(productID uint, platform, summary string, stage int) (*models.DealActivity, error) {
+func (s *LeadService) AddProductActivity(productID uint, platform, summary string, remarks string, stage int, occurredAt *time.Time) (*models.DealActivity, error) {
 	if summary == "" {
 		return nil, errors.New("activity summary is required")
 	}
@@ -332,8 +340,10 @@ func (s *LeadService) AddProductActivity(productID uint, platform, summary strin
 		ProductID:    productID,
 		Platform:     platform,
 		Summary:      summary,
+		Remarks:      remarks,
 		StageID:      uint(stage),
 		ActivityType: "Interaction",
+		OccurredAt:   occurredAt,
 	}
 
 	if err := s.repo.CreateActivity(activity); err != nil {

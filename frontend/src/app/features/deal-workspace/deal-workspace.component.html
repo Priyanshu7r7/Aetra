@@ -47,7 +47,7 @@
           <div class="milestone-header">
             <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 1rem;">
               <div class="sector-stamp">STEP {{ stage.id }} / 8</div>
-              <div class="sector-stamp" style="color: var(--accent); font-size: 0.6rem;">VERIFICATION_LEVEL: {{ (getVerificationProgress() | number:'1.0-0') }}%</div>
+              <div class="sector-stamp" style="color: var(--accent); font-size: 0.6rem;">Verification Progress: {{ (getVerificationProgress() | number:'1.0-0') }}%</div>
             </div>
             <h1 class="milestone-title">{{ stage.label }}</h1>
             <div class="step-guide-box glass-panel" style="margin-top: 1.5rem; padding: 1.5rem; border-left: 4px solid var(--accent); background: rgba(0, 243, 255, 0.03);">
@@ -139,7 +139,7 @@
               <!-- Step Pipeline Controls -->
               <div *ngIf="viewingStageId === (product.pipeline_stage || 1)" style="margin-top: 3rem;">
                 <div *ngIf="(product.pipeline_stage || 1) < 8" class="next-step-preview">
-                  <span class="sector-stamp" style="font-size: 0.6rem; opacity: 0.6;">NEXT_MILESTONE</span>
+                  <span class="sector-stamp" style="font-size: 0.6rem; opacity: 0.6;">Next Milestone</span>
                   <div style="display: flex; align-items: center; gap: 0.5rem; margin-top: 0.25rem;">
                     <span style="font-size: 1.2rem;">{{ pipelineStages[(product.pipeline_stage || 1)].icon }}</span>
                     <span style="font-weight: 800; font-size: 0.9rem;">{{ pipelineStages[(product.pipeline_stage || 1)].label }}</span>
@@ -165,8 +165,8 @@
           <!-- Documentation Vault Recap (Quick View) -->
           <div class="data-module" style="margin-top: 4rem;">
             <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 0.75rem;">
-              <div class="sector-stamp">DOCUMENT_VERIFICATION_VAULT</div>
-              <div class="sector-stamp" style="font-size: 0.6rem; color: var(--text-tertiary);">TOTAL_SECURED: {{ (product.documents?.length || 0) }} / 8</div>
+              <div class="sector-stamp">Document Verification Vault</div>
+               <div class="sector-stamp" style="font-size: 0.6rem; color: var(--text-tertiary);">Total Secured: {{ (product.documents?.length || 0) }} / 8</div>
             </div>
             <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-top: 1.5rem;">
               <div *ngFor="let s of pipelineStages" class="audit-node" 
@@ -185,49 +185,77 @@
 
         </div>
       </div>
+      </div>
     </div>
 
-    <!-- Tactical Activity Stream (Right) -->
-    <div class="activity-stream glass-panel">
-      <div class="module-header">
-        <div class="sector-stamp">COMMUNICATION_JOURNAL</div>
-        <h2>Deal Activity</h2>
+    <!-- Tactical Activity Stream (Moved Below Vault, Full-Width Ledger) -->
+    <div class="activity-stream">
+      <div class="module-header" style="margin-bottom: 2.5rem; border-bottom: 1px solid var(--border); padding-bottom: 1.5rem;">
+        <div class="sector-stamp">Institutional Ledger</div>
+        <h2>Deal Activity Tracker</h2>
       </div>
 
-      <!-- Log Form -->
-      <div class="log-input" style="background: rgba(255,255,255,0.03); padding: 1rem; border-radius: 12px; margin-bottom: 2rem; border: 1px solid var(--border);">
-        <select class="form-input" [(ngModel)]="activityPlatform" style="background: transparent; border: none; font-size: 0.7rem; font-weight: 800; color: var(--accent); margin-bottom: 0.5rem;">
-          <option value="WhatsApp">WhatsApp</option>
-          <option value="LinkedIn">LinkedIn</option>
-          <option value="Email">Email</option>
-          <option value="Call">Call</option>
-        </select>
-        <textarea class="form-input" [(ngModel)]="activitySummary" placeholder="Add a note about this deal..." 
-                  style="background: transparent; border: none; font-size: 0.85rem; height: 60px; resize: none;"></textarea>
-        <button class="btn-command btn-magnetic" (click)="addActivity(viewingStageId)" 
-                [disabled]="!activitySummary.trim() || isAddingActivity" style="width: 100%; margin-top: 1rem; font-size: 0.7rem;">
-          SAVE_NOTE_TO_LOG
-        </button>
-      </div>
-
-      <!-- Scrollable Log -->
-      <div class="stream-log">
-        <div *ngFor="let event of (groupedStory[viewingStageId-1]?.events || [])" class="log-entry">
-          <div class="log-time">{{ event.timestamp | date:'HH:mm' }}</div>
-          <div class="log-content">
-            <span class="log-status">[{{ event.type }}]</span>
-            <span style="color: var(--text);"> {{ event.label || event.summary }}</span>
+      <div class="activity-stream-grid">
+        <!-- Log Form (Left Column) -->
+        <div class="ledger-controls log-input">
+          <label style="font-size: 0.65rem; letter-spacing: 0.1em; color: var(--text-tertiary); margin-bottom: 0.75rem;">ACTION CONTROLS</label>
+          <div style="background: rgba(255,255,255,0.02); padding: 1.5rem; border-radius: 12px; border: 1px solid rgba(255,255,255,0.05);">
+            <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem;">
+              <select class="form-input" [(ngModel)]="activityPlatform" style="flex: 1; background: transparent; border: none; border-bottom: 1px solid rgba(255,255,255,0.1); font-size: 0.75rem; font-weight: 800; color: var(--accent); padding: 0.5rem 0;">
+                <option value="WhatsApp">WhatsApp</option>
+                <option value="LinkedIn">LinkedIn</option>
+                <option value="Email">Email</option>
+                <option value="Call">Call</option>
+              </select>
+              <input type="datetime-local" class="form-input" [(ngModel)]="activityOccurredAt" style="flex: 1; background: transparent; border: none; border-bottom: 1px solid rgba(255,255,255,0.1); font-size: 0.75rem; color: #fff; padding: 0.5rem 0;">
+            </div>
+            
+            <textarea class="form-input" [(ngModel)]="activitySummary" placeholder="Daily Summary or Action Taken..." 
+                      style="background: transparent; border: none; border-bottom: 1px solid rgba(255,255,255,0.1); font-size: 0.9rem; height: 50px; resize: none; margin-bottom: 1rem; width: 100%; color: #fff;"></textarea>
+            
+            <textarea class="form-input" [(ngModel)]="activityRemarks" placeholder="Supplemental Remarks (Optional)..." 
+                      style="background: transparent; border: none; border-bottom: 1px solid rgba(255,255,255,0.1); font-size: 0.8rem; height: 50px; resize: none; width: 100%; color: var(--text-secondary);"></textarea>
+            
+            <button class="btn-command btn-magnetic" (click)="addActivity(viewingStageId)" 
+                    [disabled]="!activitySummary.trim() || isAddingActivity" style="width: 100%; margin-top: 1.5rem; font-size: 0.75rem;">
+              {{ isAddingActivity ? 'Logging...' : 'Secure Entry' }}
+            </button>
           </div>
         </div>
-        <div *ngIf="groupedStory[viewingStageId-1]?.events?.length === 0" style="text-align: center; padding: 4rem 2rem; opacity: 0.3;">
-          <div style="font-size: 2rem; margin-bottom: 1rem;">📓</div>
-          <div style="font-size: 0.7rem; font-weight: 800; letter-spacing: 0.1em;">NO_ACTIVITY_LOGGED_YET</div>
-          <div style="font-size: 0.6rem; margin-top: 0.5rem; color: var(--text-tertiary);">Log your first communication node using the form above.</div>
+
+        <!-- Scrollable Log (Right Column) -->
+        <div class="stream-log">
+          <label style="font-size: 0.65rem; letter-spacing: 0.1em; color: var(--text-tertiary); margin-bottom: 0.75rem; display: block; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 0.75rem;">EVENT HISTORY</label>
+          
+          <div *ngFor="let event of (groupedStory[viewingStageId-1]?.events || [])" class="log-entry">
+            <div class="log-header">
+              <div style="display: flex; gap: 0.75rem; align-items: baseline;">
+                <span class="log-status" style="color: var(--accent);">[{{ event.type === 'micro' ? event.platform : (event.type | uppercase) }}]</span>
+                <span style="color: var(--text-tertiary); font-size: 0.75rem;">{{ (event.label || event.summary) | slice:0:30 }}...</span>
+              </div>
+              <div class="log-time">
+                {{ event.timestamp | date:'MMM d, y' }} &nbsp;|&nbsp; {{ event.timestamp | date:'h:mm a' }}
+              </div>
+            </div>
+            
+            <div class="log-summary">
+              {{ event.label || event.summary }}
+            </div>
+            
+            <div *ngIf="event.remarks" class="log-remarks">
+              {{ event.remarks }}
+            </div>
+          </div>
+          
+          <div *ngIf="groupedStory[viewingStageId-1]?.events?.length === 0" style="text-align: center; padding: 4rem 2rem; opacity: 0.3;">
+            <div style="font-size: 2rem; margin-bottom: 1rem;">📓</div>
+            <div style="font-size: 0.8rem; font-weight: 800; letter-spacing: 0.1em;">NO ACTIVITY LOGGED YET</div>
+            <div style="font-size: 0.7rem; margin-top: 0.5rem; color: var(--text-tertiary);">Log your first communication node using the controls panel.</div>
+          </div>
         </div>
       </div>
     </div>
 
-  </div>
   </div><!-- close pipeline tab -->
 
   <!-- ═══════════════════════════════════════════════════════ -->
@@ -298,25 +326,25 @@
 <!-- Special: RFQ Modal (Redesigned) -->
 <div *ngIf="isRfqModalOpen" class="modal-overlay">
   <div class="glass-panel modal-content" style="padding: 3rem; max-width: 500px; border-radius: 24px;">
-    <div class="sector-stamp">CARGO_SPEC_PROTOCOL</div>
+    <div class="sector-stamp">Cargo Specification Protocol</div>
     <h1 style="font-size: 2rem; font-weight: 900; margin-bottom: 2rem;">RFQ CONFIG</h1>
 
     <div class="form-group" style="margin-bottom: 2rem;">
-      <label class="form-label" style="font-size: 0.65rem; letter-spacing: 0.15em;">TARGET_QUANTITY (MT)</label>
+      <label class="form-label" style="font-size: 0.65rem; letter-spacing: 0.15em;">Target Quantity (MT)</label>
       <input type="text" class="form-input" style="background: transparent; border: none; border-bottom: 1px solid var(--border); border-radius: 0; padding: 0.75rem 0;" [(ngModel)]="rfqQuantity" placeholder="e.g. 100,000 MT">
     </div>
     <div class="form-group" style="margin-bottom: 2rem;">
-      <label class="form-label" style="font-size: 0.65rem; letter-spacing: 0.15em;">GRADE_SPECIFICATIONS</label>
+      <label class="form-label" style="font-size: 0.65rem; letter-spacing: 0.15em;">Grade Specifications</label>
       <input type="text" class="form-input" style="background: transparent; border: none; border-bottom: 1px solid var(--border); border-radius: 0; padding: 0.75rem 0;" [(ngModel)]="rfqQuality" placeholder="e.g. ICUMSA 45">
     </div>
     <div class="form-group" style="margin-bottom: 2rem;">
-      <label class="form-label" style="font-size: 0.65rem; letter-spacing: 0.15em;">CONTRACT_DURATION</label>
+      <label class="form-label" style="font-size: 0.65rem; letter-spacing: 0.15em;">Contract Duration</label>
       <input type="text" class="form-input" style="background: transparent; border: none; border-bottom: 1px solid var(--border); border-radius: 0; padding: 0.75rem 0;" [(ngModel)]="rfqDuration" placeholder="e.g. 12 Months">
     </div>
 
     <div style="display: flex; gap: 1.5rem; margin-top: 3rem;">
       <button class="btn-command btn-magnetic" style="flex: 2; padding: 1rem;" (click)="saveRfqDetails()" [disabled]="isSaving">
-        SECURE_CONFIG
+        Confirm Configuration
       </button>
       <button class="btn-secondary" style="flex: 1; border: none; font-weight: 800; font-size: 0.7rem; letter-spacing: 0.1em;" (click)="isRfqModalOpen = false">CANCEL</button>
     </div>

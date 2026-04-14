@@ -143,6 +143,15 @@ export class ApiService {
     return this.http.patch(`${this.apiUrl}/leads/products/generated/${docId}/finalize`, {}, this.getHeaders());
   }
 
+  // ── Product Recovery ──────────────────────────────────────
+  getDeletedLeadProducts(leadId: number): Observable<any[]> {
+    return this.http.get<any[]>(`${this.apiUrl}/leads/${leadId}/products/deleted`, this.getHeaders());
+  }
+
+  restoreLeadProduct(productId: number): Observable<any> {
+    return this.http.post(`${this.apiUrl}/leads/products/${productId}/restore`, {}, this.getHeaders());
+  }
+
   // ── Analytics ─────────────────────────────────────────────
   getDashboardAnalytics(): Observable<any> {
     return this.http.get(`${this.apiUrl}/analytics/dashboard`, this.getHeaders());

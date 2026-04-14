@@ -60,6 +60,8 @@ func Setup(authHandler *handler.AuthHandler, leadHandler *handler.LeadHandler, s
 			protected.PUT("/leads/:id/platform", leadHandler.AddPlatform)
 			protected.PUT("/leads/:id/status", leadHandler.UpdateStatus)
 			protected.POST("/leads/:id/products", leadHandler.AddProduct)
+			protected.GET("/leads/:id/products/deleted", leadHandler.GetDeletedProductsByLead)
+			protected.POST("/leads/products/:id/restore", leadHandler.RestoreProduct)
 			protected.PUT("/leads/products/:id", leadHandler.UpdateProduct)
 			protected.PATCH("/leads/products/:id/stage", leadHandler.UpdateProductStage)
 			protected.PATCH("/leads/products/:id/rfq", leadHandler.UpdateProductRFQ)

@@ -1,0 +1,236 @@
+/* --- Identity Portfolio Archive (EXIM Premium V6 - Minimalist) --- */
+.vtrash-overlay {
+  position: fixed;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  background: rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(12px);
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+  animation: vtrash-fade-in 0.4s ease-out;
+}
+
+.glass-frosted-obsidian {
+  background: rgba(10, 14, 20, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 40px 100px -20px rgba(0, 0, 0, 0.8);
+  backdrop-filter: blur(24px);
+}
+
+.vtrash-modal {
+  width: 100%;
+  max-width: 850px;
+  max-height: 85vh;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: vtrash-liquid-reveal-v6 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.vtrash-header {
+  padding: 2rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.vtrash-sublabel {
+  display: block;
+  font-size: 0.65rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: #60a5fa;
+  letter-spacing: 0.2em;
+  margin-bottom: 4px;
+}
+
+.vtrash-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #fff;
+  margin: 0;
+  letter-spacing: -0.01em;
+}
+
+.vtrash-close-btn {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 50%;
+  width: 32px; height: 32px;
+  color: rgba(255, 255, 255, 0.4);
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.vtrash-close-btn:hover { color: #fff; border-color: rgba(255, 255, 255, 0.2); transform: scale(1.1); }
+
+.vtrash-content {
+  flex: 1;
+  padding: 2rem;
+  overflow-y: auto;
+  min-height: 350px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* State Containers (Loading, Error, Empty) */
+.vtrash-state-container {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  animation: state-fade-up 0.4s ease-out;
+}
+
+.state-title {
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+  margin-bottom: 0.5rem;
+}
+
+.error-text { color: #ef4444; }
+
+.state-message {
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.4);
+  margin-bottom: 1.5rem;
+  max-width: 300px;
+  line-height: 1.5;
+}
+
+.spinner-premium {
+  width: 32px; height: 32px;
+  border: 2px solid rgba(255, 255, 255, 0.05);
+  border-top-color: #3b82f6;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  margin-bottom: 1.5rem;
+}
+
+/* Table Design */
+.vtrash-table-container {
+  animation: table-reveal 0.5s ease-out;
+}
+
+.vtrash-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.vtrash-table th {
+  text-align: left;
+  padding: 0.75rem 1rem;
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.3);
+  letter-spacing: 0.15em;
+  font-weight: 800;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.vtrash-row {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+  transition: background 0.2s;
+}
+
+.vtrash-row:hover { background: rgba(255, 255, 255, 0.02); }
+
+.vtrash-table td { padding: 1.25rem 1rem; }
+
+.col-deal-id {
+  font-family: 'Inter', monospace;
+  color: #818cf8;
+  font-weight: 700;
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+}
+
+.prod-name-main { font-weight: 600; color: #f1f5f9; font-size: 0.95rem; }
+.prod-name-sub { font-size: 0.7rem; color: rgba(255, 255, 255, 0.4); margin-top: 4px; text-transform: uppercase; letter-spacing: 0.05em; }
+.col-port { font-size: 0.8rem; color: rgba(255, 255, 255, 0.6); }
+
+/* Buttons */
+.btn-restore-premium {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #fff;
+  padding: 0.5rem 1rem;
+  border-radius: 4px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.btn-restore-premium:hover:not(:disabled) {
+  background: #fff;
+  color: #000;
+  border-color: #fff;
+}
+
+.btn-enterprise-action {
+  background: #3b82f6;
+  color: #fff;
+  border: none;
+  padding: 0.6rem 1.5rem;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.3s;
+}
+
+.btn-enterprise-action:hover { opacity: 0.9; transform: translateY(-1px); }
+
+.vtrash-footer {
+  padding: 1.5rem 2rem;
+  background: rgba(0, 0, 0, 0.3);
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.footer-note {
+  font-size: 0.65rem;
+  color: rgba(255, 255, 255, 0.3);
+  margin: 0;
+  letter-spacing: 0.02em;
+}
+
+/* Animations V6 */
+@keyframes vtrash-fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+@keyframes vtrash-liquid-reveal-v6 {
+  from { opacity: 0; transform: translateY(40px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes state-fade-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes table-reveal {
+  from { opacity: 0; transform: translateX(-10px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.spinner-small {
+  display: inline-block;
+  width: 14px; height: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.1);
+  border-top-color: #3b82f6;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}

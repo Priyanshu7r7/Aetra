@@ -46,8 +46,16 @@ export class DealWorkspaceComponent implements OnInit {
 
   activityPlatform = 'WhatsApp';
   activitySummary = '';
+  activityRemarks = '';
+  activityOccurredAt = this.getNowLocal();
   activityFollowUpDate = '';
   isAddingActivity = false;
+
+  getNowLocal(): string {
+    const d = new Date();
+    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    return d.toISOString().slice(0, 16);
+  }
 
   // Real-time Deal Story Cache
   groupedStory: any[] = [];
@@ -414,7 +422,8 @@ export class DealWorkspaceComponent implements OnInit {
             type: 'micro',
             platform: a.platform,
             summary: a.summary,
-            timestamp: a.created_at
+            remarks: a.remarks,
+            timestamp: a.occurred_at || a.created_at
           });
         });
       }
@@ -472,7 +481,9 @@ export class DealWorkspaceComponent implements OnInit {
       platform: this.activityPlatform,
       activity_type: 'Interaction',
       summary: this.activitySummary.trim(),
+      remarks: this.activityRemarks.trim(),
       stage_id: stageId,
+      occurred_at: this.activityOccurredAt,
       follow_up_date: this.activityFollowUpDate || null
     };
 
@@ -486,6 +497,8 @@ export class DealWorkspaceComponent implements OnInit {
           this.refreshProductStory(this.product);
         }
         this.activitySummary = '';
+        this.activityRemarks = '';
+        this.activityOccurredAt = this.getNowLocal();
         this.cdr.detectChanges();
       },
       error: (err) => {

@@ -1,8 +1,10 @@
 package handler
 
 import (
+	"fmt"
 	"net/http"
 	"strconv"
+	"time"
 
 	"exim-backend/internal/models"
 	"exim-backend/internal/service"
@@ -195,11 +197,52 @@ func (h *LeadHandler) RemoveProduct(c *gin.Context) {
 		return
 	}
 
-	if err := h.service.RemoveLeadProduct(uint(id)); err != nil {
-		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
+	if err := h.service.RemoveProduct(getTargetFirmID(c), uint(id)); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
-	c.JSON(http.StatusNoContent, nil)
+	c.Status(http.StatusNoContent)
+}
+
+// GetDeletedProductsByLead handles GET /api/leads/:id/products/deleted
+func (h *LeadHandler) GetDeletedProductsByLead(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid lead ID"})
+		return
+	}
+
+	fmt.Printf("[DEBUG] Syncing Recycle Bin for Lead %d (Firm %d)\n", id, getTargetFirmID(c))
+
+	products, err := h.service.GetDeletedProductsByLead(getTargetFirmID(c), uint(id))
+	if err != nil {
+		fmt.Printf("[ERROR] Recycle Bin sync failed: %v\n", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	
+	fmt.Printf("[DEBUG] Sync complete. Found %d products.\n", len(products))
+	c.JSON(http.StatusOK, products)
+}
+
+// RestoreProduct handles POST /api/leads/products/:id/restore
+func (h *LeadHandler) RestoreProduct(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid product ID"})
+		return
+	}
+
+	fmt.Printf("[DEBUG] Restoring Product %d (Firm %d)\n", id, getTargetFirmID(c))
+
+	if err := h.service.RestoreProduct(getTargetFirmID(c), uint(id)); err != nil {
+		fmt.Printf("[ERROR] Restore failed: %v\n", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	fmt.Printf("[DEBUG] Restore successful.\n")
+	c.Status(http.StatusNoContent)
 }
 
 // UpdateProduct handles PUT /api/leads/products/:id
@@ -468,9 +511,11 @@ func (h *LeadHandler) AddActivity(c *gin.Context) {
 	}
 
 	var input struct {
-		Platform string `json:"platform" binding:"required"`
-		Summary  string `json:"summary" binding:"required"`
-		StageID  int    `json:"stage_id" binding:"required"`
+		Platform   string `json:"platform" binding:"required"`
+		Summary    string `json:"summary" binding:"required"`
+		Remarks    string `json:"remarks"`
+		StageID    int    `json:"stage_id" binding:"required"`
+		OccurredAt string `json:"occurred_at"`
 	}
 
 	if err := c.ShouldBindJSON(&input); err != nil {
@@ -478,7 +523,25 @@ func (h *LeadHandler) AddActivity(c *gin.Context) {
 		return
 	}
 
-	activity, err := h.service.AddProductActivity(uint(productID), input.Platform, input.Summary, input.StageID)
+	var occurredTime *time.Time
+	if input.OccurredAt != "" {
+		t, err := time.Parse(time.RFC3339, input.OccurredAt)
+		if err == nil {
+			occurredTime = &t
+		} else {
+			// fallback for datetime-local string format if the frontend doesn't format it as RFC3339
+			t2, err2 := time.Parse("2006-01-02T15:04", input.OccurredAt)
+			if err2 == nil {
+				occurredTime = &t2
+			}
+		}
+	}
+	if occurredTime == nil {
+		now := time.Now()
+		occurredTime = &now
+	}
+
+	activity, err := h.service.AddProductActivity(uint(productID), input.Platform, input.Summary, input.Remarks, input.StageID, occurredTime)
 	if err != nil {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
 		return

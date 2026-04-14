@@ -62,8 +62,27 @@ func (r *LeadRepository) CreateProduct(product *models.LeadProduct) error {
 }
 
 // DeleteProduct removes a product entry by ID.
-func (r *LeadRepository) DeleteProduct(id uint) error {
-	return r.db.Delete(&models.LeadProduct{}, id).Error
+func (r *LeadRepository) DeleteProduct(firmID uint, id uint) error {
+	// Security: Verify the product belongs to a lead owned by this firm
+	return r.db.Exec("DELETE FROM lead_products WHERE id = ? AND lead_id IN (SELECT id FROM leads WHERE firm_id = ?)", id, firmID).Error
+}
+
+// RestoreProduct removes the soft-delete flag from a specific product.
+func (r *LeadRepository) RestoreProduct(firmID uint, id uint) error {
+	// Security: Verify ownership before restoring
+	return r.db.Unscoped().Model(&models.LeadProduct{}).
+		Where("id = ? AND lead_id IN (SELECT id FROM leads WHERE firm_id = ?)", id, firmID).
+		UpdateColumn("deleted_at", nil).Error
+}
+
+// FindDeletedProducts returns all soft-deleted products for a specific lead.
+func (r *LeadRepository) FindDeletedProducts(firmID uint, leadID uint) ([]models.LeadProduct, error) {
+	var products []models.LeadProduct
+	err := r.db.Unscoped().
+		Where("lead_id = ? AND deleted_at IS NOT NULL", leadID).
+		Where("lead_id IN (SELECT id FROM leads WHERE firm_id = ?)", firmID).
+		Find(&products).Error
+	return products, err
 }
 
 // UpdateProduct updates an existing product entry.

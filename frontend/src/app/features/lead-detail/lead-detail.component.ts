@@ -10,11 +10,12 @@ import { ProductDocument } from '../../core/models/product-document.interface';
 import { finalize } from 'rxjs/operators';
 import { PIPELINE_STAGES } from '../../core/constants/pipeline.constants';
 import { TradeAcademyHubComponent } from '../../shared/components/trade-academy-hub/trade-academy-hub.component';
+import { ProductTrashModalComponent } from './components/product-trash-modal/product-trash-modal.component';
 
 @Component({
   selector: 'app-lead-detail',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, TradeAcademyHubComponent],
+  imports: [CommonModule, FormsModule, RouterModule, TradeAcademyHubComponent, ProductTrashModalComponent],
   templateUrl: './lead-detail.component.html',
   styleUrls: ['./lead-detail.component.css']
 })
@@ -29,6 +30,7 @@ export class LeadDetailComponent implements OnInit {
   showEducationHub = false;
   activeAcademyTab: 'process' | 'docs' | 'incoterms' = 'process';
   showProductForm = false;
+  showProductTrashModal = false;
 
   currentFilter: 'all' | 'running' | 'closed' = 'all';
 
@@ -47,7 +49,7 @@ export class LeadDetailComponent implements OnInit {
     this.currentFilter = filter;
   }
 
-  // RFQ Modal Logic (Restored Original)
+  // RFQ Modal Logic
   openRfqModal(product: any) {
     this.rfqProductId = product.id;
     this.rfqQuantity = product.rfq_quantity || '';
@@ -80,8 +82,7 @@ export class LeadDetailComponent implements OnInit {
     });
   }
   
-  newPlatform = '';
-  
+
   newProductName = '';
   newProductCategory = '';
   newProductSubCategory = '';
@@ -141,14 +142,12 @@ export class LeadDetailComponent implements OnInit {
     }
   }
 
-  // RFQ Modal State (Restored Original)
   isRfqModalOpen = false;
   rfqProductId: number | null = null;
   rfqQuantity = '';
   rfqQuality = '';
   rfqDuration = '';
 
-  // Enhanced trade fields
   newEstimatedQty = '';
   newEstimatedQtyUnit = 'MT';
   newTargetPrice = '';
@@ -159,10 +158,7 @@ export class LeadDetailComponent implements OnInit {
   newLoadingPort = '';
   newValidityPeriod = '';
 
-  // Pipeline Stages (Buyer Tracked)
   pipelineStages = PIPELINE_STAGES;
-
-  // Map for quick access to stage labels in the table
   pipelineStagesMap: { [key: number]: string } = {
     1: 'RFQ', 2: 'LOI & BCL', 3: 'ICPO', 4: 'Signed SPA', 
     5: 'Active L/C', 6: 'SGS REPORT', 7: 'Bill of Lading', 8: 'PAID', 9: 'Completed'
@@ -190,7 +186,6 @@ export class LeadDetailComponent implements OnInit {
     });
   }
 
-
   fetchLeadDetails() {
     this.loading = true;
     this.errorMessage = '';
@@ -198,7 +193,6 @@ export class LeadDetailComponent implements OnInit {
       next: (lead) => {
         this.zone.run(() => {
           try {
-            console.log('Fetched lead detail:', lead);
             if (!lead) {
               this.errorMessage = 'Empty lead data returned from server.';
               this.loading = false;
@@ -217,8 +211,6 @@ export class LeadDetailComponent implements OnInit {
             }
             
             if (this.lead.products && Array.isArray(this.lead.products)) {
-              // Assign products directly instead of grouping
-              // Sort by descending ID just for default visibility
               this.lead.products.sort((a,b) => (b.id || 0) - (a.id || 0));
             }
 
@@ -227,10 +219,11 @@ export class LeadDetailComponent implements OnInit {
             this.statusRemarks = lead.remarks || '';
             this.selectedRole = lead.lead_role || 'Exporter';
             
+            this.loading = false;
+            this.cdr.detectChanges();
           } catch (e) {
             console.error('Error processing lead data:', e);
             this.errorMessage = 'Error processing lead data. Please contact support.';
-          } finally {
             this.loading = false;
             this.cdr.detectChanges();
           }
@@ -239,11 +232,7 @@ export class LeadDetailComponent implements OnInit {
       error: (err) => {
         this.zone.run(() => {
           console.error('API Error:', err);
-          if (err.status === 404) {
-            this.errorMessage = 'Lead not found in the database.';
-          } else {
-            this.errorMessage = 'Failed to load lead details. Is the server running?';
-          }
+          this.errorMessage = err.status === 404 ? 'Lead not found.' : 'Failed to load details.';
           this.loading = false;
           this.cdr.detectChanges();
         });
@@ -251,10 +240,18 @@ export class LeadDetailComponent implements OnInit {
     });
   }
 
+  openProductTrash() {
+    this.showProductTrashModal = true;
+    this.cdr.detectChanges();
+  }
+
+  onProductRestored() {
+    this.fetchLeadDetails(); // refresh active grid
+  }
+
   toggleStatusUpdateMode() {
     this.statusUpdateMode = !this.statusUpdateMode;
     if (this.statusUpdateMode) {
-      // Sync local shadow state with actual lead status
       this.selectedStatus = this.lead?.status || 'potential';
     }
   }
@@ -296,26 +293,13 @@ export class LeadDetailComponent implements OnInit {
     return 'badge-other';
   }
 
-  addPlatform() {
-    if (!this.newPlatform || this.isSaving) return;
-    this.isSaving = true;
-    const formattedPlatform = this.formatTitleCase(this.newPlatform);
-    this.api.addPlatformHistory(this.leadId, formattedPlatform).pipe(
-      finalize(() => this.isSaving = false)
-    ).subscribe({
-      next: () => {
-        this.newPlatform = '';
-        this.fetchLeadDetails(); // refresh
-      },
-      error: (err) => console.error(err)
-    });
-  }
+
 
   private formatTitleCase(str: string | undefined): string {
     if (!str) return '';
     return str
       .trim()
-      .split(/\s+/) // handle multiple spaces
+      .split(/\s+/)
       .map(word => {
         if (!word) return '';
         return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
@@ -330,16 +314,13 @@ export class LeadDetailComponent implements OnInit {
     this.subCategoryOptions = this.eximCategories[this.newProductCategory] || [];
     this.newProductSubCategory = '';
     this.showOtherSubCategory = false;
-    if (this.showOtherCategory) this.newProductCategory = '';
   }
 
   onSubCategoryChange() {
     this.showOtherSubCategory = this.newProductSubCategory === 'Other';
-    if (this.showOtherSubCategory) this.newProductSubCategory = '';
   }
 
   onDestinationPortChange() { this.newProductDestinationPort = this.formatTitleCase(this.newProductDestinationPort); }
-  
   onEditNameChange() { this.editProductName = this.formatTitleCase(this.editProductName); }
   
   onEditCategoryChange() {
@@ -347,20 +328,14 @@ export class LeadDetailComponent implements OnInit {
     this.editSubCategoryOptions = this.eximCategories[this.editProductCategory] || [];
     this.editProductSubCategory = '';
     this.showEditOtherSubCategory = false;
-    if (this.showEditOtherCategory) this.editProductCategory = '';
   }
 
   onEditSubCategoryChange() {
     this.showEditOtherSubCategory = this.editProductSubCategory === 'Other';
-    if (this.showEditOtherSubCategory) this.editProductSubCategory = '';
   }
 
   onEditDestinationPortChange() { this.editProductDestinationPort = this.formatTitleCase(this.editProductDestinationPort); }
-  onPlatformChange() { this.newPlatform = this.formatTitleCase(this.newPlatform); }
 
-  removePlatform(id: number) {
-    // optional: add remove platform logic if needed
-  }
 
   addProduct() {
     if (!this.newProductName || this.isAddingProduct) return;
@@ -386,7 +361,10 @@ export class LeadDetailComponent implements OnInit {
 
     this.isSaving = true;
     this.api.addLeadProduct(this.leadId, payload).pipe(
-      finalize(() => this.isSaving = false)
+      finalize(() => {
+        this.isSaving = false;
+        this.isAddingProduct = false;
+      })
     ).subscribe({
       next: (product) => {
         this.zone.run(() => {
@@ -401,9 +379,7 @@ export class LeadDetailComponent implements OnInit {
             this.newProductSpecs = '';
             this.newProductIncoterm = 'FOB';
             this.newEstimatedQty = '';
-            this.newEstimatedQtyUnit = 'MT';
             this.newTargetPrice = '';
-            this.newTargetCurrency = 'USD';
             this.newOriginCountry = '';
             this.newDestinationCountry = '';
             this.newPackagingType = '';
@@ -423,9 +399,9 @@ export class LeadDetailComponent implements OnInit {
   async removeProduct(id: number) {
     const confirmed = await this.confirmSvc.confirm({
       title: 'Remove Product?',
-      message: 'This will permanently remove this product and all associated documents from the pipeline. This cannot be undone.',
+      message: 'This will move the product to the Archive Bin. You can restore it later if needed.',
       type: 'danger',
-      confirmLabel: 'Permanently Remove',
+      confirmLabel: 'Archive Product',
       cancelLabel: 'Keep Product'
     });
 
@@ -445,12 +421,9 @@ export class LeadDetailComponent implements OnInit {
   }
 
   openDocument(doc: ProductDocument) {
-    // Files are served at http://localhost:8080/uploads/...
     const url = `http://localhost:8080/${doc.file_path}`;
     window.open(url, '_blank');
   }
-
-
 
   getPlatformBadgeClass(platform: string): string {
     const p = platform.toLowerCase();
@@ -460,28 +433,19 @@ export class LeadDetailComponent implements OnInit {
     return 'badge-other';
   }
 
-  toggleIncotermDropdown() {
-    this.incotermDropdownOpen = !this.incotermDropdownOpen;
-  }
-
+  toggleIncotermDropdown() { this.incotermDropdownOpen = !this.incotermDropdownOpen; }
   selectIncoterm(option: string) {
     this.newProductIncoterm = option;
     this.incotermDropdownOpen = false;
   }
 
   hideIncotermDropdownWithDelay() {
-    // delay to allow click on option to register before closing
-    setTimeout(() => {
-      this.incotermDropdownOpen = false;
-    }, 200);
+    setTimeout(() => { this.incotermDropdownOpen = false; }, 200);
   }
 
-  // Editing logic
   startEdit(product: any) {
     this.editingProductId = product.id;
     this.editProductName = product.product_name;
-    
-    // Check if category is in predefined list
     const isPredefined = this.eximCategories[product.category];
     if (isPredefined) {
       this.editProductCategory = product.category;
@@ -491,31 +455,18 @@ export class LeadDetailComponent implements OnInit {
       this.editProductCategory = product.category;
       this.showEditOtherCategory = true;
       this.editSubCategoryOptions = [];
-    } else {
-      this.editProductCategory = '';
-      this.showEditOtherCategory = false;
-      this.editSubCategoryOptions = [];
     }
-
     this.editProductSubCategory = product.sub_category || '';
     this.showEditOtherSubCategory = false;
-    // Check if subcategory is in selected options
-    if (this.editSubCategoryOptions.length > 0 && this.editProductSubCategory && !this.editSubCategoryOptions.includes(this.editProductSubCategory)) {
-        this.showEditOtherSubCategory = true;
-    }
-
     this.editProductDestinationPort = product.destination_port || '';
     this.editProductSpecs = product.specifications || '';
     this.editProductIncoterm = product.incoterm || 'FOB';
   }
 
-  cancelEdit() {
-    this.editingProductId = null;
-  }
+  cancelEdit() { this.editingProductId = null; }
 
   saveEdit(product: any) {
     if (!this.editProductName) return;
-    
     const payload = {
       product_name: this.formatTitleCase(this.editProductName),
       category: this.formatTitleCase(this.editProductCategory),
@@ -525,18 +476,15 @@ export class LeadDetailComponent implements OnInit {
       incoterm: this.editProductIncoterm
     };
 
-    // Optimistically update UI so the user doesn't wait
     const originalProduct = { ...product };
     const index = this.lead!.products.findIndex(p => p.id === product.id);
     if (index !== -1) {
       this.lead!.products[index] = { ...product, ...payload };
     }
     
-    // Instantly close the edit form
     this.editingProductId = null;
     this.isSaving = true;
 
-    // Send the update to the server in the background
     this.api.updateLeadProduct(product.id, payload).pipe(
       finalize(() => this.isSaving = false)
     ).subscribe({
@@ -550,14 +498,13 @@ export class LeadDetailComponent implements OnInit {
         });
       },
       error: (err) => {
-        console.error('Update failed, reverting changes:', err);
+        console.error('Update failed:', err);
         this.zone.run(() => {
           const idx = this.lead!.products.findIndex(p => p.id === product.id);
           if (idx !== -1) {
             this.lead!.products[idx] = originalProduct;
             this.cdr.detectChanges();
           }
-          alert("Failed to save your changes. Please try again.");
         });
       }
     });
@@ -569,10 +516,6 @@ export class LeadDetailComponent implements OnInit {
   }
 
   hideEditIncotermDropdownWithDelay() {
-    setTimeout(() => {
-      this.editIncotermDropdownOpen = false;
-    }, 200);
+    setTimeout(() => { this.editIncotermDropdownOpen = false; }, 200);
   }
-
-
 }
