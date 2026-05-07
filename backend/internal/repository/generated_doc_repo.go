@@ -1,6 +1,8 @@
 package repository
 
 import (
+	"time"
+
 	"exim-backend/internal/models"
 
 	"gorm.io/gorm"
@@ -64,4 +66,54 @@ func (r *GeneratedDocRepository) Delete(id uint) error {
 // UpdateStatus updates the status of a document (draft→final).
 func (r *GeneratedDocRepository) UpdateStatus(id uint, status string) error {
 	return r.db.Model(&models.GeneratedDocument{}).Where("id = ?", id).Update("status", status).Error
+}
+
+// UpdateFilePath sets the file_path for a generated document after PDF rendering.
+func (r *GeneratedDocRepository) UpdateFilePath(id uint, filePath string) error {
+	return r.db.Model(&models.GeneratedDocument{}).Where("id = ?", id).Update("file_path", filePath).Error
+}
+
+// UpdateSentStatus marks the document as sent via email and explicitly updates the tracking headers.
+func (r *GeneratedDocRepository) UpdateSentStatus(id uint, sentToEmail string, sentAt *time.Time) error {
+	return r.db.Model(&models.GeneratedDocument{}).Where("id = ?", id).Updates(map[string]interface{}{
+		"sent_to_email": sentToEmail,
+		"sent_at":       sentAt,
+	}).Error
+}
+
+// GetNextSequence safely gets and increments the next document sequence inside a transaction.
+func (r *GeneratedDocRepository) GetNextSequence(firmID uint, docType string) (int, error) {
+	var nextSeq int
+	err := r.db.Transaction(func(tx *gorm.DB) error {
+		var seq models.DocumentSequence
+		// Fetch with Row-Level Lock
+		if err := tx.Set("gorm:query_option", "FOR UPDATE").
+			Where("firm_id = ? AND doc_type = ?", firmID, docType).
+			First(&seq).Error; err != nil {
+			if err == gorm.ErrRecordNotFound {
+				// Initialize if none exists
+				seq = models.DocumentSequence{
+					FirmID:             firmID,
+					DocType:            docType,
+					LastSequenceNumber: 1,
+				}
+				if err := tx.Create(&seq).Error; err != nil {
+					return err
+				}
+				nextSeq = 1
+				return nil
+			}
+			return err
+		}
+
+		// Increment sequence securely
+		seq.LastSequenceNumber++
+		if err := tx.Save(&seq).Error; err != nil {
+			return err
+		}
+		nextSeq = seq.LastSequenceNumber
+		return nil
+	})
+
+	return nextSeq, err
 }

@@ -1,0 +1,261 @@
+<!-- Overlay Backdrop -->
+<div class="wizard-overlay" (click)="dismiss()">
+  <div class="wizard-card" (click)="$event.stopPropagation()">
+
+    <!-- Header -->
+    <div class="wizard-header">
+      <div class="wizard-header-title">
+        <span class="wizard-header-icon">📦</span>
+        <div>
+          <h2>New Deal</h2>
+          <p>{{ currentStep === 1 ? 'What are you exporting?' : currentStep === 2 ? 'Where is it going?' : currentStep === 3 ? 'Price & payment' : 'Review & confirm' }}</p>
+        </div>
+      </div>
+      <button class="wizard-close" (click)="dismiss()" title="Close">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <!-- Step Progress Indicator -->
+    <div class="step-indicator">
+      <ng-container *ngFor="let step of [1,2,3,4]; let i = index">
+        <div class="step-item" [class.done]="currentStep > step" [class.active]="currentStep === step" [class.future]="currentStep < step" (click)="currentStep > step ? goToStep($any(step)) : null">
+          <div class="step-circle">
+            <svg *ngIf="currentStep > step" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            <span *ngIf="currentStep <= step">{{ step }}</span>
+          </div>
+          <span class="step-label">
+            {{ step === 1 ? 'What to export' : step === 2 ? 'Where going' : step === 3 ? 'Price & payment' : 'Review' }}
+          </span>
+        </div>
+        <div *ngIf="i < 3" class="step-connector" [class.done]="currentStep > step"></div>
+      </ng-container>
+    </div>
+
+    <!-- Step Content -->
+    <div class="wizard-body">
+
+      <!-- ─── STEP 1: What are you exporting ──────────────────────────── -->
+      <div *ngIf="currentStep === 1" class="step-panel">
+        <div class="field-group full">
+          <label>Product Name <span class="required-star">*</span> <app-help-tooltip fieldKey="specifications"></app-help-tooltip></label>
+          <input
+            [(ngModel)]="draft.product_name"
+            placeholder="e.g. ICUMSA 45 Sugar, EN590 Diesel, Cotton Yarn"
+            [class.input-error]="step1Error"
+            (input)="step1Error = ''"
+          >
+          <p *ngIf="step1Error" class="field-error">{{ step1Error }}</p>
+        </div>
+
+        <div class="field-row">
+          <div class="field-group">
+            <label>Category</label>
+            <select [(ngModel)]="draft.category" (change)="onCategoryChange()">
+              <option value="">Select category</option>
+              <option *ngFor="let cat of CATEGORY_OPTIONS" [value]="cat">{{ cat }}</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label>Sub-Category</label>
+            <select [(ngModel)]="draft.sub_category" [disabled]="!draft.category || subCategoryOptions.length === 0">
+              <option value="">{{ draft.category ? 'Select sub-category' : 'Select category first' }}</option>
+              <option *ngFor="let sub of subCategoryOptions" [value]="sub">{{ sub }}</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field-group full">
+          <label>Technical Specifications</label>
+          <textarea
+            [(ngModel)]="draft.specifications"
+            rows="3"
+            placeholder="Quality standards and grade — e.g. ICUMSA 45 max, moisture 0.04% max"
+          ></textarea>
+        </div>
+
+        <div class="field-group full">
+          <label>HS Code <app-help-tooltip fieldKey="hs_code"></app-help-tooltip></label>
+          <input [(ngModel)]="draft.hs_code" placeholder="e.g. 170199">
+          <p class="field-hint">6-digit international product code — e.g. 170199 for sugar. Your freight forwarder can confirm this.</p>
+        </div>
+      </div>
+
+      <!-- ─── STEP 2: Where is it going ──────────────────────────────── -->
+      <div *ngIf="currentStep === 2" class="step-panel">
+        <div class="field-row">
+          <div class="field-group">
+            <label>Origin Country</label>
+            <app-premium-country-select
+              [(ngModel)]="draft.origin_country"
+              label="Select origin country"
+              placeholder="Search countries..."
+            ></app-premium-country-select>
+          </div>
+          <div class="field-group">
+            <label>Destination Country</label>
+            <app-premium-country-select
+              [(ngModel)]="draft.destination_country"
+              label="Select destination country"
+              placeholder="Search countries..."
+            ></app-premium-country-select>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field-group">
+            <label>Port of Loading <app-help-tooltip fieldKey="port_of_loading"></app-help-tooltip></label>
+            <input [(ngModel)]="draft.loading_port" placeholder="e.g. Jebel Ali, JNPT Mumbai">
+            <p *ngIf="isLoadingPortPrefilled" class="field-hint-auto">✦ Pre-filled from your firm profile</p>
+          </div>
+          <div class="field-group">
+            <label>Port of Destination <app-help-tooltip fieldKey="port_of_destination"></app-help-tooltip></label>
+            <input [(ngModel)]="draft.destination_port" placeholder="e.g. Port Klang, Colombo">
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field-group">
+            <label>Incoterm <app-help-tooltip fieldKey="incoterm"></app-help-tooltip></label>
+            <select [(ngModel)]="draft.incoterm">
+              <option value="">Select incoterm</option>
+              <option *ngFor="let ic of INCOTERM_OPTIONS" [value]="ic">{{ ic }}</option>
+            </select>
+            <p *ngIf="draft.incoterm_auto && draft.incoterm" class="field-hint-auto">✦ Suggested based on your product category</p>
+          </div>
+          <div class="field-group">
+            <label>Packaging Type <app-help-tooltip fieldKey="packaging_type"></app-help-tooltip></label>
+            <input [(ngModel)]="draft.packaging_type" placeholder="e.g. 50kg jute bags, Flexitanks, Bulk">
+          </div>
+        </div>
+
+        <div *ngIf="step2Error" class="submit-error" style="margin-top: 1rem;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          {{ step2Error }}
+        </div>
+      </div>
+
+      <!-- ─── STEP 3: Price and payment ──────────────────────────────── -->
+      <div *ngIf="currentStep === 3" class="step-panel">
+        <div class="field-row">
+          <div class="field-group">
+            <label>Quantity</label>
+            <div class="compound-field">
+              <input [(ngModel)]="draft.estimated_qty" type="number" placeholder="e.g. 5000">
+              <select [(ngModel)]="draft.estimated_qty_unit">
+                <option *ngFor="let u of QTY_UNITS" [value]="u">{{ u }}</option>
+              </select>
+            </div>
+          </div>
+          <div class="field-group">
+            <label>Target Price <app-help-tooltip fieldKey="target_price"></app-help-tooltip></label>
+            <div class="compound-field">
+              <input [(ngModel)]="draft.target_price" type="number" placeholder="e.g. 450.00">
+              <select [(ngModel)]="draft.target_currency">
+                <option *ngFor="let c of CURRENCIES" [value]="c">{{ c }}</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="field-group full">
+          <label>Quote Validity <app-help-tooltip fieldKey="quote_validity"></app-help-tooltip></label>
+          <input [(ngModel)]="draft.validity_period" placeholder="e.g. 30 Days">
+          <div class="validity-chips">
+            <button type="button" class="chip" [class.active]="draft.validity_period === '7 Days'" (click)="setValidity('7 Days')">7 Days</button>
+            <button type="button" class="chip" [class.active]="draft.validity_period === '15 Days'" (click)="setValidity('15 Days')">15 Days</button>
+            <button type="button" class="chip" [class.active]="draft.validity_period === '30 Days'" (click)="setValidity('30 Days')">30 Days</button>
+          </div>
+        </div>
+
+        <div class="field-group full">
+          <label>Payment Method <span class="required-star">*</span> <app-help-tooltip fieldKey="payment_method"></app-help-tooltip></label>
+          <div class="payment-cards">
+            <button
+              *ngFor="let pm of PAYMENT_METHODS"
+              type="button"
+              class="payment-card"
+              [class.selected]="draft.payment_method === pm.key"
+              (click)="selectPayment(pm.key)"
+            >
+              <span class="pm-key">{{ pm.label }}</span>
+              <span class="pm-desc">{{ pm.desc }}</span>
+            </button>
+          </div>
+          <p *ngIf="step3Error" class="field-error">{{ step3Error }}</p>
+        </div>
+      </div>
+
+      <!-- ─── STEP 4: Review and confirm ─────────────────────────────── -->
+      <div *ngIf="currentStep === 4" class="step-panel">
+        <!-- Product Details -->
+        <div class="review-section">
+          <div class="review-section-header">
+            <span class="review-section-title">Product Details</span>
+            <button class="review-edit-btn" (click)="goToStep(1)">Edit</button>
+          </div>
+          <div class="review-grid">
+            <div class="review-item"><span class="ri-label">Product Name</span><span class="ri-value">{{ draft.product_name || '—' }}</span></div>
+            <div class="review-item"><span class="ri-label">Category</span><span class="ri-value">{{ draft.category || '—' }}</span></div>
+            <div class="review-item"><span class="ri-label">Sub-Category</span><span class="ri-value">{{ draft.sub_category || '—' }}</span></div>
+            <div class="review-item"><span class="ri-label">HS Code</span><span class="ri-value">{{ draft.hs_code || '—' }}</span></div>
+            <div class="review-item full"><span class="ri-label">Specifications</span><span class="ri-value">{{ draft.specifications || '—' }}</span></div>
+          </div>
+        </div>
+
+        <!-- Logistics -->
+        <div class="review-section">
+          <div class="review-section-header">
+            <span class="review-section-title">Logistics</span>
+            <button class="review-edit-btn" (click)="goToStep(2)">Edit</button>
+          </div>
+          <div class="review-grid">
+            <div class="review-item"><span class="ri-label">Origin Country</span><span class="ri-value">{{ draft.origin_country || '—' }}</span></div>
+            <div class="review-item"><span class="ri-label">Destination Country</span><span class="ri-value">{{ draft.destination_country || '—' }}</span></div>
+            <div class="review-item"><span class="ri-label">Port of Loading</span><span class="ri-value">{{ draft.loading_port || '—' }}</span></div>
+            <div class="review-item"><span class="ri-label">Port of Destination</span><span class="ri-value">{{ draft.destination_port || '—' }}</span></div>
+            <div class="review-item"><span class="ri-label">Incoterm</span><span class="ri-value">{{ draft.incoterm || '—' }}</span></div>
+            <div class="review-item"><span class="ri-label">Packaging</span><span class="ri-value">{{ draft.packaging_type || '—' }}</span></div>
+          </div>
+        </div>
+
+        <!-- Commercial Terms -->
+        <div class="review-section">
+          <div class="review-section-header">
+            <span class="review-section-title">Commercial Terms</span>
+            <button class="review-edit-btn" (click)="goToStep(3)">Edit</button>
+          </div>
+          <div class="review-grid">
+            <div class="review-item"><span class="ri-label">Quantity</span><span class="ri-value">{{ draft.estimated_qty ? (draft.estimated_qty + ' ' + draft.estimated_qty_unit) : '—' }}</span></div>
+            <div class="review-item"><span class="ri-label">Target Price</span><span class="ri-value">{{ draft.target_price ? (draft.target_currency + ' ' + draft.target_price) : '—' }}</span></div>
+            <div class="review-item"><span class="ri-label">Validity</span><span class="ri-value">{{ draft.validity_period || '—' }}</span></div>
+            <div class="review-item"><span class="ri-label">Payment Method</span><span class="ri-value">{{ draft.payment_method || '—' }}</span></div>
+          </div>
+        </div>
+
+        <!-- Submit Error -->
+        <div *ngIf="submitError" class="submit-error">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          {{ submitError }}
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Footer Navigation -->
+    <div class="wizard-footer">
+      <button *ngIf="currentStep > 1" class="btn-secondary" (click)="prev()">← Previous</button>
+      <div class="footer-spacer" *ngIf="currentStep === 1"></div>
+
+      <button *ngIf="currentStep < 4" class="btn-primary" (click)="next()">
+        Next →
+      </button>
+      <button *ngIf="currentStep === 4" class="btn-create" [disabled]="isSubmitting" (click)="submit()">
+        <span *ngIf="!isSubmitting">Create Deal 🚀</span>
+        <span *ngIf="isSubmitting" class="spinner-inline"></span>
+      </button>
+    </div>
+
+  </div>
+</div>

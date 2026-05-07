@@ -32,16 +32,31 @@ func (s *FirmService) SaveProfile(profile *models.FirmProfile) error {
 
 // SaveUploadedFile saves an uploaded file (stamp or signature) to disk and updates the DB.
 func (s *FirmService) SaveUploadedFile(userID uint, fileType string, reader io.Reader, originalName string) (string, error) {
-	// Ensure the firm-specific upload directory exists
-	dir := filepath.Join(s.uploadDir, "firm", fmt.Sprintf("%d", userID))
+	// Ensure the appropriate upload directory exists
+	var dir string
+	if fileType == "logo" {
+		dir = filepath.Join(s.uploadDir, "logos")
+	} else {
+		dir = filepath.Join(s.uploadDir, "firm", fmt.Sprintf("%d", userID))
+	}
+
 	if err := os.MkdirAll(dir, os.ModePerm); err != nil {
+		fmt.Printf("DEBUG: Failed to create dir %s: %v\n", dir, err)
 		return "", fmt.Errorf("failed to create upload directory: %w", err)
 	}
+	fmt.Printf("DEBUG: Directory ready: %s\n", dir)
 
 	// Generate a unique filename
 	ext := filepath.Ext(originalName)
-	filename := fmt.Sprintf("%s_%d%s", fileType, time.Now().Unix(), ext)
+	var filename string
+	if fileType == "logo" {
+		filename = fmt.Sprintf("%d_logo%s", userID, ext)
+	} else {
+		filename = fmt.Sprintf("%s_%d%s", fileType, time.Now().Unix(), ext)
+	}
+	
 	fullPath := filepath.Join(dir, filename)
+	fmt.Printf("DEBUG: Saving file to: %s\n", fullPath)
 
 	// Write the file
 	dst, err := os.Create(fullPath)
@@ -56,12 +71,19 @@ func (s *FirmService) SaveUploadedFile(userID uint, fileType string, reader io.R
 
 	// Determine DB column to update
 	column := "company_stamp_path"
+	relativePath := ""
+
 	if fileType == "signature" {
 		column = "signature_path"
+		relativePath = filepath.Join("uploads", "firm", fmt.Sprintf("%d", userID), filename)
+	} else if fileType == "logo" {
+		column = "company_logo_path"
+		relativePath = filepath.Join("uploads", "logos", filename)
+	} else {
+		relativePath = filepath.Join("uploads", "firm", fmt.Sprintf("%d", userID), filename)
 	}
 
 	// Update the path in the database
-	relativePath := filepath.Join("uploads", "firm", fmt.Sprintf("%d", userID), filename)
 	if err := s.firmRepo.UpdateFilePath(userID, column, relativePath); err != nil {
 		return "", fmt.Errorf("failed to update file path: %w", err)
 	}

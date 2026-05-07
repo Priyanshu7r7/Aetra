@@ -2,6 +2,10 @@ import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { Lead } from '../models/lead.interface';
+import { LeadProduct } from '../models/lead-product.interface';
+import { ComplianceResult } from '../models/compliance-rule.interface';
+import { DealCosts } from '../models/deal-costs.interface';
+import { DealPhaseConfirmation } from '../models/deal-phase-confirmation.interface';
 import { AuthService } from './auth.service';
 
 @Injectable({
@@ -44,8 +48,16 @@ export class ApiService {
     return this.http.put(`${this.apiUrl}/leads/products/${productId}`, productDetails, this.getHeaders());
   }
 
+  duplicateDeal(productId: number, targetLeadId: number): Observable<LeadProduct> {
+    return this.http.post<LeadProduct>(`${this.apiUrl}/leads/products/${productId}/duplicate`, { lead_id: targetLeadId }, this.getHeaders());
+  }
+
   removeLeadProduct(productId: number): Observable<any> {
     return this.http.delete(`${this.apiUrl}/leads/products/${productId}`, this.getHeaders());
+  }
+
+  permanentDeleteLeadProduct(productId: number): Observable<any> {
+    return this.http.delete(`${this.apiUrl}/leads/products/${productId}/permanent`, this.getHeaders());
   }
 
   getDeletedLeads(): Observable<Lead[]> {
@@ -80,12 +92,31 @@ export class ApiService {
     return this.http.patch(`${this.apiUrl}/leads/products/${productId}/stage`, { stage }, this.getHeaders());
   }
 
+  updatePaymentMethod(productId: number, method: string): Observable<any> {
+    return this.http.patch(`${this.apiUrl}/leads/products/${productId}/payment-method`, { payment_method: method }, this.getHeaders());
+  }
+
   updateProductRFQ(productId: number, data: { quantity: string, quality: string, duration: string }): Observable<any> {
     return this.http.patch(`${this.apiUrl}/leads/products/${productId}/rfq`, data, this.getHeaders());
   }
 
   uploadProductDocument(productId: number, formData: FormData): Observable<any> {
     return this.http.post(`${this.apiUrl}/leads/products/${productId}/documents`, formData, this.getHeaders());
+  }
+
+  getVaultDocuments(productId: number): Observable<any> {
+    return this.http.get(`${this.apiUrl}/leads/products/${productId}/documents/vault`, this.getHeaders());
+  }
+
+  verifyDocument(docId: number): Observable<any> {
+    return this.http.post(`${this.apiUrl}/leads/documents/${docId}/verify`, {}, this.getHeaders());
+  }
+
+  bulkDownloadDocuments(productId: number): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/leads/products/${productId}/documents/bulk`, {
+      headers: new HttpHeaders({ 'Authorization': `Bearer ${this.authService.getToken()}` }),
+      responseType: 'blob'
+    });
   }
 
   deleteProductDocument(productId: number, stage: number): Observable<any> {
@@ -122,6 +153,10 @@ export class ApiService {
     return this.http.post(`${this.apiUrl}/firm/profile/signature`, formData, this.getHeaders());
   }
 
+  uploadFirmLogo(formData: FormData): Observable<any> {
+    return this.http.post(`${this.apiUrl}/firm/profile/logo`, formData, this.getHeaders());
+  }
+
   // ── Document Generation ───────────────────────────────────
   generateDocument(productId: number, docType: string, extraData?: any): Observable<any> {
     return this.http.post(`${this.apiUrl}/leads/products/${productId}/generate/${docType}`, extraData || {}, this.getHeaders());
@@ -143,6 +178,17 @@ export class ApiService {
     return this.http.patch(`${this.apiUrl}/leads/products/generated/${docId}/finalize`, {}, this.getHeaders());
   }
 
+  sendGeneratedDocument(docId: number, payload: any): Observable<any> {
+    return this.http.post(`${this.apiUrl}/leads/products/generated/${docId}/send`, payload, this.getHeaders());
+  }
+
+  downloadPDF(docId: number): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/leads/products/generated/${docId}/pdf`, {
+      headers: new HttpHeaders({ 'Authorization': `Bearer ${this.authService.getToken()}` }),
+      responseType: 'blob'
+    });
+  }
+
   // ── Product Recovery ──────────────────────────────────────
   getDeletedLeadProducts(leadId: number): Observable<any[]> {
     return this.http.get<any[]>(`${this.apiUrl}/leads/${leadId}/products/deleted`, this.getHeaders());
@@ -152,9 +198,92 @@ export class ApiService {
     return this.http.post(`${this.apiUrl}/leads/products/${productId}/restore`, {}, this.getHeaders());
   }
 
+  restoreAllLeadProducts(leadId: number): Observable<any> {
+    return this.http.post(`${this.apiUrl}/leads/${leadId}/products/restore-all`, {}, this.getHeaders());
+  }
+
+  deleteAllLeadProducts(leadId: number): Observable<any> {
+    return this.http.delete(`${this.apiUrl}/leads/${leadId}/products/deleted`, this.getHeaders());
+  }
+
   // ── Analytics ─────────────────────────────────────────────
   getDashboardAnalytics(): Observable<any> {
-    return this.http.get(`${this.apiUrl}/analytics/dashboard`, this.getHeaders());
+    return this.http.get<any>(`${this.apiUrl}/analytics/dashboard`, this.getHeaders());
+  }
+
+  exportDealsCSV(): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/analytics/export`, {
+      headers: new HttpHeaders({ 'Authorization': `Bearer ${this.authService.getToken()}` }),
+      responseType: 'blob'
+    });
+  }
+
+  exportDealDiary(productId: number): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/leads/products/${productId}/diary`, {
+      headers: new HttpHeaders({ 'Authorization': `Bearer ${this.authService.getToken()}` }),
+      responseType: 'blob'
+    });
+  }
+
+  generateShareToken(productId: number): Observable<{token: string}> {
+    return this.http.post<{token: string}>(`${this.apiUrl}/leads/products/${productId}/share-token`, {}, this.getHeaders());
+  }
+
+  getSharedDeal(token: string): Observable<any> {
+    return this.http.get<any>(`${this.apiUrl}/share/${token}`);
+  }
+
+  updateLeadNotes(leadId: number, notes: string): Observable<any> {
+    return this.http.patch(`${this.apiUrl}/leads/${leadId}/notes`, { notes }, this.getHeaders());
+  }
+
+  updateProductNotes(productId: number, notes: string): Observable<any> {
+    return this.http.patch(`${this.apiUrl}/leads/products/${productId}/notes`, { notes }, this.getHeaders());
+  }
+
+  getComplianceRule(originCountry: string, destinationCountry: string): Observable<ComplianceResult> {
+    return this.http.get<ComplianceResult>(`${this.apiUrl}/compliance/rules?origin_country=${originCountry}&destination_country=${destinationCountry}`, this.getHeaders());
+  }
+
+  getProductHealth(id: number): Observable<any> {
+    return this.http.get(`${this.apiUrl}/leads/products/${id}/health`, this.getHeaders());
+  }
+
+  getDealCosts(productId: number): Observable<DealCosts> {
+    return this.http.get<DealCosts>(`${this.apiUrl}/leads/products/${productId}/costs`, this.getHeaders());
+  }
+
+  updateDealCosts(productId: number, costs: DealCosts): Observable<DealCosts> {
+    return this.http.put<DealCosts>(`${this.apiUrl}/leads/products/${productId}/costs`, costs, this.getHeaders());
+  }
+
+  getDealConfirmations(productId: number): Observable<DealPhaseConfirmation[]> {
+    return this.http.get<DealPhaseConfirmation[]>(`${this.apiUrl}/leads/products/${productId}/confirmations`, this.getHeaders());
+  }
+
+  saveDealConfirmation(productId: number, phaseNumber: number, key: string): Observable<any> {
+    return this.http.post(`${this.apiUrl}/leads/products/${productId}/confirmations`, { phase_number: phaseNumber, confirmation_key: key }, this.getHeaders());
+  }
+
+  deleteDealConfirmation(productId: number, key: string): Observable<any> {
+    return this.http.delete(`${this.apiUrl}/leads/products/${productId}/confirmations/${key}`, this.getHeaders());
+  }
+
+  // ── India Compliance (IN firms only — backend enforces 403 for others) ───
+  markPaymentReceived(productId: number): Observable<any> {
+    return this.http.post(`${this.apiUrl}/india/products/${productId}/mark-payment`, {}, this.getHeaders());
+  }
+
+  markEbrcFiled(productId: number): Observable<any> {
+    return this.http.post(`${this.apiUrl}/india/products/${productId}/mark-ebrc`, {}, this.getHeaders());
+  }
+
+  getIndiaCompliance(): Observable<any> {
+    return this.http.get<any>(`${this.apiUrl}/india/compliance`, this.getHeaders());
+  }
+
+  // ── System Configuration ───
+  getSystemConfig(): Observable<any> {
+    return this.http.get<any>(`${this.apiUrl}/system/config`, this.getHeaders());
   }
 }
-

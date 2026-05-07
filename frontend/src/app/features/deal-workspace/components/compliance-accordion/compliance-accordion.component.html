@@ -1,0 +1,54 @@
+<div class="workspace-accordion" [class.expanded]="isExpanded">
+  <div class="accordion-header" (click)="toggleExpand.emit()">
+    <div class="header-left">
+      <span class="accordion-icon">🗺️</span>
+      <span class="accordion-title">Trade Lane Compliance</span>
+    </div>
+    <div class="header-center">
+      <span class="context-summary" *ngIf="product?.origin_country && product?.destination_country">
+        {{ complianceRule?.required_vault_slots?.length || 0 }} requirements · {{ product?.origin_country }} → {{ product?.destination_country }}
+      </span>
+      <span class="context-summary" *ngIf="!product?.origin_country || !product?.destination_country">
+        Set origin and destination countries on the deal to see requirements
+      </span>
+    </div>
+    <div class="header-right">
+      <div class="accordion-chevron">▼</div>
+    </div>
+  </div>
+  <div class="accordion-body">
+    <div class="accordion-inner-content">
+      <div *ngIf="product?.origin_country && product?.destination_country" class="compliance-module" style="background: rgba(0, 200, 150, 0.05); border: 1px solid var(--aetra-teal-glow); border-radius: 12px; padding: 1.5rem;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid var(--aetra-border); padding-bottom: 1rem; margin-bottom: 1rem;">
+          <div>
+            <div class="sector-stamp" style="color: var(--aetra-teal); font-size: 11px; letter-spacing: 1px; font-weight: 600;">TRADE LANE COMPLIANCE</div>
+            <h3 style="font-size: 1.1rem; font-weight: 600; color: var(--aetra-text-primary); margin-top: 0.25rem;">
+              {{ originFullName | uppercase }} ➝ {{ destinationFullName | uppercase }}
+            </h3>
+          </div>
+          <div *ngIf="isFetchingCompliance" class="spinner-inline" style="width: 20px; height: 20px;"></div>
+        </div>
+        
+        <div *ngIf="!complianceRule?.required_vault_slots?.length && !complianceRule?.advisory_notes?.length && !isFetchingCompliance" style="color: var(--aetra-text-tertiary); font-style: italic; font-size: 13px;">
+          {{ complianceMessage || 'No specific compliance rules found.' }}
+        </div>
+        
+        <div *ngIf="complianceRule">
+          <div *ngFor="let note of complianceRule.advisory_notes" style="display: flex; gap: 8px; margin-bottom: 8px; font-size: 13px; color: var(--aetra-text-secondary);">
+            <span>ℹ️</span> <span>{{ note }}</span>
+          </div>
+          <div *ngIf="complianceRule.required_vault_slots?.length" style="margin-top: 1.5rem;">
+            <div style="font-size: 11px; color: var(--aetra-text-tertiary); margin-bottom: 12px;">MANDATORY VAULT DOCUMENTS</div>
+            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px;">
+              <div *ngFor="let slot of complianceRule.required_vault_slots" style="background: var(--aetra-bg-card); border: 1px solid var(--aetra-border); padding: 10px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-size: 12px; color: var(--aetra-text-secondary);">{{ formatVaultSlotName(slot) }}</span>
+                <span style="color: var(--aetra-teal);" *ngIf="hasComplianceDoc(slot)">✓</span>
+                <span style="color: var(--aetra-red);" *ngIf="!hasComplianceDoc(slot)">!</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

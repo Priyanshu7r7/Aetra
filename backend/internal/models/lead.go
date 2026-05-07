@@ -21,6 +21,7 @@ type Lead struct {
 	Status          string            `gorm:"default:potential" json:"status"`
 	ScamReason      string            `json:"scam_reason"`
 	Remarks         string            `json:"remarks"`
+	LeadNotes       string            `json:"lead_notes"`
 	PlatformHistory []PlatformHistory `gorm:"foreignKey:LeadID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE" json:"platform_history"`
 	SCOs            []SCO             `gorm:"foreignKey:LeadID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE" json:"scos"`
 	CreatedAt       time.Time         `json:"created_at"`

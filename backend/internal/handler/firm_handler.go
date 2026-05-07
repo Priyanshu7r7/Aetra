@@ -61,6 +61,11 @@ func (h *FirmHandler) UploadSignature(c *gin.Context) {
 	h.handleFileUpload(c, "signature")
 }
 
+// UploadLogo handles company logo image upload.
+func (h *FirmHandler) UploadLogo(c *gin.Context) {
+	h.handleFileUpload(c, "logo")
+}
+
 // handleFileUpload is a shared helper for stamp and signature uploads.
 func (h *FirmHandler) handleFileUpload(c *gin.Context, fileType string) {
 	userID, _ := c.Get("user_id")

@@ -47,6 +47,14 @@
            <span class="active-indicator"></span>
          </a>
        </div>
+
+       <div class="nav-section">
+         <div class="nav-label-caps">RESOURCES</div>
+         <button class="nav-item btn-academy-sidebar" (click)="showEducationHub = true">
+           <i class="nav-icon">🎓</i>
+           <span class="nav-text">Academy Guide</span>
+         </button>
+       </div>
     </nav>
     
     <div class="sidebar-footer">
@@ -70,8 +78,84 @@
 
   <!-- Main Content Area -->
   <main class="main-content">
-    <div class="content-viewport">
+    
+    <!-- Top Navigation with Global Search -->
+    <header class="top-nav">
+      <div class="search-container">
+        <div class="search-input-wrapper">
+          <i class="search-icon">🔍</i>
+          <input 
+            id="globalSearchInput"
+            type="text" 
+            class="global-search-input" 
+            placeholder="Search deals, contacts, documents..."
+            [(ngModel)]="searchQuery"
+            (ngModelChange)="onSearchChange($event)"
+            autocomplete="off"
+          >
+          <div class="search-shortcut-hint">
+            {{ getModifierKey() }}+K
+          </div>
+        </div>
+
+        <!-- Grouped Search Results -->
+        <div class="search-results-dropdown" *ngIf="showSearchResults" (click)="$event.stopPropagation()">
+          
+          <!-- Contacts Section -->
+          <div class="search-category" *ngIf="searchResults?.leads?.length">
+            <div class="category-title">Contacts</div>
+            <div *ngFor="let lead of searchResults?.leads" 
+                 class="search-result-item" 
+                 (click)="navigateTo(['/firm/lead', lead.id])">
+              <div class="result-icon">👤</div>
+              <div class="result-info">
+                <span class="result-primary">{{ lead.contact_name }}</span>
+                <span class="result-secondary">{{ lead.email }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Deals Section -->
+          <div class="search-category" *ngIf="searchResults?.deals?.length">
+            <div class="category-title">Deals</div>
+            <div *ngFor="let deal of searchResults?.deals" 
+                 class="search-result-item" 
+                 (click)="navigateTo(['/firm/lead', deal.lead_id, 'deal', deal.id])">
+              <div class="result-icon">💼</div>
+              <div class="result-info">
+                <span class="result-primary">{{ deal.product_name }}</span>
+                <span class="result-secondary">{{ deal.origin_country }} → {{ deal.destination_country }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Documents Section -->
+          <div class="search-category" *ngIf="searchResults?.documents?.length">
+            <div class="category-title">Documents</div>
+            <div *ngFor="let doc of searchResults?.documents" 
+                 class="search-result-item" 
+                 (click)="navigateTo(['/firm/lead', doc.lead_id, 'deal', doc.product_id])">
+              <div class="result-icon">📄</div>
+              <div class="result-info">
+                <span class="result-primary">{{ doc.doc_number || doc.doc_type }}</span>
+                <span class="result-secondary">{{ doc.status | uppercase }}</span>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <div class="top-nav-right">
+        <!-- Dashboard Notifications or other tools can go here -->
+      </div>
+    </header>
+
+    <div class="content-viewport" (click)="closeSearch()">
        <router-outlet></router-outlet>
     </div>
   </main>
-</div>
+   
+   <!-- Trade Academy Hub -->
+   <app-trade-academy-hub [isOpen]="showEducationHub" (close)="showEducationHub = false"></app-trade-academy-hub>
+ </div>

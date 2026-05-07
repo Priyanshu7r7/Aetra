@@ -21,12 +21,25 @@ type FirmProfile struct {
 	BankAccountNo      string         `json:"bank_account_no"`
 	BankSWIFT          string         `json:"bank_swift"`
 	BankIBAN           string         `json:"bank_iban"`
-	DefaultLoadingPort string         `json:"default_loading_port"`
-	DefaultPaymentTerm string         `json:"default_payment_term"` // TT, LC, DP, DA
-	DefaultIncoterm    string         `json:"default_incoterm"`     // FOB, CIF, CNF, EXW
-	RodtepRate         string         `json:"rodtep_rate"`
-	CompanyStampPath   string         `json:"company_stamp_path"`
-	SignaturePath      string         `json:"signature_path"`
+	DefaultLoadingPort  string         `json:"default_loading_port"`
+	DefaultPaymentTerm  string         `json:"default_payment_term"` // TT, LC, DP, DA
+	DefaultIncoterm     string         `json:"default_incoterm"`     // FOB, CIF, CNF, EXW
+	DefaultCurrency     string         `gorm:"default:USD" json:"default_currency"`
+	RodtepRate          string         `json:"rodtep_rate"`
+	FirmCountry         string         `gorm:"default:IN" json:"firm_country"`
+	VatNumber           string         `json:"vat_number"`
+	EoriNumber          string         `json:"eori_number"`
+	EinNumber           string         `json:"ein_number"`
+	AbnNumber           string         `json:"abn_number"`
+	TrnNumber           string         `json:"trn_number"`
+	TaxId1              string         `json:"tax_id_1"`
+	TaxId2              string         `json:"tax_id_2"`
+	TaxId3              string         `json:"tax_id_3"`
+	GenericTaxId        string         `json:"generic_tax_id"`
+	GenericTradeLicense string         `json:"generic_trade_license"`
+	CompanyLogoPath     string         `json:"company_logo_path"`
+	CompanyStampPath    string         `json:"company_stamp_path"`
+	SignaturePath       string         `json:"signature_path"`
 	CreatedAt          time.Time      `json:"created_at"`
 	UpdatedAt          time.Time      `json:"updated_at"`
 	DeletedAt          gorm.DeletedAt `gorm:"index" json:"-"`

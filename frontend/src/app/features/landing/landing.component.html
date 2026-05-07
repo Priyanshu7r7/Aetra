@@ -1,0 +1,117 @@
+<!-- Navbar -->
+<nav class="lnd-nav">
+  <div class="lnd-nav-container">
+    <div class="lnd-logo">Aetra</div>
+    <div class="lnd-nav-actions">
+      <a routerLink="/auth" class="lnd-link">Sign in</a>
+      <a routerLink="/auth" [queryParams]="{signup: 'true'}" class="lnd-btn lnd-btn-teal">Start free trial</a>
+    </div>
+  </div>
+</nav>
+
+<!-- Hero Section -->
+<header class="lnd-hero">
+  <div class="lnd-hero-container">
+    <div class="lnd-badge">TRUSTED BY EXPORTERS IN 50+ COUNTRIES</div>
+    <h1 class="lnd-headline">The complete export workflow platform.</h1>
+    <p class="lnd-subtitle">Aetra manages your entire export deal from first buyer contact to final payment — and generates all 27 trade documents automatically. No re-typing. No errors.</p>
+    
+    <div class="lnd-flags">
+      <div class="flag-row">🇮🇳 🇦🇪 🇬🇧 🇺🇸 🇩🇪 🇧🇷 🇳🇬 🇰🇪 🇸🇬 🇦🇺 🇯🇵 🇨🇦 🇲🇾 🇿🇦 🇧🇩</div>
+      <div class="flag-note">and 180+ more countries.</div>
+    </div>
+    
+    <div class="lnd-hero-ctas">
+      <a routerLink="/auth" [queryParams]="{signup: 'true'}" class="lnd-btn lnd-btn-large lnd-btn-teal">Start your free 14-day trial</a>
+      <button (click)="scrollToHowItWorks()" class="lnd-btn lnd-btn-large lnd-btn-outline">See how it works</button>
+    </div>
+    <div class="lnd-note">No credit card required.</div>
+  </div>
+</header>
+
+<!-- Three Features Section -->
+<section class="lnd-features">
+  <div class="lnd-features-container">
+    <div class="lnd-feature-card">
+      <div class="lnd-fi">
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+      </div>
+      <h3 class="lnd-fc-title">27 documents. Zero re-typing.</h3>
+      <p class="lnd-fc-body">Enter your deal once. Proforma Invoice, Sales Contract, Packing List, Shipping Instructions, Certificate of Origin and 22 more documents generate automatically — all with your firm letterhead, your tax ID, your bank details.</p>
+    </div>
+
+    <div class="lnd-feature-card">
+      <div class="lnd-fi">
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
+      </div>
+      <h3 class="lnd-fc-title">Built for every exporting country.</h3>
+      <p class="lnd-fc-body">India to Kenya. UAE to Germany. Brazil to China. Aetra shows the correct tax identification fields, compliance requirements, and document formats for wherever you export from. 195 countries supported.</p>
+    </div>
+
+    <div class="lnd-feature-card">
+      <div class="lnd-fi">
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><polyline points="9 12 11 14 15 10"></polyline></svg>
+      </div>
+      <h3 class="lnd-fc-title">Catch LC errors before your bank does.</h3>
+      <p class="lnd-fc-body">65% of Letter of Credit presentations fail on the first attempt due to document inconsistencies. Aetra compares your documents against the LC terms and flags every mismatch before you submit to the bank.</p>
+    </div>
+  </div>
+</section>
+
+<!-- How it works -->
+<section id="how-it-works" class="lnd-steps">
+  <div class="lnd-steps-container">
+    <h2 class="lnd-section-title">Three steps to your first export deal.</h2>
+    <div class="lnd-steps-grid">
+      <div class="lnd-step">
+        <div class="lnd-step-num">01</div>
+        <h3 class="lnd-step-title">Add your buyer and deal details</h3>
+        <p class="lnd-step-desc">Enter your buyer's information and the product you are exporting. Takes two minutes.</p>
+      </div>
+      <div class="lnd-step">
+        <div class="lnd-step-num">02</div>
+        <h3 class="lnd-step-title">Generate all trade documents in one click</h3>
+        <p class="lnd-step-desc">Proforma Invoice, Packing List, Certificate of Origin, Commercial Invoice — all pre-filled from your deal data.</p>
+      </div>
+      <div class="lnd-step">
+        <div class="lnd-step-num">03</div>
+        <h3 class="lnd-step-title">Track every phase to final payment</h3>
+        <p class="lnd-step-desc">The pipeline guides you through customs clearance, shipment, and payment collection in the correct real-world order.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section class="lnd-faq">
+  <div class="lnd-faq-container">
+    <h2 class="lnd-section-title">Common questions.</h2>
+    <div class="lnd-accordion">
+      <div class="lnd-faq-item" *ngFor="let faq of faqs; let i = index" (click)="toggleFaq(i)">
+        <div class="lnd-faq-q">
+          <span>{{ faq.q }}</span>
+          <span class="lnd-faq-icon">{{ openFaqIndex === i ? '−' : '+' }}</span>
+        </div>
+        <div class="lnd-faq-a" [class.open]="openFaqIndex === i">
+          <p>{{ faq.a }}</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Final CTA -->
+<section class="lnd-cta">
+  <div class="lnd-cta-container">
+    <h2 class="lnd-cta-title">Ready to ship your first export deal?</h2>
+    <p class="lnd-cta-sub">Join exporters from 50+ countries already using Aetra.</p>
+    <a routerLink="/auth" [queryParams]="{signup: 'true'}" class="lnd-btn lnd-btn-large lnd-btn-teal lnd-margin-top">Start free trial — no credit card required.</a>
+  </div>
+</section>
+
+<!-- Footer -->
+<footer class="lnd-footer">
+  <div class="lnd-footer-container">
+    &copy; 2026 Aetra. Built for global exporters.
+  </div>
+</footer>

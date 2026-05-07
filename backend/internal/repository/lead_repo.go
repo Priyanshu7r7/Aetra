@@ -16,17 +16,22 @@ func NewLeadRepository(db *gorm.DB) *LeadRepository {
 	return &LeadRepository{db: db}
 }
 
+// GetDB returns the underlying gorm.DB instance for complex queries.
+func (r *LeadRepository) GetDB() *gorm.DB {
+	return r.db
+}
+
 // FindAll returns all leads with their associations.
 func (r *LeadRepository) FindAll(firmID uint) ([]models.Lead, error) {
 	var leads []models.Lead
-	err := r.db.Preload("Products.Documents").Preload("Products.Activities").Preload("Products.StageHistory").Preload("PlatformHistory").Preload("SCOs").Where("firm_id = ?", firmID).Find(&leads).Error
+	err := r.db.Preload("Products.Documents").Preload("Products.Activities").Preload("Products.StageHistory").Preload("Products.Costs").Preload("PlatformHistory").Preload("SCOs").Where("firm_id = ?", firmID).Find(&leads).Error
 	return leads, err
 }
 
 // FindByID returns a single lead by ID with associations.
 func (r *LeadRepository) FindByID(firmID uint, id uint) (*models.Lead, error) {
 	var lead models.Lead
-	err := r.db.Preload("Products.Documents").Preload("Products.Activities").Preload("Products.StageHistory").Preload("PlatformHistory").Preload("SCOs").Where("firm_id = ?", firmID).First(&lead, id).Error
+	err := r.db.Preload("Products.Documents").Preload("Products.Activities").Preload("Products.StageHistory").Preload("Products.Costs").Preload("PlatformHistory").Preload("SCOs").Where("firm_id = ?", firmID).First(&lead, id).Error
 	if err != nil {
 		return nil, err
 	}
@@ -64,7 +69,7 @@ func (r *LeadRepository) CreateProduct(product *models.LeadProduct) error {
 // DeleteProduct removes a product entry by ID.
 func (r *LeadRepository) DeleteProduct(firmID uint, id uint) error {
 	// Security: Verify the product belongs to a lead owned by this firm
-	return r.db.Exec("DELETE FROM lead_products WHERE id = ? AND lead_id IN (SELECT id FROM leads WHERE firm_id = ?)", id, firmID).Error
+	return r.db.Where("id = ? AND lead_id IN (SELECT id FROM leads WHERE firm_id = ?)", id, firmID).Delete(&models.LeadProduct{}).Error
 }
 
 // RestoreProduct removes the soft-delete flag from a specific product.
@@ -93,7 +98,7 @@ func (r *LeadRepository) UpdateProduct(product *models.LeadProduct) error {
 // FindProductByID returns a single product by its ID.
 func (r *LeadRepository) FindProductByID(id uint) (*models.LeadProduct, error) {
 	var product models.LeadProduct
-	err := r.db.Preload("Documents").Preload("Activities").Preload("StageHistory").First(&product, id).Error
+	err := r.db.Preload("Documents").Preload("Activities").Preload("StageHistory").Preload("Costs").First(&product, id).Error
 	if err != nil {
 		return nil, err
 	}
@@ -208,6 +213,18 @@ func (r *LeadRepository) FindDocumentByStage(productID uint, stage int) (*models
 	return &doc, err
 }
 
+// FindDocumentByID returns a specific document by its primary key.
+func (r *LeadRepository) FindDocumentByID(id uint) (*models.ProductDocument, error) {
+	var doc models.ProductDocument
+	err := r.db.First(&doc, id).Error
+	return &doc, err
+}
+
+// UpdateProductDocument updates an existing document record.
+func (r *LeadRepository) UpdateProductDocument(doc *models.ProductDocument) error {
+	return r.db.Save(doc).Error
+}
+
 // DeleteProductDocument removes a document metadata record from the database.
 func (r *LeadRepository) DeleteProductDocument(productID uint, stage int) error {
 	return r.db.Where("product_id = ? AND stage = ?", productID, stage).Delete(&models.ProductDocument{}).Error
@@ -224,4 +241,104 @@ func (r *LeadRepository) FindLeadByProductID(productID uint) (*models.Lead, erro
 		return nil, err
 	}
 	return &lead, nil
+}
+
+// GetDealCosts returns the cost records for a product, or a default zeroed record if none exists.
+func (r *LeadRepository) GetDealCosts(productID uint) (*models.DealCosts, error) {
+	var costs models.DealCosts
+	err := r.db.Where("product_id = ?", productID).First(&costs).Error
+	if err == gorm.ErrRecordNotFound {
+		// return a zeroed template
+		return &models.DealCosts{
+			ProductID: productID,
+			Currency:  "USD",
+		}, nil
+	}
+	return &costs, err
+}
+
+// UpsertDealCosts saves or updates a product's costs.
+func (r *LeadRepository) UpsertDealCosts(costs *models.DealCosts) error {
+	var existing models.DealCosts
+	err := r.db.Where("product_id = ?", costs.ProductID).First(&existing).Error
+	if err == gorm.ErrRecordNotFound {
+		return r.db.Create(costs).Error
+	} else if err == nil {
+		costs.ID = existing.ID
+		return r.db.Save(costs).Error
+	}
+	return err
+}
+
+// PermanentDeleteProduct removes a product entry entirely from the database.
+func (r *LeadRepository) PermanentDeleteProduct(firmID uint, id uint) error {
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		// Verify ownership
+		var count int64
+		if err := tx.Unscoped().Table("lead_products").
+			Joins("JOIN leads ON leads.id = lead_products.lead_id").
+			Where("lead_products.id = ? AND leads.firm_id = ?", id, firmID).
+			Count(&count).Error; err != nil {
+			return err
+		}
+		if count == 0 {
+			return gorm.ErrRecordNotFound
+		}
+
+		// Delete associations
+		tx.Unscoped().Where("product_id = ?", id).Delete(&models.ProductDocument{})
+		tx.Unscoped().Where("product_id = ?", id).Delete(&models.DealActivity{})
+		tx.Unscoped().Where("product_id = ?", id).Delete(&models.ProductStageHistory{})
+		tx.Unscoped().Where("product_id = ?", id).Delete(&models.DealCosts{})
+
+		// Delete the product
+		return tx.Unscoped().Delete(&models.LeadProduct{}, id).Error
+	})
+}
+
+// RestoreAllProducts restores all soft-deleted products for a specific lead.
+func (r *LeadRepository) RestoreAllProducts(firmID uint, leadID uint) error {
+	// Verify ownership before restoring
+	return r.db.Unscoped().Model(&models.LeadProduct{}).
+		Where("lead_id = ? AND lead_id IN (SELECT id FROM leads WHERE firm_id = ?)", leadID, firmID).
+		UpdateColumn("deleted_at", nil).Error
+}
+
+// DeleteAllProducts permanently deletes all archived products for a specific lead.
+func (r *LeadRepository) DeleteAllProducts(firmID uint, leadID uint) error {
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		// 1. Find all IDs of the soft-deleted products for this lead
+		var productIDs []uint
+		if err := tx.Unscoped().Model(&models.LeadProduct{}).
+			Joins("JOIN leads ON leads.id = lead_products.lead_id").
+			Where("leads.id = ? AND leads.firm_id = ? AND lead_products.deleted_at IS NOT NULL", leadID, firmID).
+			Pluck("lead_products.id", &productIDs).Error; err != nil {
+			return err
+		}
+
+		if len(productIDs) == 0 {
+			return nil
+		}
+
+		// 2. Permanently delete all associations for these products
+		if err := tx.Unscoped().Where("product_id IN ?", productIDs).Delete(&models.ProductDocument{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Unscoped().Where("product_id IN ?", productIDs).Delete(&models.DealActivity{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Unscoped().Where("product_id IN ?", productIDs).Delete(&models.ProductStageHistory{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Unscoped().Where("product_id IN ?", productIDs).Delete(&models.DealCosts{}).Error; err != nil {
+			return err
+		}
+
+		// 3. Permanently delete the products themselves
+		if err := tx.Unscoped().Where("id IN ?", productIDs).Delete(&models.LeadProduct{}).Error; err != nil {
+			return err
+		}
+
+		return nil
+	})
 }

@@ -15,6 +15,7 @@ export interface Lead {
   status: string;
   scam_reason?: string;
   remarks?: string;
+  lead_notes?: string;
   platform_history: PlatformHistory[];
   scos: SCO[];
 }

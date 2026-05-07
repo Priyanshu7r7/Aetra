@@ -1,0 +1,34 @@
+<div class="workspace-accordion" [class.expanded]="isExpanded">
+  <div class="accordion-header" (click)="toggleExpand.emit()">
+    <div class="header-left">
+      <span class="accordion-icon">📝</span>
+      <span class="accordion-title">Deal notes</span>
+    </div>
+    <div class="header-center">
+      <span class="context-summary">
+        {{ dealNotes ? (dealNotes | slice:0:50) + (dealNotes.length > 50 ? '...' : '') : 'No notes yet — click to add' }}
+      </span>
+    </div>
+    <div class="header-right">
+      <div class="accordion-chevron">▼</div>
+    </div>
+  </div>
+  <div class="accordion-body">
+    <div class="accordion-inner-content">
+      <div class="deal-notes-section" style="background: rgba(254, 252, 232, 0.03); border: 1px solid var(--aetra-border); border-radius: 12px; padding: 1.5rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+          <h4 style="font-size: 11px; letter-spacing: 1px; color: var(--aetra-text-tertiary); text-transform: uppercase; margin: 0;">Internal Deal Notes</h4>
+          <div style="font-size: 11px; color: var(--aetra-teal);">
+            <span *ngIf="dealNotesSavingStatus === 'saving'">⏳ Saving...</span>
+            <span *ngIf="dealNotesSavingStatus === 'saved'">✅ Saved</span>
+          </div>
+        </div>
+        <textarea [ngModel]="dealNotes" (ngModelChange)="onNotesChange($event)" placeholder="Type internal notes here..." maxlength="2000"
+                  style="width: 100%; height: 120px; background: var(--aetra-bg-inset); border: 1px solid var(--aetra-border); border-radius: 8px; color: var(--aetra-text-primary); padding: 1rem; font-size: 13px; line-height: 1.5; resize: none;"></textarea>
+        <p style="margin-top: 10px; font-size: 11px; color: var(--aetra-text-tertiary); font-style: italic;">
+          Internal notes for your team only — not visible to buyers.
+        </p>
+      </div>
+    </div>
+  </div>
+</div>

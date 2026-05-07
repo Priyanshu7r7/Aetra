@@ -30,13 +30,18 @@ func main() {
 	scoRepo := repository.NewSCORepository(db)
 	firmRepo := repository.NewFirmRepository(db)
 	genDocRepo := repository.NewGeneratedDocRepository(db)
+	notifRepo := repository.NewNotificationRepository(db)
 
 	// ── 5. Initialize services ─────────────────────────────────
 	authService := service.NewAuthService(userRepo, cfg.JWTSecret)
-	leadService := service.NewLeadService(leadRepo)
+	leadService := service.NewLeadService(leadRepo, firmRepo)
 	scoService := service.NewSCOService(scoRepo, leadRepo, cfg.UploadDir)
 	firmService := service.NewFirmService(firmRepo, cfg.UploadDir)
-	genDocService := service.NewGeneratedDocService(genDocRepo, leadRepo, firmRepo)
+	genDocService := service.NewGeneratedDocService(genDocRepo, leadRepo, firmRepo, leadService)
+	notifService := service.NewNotificationService(notifRepo)
+	scannerService := service.NewScannerService(leadService, notifService)
+	complianceService := service.NewComplianceService()
+	searchService := service.NewSearchService(db)
 
 	// ── 6. Initialize handlers ─────────────────────────────────
 	authHandler := handler.NewAuthHandler(authService)
@@ -44,9 +49,16 @@ func main() {
 	scoHandler := handler.NewSCOHandler(scoService)
 	firmHandler := handler.NewFirmHandler(firmService)
 	genDocHandler := handler.NewGeneratedDocHandler(genDocService)
+	notifHandler := handler.NewNotificationHandler(notifService)
+	complianceHandler := handler.NewComplianceHandler(complianceService)
+	indiaHandler := handler.NewIndiaHandler(db, firmRepo)
+	searchHandler := handler.NewSearchHandler(searchService)
 
 	// ── 7. Setup router ────────────────────────────────────────
-	r := router.Setup(authHandler, leadHandler, scoHandler, firmHandler, genDocHandler, cfg.UploadDir, cfg.JWTSecret)
+	r := router.Setup(authHandler, leadHandler, scoHandler, firmHandler, genDocHandler, notifHandler, complianceHandler, indiaHandler, searchHandler, cfg.UploadDir, cfg.JWTSecret)
+
+	// ── 7.5 Start background scanner ──────────────────────────
+	scannerService.StartScanner()
 
 	// ── 8. Start server ────────────────────────────────────────
 	log.Printf("Magic happens on port 🧞 %s", cfg.Port)

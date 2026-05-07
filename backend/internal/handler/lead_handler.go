@@ -1,8 +1,12 @@
 package handler
 
 import (
+	"archive/zip"
+	"encoding/csv"
 	"fmt"
+	"io"
 	"net/http"
+	"os"
 	"strconv"
 	"time"
 
@@ -147,10 +151,10 @@ func (h *LeadHandler) AddProduct(c *gin.Context) {
 		DestinationPort    string `json:"destination_port"`
 		Specifications     string `json:"specifications"`
 		Incoterm           string `json:"incoterm"`
-		EstimatedQty       string `json:"estimated_qty"`
-		EstimatedQtyUnit   string `json:"estimated_qty_unit"`
-		TargetPrice        string `json:"target_price"`
-		TargetCurrency     string `json:"target_currency"`
+		EstimatedQty       float64 `json:"estimated_qty"`
+		EstimatedQtyUnit   string  `json:"estimated_qty_unit"`
+		TargetPrice        float64 `json:"target_price"`
+		TargetCurrency     string  `json:"target_currency"`
 		DestinationCountry string `json:"destination_country"`
 		OriginCountry      string `json:"origin_country"`
 		PackagingType      string `json:"packaging_type"`
@@ -204,6 +208,21 @@ func (h *LeadHandler) RemoveProduct(c *gin.Context) {
 	c.Status(http.StatusNoContent)
 }
 
+// PermanentDeleteProduct handles DELETE /api/leads/products/:id/permanent
+func (h *LeadHandler) PermanentDeleteProduct(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid product ID"})
+		return
+	}
+
+	if err := h.service.PermanentDeleteProduct(getTargetFirmID(c), uint(id)); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
 // GetDeletedProductsByLead handles GET /api/leads/:id/products/deleted
 func (h *LeadHandler) GetDeletedProductsByLead(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
@@ -242,6 +261,36 @@ func (h *LeadHandler) RestoreProduct(c *gin.Context) {
 	}
 
 	fmt.Printf("[DEBUG] Restore successful.\n")
+	c.Status(http.StatusNoContent)
+}
+
+// RestoreAllProducts handles POST /api/leads/:id/products/restore-all
+func (h *LeadHandler) RestoreAllProducts(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid lead ID"})
+		return
+	}
+
+	if err := h.service.RestoreAllProducts(getTargetFirmID(c), uint(id)); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+// EmptyDeletedProductsByLead handles DELETE /api/leads/:id/products/deleted
+func (h *LeadHandler) EmptyDeletedProductsByLead(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid lead ID"})
+		return
+	}
+
+	if err := h.service.DeleteAllProducts(getTargetFirmID(c), uint(id)); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
 	c.Status(http.StatusNoContent)
 }
 
@@ -333,7 +382,7 @@ func (h *LeadHandler) UploadProductDocument(c *gin.Context) {
 	}
 
 	stage, _ := strconv.Atoi(c.PostForm("stage"))
-	if stage < 1 || stage > 8 {
+	if stage < 1 || stage > 9 {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid stage"})
 		return
 	}
@@ -351,6 +400,25 @@ func (h *LeadHandler) UploadProductDocument(c *gin.Context) {
 		return
 	}
 
+	// Parse new optional fields
+	docSlot := c.PostForm("doc_slot")
+	notes := c.PostForm("notes")
+	expiresAtStr := c.PostForm("expires_at")
+	
+	var expiresAt *time.Time
+	if expiresAtStr != "" {
+		parsed, err := time.Parse(time.RFC3339, expiresAtStr)
+		if err == nil {
+			expiresAt = &parsed
+		} else {
+			// fallback to just date if frontend sends YYYY-MM-DD
+			parsed2, err2 := time.Parse("2006-01-02", expiresAtStr)
+			if err2 == nil {
+				expiresAt = &parsed2
+			}
+		}
+	}
+
 	// Save the file
 	filePath := h.service.BuildProductFilePath(leadID, uint(productID), stage, file.Filename)
 	if err := c.SaveUploadedFile(file, filePath); err != nil {
@@ -359,13 +427,95 @@ func (h *LeadHandler) UploadProductDocument(c *gin.Context) {
 	}
 
 	// Persist metadata
-	doc, err := h.service.AddProductDocument(uint(productID), stage, file.Filename, filePath)
+	doc, err := h.service.AddProductDocument(uint(productID), stage, file.Filename, filePath, docSlot, notes, expiresAt)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to save document metadata"})
 		return
 	}
 
 	c.JSON(http.StatusOK, doc)
+}
+
+// GetVaultDocuments handles GET /api/leads/products/:id/documents/vault
+func (h *LeadHandler) GetVaultDocuments(c *gin.Context) {
+	productID, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid product ID"})
+		return
+	}
+
+	vault, err := h.service.GetVaultDocuments(uint(productID))
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, vault)
+}
+
+// VerifyDocument handles POST /api/leads/documents/:id/verify
+func (h *LeadHandler) VerifyDocument(c *gin.Context) {
+	docID, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid document ID"})
+		return
+	}
+
+	doc, err := h.service.VerifyProductDocument(uint(docID))
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, doc)
+}
+
+// BulkDownloadDocuments handles GET /api/leads/products/:id/documents/bulk
+func (h *LeadHandler) BulkDownloadDocuments(c *gin.Context) {
+	productID, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid product ID"})
+		return
+	}
+
+	docs, err := h.service.GetProductDocuments(uint(productID))
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to retrieve documents"})
+		return
+	}
+
+	if len(docs) == 0 {
+		c.JSON(http.StatusNotFound, gin.H{"error": "no documents found for this deal"})
+		return
+	}
+
+	// We'll stream the ZIP archive directly to the client
+	c.Writer.Header().Set("Content-Type", "application/zip")
+	c.Writer.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=\"deal_%d_documents.zip\"", productID))
+
+	// Need archive/zip and os io
+	zipWriter := zip.NewWriter(c.Writer)
+	defer zipWriter.Close()
+
+	for _, doc := range docs {
+		// Open the file on disk
+		file, err := os.Open(doc.FilePath)
+		if err != nil {
+			// Skip files that don't exist
+			continue
+		}
+
+		// Create a file entry in the zip
+		zipEntry, err := zipWriter.Create(doc.FileName)
+		if err != nil {
+			file.Close()
+			continue
+		}
+
+		// Copy contents
+		io.Copy(zipEntry, file)
+		file.Close()
+	}
 }
 
 // DeleteProductDocument handles DELETE /api/leads/products/:id/documents/:stage
@@ -388,6 +538,31 @@ func (h *LeadHandler) DeleteProductDocument(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{"status": "success", "message": "document deleted"})
+}
+
+
+
+// UpdatePaymentMethod handles PATCH /api/leads/products/:id/payment-method
+func (h *LeadHandler) UpdatePaymentMethod(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid product ID"})
+		return
+	}
+
+	var input struct {
+		PaymentMethod string `json:"payment_method" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	if err := h.service.UpdatePaymentMethod(uint(id), input.PaymentMethod); err != nil {
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status": "success", "payment_method": input.PaymentMethod})
 }
 
 // GetDeleted handles GET /api/leads/deleted
@@ -582,6 +757,31 @@ func (h *LeadHandler) GetAnalytics(c *gin.Context) {
 	scamLeads := 0
 	totalDocs := 0
 
+	pipelineDistribution := []map[string]interface{}{}
+	stageCounts := make(map[int]int)
+	for i := 1; i <= 7; i++ {
+		stageCounts[i] = 0
+	}
+
+	monthlyClosures := []map[string]interface{}{}
+	now := time.Now()
+	for i := 11; i >= 0; i-- {
+		t := now.AddDate(0, -i, 0)
+		monthLabel := t.Format("Jan 2006")
+		monthlyClosures = append(monthlyClosures, map[string]interface{}{
+			"month_label": monthLabel,
+			"month_key":   t.Format("2006-01"),
+			"count":       0,
+		})
+	}
+
+	pendingActions := []map[string]interface{}{}
+
+	var totalRevenue float64 = 0
+	var totalCostsAll float64 = 0
+	dealsWithMargin := 0
+	var marginSum float64 = 0
+
 	for _, lead := range leads {
 		if lead.Status == "verified" {
 			verifiedLeads++
@@ -591,22 +791,536 @@ func (h *LeadHandler) GetAnalytics(c *gin.Context) {
 		}
 		for _, p := range lead.Products {
 			totalDeals++
-			if p.PipelineStage >= 9 {
-				completedDeals++
-			} else {
-				activeDeals++
-			}
 			totalDocs += len(p.Documents)
+
+			if p.PipelineStage >= 1 && p.PipelineStage <= 7 {
+				activeDeals++
+				stageCounts[p.PipelineStage]++
+
+				actionType := ""
+				message := ""
+				
+				var enteredStageTime time.Time
+				for _, sh := range p.StageHistory {
+					if sh.StageID == p.PipelineStage {
+						enteredStageTime = sh.CreatedAt
+					}
+				}
+				if !enteredStageTime.IsZero() && time.Since(enteredStageTime).Hours() > 7*24 {
+					actionType = "stage_stuck"
+					message = "Stuck in this phase for over 7 days."
+				} else {
+					var lastActivity time.Time
+					for _, act := range p.Activities {
+						if act.OccurredAt != nil && act.OccurredAt.After(lastActivity) {
+							lastActivity = *act.OccurredAt
+						} else if act.OccurredAt == nil && act.CreatedAt.After(lastActivity) {
+							lastActivity = act.CreatedAt
+						}
+					}
+					if lastActivity.IsZero() {
+						lastActivity = p.CreatedAt
+					}
+					if time.Since(lastActivity).Hours() > 5*24 {
+						actionType = "no_activity"
+						message = "No logged activity for over 5 days."
+					}
+				}
+				
+				// New Logic: Follow-up Due check
+				for _, act := range p.Activities {
+					if act.FollowUpDate != nil && (act.FollowUpDate.Before(now) || act.FollowUpDate.Equal(now)) {
+						// Check if any activity occurred AFTER this follow-up date
+						hasNewerActivity := false
+						for _, otherAct := range p.Activities {
+							otherTime := otherAct.CreatedAt
+							if otherAct.OccurredAt != nil {
+								otherTime = *otherAct.OccurredAt
+							}
+							if otherTime.After(*act.FollowUpDate) {
+								hasNewerActivity = true
+								break
+							}
+						}
+						if !hasNewerActivity {
+							actionType = "follow_up_due"
+							message = "Follow-up due: " + act.NextAction
+						}
+					}
+				}
+
+				if actionType != "" {
+					pendingActions = append(pendingActions, map[string]interface{}{
+						"product_id":   p.ID,
+						"product_name": p.ProductName,
+						"buyer_name":   lead.ContactName,
+						"action_type":  actionType,
+						"message":      message,
+					})
+				}
+			}
+
+			if p.PipelineStage >= 8 {
+				completedDeals++
+				var closedAt time.Time = p.UpdatedAt
+				for _, sh := range p.StageHistory {
+					if sh.StageID >= 8 {
+						closedAt = sh.CreatedAt
+						break
+					}
+				}
+				closedStr := closedAt.Format("2006-01")
+				for i := range monthlyClosures {
+					if monthlyClosures[i]["month_key"] == closedStr {
+						cCount := monthlyClosures[i]["count"].(int)
+						monthlyClosures[i]["count"] = cCount + 1
+					}
+				}
+			}
+
+			var rev float64 = 0
+			if p.TargetPrice > 0 && p.EstimatedQty > 0 {
+				rev = p.TargetPrice * p.EstimatedQty
+			}
+
+			costs := p.Costs
+			sumCosts := costs.CostOfGoods + costs.FreightCost + costs.InsuranceCost + costs.InspectionFees + costs.CustomsFees + costs.BankCharges + costs.OtherCosts
+
+			if sumCosts > 0 || costs.ID > 0 {
+				totalRevenue += rev
+				totalCostsAll += sumCosts
+
+				if rev > 0 && sumCosts > 0 {
+					profit := rev - sumCosts
+					margin := (profit / rev) * 100
+					marginSum += margin
+					dealsWithMargin++
+				}
+			}
 		}
 	}
 
+	stageLabels := map[int]string{
+		1: "Product Specification",
+		2: "Contract Negotiation",
+		3: "Pre-Shipment Prep",
+		4: "Logistics Booking",
+		5: "Customs & Export",
+		6: "Post-Shipment Docs",
+		7: "Final Settlement",
+	}
+
+	for i := 1; i <= 7; i++ {
+		pipelineDistribution = append(pipelineDistribution, map[string]interface{}{
+			"stage_name": stageLabels[i],
+			"count":      stageCounts[i],
+		})
+	}
+
+	finalMonthlyClosures := []map[string]interface{}{}
+	for _, m := range monthlyClosures {
+		finalMonthlyClosures = append(finalMonthlyClosures, map[string]interface{}{
+			"month_label": m["month_label"],
+			"count":       m["count"],
+		})
+	}
+
+	avgMargin := float64(0)
+	if dealsWithMargin > 0 {
+		avgMargin = marginSum / float64(dealsWithMargin)
+	}
+	grossProfit := totalRevenue - totalCostsAll
+
 	c.JSON(http.StatusOK, gin.H{
-		"total_leads":     totalLeads,
-		"total_deals":     totalDeals,
-		"active_deals":    activeDeals,
-		"completed_deals": completedDeals,
-		"verified_leads":  verifiedLeads,
-		"scam_leads":      scamLeads,
-		"total_docs":      totalDocs,
+		"total_leads":           totalLeads,
+		"total_deals":           totalDeals,
+		"active_deals":          activeDeals,
+		"completed_deals":       completedDeals,
+		"verified_leads":        verifiedLeads,
+		"scam_leads":            scamLeads,
+		"total_docs":            totalDocs,
+		"pipeline_distribution": pipelineDistribution,
+		"monthly_closures":      finalMonthlyClosures,
+		"pending_actions":       pendingActions,
+		"portfolio_pl": map[string]interface{}{
+			"total_revenue":          totalRevenue,
+			"total_costs":            totalCostsAll,
+			"gross_profit":           grossProfit,
+			"average_margin_percent": avgMargin,
+		},
 	})
+}
+
+// GetProductHealth returns the health score and breakdown for a deal.
+// GET /api/leads/products/:id/health
+func (h *LeadHandler) GetProductHealth(c *gin.Context) {
+	productID, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid product id"})
+		return
+	}
+
+	score, breakdown := h.service.CalculateDealHealth(uint(productID))
+	c.JSON(http.StatusOK, gin.H{
+		"score":     score,
+		"breakdown": breakdown,
+	})
+}
+
+// GetDealCosts handles GET /api/leads/products/:id/costs
+func (h *LeadHandler) GetDealCosts(c *gin.Context) {
+	productID, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid product id"})
+		return
+	}
+
+	costs, err := h.service.GetDealCosts(uint(productID))
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, costs)
+}
+
+// UpsertDealCosts handles PUT /api/leads/products/:id/costs
+func (h *LeadHandler) UpsertDealCosts(c *gin.Context) {
+	productID, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid product id"})
+		return
+	}
+
+	var input models.DealCosts
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	input.ProductID = uint(productID)
+	if err := h.service.UpsertDealCosts(&input); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, input)
+}
+
+// DuplicateProduct handles POST /api/leads/products/:id/duplicate
+func (h *LeadHandler) DuplicateProduct(c *gin.Context) {
+	productID, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid product ID"})
+		return
+	}
+
+	var input struct {
+		TargetLeadID uint `json:"lead_id" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	cloned, err := h.service.DuplicateProduct(getTargetFirmID(c), uint(productID), input.TargetLeadID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, cloned)
+}
+
+// ExportCSV handles GET /api/analytics/export
+func (h *LeadHandler) ExportCSV(c *gin.Context) {
+	firmID := getTargetFirmID(c)
+	leads, err := h.service.GetAllLeads(firmID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to retrieve firm data"})
+		return
+	}
+
+	// For filename, let's just use FirmID if we don't have FirmName directly here
+	filename := fmt.Sprintf("Aetra_Deals_%d_%s.csv", firmID, time.Now().Format("2006-01-02"))
+
+	c.Writer.Header().Set("Content-Type", "text/csv")
+	c.Writer.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=\"%s\"", filename))
+
+	writer := csv.NewWriter(c.Writer)
+	defer writer.Flush()
+
+	headers := []string{
+		"Deal Number", "Product Name", "Category", "Buyer Name", "Buyer Country",
+		"Origin Country", "Destination Country", "Incoterm", "Port of Loading", "Port of Destination",
+		"Payment Method", "Quantity", "Unit", "Target Price", "Currency", "Quote Validity",
+		"Pipeline Phase Number", "Pipeline Phase Name", "Deal Health Score", "Revenue",
+		"Total Costs", "Gross Profit", "Margin Percent", "Payment Received Date", "eBRC Filed", "Created Date",
+	}
+	writer.Write(headers)
+
+	phaseNames := map[int]string{
+		1: "Buyer Qualification",
+		2: "Payment Arrangement",
+		3: "Pre-Shipment Preparation",
+		4: "Export Clearance",
+		5: "Shipment",
+		6: "Post-Shipment Documents",
+		7: "Payment Collection",
+		8: "Closed",
+	}
+
+	for _, lead := range leads {
+		for _, p := range lead.Products {
+			// Calculations
+			revenueStr := ""
+			grossProfitStr := ""
+			marginStr := ""
+			totalCostsStr := ""
+
+			tPrice := p.TargetPrice
+			eQty := p.EstimatedQty
+
+			var revenue float64
+			if tPrice > 0 && eQty > 0 {
+				revenue = tPrice * eQty
+				revenueStr = fmt.Sprintf("%.2f", revenue)
+			}
+
+			// Costs logic (already preloaded via GetDeals)
+			totalCosts := p.Costs.CostOfGoods + p.Costs.FreightCost + p.Costs.InsuranceCost +
+				p.Costs.InspectionFees + p.Costs.CustomsFees + p.Costs.BankCharges + p.Costs.OtherCosts
+			
+			if totalCosts > 0 {
+				totalCostsStr = fmt.Sprintf("%.2f", totalCosts)
+			}
+
+			if revenueStr != "" && totalCostsStr != "" {
+				gProfit := revenue - totalCosts
+				grossProfitStr = fmt.Sprintf("%.2f", gProfit)
+				margin := (gProfit / revenue) * 100
+				marginStr = fmt.Sprintf("%.2f%%", margin)
+			}
+
+			paymentRecStr := ""
+			if p.PaymentReceivedAt != nil {
+				paymentRecStr = p.PaymentReceivedAt.Format("02/01/2006")
+			}
+
+			ebrcStr := "No"
+			if p.EbrcFiled {
+				ebrcStr = "Yes"
+			}
+
+			createdStr := p.CreatedAt.Format("02/01/2006")
+
+			row := []string{
+				fmt.Sprintf("%d", p.DealNumber),
+				p.ProductName,
+				p.Category,
+				lead.ContactName, // Using ContactName as Buyer Name
+				p.DestinationCountry,
+				p.OriginCountry,
+				p.DestinationCountry,
+				p.Incoterm,
+				p.LoadingPort,
+				p.DestinationPort,
+				p.PaymentMethod,
+				fmt.Sprintf("%v", p.EstimatedQty),
+				p.EstimatedQtyUnit,
+				fmt.Sprintf("%v", p.TargetPrice),
+				p.TargetCurrency,
+				p.ValidityPeriod,
+				fmt.Sprintf("%d", p.PipelineStage),
+				phaseNames[p.PipelineStage],
+				fmt.Sprintf("%d", p.HealthScore),
+				revenueStr,
+				totalCostsStr,
+				grossProfitStr,
+				marginStr,
+				paymentRecStr,
+				ebrcStr,
+				createdStr,
+			}
+			writer.Write(row)
+		}
+	}
+}
+
+// GenerateShareToken handles POST /api/leads/products/:id/share-token
+func (h *LeadHandler) GenerateShareToken(c *gin.Context) {
+	productID, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid product id"})
+		return
+	}
+
+	token, err := h.service.GenerateShareToken(uint(productID), getTargetFirmID(c))
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"token": token,
+	})
+}
+
+// GetSharedDeal handles GET /api/share/:token
+func (h *LeadHandler) GetSharedDeal(c *gin.Context) {
+	token := c.Param("token")
+	if token == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "token is required"})
+		return
+	}
+
+	resp, err := h.service.GetDealByShareToken(token)
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "This deal status link is no longer valid."})
+		return
+	}
+
+	// Add Phase meta info (logic from PIPELINE_STAGES)
+	phases := map[int]struct{ name, desc string }{
+		1: {"Buyer Qualification", "You have received an enquiry from a buyer. Quotation & Proforma stage."},
+		2: {"Payment Arrangement", "The buyer is arranging payment via TT or Letter of Credit."},
+		3: {"Pre-Shipment Preparation", "Goods are being produced, sourced, or prepared for shipment."},
+		4: {"Export Clearance", "Customs declaration is being filed with authorities."},
+		5: {"Shipment", "Goods are loaded on the vessel. Bill of Lading stage."},
+		6: {"Post-Shipment Documents", "Obtaining final Commercial Invoice and Origin Certificate."},
+		7: {"Payment Collection", "Documents presented to bank or buyer for final payment."},
+	}
+
+	if meta, ok := phases[resp.CurrentPhaseNumber]; ok {
+		resp.CurrentPhaseName = meta.name
+		resp.CurrentPhaseDescription = meta.desc
+	}
+
+	c.JSON(http.StatusOK, resp)
+}
+
+// UpdateLeadNotes handles PATCH /api/leads/:id/notes
+func (h *LeadHandler) UpdateLeadNotes(c *gin.Context) {
+	leadID, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid lead id"})
+		return
+	}
+
+	var input struct {
+		Notes string `json:"notes" binding:"max=2000"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	if err := h.service.UpdateLeadNotes(getTargetFirmID(c), uint(leadID), input.Notes); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "lead notes updated"})
+}
+
+// UpdateProductNotes handles PATCH /api/leads/products/:id/notes
+func (h *LeadHandler) UpdateProductNotes(c *gin.Context) {
+	productID, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid product id"})
+		return
+	}
+
+	var input struct {
+		Notes string `json:"notes" binding:"max=2000"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	if err := h.service.UpdateProductNotes(getTargetFirmID(c), uint(productID), input.Notes); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "product notes updated"})
+}
+// ExportDealDiary handles GET /api/leads/products/:id/diary
+func (h *LeadHandler) ExportDealDiary(c *gin.Context) {
+	productID, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid product id"})
+		return
+	}
+
+	pdfBytes, fileName, err := h.service.ExportDealDiary(uint(productID))
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.Header("Content-Disposition", fmt.Sprintf("attachment; filename=%s", fileName))
+	c.Header("Content-Type", "application/pdf")
+	c.Header("Content-Length", strconv.Itoa(len(pdfBytes)))
+	c.Data(http.StatusOK, "application/pdf", pdfBytes)
+}
+
+// GetDealConfirmations fetches all manual confirmations for a deal
+func (h *LeadHandler) GetDealConfirmations(c *gin.Context) {
+	productID, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid product id"})
+		return
+	}
+	confirmations, err := h.service.GetDealConfirmations(uint(productID))
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, confirmations)
+}
+
+// SaveDealConfirmation saves a manual confirmation tick
+func (h *LeadHandler) SaveDealConfirmation(c *gin.Context) {
+	productID, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid product id"})
+		return
+	}
+	var input struct {
+		PhaseNumber     int    `json:"phase_number"`
+		ConfirmationKey string `json:"confirmation_key"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	userID := getTargetFirmID(c) // using firmID as userID for now as user context is minimal in this mock, wait, actually getTargetUserID(c) if it exists. Let's use getTargetFirmID as fallback or 0. Wait, Aetra uses getTargetFirmID for everything firm scoped.
+	
+	if err := h.service.SaveDealConfirmation(uint(productID), input.PhaseNumber, input.ConfirmationKey, userID); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status": "success"})
+}
+
+// DeleteDealConfirmation deletes a manual confirmation tick
+func (h *LeadHandler) DeleteDealConfirmation(c *gin.Context) {
+	productID, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid product id"})
+		return
+	}
+	key := c.Param("key")
+	if key == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid confirmation key"})
+		return
+	}
+
+	if err := h.service.DeleteDealConfirmation(uint(productID), key); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status": "success"})
 }

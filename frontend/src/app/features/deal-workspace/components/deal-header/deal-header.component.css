@@ -1,0 +1,156 @@
+.aetra-header {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  height: 52px;
+  background: var(--aetra-bg-card);
+  border-bottom: 1px solid var(--aetra-border);
+  display: flex;
+  align-items: center;
+  padding: 0 1.5rem;
+}
+
+.header-content {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+.header-group {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.header-group.right {
+  margin-left: auto;
+}
+
+.back-link {
+  color: var(--aetra-text-tertiary);
+  text-decoration: none;
+  font-size: 18px;
+  margin-right: 0.5rem;
+  transition: color 0.2s;
+}
+
+.back-link:hover {
+  color: var(--aetra-text-primary);
+}
+
+.product-name {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--aetra-text-primary);
+}
+
+.separator {
+  color: var(--aetra-text-tertiary);
+}
+
+.buyer-name {
+  font-size: 13px;
+  color: var(--aetra-text-secondary);
+}
+
+.vertical-divider {
+  width: 1px;
+  height: 20px;
+  background: var(--aetra-border);
+}
+
+.phase-badge-pill {
+  font-size: 12px;
+  padding: 3px 10px;
+  border-radius: var(--aetra-radius-pill);
+  white-space: nowrap;
+  background: transparent;
+  border: 1px solid var(--aetra-border);
+  color: var(--aetra-text-secondary);
+}
+
+.phase-badge-pill.active {
+  background: var(--aetra-teal-dim);
+  border: 1px solid var(--aetra-teal);
+  color: var(--aetra-teal);
+}
+
+.health-score-container {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.health-ring-svg {
+  width: 32px;
+  height: 32px;
+  transform: rotate(-90deg);
+}
+
+.health-ring-bg {
+  fill: none;
+  stroke: var(--aetra-border);
+  stroke-width: 3;
+}
+
+.health-ring-meter {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 100.53; /* 2 * PI * 16 */
+  transition: stroke-dashoffset 1s ease-out;
+}
+
+.health-percentage {
+  position: absolute;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--aetra-text-primary);
+}
+
+.header-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.header-icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: transparent;
+  border: 1px solid var(--aetra-border);
+  color: var(--aetra-text-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  padding: 0;
+  font-size: 14px;
+}
+
+.header-icon-btn:hover {
+  background: var(--aetra-bg-card-hover);
+  border-color: var(--aetra-text-tertiary);
+}
+
+.help-btn {
+  font-weight: 700;
+  color: var(--aetra-teal);
+}
+
+@media (max-width: 600px) {
+  .buyer-name,
+  .desktop-only {
+    display: none;
+  }
+  
+  .header-content {
+    gap: 0.75rem;
+  }
+}

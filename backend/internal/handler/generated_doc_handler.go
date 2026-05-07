@@ -116,3 +116,61 @@ func (h *GeneratedDocHandler) Finalize(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{"message": "document finalized"})
 }
+
+// DownloadPDF generates and returns the PDF for a document.
+// GET /api/leads/products/generated/:docId/pdf
+func (h *GeneratedDocHandler) DownloadPDF(c *gin.Context) {
+	userID, _ := c.Get("user_id")
+
+	var docID uint
+	if _, err := fmt.Sscanf(c.Param("docId"), "%d", &docID); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid document id"})
+		return
+	}
+
+	pdfBytes, docNumber, err := h.docService.GeneratePDF(userID.(uint), docID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	fileName := docNumber
+	if fileName == "" {
+		fileName = fmt.Sprintf("document_%d", docID)
+	}
+	fileName = fileName + ".pdf"
+
+	c.Header("Content-Type", "application/pdf")
+	c.Header("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, fileName))
+	c.Data(http.StatusOK, "application/pdf", pdfBytes)
+}
+
+// SendEmail accepts the email form and relays to service
+func (h *GeneratedDocHandler) SendEmail(c *gin.Context) {
+	userID, _ := c.Get("user_id")
+
+	var docID uint
+	if _, err := fmt.Sscanf(c.Param("docId"), "%d", &docID); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid document id"})
+		return
+	}
+
+	var req struct {
+		To      string `json:"to"`
+		CC      string `json:"cc"`
+		Subject string `json:"subject"`
+		Message string `json:"message"`
+	}
+
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid payload"})
+		return
+	}
+
+	if err := h.docService.SendEmailDocument(userID.(uint), docID, req.To, req.CC, req.Subject, req.Message); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "Email sent"})
+}

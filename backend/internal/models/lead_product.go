@@ -15,25 +15,45 @@ type LeadProduct struct {
 	Category    string         `json:"category"`
 	SubCategory    string         `json:"sub_category"`
 	PipelineStage  int            `gorm:"default:1" json:"pipeline_stage"`
+	PipelineMode   string         `gorm:"default:'physical'" json:"pipeline_mode"`
+	PaymentMethod  string         `gorm:"default:''" json:"payment_method"`
 	DestinationPort string         `gorm:"column:destination_port" json:"destination_port"`
 	Specifications string         `json:"specifications"`
 	Incoterm       string            `json:"incoterm"`
 	RfqQuantity    string            `json:"rfq_quantity"`
 	RfqQuality     string            `json:"rfq_quality"`
 	RfqDuration    string            `json:"rfq_duration"`
-	EstimatedQty     string          `json:"estimated_qty"`
+	EstimatedQty     float64         `json:"estimated_qty"`
 	EstimatedQtyUnit string          `json:"estimated_qty_unit"`
-	TargetPrice      string          `json:"target_price"`
+	TargetPrice      float64         `json:"target_price"`
 	TargetCurrency   string          `json:"target_currency"`
 	DestinationCountry string        `json:"destination_country"`
 	OriginCountry    string          `json:"origin_country"`
 	PackagingType    string          `json:"packaging_type"`
 	LoadingPort      string          `json:"loading_port"`
 	ValidityPeriod   string          `json:"validity_period"`
+	HsCode           string          `json:"hs_code"`
+	DealNotes        string          `json:"deal_notes"`
+	HealthScore      int             `gorm:"default:0" json:"health_score"`
 	Documents      []ProductDocument `gorm:"foreignKey:ProductID" json:"documents"`
 	Activities     []DealActivity    `gorm:"foreignKey:ProductID" json:"activities"`
 	StageHistory   []ProductStageHistory `gorm:"foreignKey:ProductID" json:"stage_history"`
+	Costs          DealCosts         `gorm:"foreignKey:ProductID" json:"costs"`
+	// India Compliance fields
+	PaymentReceivedAt *time.Time     `json:"payment_received_at"`
+	EbrcFiled         bool           `gorm:"default:false" json:"ebrc_filed"`
+	EbrcFiledAt       *time.Time     `json:"ebrc_filed_at"`
+	ShareToken        string         `gorm:"uniqueIndex;type:varchar(32)" json:"share_token"`
 	CreatedAt      time.Time         `json:"created_at"`
 	UpdatedAt   time.Time      `json:"updated_at"`
 	DeletedAt   gorm.DeletedAt `gorm:"index" json:"-"`
+}
+
+// HealthCriterion represents a single item in the health score breakdown.
+type HealthCriterion struct {
+	Name            string `json:"name"`
+	PointsEarned    int    `json:"points_earned"`
+	PointsPossible  int    `json:"points_possible"`
+	ActionIfNotMet  string `json:"action_if_not_met"`
+	Met             bool   `json:"met"`
 }

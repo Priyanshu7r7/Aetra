@@ -14,6 +14,14 @@ export const serverRoutes: ServerRoute[] = [
     renderMode: RenderMode.Client,
   },
   {
+    path: 'firm/lead/:id/deal/:dealId/documents',
+    renderMode: RenderMode.Client,
+  },
+  {
+    path: 'firm/lead/:id/deal/:dealId/vault',
+    renderMode: RenderMode.Client,
+  },
+  {
     path: 'admin',
     renderMode: RenderMode.Client,
   },
@@ -51,6 +59,10 @@ export const serverRoutes: ServerRoute[] = [
   },
   {
     path: 'academy/document/:id',
+    renderMode: RenderMode.Client,
+  },
+  {
+    path: 'share/:token',
     renderMode: RenderMode.Client,
   },
   {

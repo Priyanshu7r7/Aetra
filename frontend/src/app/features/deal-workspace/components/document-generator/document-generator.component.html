@@ -1,0 +1,194 @@
+<div class="doc-generator-page" *ngIf="!loading && lead && product">
+  
+  <header class="studio-header">
+    <div class="header-left">
+      <button class="back-btn" (click)="goBack()">← Back to Deal</button>
+      <div class="deal-context">
+        <span class="product-tag">{{ product.product_name }}</span>
+        <span class="sep">/</span>
+        <span class="studio-title">GENERATE DOCUMENTS</span>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="buyer-badge">
+        <span class="label">BUYER</span>
+        <span class="value">{{ lead.contact_name }}</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-content">
+    <div class="vault-grid">
+      <div *ngFor="let docDef of DOCUMENT_TYPES" class="doc-card">
+        <ng-container *ngIf="getDocStatus(docDef.type) as statusInfo">
+          
+          <div class="doc-card-header">
+            <div style="display: flex; gap: 0.75rem; align-items: flex-start;">
+              <div class="doc-card-icon">{{ docDef.icon }}</div>
+              <div>
+                <div class="doc-card-title">{{ docDef.label }}</div>
+                <div class="doc-card-desc">{{ docDef.desc }}</div>
+                <div *ngIf="docDef.subtitle" style="font-size: 0.7rem; color: var(--text-tertiary); margin-top: 0.4rem; line-height: 1.3;">{{ docDef.subtitle }}</div>
+              </div>
+            </div>
+            <div class="doc-badge" [ngClass]="statusInfo.class">{{ statusInfo.status }}</div>
+          </div>
+
+          <!-- Warning Box -->
+          <div *ngIf="docDef.warning" style="background: rgba(245, 158, 11, 0.1); border-left: 3px solid #f59e0b; padding: 0.75rem; margin-bottom: 1rem; border-radius: 4px; font-size: 0.75rem; color: #fbbf24; line-height: 1.4;">
+            {{ docDef.warning }}
+          </div>
+
+          <!-- Pre-Generated State -->
+          <div *ngIf="statusInfo.doc" class="doc-card-content">
+            <div class="doc-number-row" style="margin-bottom: 0.5rem;">
+              <span class="doc-seq-label">SEQUENCE ID:</span>
+              <span class="doc-seq-val">{{ statusInfo.doc.doc_number || 'PENDING' }}</span>
+            </div>
+          </div>
+
+          <!-- Inline Generation Form -->
+          <div *ngIf="generatingDocType === docDef.type" class="doc-gen-inline-form">
+            <div class="form-instruction">Additional data required for {{ docDef.label }} generation:</div>
+            <div *ngFor="let field of requiredFields" class="inline-form-group">
+              <label>{{ field.label || (field.key.replace('_', ' ') | uppercase) }}</label>
+              <input *ngIf="!field.type || field.type === 'text'" type="text" class="form-input minimal-input" [(ngModel)]="generationForm[field.key]" />
+              <select *ngIf="field.type === 'select'" class="form-input minimal-input" [(ngModel)]="generationForm[field.key]">
+                <option *ngFor="let opt of field.options" [value]="opt">{{ opt }}</option>
+              </select>
+            </div>
+            <div style="display: flex; gap: 0.5rem; margin-top: 1rem;">
+              <button class="btn-elite" style="flex: 1; padding: 0.5rem; font-size: 0.7rem; display:flex; align-items:center; justify-content:center; gap:0.5rem;" (click)="confirmGeneration()" [disabled]="isGeneratingDoc">
+                <span *ngIf="isGeneratingDoc" class="btn-spinner"></span>
+                {{ isGeneratingDoc ? 'Generating...' : 'Confirm Generation' }}
+              </button>
+              <button class="btn-secondary" style="flex: 0 0 auto; padding: 0.5rem;" (click)="cancelGeneration()">Cancel</button>
+            </div>
+          </div>
+
+          <!-- Action Area -->
+          <div class="doc-action-row" *ngIf="generatingDocType !== docDef.type">
+            <button class="btn-secondary" *ngIf="statusInfo.doc" (click)="viewGeneratedDoc(statusInfo.doc)">PREVIEW</button>
+            
+            <button class="btn-tactical" 
+                    *ngIf="statusInfo.doc && (statusInfo.status === 'Draft' || statusInfo.status === 'draft')" 
+                    (click)="finalizeDoc(statusInfo.doc.id)"
+                    style="display:flex; align-items:center; gap:0.4rem;">
+              FINALIZE
+            </button>
+
+            <button class="btn-elite" *ngIf="!statusInfo.doc"
+                    (click)="initiateGeneration(docDef.type)"
+                    style="display:flex; align-items:center; gap:0.4rem;">
+              GENERATE
+            </button>
+
+            <button class="btn-elite" *ngIf="statusInfo.doc"
+                    (click)="downloadPDF(statusInfo.doc.id, statusInfo.doc.doc_number)"
+                    [disabled]="downloadingDocId === statusInfo.doc.id"
+                    style="display:flex; align-items:center; gap:0.4rem;">
+              <span *ngIf="downloadingDocId === statusInfo.doc.id" class="btn-spinner"></span>
+              <span>{{ downloadingDocId === statusInfo.doc.id ? 'Preparing...' : 'PDF' }}</span>
+            </button>
+
+            <button class="btn-secondary" style="background: rgba(59, 130, 246, 0.1); color: #60a5fa;" 
+                    *ngIf="statusInfo.doc && lead.email && isSmtpConfigured" 
+                    (click)="openSendPanel(statusInfo.doc)">
+              Send to buyer &rarr;
+            </button>
+          </div>
+
+          <!-- Vertical Status Trail -->
+          <div class="doc-status-trail" *ngIf="statusInfo.doc; else notGenerated">
+            
+            <!-- Sent -->
+            <div class="status-trail-item" *ngIf="statusInfo.doc.sent_at">
+              <div class="status-dot dot-blue"></div>
+              <div class="status-text sent-status-row">
+                <span>Sent to {{ statusInfo.doc.sent_to_email || 'email' }} — {{ statusInfo.doc.sent_at | date:'dd MMM yyyy, HH:mm' }}</span>
+                <button class="btn-resend-inline" (click)="openSendPanel(statusInfo.doc)">Resend</button>
+              </div>
+            </div>
+
+            <!-- Finalized -->
+            <div class="status-trail-item" *ngIf="statusInfo.doc.status === 'Final' || statusInfo.doc.status === 'final'">
+              <div class="status-dot dot-teal"></div>
+              <div class="status-text">Finalized — {{ statusInfo.doc.updated_at | date:'dd MMM yyyy, HH:mm' }}</div>
+            </div>
+
+            <!-- Generated -->
+            <div class="status-trail-item">
+              <div class="status-dot dot-green"></div>
+              <div class="status-text">Generated — {{ statusInfo.doc.generated_at || statusInfo.doc.created_at | date:'dd MMM yyyy, HH:mm' }}</div>
+            </div>
+
+          </div>
+          <ng-template #notGenerated>
+            <div class="doc-status-trail">
+              <div class="status-trail-item tertiary">
+                <div class="status-text">Not yet generated</div>
+              </div>
+            </div>
+          </ng-template>
+
+          <!-- SMTP Fallback Message -->
+          <div *ngIf="statusInfo.doc && isSmtpConfigured === false && !docDef.warning" style="background: rgba(245, 158, 11, 0.05); border-left: 2px solid #f59e0b; padding: 0.5rem; margin-top: 0.5rem; margin-bottom: 0.5rem; border-radius: 4px; font-size: 0.72rem; color: #fbbf24;">
+            Email sending is not configured on this server. Download the PDF and send manually.
+          </div>
+
+          <!-- Inline Send Form -->
+          <div *ngIf="sendingDocId === statusInfo.doc?.id" class="doc-gen-inline-form" style="background: rgba(15, 23, 42, 0.6); margin-top: 0.75rem; border-radius: 8px; border: 1px solid var(--border);">
+            <div class="form-instruction" style="color: #cbd5e1; font-weight: 600; margin-bottom: 1rem;">Send {{ docDef.label }} to Buyer</div>
+            
+            <div class="inline-form-group">
+              <label>TO</label>
+              <input type="email" class="form-input minimal-input" [(ngModel)]="sendForm.to" />
+            </div>
+
+            <div class="inline-form-group">
+              <label>CC (Optional)</label>
+              <input type="text" class="form-input minimal-input" [(ngModel)]="sendForm.cc" placeholder="comma separated emails" />
+            </div>
+
+            <div class="inline-form-group">
+              <label>SUBJECT</label>
+              <input type="text" class="form-input minimal-input" [(ngModel)]="sendForm.subject" />
+            </div>
+
+            <div class="inline-form-group">
+              <label>MESSAGE</label>
+              <textarea class="form-input minimal-input" [(ngModel)]="sendForm.message" rows="6" style="resize: vertical;"></textarea>
+            </div>
+
+            <div style="display: flex; gap: 0.5rem; margin-top: 1rem;">
+              <button class="btn-elite" style="flex: 1; padding: 0.5rem; font-size: 0.75rem; background: var(--success); display:flex; align-items:center; justify-content:center; gap:0.5rem;" (click)="sendDocumentEmail()" [disabled]="isSendingDoc || !sendForm.to">
+                <span *ngIf="isSendingDoc" class="btn-spinner"></span>
+                {{ isSendingDoc ? 'Sending...' : 'Send document' }}
+              </button>
+              <button class="btn-secondary" style="flex: 0 0 auto; padding: 0.5rem;" (click)="cancelSend()">Cancel</button>
+            </div>
+          </div>
+
+          <!-- PDF Error Message -->
+          <div *ngIf="pdfError && statusInfo.doc && downloadingDocId === null" class="pdf-error-msg">
+            {{ pdfError }}
+          </div>
+
+        </ng-container>
+      </div>
+    </div>
+  </main>
+</div>
+
+<app-a4-document-preview 
+    *ngIf="viewingGenDoc" 
+    [doc]="viewingGenDoc" 
+    [parsedData]="parsedDocData" 
+    (close)="viewingGenDoc = null" 
+    (download)="downloadPDF($event.id, $event.doc_number)">
+</app-a4-document-preview>
+
+<div class="loader-full" *ngIf="loading">
+  <div class="spinner-xl"></div>
+  <p>Loading documents...</p>
+</div>

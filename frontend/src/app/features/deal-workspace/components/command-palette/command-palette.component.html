@@ -1,0 +1,44 @@
+<div class="cmd-backdrop" *ngIf="isOpen" (click)="onBackdropClick($event)">
+  <div class="cmd-palette">
+    <div class="cmd-header">
+      <span class="cmd-search-icon">🔍</span>
+      <input #searchInput type="text" [(ngModel)]="searchQuery" (input)="filterCommands()" placeholder="Search commands..." class="cmd-input" autocomplete="off" spellcheck="false">
+    </div>
+
+    <div class="cmd-body" *ngIf="filteredCategories.length > 0">
+      <ng-container *ngFor="let cat of filteredCategories; let catIndex = index">
+        <div class="cmd-category-label">{{ cat.name }}</div>
+        
+        <ng-container *ngFor="let item of cat.items">
+            <div class="cmd-item" 
+                 [class.selected]="item._globalIndex === selectedIndex" 
+                 [class.disabled]="item.disabled"
+                 (click)="!item.disabled && executeCommand(item)"
+                 (mouseenter)="selectedIndex = item._globalIndex || 0"
+                 [title]="item.disabled ? item.disabledReason : ''">
+              
+              <div class="cmd-item-icon">{{ item.icon || '⚡' }}</div>
+              <div class="cmd-item-label">{{ item.label }}</div>
+              
+              <div class="cmd-item-shortcut" *ngIf="item._globalIndex === selectedIndex && !item.disabled">
+                ↵
+              </div>
+              <div class="cmd-item-disabled-note" *ngIf="item.disabled">
+                {{ item.disabledReason }}
+              </div>
+            </div>
+        </ng-container>
+      </ng-container>
+    </div>
+
+    <div class="cmd-empty" *ngIf="filteredCategories.length === 0">
+      No matching commands found.
+    </div>
+
+    <div class="cmd-footer">
+      <span><kbd>↑</kbd> <kbd>↓</kbd> to navigate</span>
+      <span><kbd>↵</kbd> to execute</span>
+      <span><kbd>esc</kbd> to close</span>
+    </div>
+  </div>
+</div>

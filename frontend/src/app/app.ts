@@ -1,20 +1,27 @@
 import { Component, HostListener } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { ConfirmModalComponent } from './shared/components/confirm-modal/confirm-modal.component';
+import { ToastComponent } from './shared/components/toast/toast.component';
 import { AuthService } from './core/services/auth.service';
+import { ShortcutService } from './core/services/shortcut.service';
 import { CommonModule } from '@angular/common';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [CommonModule, RouterOutlet, ConfirmModalComponent],
+  imports: [CommonModule, RouterOutlet, ConfirmModalComponent, ToastComponent],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
 export class App {
   isDropdownOpen = false;
 
-  constructor(private authService: AuthService) {}
+  constructor(private authService: AuthService, private shortcutService: ShortcutService) {}
+
+  @HostListener('document:keydown', ['$event'])
+  handleKeyboardEvent(event: KeyboardEvent) {
+    this.shortcutService.handleKeyDown(event);
+  }
 
   toggleDropdown(event: Event) {
     event.stopPropagation();

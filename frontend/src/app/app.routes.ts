@@ -6,8 +6,14 @@ import { roleGuard } from './core/guards/role.guard';
 export const routes: Routes = [
   { path: 'auth', canActivate: [guestGuard], loadComponent: () => import('./features/auth/auth.component').then(m => m.AuthComponent) },
 
-  // Smart redirect based on role
-  { path: '', canActivate: [authGuard], loadComponent: () => import('./features/role-redirect/role-redirect.component').then(m => m.RoleRedirectComponent) },
+  // Landing Page
+  { path: '', loadComponent: () => import('./features/landing/landing.component').then(m => m.LandingComponent) },
+
+  // Public Deal Share
+  { path: 'share/:token', loadComponent: () => import('./features/deal-share/deal-share.component').then(m => m.DealShareComponent) },
+
+  // Smart redirect based on role (Bypasses landing)
+  { path: 'redirect', canActivate: [authGuard], loadComponent: () => import('./features/role-redirect/role-redirect.component').then(m => m.RoleRedirectComponent) },
 
   // Super Admin
   { path: 'admin', canActivate: [authGuard, roleGuard], data: { roles: ['super_admin'] }, loadComponent: () => import('./features/admin-dashboard/admin-dashboard.component').then(m => m.AdminDashboardComponent) },
@@ -23,7 +29,9 @@ export const routes: Routes = [
       { path: 'profile', loadComponent: () => import('./features/firm-profile/firm-profile.component').then(m => m.FirmProfileComponent) },
       { path: 'team', loadComponent: () => import('./features/team-management/team-management.component').then(m => m.TeamManagementComponent) },
       { path: 'lead/:id', data: { roles: ['firm_owner', 'individual'] }, loadComponent: () => import('./features/lead-detail/lead-detail.component').then(m => m.LeadDetailComponent) },
-      { path: 'lead/:id/deal/:dealId', data: { roles: ['firm_owner', 'individual'] }, loadComponent: () => import('./features/deal-workspace/deal-workspace.component').then(m => m.DealWorkspaceComponent) }
+      { path: 'lead/:id/deal/:dealId', data: { roles: ['firm_owner', 'individual'] }, loadComponent: () => import('./features/deal-workspace/deal-workspace.component').then(m => m.DealWorkspaceComponent) },
+      { path: 'lead/:id/deal/:dealId/documents', data: { roles: ['firm_owner', 'individual'] }, loadComponent: () => import('./features/deal-workspace/components/document-generator/document-generator.component').then(m => m.DocumentGeneratorComponent) },
+      { path: 'lead/:id/deal/:dealId/vault', data: { roles: ['firm_owner', 'individual'] }, loadComponent: () => import('./features/deal-workspace/components/document-vault-page/document-vault-page.component').then(m => m.DocumentVaultPageComponent) }
     ]
   },
 

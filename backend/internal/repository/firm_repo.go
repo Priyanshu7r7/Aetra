@@ -42,3 +42,11 @@ func (r *FirmRepository) FindByUserID(userID uint) (*models.FirmProfile, error) 
 func (r *FirmRepository) UpdateFilePath(userID uint, column string, path string) error {
 	return r.db.Model(&models.FirmProfile{}).Where("user_id = ?", userID).Update(column, path).Error
 }
+// FindByID returns the firm profile for a given profile ID.
+func (r *FirmRepository) FindByID(id uint) (*models.FirmProfile, error) {
+	var profile models.FirmProfile
+	if err := r.db.First(&profile, id).Error; err != nil {
+		return nil, err
+	}
+	return &profile, nil
+}

@@ -862,3 +862,27 @@ h1, h2, h3, h4, h5, h6 { color: #fff !important; }
 
 .fade-in { animation: vpe-reveal 0.4s cubic-bezier(0.16, 1, 0.3, 1) both; }
 
+/* ==========================================================================
+   RESPONSIVE AUDIT: 900px (TABLET) AND 600px (MOBILE)
+   ========================================================================== */
+@media (max-width: 900px) {
+  .portfolio-table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    width: 100%;
+  }
+}
+
+@media (max-width: 600px) {
+  /* Hide all columns by default */
+  .portfolio-table th, .portfolio-table td {
+    display: none;
+  }
+  /* Show only Product Name (2nd column) and Actions (last column) */
+  .portfolio-table th:nth-child(2), .portfolio-table td:nth-child(2) {
+    display: table-cell;
+  }
+  .portfolio-table th:last-child, .portfolio-table td:last-child {
+    display: table-cell;
+  }
+}

@@ -1,0 +1,29 @@
+<div class="help-backdrop" *ngIf="isOpen" (click)="onBackdropClick($event)">
+  <div class="help-drawer" [class.open]="isOpen">
+    <div class="help-header">
+      <h4>How to use this phase</h4>
+      <button class="close-btn" (click)="closeDrawer()" title="Close Help">✕</button>
+    </div>
+
+    <div class="help-body">
+      <div class="phase-title">
+        <span class="phase-number">Phase {{ currentHelp.phase }}</span>
+        <h3>{{ currentHelp.title }}</h3>
+      </div>
+
+      <div class="help-section">
+        <h5 class="section-title">What you are doing here</h5>
+        <p class="section-body">{{ currentHelp.body }}</p>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="help-section mistakes-section">
+        <h5 class="section-title text-amber">⚠️ Common mistakes at this phase</h5>
+        <ul class="mistakes-list">
+          <li *ngFor="let mistake of currentHelp.mistakes">{{ mistake }}</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>

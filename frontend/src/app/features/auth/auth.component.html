@@ -105,13 +105,13 @@
 
         <!-- Common Identity Field -->
         <div class="form-field" *ngIf="!isLogin">
-          <label class="field-label">{{ accountType === 'firm' ? 'FIRM_NAME' : 'FULL_NAME' }}</label>
+          <label class="field-label">{{ accountType === 'firm' ? 'Company name' : 'Your full name' }}</label>
           <input type="text" class="field-input" [(ngModel)]="signupData.name" required [placeholder]="accountType === 'firm' ? 'e.g. Acme Corp' : 'e.g. John Doe'">
         </div>
 
         <!-- Identity Field -->
         <div class="form-field">
-          <label class="field-label">{{ isLogin ? 'IDENTITY_EMAIL' : 'COMM_CHANNEL' }}</label>
+          <label class="field-label">Email address</label>
           <ng-container *ngIf="isLogin">
             <input type="email" class="field-input" [(ngModel)]="loginData.email" required placeholder="name@firm.com">
           </ng-container>
@@ -121,7 +121,7 @@
         </div>
 
         <div class="form-field">
-          <label class="field-label">{{ isLogin ? 'SECURITY_PASSPHRASE' : 'MASTER_KEY' }}</label>
+          <label class="field-label">Password</label>
           <ng-container *ngIf="isLogin">
             <input type="password" class="field-input" [(ngModel)]="loginData.password" required placeholder="••••••••">
           </ng-container>
@@ -131,13 +131,13 @@
         </div>
 
         <button class="primary-btn" (click)="isLogin ? onLogin() : onSignup()" [disabled]="loading">
-          <span class="btn-text">{{ loading ? 'PROCESSING...' : (isLogin ? 'AUTHORIZE ACCESS' : 'INITIALIZE ENROLLMENT') }}</span>
+          <span class="btn-text">{{ loading ? (isLogin ? 'Signing in...' : 'Creating account...') : (isLogin ? 'Sign in' : 'Create account') }}</span>
         </button>
 
         <div class="auth-toggle">
-          {{ isLogin ? 'NEW_ENTITY?' : 'REGISTERED?' }} 
+          {{ isLogin ? 'Don\'t have an account?' : 'Already have an account?' }} 
           <button type="button" class="link-btn" (mousedown)="toggleMode($event)">
-            {{ isLogin ? 'REGISTER_PROTOCOL' : 'INITIATE_LOGIN' }}
+            {{ isLogin ? 'Sign up' : 'Sign in' }}
           </button>
         </div>
       </div>

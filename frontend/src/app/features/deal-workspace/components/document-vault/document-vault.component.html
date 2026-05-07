@@ -1,0 +1,225 @@
+<div class="vault-container">
+  <!-- Header & Action Bar -->
+  <div class="vault-header">
+    <div class="vault-title-section">
+      <h3>Central Document Vault</h3>
+      <p class="subtitle">Secure staging area for all trade compliance, customs, and logistics records.</p>
+    </div>
+    <div class="vault-actions">
+      <button class="btn btn-outline-primary" [disabled]="isDownloadingBulk" (click)="bulkDownload()">
+        <span *ngIf="!isDownloadingBulk">📦 Bulk Download ZIP</span>
+        <span *ngIf="isDownloadingBulk">⏳ Zipping...</span>
+      </button>
+    </div>
+  </div>
+
+  <div *ngIf="isLoading" class="vault-loader">
+    <div class="spinner"></div>
+    <p>Unlocking Secure Vault...</p>
+  </div>
+
+  <div *ngIf="!isLoading">
+    <!-- Verification Progress -->
+    <div class="progress-section">
+      <div class="progress-meta">
+        <strong>Mandatory Verification</strong>
+        <span>{{ progressSummary.verified }} of {{ progressSummary.total }} required documents verified</span>
+      </div>
+      <div class="progress-bar-bg">
+        <div class="progress-bar-fill" [style.width.%]="progressSummary.percent" [class.complete]="progressSummary.percent === 100"></div>
+      </div>
+    </div>
+
+    <!-- Phase Stages -->
+    <div class="phase-list">
+      <div *ngFor="let phase of phases" class="phase-block">
+        <h4 class="phase-title">Phase {{ phase.id }} — {{ phase.name }}</h4>
+        
+        <div class="slot-grid">
+          <ng-container *ngFor="let slot of phase.slots">
+            <div *ngIf="isSlotVisible(slot)" class="slot-card" [ngClass]="getDocMode(slot).toLowerCase()">
+              
+              <!-- Card Header -->
+              <div class="slot-header">
+                <h5>{{ slot.name }}</h5>
+                <span *ngIf="isSlotRequired(slot)" class="req-badge" [class.req-missing]="getDocMode(slot) === 'Missing'">Required</span>
+                <span *ngIf="!isSlotRequired(slot)" class="opt-badge">Optional</span>
+              </div>
+              
+              <!-- Help Text -->
+              <p class="slot-help">{{ slot.help }}</p>
+
+              <!-- Document Context & Action Area -->
+              <div class="slot-status-area">
+                
+                <div class="status-indicator">
+                  <span class="status-badge" [ngClass]="'status-' + getDocMode(slot).toLowerCase()">
+                    {{ getDocMode(slot) }}
+                  </span>
+
+                  <!-- Expiry warning -->
+                  <ng-container *ngIf="getDocMode(slot) !== 'Missing'">
+                    <span *ngIf="getDaysToExpiry(vaultDocs[slot.key]) !== null" 
+                          class="expiry-badge" 
+                          [class.expired]="getDaysToExpiry(vaultDocs[slot.key])! <= 0"
+                          [class.warning]="getDaysToExpiry(vaultDocs[slot.key])! > 0 && getDaysToExpiry(vaultDocs[slot.key])! <= 7">
+                      <span *ngIf="getDaysToExpiry(vaultDocs[slot.key])! <= 0">Expired</span>
+                      <span *ngIf="getDaysToExpiry(vaultDocs[slot.key])! > 0">Expires in {{ getDaysToExpiry(vaultDocs[slot.key]) }}d</span>
+                    </span>
+                  </ng-container>
+                </div>
+
+                <div class="slot-actions">
+                  <!-- Missing Actions -->
+                  <div *ngIf="getDocMode(slot) === 'Missing'" class="upload-btn-wrapper">
+                    <button class="btn btn-sm btn-upload" [disabled]="isUploading[slot.key]">
+                      {{ isUploading[slot.key] ? 'Uploading...' : 'Upload' }}
+                    </button>
+                    <input type="file" id="file_input_{{slot.key}}" (change)="onUpload($event, slot)" [disabled]="isUploading[slot.key]" accept=".pdf,.png,.jpg,.jpeg">
+                  </div>
+
+                  <!-- Uploaded Actions -->
+                  <div *ngIf="getDocMode(slot) !== 'Missing'" class="doc-actions">
+                    <button class="btn btn-sm btn-text view-btn" (click)="openDoc(vaultDocs[slot.key])">
+                      👁️ View
+                    </button>
+                    
+                    <button *ngIf="getDocMode(slot) === 'Uploaded'" 
+                            class="btn btn-sm btn-verify" 
+                            [disabled]="isVerifying[slot.key]" 
+                            (click)="markVerified(slot.key, vaultDocs[slot.key].id)">
+                      {{ isVerifying[slot.key] ? '...' : '✓ Verify' }}
+                    </button>
+
+                    <!-- Replace Action (same as upload, hidden file input) -->
+                    <div class="upload-btn-wrapper replace-wrapper">
+                      <button class="btn btn-sm btn-text replace-btn" [disabled]="isUploading[slot.key]">
+                        🔄 Replace
+                      </button>
+                      <input type="file" id="file_input_{{slot.key}}" (change)="onUpload($event, slot)" [disabled]="isUploading[slot.key]" accept=".pdf,.png,.jpg,.jpeg">
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+
+            </div>
+
+            <!-- LC Checker UI rendering right below the lc slot card -->
+            <div *ngIf="slot.key === 'lc' && getDocMode(slot) !== 'Missing'" style="grid-column: 1 / -1; margin-bottom: 2rem;">
+              <button class="btn btn-primary" style="margin-top: 0.5rem; border: 1px solid var(--accent); background: rgba(29, 158, 117, 0.1); color: var(--accent);" (click)="toggleLcChecker()">Run LC compliance check</button>
+              
+              <div *ngIf="isLcCheckerOpen" style="background: rgba(15, 23, 42, 0.4); border: 1px solid #1e293b; border-radius: 8px; padding: 1.5rem; margin-top: 1rem;">
+                <div style="margin-bottom: 1.5rem;">
+                  <h4 style="color: #fff; margin: 0 0 0.5rem 0; font-size: 1.1rem;">LC Compliance Checker</h4>
+                  <p style="color: #94a3b8; font-size: 0.85rem; margin: 0;">Enter the key fields from the LC document you received. The system checks them against your deal data.</p>
+                </div>
+
+                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; margin-bottom: 2rem;">
+                  <div class="form-group">
+                    <label style="display: block; margin-bottom: 0.5rem; font-size: 0.8rem; color: #cbd5e1;">LC Number</label>
+                    <input type="text" [(ngModel)]="lcCheckForm.lcNumber" placeholder="e.g. LC2026/001234" class="form-control" style="width: 100%; background: rgba(0,0,0,0.2); border: 1px solid #334155; padding: 0.5rem; border-radius: 4px; color: #fff;">
+                  </div>
+                  <div class="form-group">
+                    <label style="display: block; margin-bottom: 0.5rem; font-size: 0.8rem; color: #cbd5e1;">LC expires on</label>
+                    <input type="date" [(ngModel)]="lcCheckForm.expiryDate" class="form-control" style="width: 100%; background: rgba(0,0,0,0.2); border: 1px solid #334155; padding: 0.5rem; border-radius: 4px; color: #fff;">
+                  </div>
+                  <div class="form-group">
+                    <label style="display: block; margin-bottom: 0.5rem; font-size: 0.8rem; color: #cbd5e1;">Amount stated in LC</label>
+                    <input type="number" [(ngModel)]="lcCheckForm.amount" class="form-control" style="width: 100%; background: rgba(0,0,0,0.2); border: 1px solid #334155; padding: 0.5rem; border-radius: 4px; color: #fff;">
+                  </div>
+                  <div class="form-group">
+                    <label style="display: block; margin-bottom: 0.5rem; font-size: 0.8rem; color: #cbd5e1;">LC Currency</label>
+                    <select [(ngModel)]="lcCheckForm.currency" class="form-control" style="width: 100%; background: rgba(0,0,0,0.2); border: 1px solid #334155; padding: 0.5rem; border-radius: 4px; color: #fff;">
+                      <option *ngFor="let curr of lcCurrencies" [value]="curr">{{ curr }}</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label style="display: block; margin-bottom: 0.5rem; font-size: 0.8rem; color: #cbd5e1;">Port of Loading as stated in LC</label>
+                    <input type="text" [(ngModel)]="lcCheckForm.portOfLoading" class="form-control" style="width: 100%; background: rgba(0,0,0,0.2); border: 1px solid #334155; padding: 0.5rem; border-radius: 4px; color: #fff;">
+                  </div>
+                  <div class="form-group">
+                    <label style="display: block; margin-bottom: 0.5rem; font-size: 0.8rem; color: #cbd5e1;">Port of Discharge as stated in LC</label>
+                    <input type="text" [(ngModel)]="lcCheckForm.portOfDischarge" class="form-control" style="width: 100%; background: rgba(0,0,0,0.2); border: 1px solid #334155; padding: 0.5rem; border-radius: 4px; color: #fff;">
+                  </div>
+                  <div class="form-group">
+                    <label style="display: block; margin-bottom: 0.5rem; font-size: 0.8rem; color: #cbd5e1;">Consignee name as stated in LC</label>
+                    <input type="text" [(ngModel)]="lcCheckForm.consigneeName" class="form-control" style="width: 100%; background: rgba(0,0,0,0.2); border: 1px solid #334155; padding: 0.5rem; border-radius: 4px; color: #fff;">
+                  </div>
+                  <div class="form-group">
+                    <label style="display: block; margin-bottom: 0.5rem; font-size: 0.8rem; color: #cbd5e1;">Last date for shipment per LC</label>
+                    <input type="date" [(ngModel)]="lcCheckForm.latestShipmentDate" class="form-control" style="width: 100%; background: rgba(0,0,0,0.2); border: 1px solid #334155; padding: 0.5rem; border-radius: 4px; color: #fff;">
+                  </div>
+                  <div class="form-group" style="grid-column: 1 / -1;">
+                    <label style="display: block; margin-bottom: 0.5rem; font-size: 0.8rem; color: #cbd5e1;">Goods description as stated in LC</label>
+                    <textarea rows="2" [(ngModel)]="lcCheckForm.goodsDescription" class="form-control" style="width: 100%; background: rgba(0,0,0,0.2); border: 1px solid #334155; padding: 0.5rem; border-radius: 4px; color: #fff; resize: none;"></textarea>
+                  </div>
+                </div>
+                
+                <button class="btn" (click)="runLcCheck()" style="width: 100%; padding: 0.75rem; background: var(--accent); color: #fff; border: none; border-radius: 4px; font-weight: bold; cursor: pointer;">Check my documents</button>
+
+                <div *ngIf="lcCheckStatus" style="margin-top: 2rem;">
+                  <div style="padding: 1rem; border-radius: 4px; margin-bottom: 1.5rem; font-weight: bold; border-left: 4px solid;"
+                       [ngClass]="{
+                          'bg-red-900 text-red-100': lcCheckStatus === 'red',
+                          'bg-amber-900 text-amber-100': lcCheckStatus === 'amber',
+                          'bg-green-900 text-green-100': lcCheckStatus === 'green'
+                       }"
+                       [style.background]="lcCheckStatus === 'red' ? 'rgba(248, 113, 113, 0.1)' : (lcCheckStatus === 'amber' ? 'rgba(251, 191, 36, 0.1)' : 'rgba(74, 222, 128, 0.1)')"
+                       [style.border-color]="lcCheckStatus === 'red' ? '#f87171' : (lcCheckStatus === 'amber' ? '#fbbf24' : '#4ade80')">
+                    <span *ngIf="lcCheckStatus === 'red'" style="color: #f87171;">{{ lcCriticalCount }} critical issues found — resolve these before presenting documents to your bank</span>
+                    <span *ngIf="lcCheckStatus === 'amber'" style="color: #fbbf24;">{{ lcWarningCount }} warnings — review before shipment</span>
+                    <span *ngIf="lcCheckStatus === 'green'" style="color: #4ade80;">All checks passed — your documents appear consistent with this LC</span>
+                  </div>
+
+                  <div style="overflow-x: auto;">
+                    <table style="width: 100%; border-collapse: collapse; background: rgba(0,0,0,0.2); border-radius: 4px; overflow: hidden; min-width: 600px;">
+                      <thead style="background: rgba(0,0,0,0.4); text-align: left; font-size: 0.85rem; color: #cbd5e1;">
+                        <tr>
+                          <th style="padding: 1rem; border-bottom: 1px solid #334155;">Field name</th>
+                          <th style="padding: 1rem; border-bottom: 1px solid #334155;">Your Deal Value</th>
+                          <th style="padding: 1rem; border-bottom: 1px solid #334155;">LC Value</th>
+                          <th style="padding: 1rem; border-bottom: 1px solid #334155;">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr *ngFor="let res of lcCheckResults" style="border-bottom: 1px solid #334155; font-size: 0.85rem;">
+                          <td style="padding: 1rem; color: #fff; font-weight: 600;">{{ res.name }}</td>
+                          <td style="padding: 1rem; color: #94a3b8;">{{ res.yourValue }}</td>
+                          <td style="padding: 1rem; color: #94a3b8;">{{ res.lcValue }}</td>
+                          <td style="padding: 1rem;">
+                            <div *ngIf="res.status === 'green'" style="color: #4ade80; display: flex; align-items: flex-start; gap: 0.5rem; font-weight: 600;">
+                              <span style="font-size: 1rem;">✓</span> <span style="margin-top: 1px;">{{ res.msg }}</span>
+                            </div>
+                            <div *ngIf="res.status === 'amber'" style="color: #fbbf24; display: flex; align-items: flex-start; gap: 0.5rem; line-height: 1.4; font-weight: 600;">
+                              <span style="font-size: 1rem;">⚠️</span> <span style="margin-top: 1px;">{{ res.msg }}</span>
+                            </div>
+                            <div *ngIf="res.status === 'red'" style="color: #f87171; display: flex; align-items: flex-start; gap: 0.5rem; line-height: 1.4; font-weight: 600;">
+                              <span style="font-size: 1rem;">✖</span> <span style="margin-top: 1px;">{{ res.msg }}</span>
+                            </div>
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  
+                  <div class="help-text" style="margin-top: 1rem; font-size: 0.75rem; color: #64748b; text-align: center;">
+                    This compliance check report has been generated and securely saved into your Vault for auditing.
+                  </div>
+                </div>
+              </div>
+            </div>
+
+          </ng-container>
+        </div>
+        <!-- empty grid message -->
+        <app-empty-state 
+          *ngIf="!hasVisibleSlots(phase)"
+          icon="document"
+          title="No documents required for this phase"
+          description="Based on your deal logistics and payment terms, no specific documents are identified for this stage.">
+        </app-empty-state>
+      </div>
+    </div>
+  </div>
+</div>

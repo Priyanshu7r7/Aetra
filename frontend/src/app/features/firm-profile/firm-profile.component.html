@@ -1,136 +1,169 @@
 <div class="content-container">
-  <div class="header-bar">
-    <div class="header-text">
-      <h1 class="page-title">Firm Configuration</h1>
-      <p class="page-subtitle">Setup your company identity for international trade documents</p>
-    </div>
-  </div>
+  <header class="header-bar">
+    <h1 class="page-title">Firm Profile</h1>
+    <p class="page-subtitle">Set up your company details for trade documents</p>
+  </header>
 
-  <div class="glass-table-wrapper" style="padding: 2.5rem;">
+  <main class="glass-table-wrapper">
     <!-- Section: Identity -->
-    <div class="form-section">
+    <section class="form-section">
       <h3 class="section-indicator">Company Identity</h3>
       <div class="form-grid">
+        <div class="form-field full">
+          <label>Exporter Country *</label>
+          <app-premium-country-select 
+            [(ngModel)]="firmProfile.firm_country" 
+            (ngModelChange)="updateDynamicFields()"
+            name="exporter_country"
+            label="Select your nation"
+            placeholder="Search 195 UN member states..."
+          ></app-premium-country-select>
+        </div>
+
         <div class="form-field">
           <label>Company Name *</label>
-          <input type="text" [(ngModel)]="firmProfile.company_name" placeholder="Aetra Global Exports Ltd.">
+          <input type="text" [(ngModel)]="firmProfile.company_name" placeholder="E.g. Aetra Global Exports Ltd.">
         </div>
+
         <div class="form-field">
-          <label>IEC Code</label>
-          <input type="text" [(ngModel)]="firmProfile.iec_code" placeholder="0312345678">
+          <label>Preferred Operations Currency</label>
+          <select [(ngModel)]="firmProfile.default_currency" class="premium-select">
+            <option *ngFor="let curr of currencies" [value]="curr">{{curr}}</option>
+          </select>
         </div>
-        <div class="form-field">
-          <label>GSTIN / Tax ID</label>
-          <input type="text" [(ngModel)]="firmProfile.gstin" placeholder="27AABCU1234F1Z1">
-        </div>
-        <div class="form-field">
-          <label>AD Code (Authorized Dealer)</label>
-          <input type="text" [(ngModel)]="firmProfile.ad_code" placeholder="Bank's AD Code">
-        </div>
+
+        <!-- Dynamic Global Compliance Fields Section -->
+        <ng-container *ngFor="let field of dynamicFields">
+           <div class="form-field">
+              <label>{{ field.label }}</label>
+              <input type="text" [(ngModel)]="firmProfile[field.key]" [placeholder]="field.placeholder">
+           </div>
+        </ng-container>
+
         <div class="form-field full">
-          <label>Registered Office Address</label>
-          <textarea [(ngModel)]="firmProfile.company_address" rows="2" placeholder="Full legal address"></textarea>
+          <label>Registered address</label>
+          <textarea [(ngModel)]="firmProfile.company_address" rows="3" placeholder="Enter the full legal address as it appears on official documents"></textarea>
         </div>
       </div>
-    </div>
+    </section>
 
     <!-- Section: Banking -->
-    <div class="form-section" style="margin-top: 3rem;">
+    <section class="form-section" style="margin-top: 5rem;">
       <h3 class="section-indicator">Banking & Settlement</h3>
       <div class="form-grid">
         <div class="form-field">
-          <label>Beneficiary Bank</label>
-          <input type="text" [(ngModel)]="firmProfile.bank_name" placeholder="HSBC Middle East">
+          <label>Beneficiary Bank Name</label>
+          <input type="text" [(ngModel)]="firmProfile.bank_name" placeholder="E.g. HSBC Middle East">
         </div>
         <div class="form-field">
-          <label>Branch Details</label>
-          <input type="text" [(ngModel)]="firmProfile.bank_branch" placeholder="DIFC, Dubai">
+          <label>Branch / Office Details</label>
+          <input type="text" [(ngModel)]="firmProfile.bank_branch" placeholder="E.g. DIFC Main Branch, Dubai">
         </div>
         <div class="form-field">
-          <label>Account Number</label>
-          <input type="text" [(ngModel)]="firmProfile.bank_account_no" placeholder="000-000000-000">
+          <label>Financial Account Number</label>
+          <input type="text" [(ngModel)]="firmProfile.bank_account_no" placeholder="E.g. 000-000000-000">
         </div>
         <div class="form-field">
-          <label>SWIFT / BIC</label>
-          <input type="text" [(ngModel)]="firmProfile.bank_swift" placeholder="HSBCAEASXXXX">
+          <label>SWIFT / BIC Code <app-help-tooltip fieldKey="swift_code"></app-help-tooltip></label>
+          <input type="text" [(ngModel)]="firmProfile.bank_swift" placeholder="E.g. HSBCAEASXXXX">
         </div>
         <div class="form-field full">
-          <label>IBAN (International Bank Account Number)</label>
-          <input type="text" [(ngModel)]="firmProfile.bank_iban" placeholder="AE1204000001234...">
+          <label>IBAN (International Bank Account Number) <app-help-tooltip fieldKey="swift_code"></app-help-tooltip></label>
+          <input type="text" [(ngModel)]="firmProfile.bank_iban" placeholder="E.g. AE12 0400 0001 2345 6789 012">
         </div>
       </div>
-    </div>
-
-    <!-- Section: Trade Defaults -->
-    <div class="form-section" style="margin-top: 3rem;">
-      <h3 class="section-indicator">Trade Engine Defaults</h3>
-      <div class="form-grid">
-        <div class="form-field">
-          <label>Default Loading Port</label>
-          <input type="text" [(ngModel)]="firmProfile.default_loading_port" placeholder="Port of Santos">
-        </div>
-        <div class="form-field">
-          <label>Payment Term</label>
-          <select [(ngModel)]="firmProfile.default_payment_term">
-            <option value="">Select</option>
-            <option value="LC at Sight">LC at Sight</option>
-            <option value="TT">Telegraphic Transfer (TT)</option>
-            <option value="DP">Documents against Payment (DP)</option>
-          </select>
-        </div>
-        <div class="form-field">
-          <label>Incoterm</label>
-          <select [(ngModel)]="firmProfile.default_incoterm">
-            <option value="">Select</option>
-            <option value="FOB">FOB</option>
-            <option value="CIF">CIF</option>
-            <option value="EXW">EXW</option>
-          </select>
-        </div>
-        <div class="form-field">
-          <label>RoDTEP Rate %</label>
-          <input type="text" [(ngModel)]="firmProfile.rodtep_rate" placeholder="0.5">
-        </div>
-      </div>
-    </div>
+    </section>
 
     <!-- Section: Assets -->
-    <div class="form-section" style="margin-top: 3rem;">
-      <h3 class="section-indicator">Company Assets</h3>
+    <section class="form-section" style="margin-top: 5rem;">
+      <h3 class="section-indicator">Company assets for documents</h3>
       <div class="assets-grid">
-        <div class="asset-uploader">
+        <!-- Logo Slot -->
+        <div class="asset-uploader" [class.has-file]="firmProfile.company_logo_path">
           <div class="asset-info">
-            <label>Corporate Stamp</label>
-            <p>High quality PNG recommended</p>
+            <label>Corporate Logo</label>
+            <p>SVG or PNG recommended for trade docs.</p>
           </div>
-          <button class="btn btn-secondary-glass" (click)="stampInput.click()">
-            {{ firmProfile.company_stamp_path ? '🔄 Update Stamp' : '📤 Upload Stamp' }}
+          <div class="asset-preview-container" *ngIf="firmProfile.company_logo_path" (click)="openPreview(firmProfile.company_logo_path)">
+            <img [src]="'http://localhost:8080/' + firmProfile.company_logo_path" alt="Logo">
+            <div class="preview-overlay">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>
+              <span>View Full Size</span>
+            </div>
+          </div>
+          <button class="btn-secondary-glass" (click)="logoInput.click()">
+            {{ firmProfile.company_logo_path ? '🔄 Change logo' : '📤 Upload logo' }}
+          </button>
+          <input #logoInput type="file" style="display: none;" accept="image/*" (change)="uploadFirmFile($event, 'logo')">
+        </div>
+
+        <!-- Stamp Slot -->
+        <div class="asset-uploader" [class.has-file]="firmProfile.company_stamp_path">
+          <div class="asset-info">
+            <label>Physical Stamp</label>
+            <p>Transparent PNG for digital overlay.</p>
+          </div>
+          <div class="asset-preview-container" *ngIf="firmProfile.company_stamp_path" (click)="openPreview(firmProfile.company_stamp_path)">
+            <img [src]="'http://localhost:8080/' + firmProfile.company_stamp_path" alt="Stamp">
+            <div class="preview-overlay">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>
+              <span>View Full Size</span>
+            </div>
+          </div>
+          <button class="btn-secondary-glass" (click)="stampInput.click()">
+            {{ firmProfile.company_stamp_path ? '🔄 Change stamp' : '📤 Upload stamp' }}
           </button>
           <input #stampInput type="file" style="display: none;" accept="image/*" (change)="uploadFirmFile($event, 'stamp')">
-          <div class="status-indicator success" *ngIf="firmProfile.company_stamp_path">
-            <span class="dot"></span> Active
-          </div>
         </div>
-        <div class="asset-uploader">
+
+        <!-- Signature Slot -->
+        <div class="asset-uploader" [class.has-file]="firmProfile.signature_path">
           <div class="asset-info">
-            <label>Authorized Dignitary Signature</label>
-            <p>Transparent background required</p>
+            <label>Legal Signature</label>
+            <p>Individual authorized signature.</p>
           </div>
-          <button class="btn btn-secondary-glass" (click)="signatureInput.click()">
-            {{ firmProfile.signature_path ? '🔄 Update Sig' : '📤 Upload Sig' }}
+          <div class="asset-preview-container" *ngIf="firmProfile.signature_path" (click)="openPreview(firmProfile.signature_path)">
+            <img [src]="'http://localhost:8080/' + firmProfile.signature_path" alt="Signature">
+            <div class="preview-overlay">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>
+              <span>View Full Size</span>
+            </div>
+          </div>
+          <button class="btn-secondary-glass" (click)="signatureInput.click()">
+            {{ firmProfile.signature_path ? '🔄 Change signature' : '📤 Upload signature' }}
           </button>
           <input #signatureInput type="file" style="display: none;" accept="image/*" (change)="uploadFirmFile($event, 'signature')">
-          <div class="status-indicator success" *ngIf="firmProfile.signature_path">
-            <span class="dot"></span> Active
-          </div>
         </div>
       </div>
-    </div>
+    </section>
 
-    <div style="margin-top: 4rem;">
-      <button class="btn btn-accent-glow" style="width: 100%; padding: 1.25rem;" (click)="saveFirmProfile()" [disabled]="isSavingFirm">
-        {{ isSavingFirm ? 'Synchronizing Data...' : '💾 PERSIST FIRM CONFIGURATION' }}
+    <!-- Global Action Footer -->
+    <footer class="form-footer" style="margin-top: 6rem;">
+      <button class="btn-premium persist-action-btn" (click)="saveFirmProfile()" [disabled]="isSavingFirm">
+        <span *ngIf="!isSavingFirm">💾 Save profile</span>
+        <span *ngIf="isSavingFirm">⚡ Saving...</span>
+        <span class="k-badge">{{ isMac() ? '⌘' : 'Ctrl' }}+S</span>
       </button>
+
+      <div *ngIf="showSuccess" class="persist-feedback">
+         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 6 9 17 4 12"/>
+          </svg>
+        <span>Profile saved successfully</span>
+      </div>
+    </footer>
+  </main>
+
+  <!-- Modern Lightbox Preview System -->
+  <div class="lightbox-overlay" *ngIf="previewUrl" (click)="closePreview()">
+    <div class="lightbox-content glass-morph" (click)="$event.stopPropagation()">
+      <button class="close-lightbox" (click)="closePreview()">×</button>
+      <div class="lightbox-image-wrap">
+        <img [src]="previewUrl" alt="Full Preview">
+      </div>
+      <div class="lightbox-footer">
+        <div class="badge-2060 secondary">Preview — this image will appear on your generated trade documents</div>
+      </div>
     </div>
   </div>
 </div>

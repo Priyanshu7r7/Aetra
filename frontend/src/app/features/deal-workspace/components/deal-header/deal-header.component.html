@@ -1,0 +1,42 @@
+<header class="aetra-header">
+  <div class="header-content">
+    <!-- Left group -->
+    <div class="header-group left">
+      <a [routerLink]="['/firm/lead', leadId]" class="back-link" title="Back to lead">←</a>
+      <span class="product-name">{{ product?.product_name }}</span>
+      <span class="separator">→</span>
+      <span class="buyer-name">{{ lead?.contact_name }}</span>
+    </div>
+
+    <!-- Centre group -->
+    <div class="header-group centre">
+      <div class="vertical-divider"></div>
+      <div class="phase-badge-pill active">
+        Phase {{ product?.pipeline_stage || 1 }} of 7 · {{ currentStageLabel }}
+      </div>
+    </div>
+
+    <!-- Right group -->
+    <div class="header-group right">
+      <div class="vertical-divider"></div>
+      
+      <div class="health-score-container" (click)="openHealthPanel.emit()">
+        <svg viewBox="0 0 36 36" class="health-ring-svg">
+          <circle class="health-ring-bg" cx="18" cy="18" r="16"></circle>
+          <circle class="health-ring-meter" cx="18" cy="18" r="16"
+                  [style.stroke]="getHealthColor(product?.health_score || 0)"
+                  [style.stroke-dashoffset]="getDashOffset(product?.health_score || 0)"></circle>
+        </svg>
+        <span class="health-percentage">{{ product?.health_score || 0 }}</span>
+      </div>
+
+      <div class="vertical-divider desktop-only"></div>
+
+      <div class="header-actions desktop-only">
+        <button class="header-icon-btn" (click)="shareDeal.emit()" title="Share Deal">🔗</button>
+        <button class="header-icon-btn" (click)="openNotes.emit()" title="Deal Notes">📝</button>
+        <button class="header-icon-btn help-btn" (click)="openHelp.emit()" title="Contextual Help">?</button>
+      </div>
+    </div>
+  </div>
+</header>

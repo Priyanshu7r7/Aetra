@@ -264,3 +264,30 @@ body {
 }
 .hud-btn.cancel { background: rgba(255, 255, 255, 0.05); color: #fff; }
 .hud-btn.delete { background: var(--danger); color: #fff; }
+
+/* ==========================================================================
+   GLOBAL RESPONSIVE OVERRIDES
+   ========================================================================== */
+img {
+  max-width: 100%;
+}
+input, select, textarea, button {
+  max-width: 100%;
+}
+
+@media (max-width: 600px) {
+  /* Enforce touch accessibility standards globally */
+  input, select, textarea, button, a.nav-item, a.view-profile-link, .btn-2060, .action-btn {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  /* Modals */
+  .modal-card-2060, .glass-panel {
+    width: 95% !important;
+    padding-left: 16px !important;
+    padding-right: 16px !important;
+  }
+}
+
+/* Aetra responsive breakpoints: 600px mobile, 900px tablet. Applied to all components. */

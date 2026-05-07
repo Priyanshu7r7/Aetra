@@ -18,6 +18,6 @@ export const guestGuard: CanActivateFn = () => {
     return true;
   }
 
-  router.navigate(['/']); // Redirect to Dashboard if already logged in
+  router.navigate(['/redirect']); // Redirect to router if already logged in
   return false;
 };

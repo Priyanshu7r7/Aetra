@@ -32,6 +32,10 @@ func Load() *Config {
 		}
 	}
 
+	uploadDir := getEnv("UPLOAD_DIR", "uploads")
+	// If it's a relative path, we might want to ensure it's handled consistently
+	// For now, let's keep it but ensure the service knows where to find it.
+	
 	cfg := &Config{
 		Port:       getEnv("PORT", "8080"),
 		DBUser:     getEnv("DB_USER", "postgres"),
@@ -39,10 +43,10 @@ func Load() *Config {
 		DBName:     getEnv("DB_NAME", "exim"),
 		DBHost:     getEnv("DB_HOST", "localhost"),
 		DBPort:     getEnv("DB_PORT", "5432"),
-		UploadDir:  getEnv("UPLOAD_DIR", "uploads"),
+		UploadDir:  uploadDir,
 		JWTSecret:  getEnv("JWT_SECRET", "super-secret-key-2060"),
 	}
-	log.Printf("Config loaded: Port=%s, DBUser=%s, DBName=%s, DBHost=%s, DBPort=%s", cfg.Port, cfg.DBUser, cfg.DBName, cfg.DBHost, cfg.DBPort)
+	log.Printf("Config loaded: Port=%s, UploadDir=%s (Relative to CWD: %s)", cfg.Port, cfg.UploadDir, cwd)
 	return cfg
 }
 

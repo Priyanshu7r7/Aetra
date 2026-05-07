@@ -1,0 +1,110 @@
+<div class="share-container">
+  
+  <!-- Logo Header -->
+  <header class="share-header">
+    <div class="logo">AETRA</div>
+    <div class="header-tag">PUBLIC TRACKING PORTAL</div>
+  </header>
+
+  <main class="share-content" *ngIf="!loading && !error && deal">
+    <div class="deal-title-section">
+      <div class="status-badge" [class.closed]="deal.is_closed">
+        {{ deal.is_closed ? 'DEAL CLOSED' : 'ACTIVE SHIPMENT' }}
+      </div>
+      <h1>{{ deal.product_name }}</h1>
+      <div class="route-line">
+        <span class="country">{{ deal.origin_country }}</span>
+        <span class="route-arrow">➝</span>
+        <span class="country">{{ deal.destination_country }}</span>
+      </div>
+    </div>
+
+    <!-- 7-Phase Stepper -->
+    <div class="stepper-card">
+      <h3>DEAL PROGRESS</h3>
+      
+      <div class="stepper-grid">
+        <div *ngFor="let stage of pipelineStages; let i = index" class="step-node" 
+             [class.completed]="isPhaseCompleted(stage.id)"
+             [class.current]="deal.current_phase_number === stage.id">
+          
+          <div class="step-indicator">
+            <div class="step-line" *ngIf="i > 0"></div>
+            <div class="step-circle">
+              <span *ngIf="isPhaseCompleted(stage.id)">✓</span>
+              <span *ngIf="!isPhaseCompleted(stage.id)">{{ stage.id }}</span>
+            </div>
+          </div>
+          
+          <div class="step-info">
+            <div class="step-label">{{ stage.label }}</div>
+            <div class="step-date" *ngIf="getCompletedAt(stage.id)">
+              {{ getCompletedAt(stage.id) | date:'MMM d, y' }}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Current Phase Details -->
+      <div class="current-phase-box" *ngIf="!deal.is_closed">
+        <div class="phase-meta">
+          <span class="phase-label">CURRENT PHASE:</span>
+          <span class="phase-name">{{ deal.current_phase_name }}</span>
+        </div>
+        <p class="phase-desc">{{ deal.current_phase_description }}</p>
+      </div>
+    </div>
+
+    <!-- Commercial Status & Documents -->
+    <div class="info-grid">
+      <div class="info-card">
+        <div class="card-label">PAYMENT METHOD</div>
+        <div class="card-value">{{ deal.payment_method || 'PENDING' }}</div>
+      </div>
+      <div class="info-card">
+        <div class="card-label">INCOTERM</div>
+        <div class="card-value">{{ deal.incoterm || 'FOB' }}</div>
+      </div>
+    </div>
+
+    <!-- Official Documents -->
+    <div class="docs-section">
+      <h3>ISSUED DOCUMENTS</h3>
+      <div class="docs-list" *ngIf="deal.finalized_documents?.length > 0; else noDocs">
+        <div *ngFor="let doc of deal.finalized_documents" class="doc-card">
+          <div class="doc-icon">📄</div>
+          <div class="doc-info">
+            <div class="doc-type">{{ doc.doc_type }}</div>
+            <div class="doc-num">REF: {{ doc.doc_number }}</div>
+          </div>
+          <div class="doc-status-badge">ISSUED</div>
+        </div>
+      </div>
+      <ng-template #noDocs>
+        <div class="empty-docs">No documents issued yet.</div>
+      </ng-template>
+    </div>
+
+  </main>
+
+  <!-- Error State -->
+  <div class="error-state" *ngIf="!loading && error">
+    <div class="error-icon">⚠️</div>
+    <h2>{{ error }}</h2>
+    <p>Please contact the exporter for a new tracking link.</p>
+    <a routerLink="/" class="btn-primary">GO TO AETRA HOME</a>
+  </div>
+
+  <!-- Loading State -->
+  <div class="loading-state" *ngIf="loading">
+    <div class="loader"></div>
+    <p>Verifying deal identity...</p>
+  </div>
+
+  <footer class="share-footer">
+    <div class="firm-tag" *ngIf="deal">
+      Shared by <strong>{{ deal.firm_name }}</strong>
+    </div>
+    <div class="powered-tag">Powered by <strong>Aetra</strong> — Global Trade Management</div>
+  </footer>
+</div>

@@ -4,18 +4,21 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterModule, Router } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
 import { ConfirmService } from '../../shared/components/confirm-modal/confirm.service';
+import { ToastService } from '../../core/services/toast.service';
 import { Lead } from '../../core/models/lead.interface';
 import { LeadProduct } from '../../core/models/lead-product.interface';
 import { ProductDocument } from '../../core/models/product-document.interface';
-import { finalize } from 'rxjs/operators';
+import { finalize, debounceTime, distinctUntilChanged } from 'rxjs/operators';
+import { Subject } from 'rxjs';
 import { PIPELINE_STAGES } from '../../core/constants/pipeline.constants';
-import { TradeAcademyHubComponent } from '../../shared/components/trade-academy-hub/trade-academy-hub.component';
 import { ProductTrashModalComponent } from './components/product-trash-modal/product-trash-modal.component';
+import { AddDealWizardComponent, AddDealDraft, blankDraft } from './components/add-deal-wizard/add-deal-wizard.component';
+import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
 
 @Component({
   selector: 'app-lead-detail',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, TradeAcademyHubComponent, ProductTrashModalComponent],
+  imports: [CommonModule, FormsModule, RouterModule, ProductTrashModalComponent, AddDealWizardComponent, EmptyStateComponent],
   templateUrl: './lead-detail.component.html',
   styleUrls: ['./lead-detail.component.css']
 })
@@ -25,12 +28,20 @@ export class LeadDetailComponent implements OnInit {
   loading = true;
   errorMessage = '';
   
+  allLeads: Lead[] = [];
+  isDuplicatingDealId: number | null = null;
+  duplicationTarget: 'same' | 'different' = 'same';
+  duplicationTargetLeadId: number | null = null;
+  
+  
   viewingStageIdMap: { [productId: number]: number } = {};
   
-  showEducationHub = false;
   activeAcademyTab: 'process' | 'docs' | 'incoterms' = 'process';
-  showProductForm = false;
+  showProductForm = false;        // kept for backward compat, unused
   showProductTrashModal = false;
+  showWizard = false;
+  wizardDraft: AddDealDraft = blankDraft();
+  firmProfile: any = null;
 
   currentFilter: 'all' | 'running' | 'closed' = 'all';
 
@@ -131,6 +142,37 @@ export class LeadDetailComponent implements OnInit {
   isSaving = false;
   isAddingProduct = false;
 
+  // Notes state
+  leadNotes = '';
+  leadNotesSavingStatus: 'idle' | 'saving' | 'saved' = 'idle';
+  private notesSubject = new Subject<string>();
+
+  onNotesChange(val: string) {
+    this.leadNotes = val;
+    if (this.leadNotes.length <= 2000) {
+      this.leadNotesSavingStatus = 'saving';
+      this.notesSubject.next(val);
+    }
+  }
+
+  saveLeadNotes(notes: string) {
+    if (!this.lead) return;
+    this.api.updateLeadNotes(this.lead.id, notes).subscribe({
+      next: () => {
+        this.leadNotesSavingStatus = 'saved';
+        setTimeout(() => {
+          if (this.leadNotesSavingStatus === 'saved') {
+            this.leadNotesSavingStatus = 'idle';
+          }
+        }, 2000);
+      },
+      error: (err) => {
+        console.error('Failed to save notes:', err);
+        this.leadNotesSavingStatus = 'idle';
+      }
+    });
+  }
+
   get protocolProgress(): number {
     if (!this.lead) return 0;
     const s = this.lead.status ? this.lead.status.toLowerCase() : 'potential';
@@ -148,15 +190,18 @@ export class LeadDetailComponent implements OnInit {
   rfqQuality = '';
   rfqDuration = '';
 
-  newEstimatedQty = '';
+  newEstimatedQty: number | '' = '';
   newEstimatedQtyUnit = 'MT';
-  newTargetPrice = '';
+  newTargetPrice: number | '' = '';
   newTargetCurrency = 'USD';
   newOriginCountry = '';
   newDestinationCountry = '';
   newPackagingType = '';
   newLoadingPort = '';
   newValidityPeriod = '';
+  newProductStage = 1;
+  newProductMode = 'physical';
+  newProductPaymentMethod = '';
 
   pipelineStages = PIPELINE_STAGES;
   pipelineStagesMap: { [key: number]: string } = {
@@ -170,7 +215,9 @@ export class LeadDetailComponent implements OnInit {
     private cdr: ChangeDetectorRef,
     private zone: NgZone,
     private confirmSvc: ConfirmService,
-    private location: Location
+    private location: Location,
+    private router: Router,
+    private toast: ToastService
   ) {}
 
   goBack() {
@@ -183,6 +230,23 @@ export class LeadDetailComponent implements OnInit {
       if (this.leadId) {
         this.fetchLeadDetails();
       }
+
+      this.notesSubject.pipe(
+        debounceTime(1500),
+        distinctUntilChanged()
+      ).subscribe(notes => {
+        this.saveLeadNotes(notes);
+      });
+    });
+    // Load firm profile once for wizard pre-fills (origin country, loading port, currency)
+    this.api.getFirmProfile().subscribe({
+      next: (fp) => { this.firmProfile = fp; this.cdr.detectChanges(); },
+      error: () => { /* non-fatal — wizard still works without pre-fills */ }
+    });
+
+    this.api.getLeads().subscribe({
+      next: (leads) => { this.allLeads = leads; },
+      error: (err) => console.error('Failed to load all leads for duplication', err)
     });
   }
 
@@ -200,6 +264,7 @@ export class LeadDetailComponent implements OnInit {
             }
 
             this.lead = lead;
+            this.leadNotes = lead.lead_notes || '';
             
             // Defensive Sort
             if (this.lead.platform_history && Array.isArray(this.lead.platform_history)) {
@@ -337,6 +402,30 @@ export class LeadDetailComponent implements OnInit {
   onEditDestinationPortChange() { this.editProductDestinationPort = this.formatTitleCase(this.editProductDestinationPort); }
 
 
+  // ── Wizard callbacks ─────────────────────────────────────────────────────
+
+  openWizard() {
+    this.showWizard = true;
+    this.cdr.detectChanges();
+  }
+
+  closeWizard() {
+    this.showWizard = false;
+    this.cdr.detectChanges();
+  }
+
+  /** Called when wizard creates a deal; refresh list (router navigation happens inside wizard). */
+  onDealCreated(product: LeadProduct) {
+    this.zone.run(() => {
+      if (this.lead) {
+        this.lead.products.push(product);
+      }
+      this.showWizard = false;
+      this.wizardDraft = blankDraft();  // reset for next time
+      this.cdr.detectChanges();
+    });
+  }
+
   addProduct() {
     if (!this.newProductName || this.isAddingProduct) return;
     
@@ -348,9 +437,9 @@ export class LeadDetailComponent implements OnInit {
       destination_port: this.formatTitleCase(this.newProductDestinationPort),
       specifications: this.newProductSpecs,
       incoterm: this.newProductIncoterm,
-      estimated_qty: this.newEstimatedQty,
+      estimated_qty: this.newEstimatedQty === '' ? 0 : this.newEstimatedQty,
       estimated_qty_unit: this.newEstimatedQtyUnit,
-      target_price: this.newTargetPrice,
+      target_price: this.newTargetPrice === '' ? 0 : this.newTargetPrice,
       target_currency: this.newTargetCurrency,
       origin_country: this.formatTitleCase(this.newOriginCountry),
       destination_country: this.formatTitleCase(this.newDestinationCountry),
@@ -396,6 +485,10 @@ export class LeadDetailComponent implements OnInit {
     });
   }
 
+  trackByProductId(index: number, product: LeadProduct) {
+    return product.id;
+  }
+
   async removeProduct(id: number) {
     const confirmed = await this.confirmSvc.confirm({
       title: 'Remove Product?',
@@ -412,11 +505,50 @@ export class LeadDetailComponent implements OnInit {
         this.zone.run(() => {
           if (this.lead) {
             this.lead.products = this.lead.products.filter(p => p.id !== id);
+            this.toast.success('Deal archived successfully');
             this.cdr.detectChanges();
           }
         });
       },
-      error: (err) => console.error(err)
+      error: (err) => {
+        console.error(err);
+        this.toast.error('Failed to archive deal');
+      }
+    });
+  }
+
+  openDuplicatePanel(product: any) {
+    this.isDuplicatingDealId = product.id;
+    this.duplicationTarget = 'same';
+    this.duplicationTargetLeadId = null;
+    this.cdr.detectChanges();
+  }
+
+  confirmDuplicate(product: any) {
+    const targetLeadId = this.duplicationTarget === 'same' ? this.lead?.id : this.duplicationTargetLeadId;
+    if (!targetLeadId) return;
+
+    this.api.duplicateDeal(product.id, targetLeadId).subscribe({
+      next: (clonedProduct) => {
+        this.zone.run(() => {
+          this.isDuplicatingDealId = null;
+          this.cdr.detectChanges();
+          
+          // Toast fallback directly rendering native or custom
+          const toast = document.createElement('div');
+          toast.innerText = 'Deal duplicated — review and update the details for this new deal.';
+          toast.style.cssText = 'position:fixed; bottom:20px; right:20px; background:#4ade80; color:#064e3b; padding:15px; border-radius:8px; font-weight:bold; box-shadow:0 4px 6px rgba(0,0,0,0.1); z-index:9999;';
+          document.body.appendChild(toast);
+          setTimeout(() => toast.remove(), 4000);
+
+          // Route to the new workspace
+          this.router.navigate(['/workspace', clonedProduct.id]);
+        });
+      },
+      error: (err) => {
+        console.error('Duplication failed', err);
+        alert('Failed to duplicate deal.');
+      }
     });
   }
 

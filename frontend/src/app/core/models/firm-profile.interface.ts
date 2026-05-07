@@ -15,6 +15,16 @@ export interface FirmProfile {
   default_payment_term: string;
   default_incoterm: string;
   rodtep_rate: string;
+  firm_country: string;
+  default_currency: string;
+  vat_number: string;
+  eori_number: string;
+  ein_number: string;
+  abn_number: string;
+  trn_number: string;
+  generic_tax_id: string;
+  generic_trade_license: string;
+  company_logo_path?: string;
   company_stamp_path?: string;
   signature_path?: string;
 }

@@ -32,9 +32,6 @@
           <span class="icon">🌐</span>
           <span class="badge-2060" [ngClass]="getPlatformBadgeClass(lead.current_platform)">{{ lead.current_platform }}</span>
         </div>
-        <button class="btn-2060 btn-accent-glow mini" (click)="showEducationHub = true">
-          🎓 Academy Guide
-        </button>
       </div>
     </div>
   </header>
@@ -105,6 +102,33 @@
     </div>
   </div>
 
+  <!-- Internal Lead Notes -->
+  <div class="lead-notes-section" style="margin-bottom: 3.5rem; background: rgba(254, 252, 232, 0.03); border: 1px solid rgba(254, 252, 232, 0.1); border-radius: 12px; padding: 1.5rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+      <h4 style="font-size: 0.7rem; letter-spacing: 0.1em; color: var(--text-tertiary); text-transform: uppercase; margin: 0;">Lead notes</h4>
+      <div style="font-size: 0.65rem; color: var(--accent); min-height: 1rem;">
+        <span *ngIf="leadNotesSavingStatus === 'saving'">⏳ Saving...</span>
+        <span *ngIf="leadNotesSavingStatus === 'saved'">✅ Saved</span>
+      </div>
+    </div>
+    
+    <div style="position: relative;">
+      <textarea 
+        [(ngModel)]="leadNotes" 
+        (ngModelChange)="onNotesChange($event)"
+        placeholder="Type internal notes about this contact..."
+        maxlength="2000"
+        style="width: 100%; height: 100px; background: rgba(254, 252, 232, 0.05); border: 1px solid rgba(254, 252, 232, 0.2); border-radius: 8px; color: var(--text); padding: 1rem; font-size: 0.85rem; line-height: 1.5; resize: none; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;"
+      ></textarea>
+      <div style="position: absolute; bottom: 0.75rem; right: 1rem; font-size: 0.6rem; color: var(--text-tertiary);">
+        {{ leadNotes.length || 0 }} / 2000
+      </div>
+    </div>
+    <p style="margin-top: 0.75rem; font-size: 0.7rem; color: var(--text-tertiary); font-style: italic;">
+      Internal notes about this contact — not visible to them.
+    </p>
+  </div>
+
   <!-- Entity Portfolio -->
   <section class="portfolio-section slide-up-in">
     <div class="section-head">
@@ -135,166 +159,111 @@
           </tr>
         </thead>
         <tbody>
-          <tr *ngFor="let p of filteredProducts" class="portfolio-row">
-            <td class="col-deal">
-              <span class="deal-id">#{{ p.deal_number || (p.id | number:'4.0-0' | slice:-4) }}</span>
-            </td>
-            <td class="col-product">
-              <div class="product-info">
-                <span class="product-name">{{ p.product_name }}</span>
-                <span class="product-tag">{{ p.category || 'Commodity' }}</span>
-              </div>
-            </td>
-            <td class="col-dest">
-              <div class="dest-info">
-                <span class="dest-port">{{ p.destination_port || 'TBD' }}</span>
-                <span class="incoterm-tag">{{ p.incoterm || 'FOB' }}</span>
-              </div>
-              <button *ngIf="!p.rfq_quantity" class="btn-rfq" (click)="openRfqModal(p)">+ Add RFQ</button>
-              <div *ngIf="p.rfq_quantity" class="rfq-badge" (click)="openRfqModal(p)">
-                <span class="rfq-val">{{ p.rfq_quantity }}</span>
-                <span class="rfq-edit">Edit</span>
-              </div>
-            </td>
-            <td class="col-stage">
-              <div class="stage-block">
-                <div class="stage-label">
-                  <span class="stage-dot" [ngClass]="p.pipeline_stage === 9 ? 'complete' : 'active'"></span>
-                  <span class="stage-name">{{ p.pipeline_stage === 9 ? 'Completed' : pipelineStagesMap[p.pipeline_stage || 1] }}</span>
+          <ng-container *ngFor="let p of filteredProducts">
+            <tr class="portfolio-row">
+              <td class="col-deal">
+                <span class="deal-id">#{{ p.deal_number || (p.id | number:'4.0-0' | slice:-4) }}</span>
+              </td>
+              <td class="col-product">
+                <div class="product-info">
+                  <span class="product-name">{{ p.product_name }}</span>
+                  <span class="product-tag">{{ p.category || 'Commodity' }}</span>
                 </div>
-                <div class="stage-bar">
-                  <div class="stage-fill" [style.width.%]="(p.pipeline_stage || 1) * 11" [ngClass]="p.pipeline_stage === 9 ? 'complete' : 'active'"></div>
+              </td>
+              <td class="col-dest">
+                <div class="dest-info">
+                  <span class="dest-port">{{ p.destination_port || 'TBD' }}</span>
+                  <span class="incoterm-tag">{{ p.incoterm || 'FOB' }}</span>
                 </div>
-                <span class="stage-step">{{ p.pipeline_stage === 9 ? 'Deal Closed' : 'Step ' + (p.pipeline_stage || 1) + ' of 9' }}</span>
-              </div>
-            </td>
-            <td class="col-actions text-right">
-              <div class="action-group">
-                <a [routerLink]="['deal', p.id]" class="btn-open">Open &rarr;</a>
-                <button (click)="removeProduct(p.id)" class="btn-remove" title="Archive">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <polyline points="3 6 5 6 21 6"></polyline>
-                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                  </svg>
-                </button>
-              </div>
-            </td>
-          </tr>
+                <button *ngIf="!p.rfq_quantity" class="btn-rfq" (click)="openRfqModal(p)">+ Add RFQ</button>
+                <div *ngIf="p.rfq_quantity" class="rfq-badge" (click)="openRfqModal(p)">
+                  <span class="rfq-val">{{ p.rfq_quantity }}</span>
+                  <span class="rfq-edit">Edit</span>
+                </div>
+              </td>
+              <td class="col-stage">
+                <div class="stage-block">
+                  <div class="stage-label">
+                    <span class="stage-dot" [ngClass]="p.pipeline_stage === 9 ? 'complete' : 'active'"></span>
+                    <span class="stage-name">{{ p.pipeline_stage === 9 ? 'Completed' : pipelineStagesMap[p.pipeline_stage || 1] }}</span>
+                  </div>
+                  <div class="stage-bar">
+                    <div class="stage-fill" [style.width.%]="(p.pipeline_stage || 1) * 11" [ngClass]="p.pipeline_stage === 9 ? 'complete' : 'active'"></div>
+                  </div>
+                  <span class="stage-step">{{ p.pipeline_stage === 9 ? 'Deal Closed' : 'Step ' + (p.pipeline_stage || 1) + ' of 9' }}</span>
+                </div>
+              </td>
+              <td class="col-actions text-right">
+                <div class="action-group">
+                  <a [routerLink]="['deal', p.id]" class="btn-open">Open &rarr;</a>
+                  <button (click)="openDuplicatePanel(p)" class="btn-duplicate" title="Duplicate Deal" style="background: none; border: none; color: #94a3b8; cursor: pointer; padding: 0.25rem;">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                    </svg>
+                  </button>
+                  <button type="button" (click)="$event.stopPropagation(); removeProduct(p.id)" class="btn-remove" title="Archive">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="3 6 5 6 21 6"></polyline>
+                      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                    </svg>
+                  </button>
+                </div>
+              </td>
+            </tr>
+            <!-- Duplicate Settings Panel -->
+            <tr *ngIf="isDuplicatingDealId === p.id" class="duplicate-panel-row">
+              <td colspan="5" class="duplicate-panel-cell" style="padding: 1rem; background: rgba(15, 23, 42, 0.4); border-bottom: 1px solid #1e293b;">
+                <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+                  <p style="margin: 0; color: #fff; font-weight: bold; font-size: 0.9rem;">Duplicate this deal?</p>
+                  <div style="display: flex; align-items: center; gap: 1.5rem; font-size: 0.85rem; color: #cbd5e1;">
+                    <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+                      <input type="radio" name="targetBuyer_{{p.id}}" [(ngModel)]="duplicationTarget" value="same">
+                      Same buyer — {{ lead.contact_name }}
+                    </label>
+                    <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+                      <input type="radio" name="targetBuyer_{{p.id}}" [(ngModel)]="duplicationTarget" value="different">
+                      Different buyer
+                    </label>
+                    
+                    <select *ngIf="duplicationTarget === 'different'" [(ngModel)]="duplicationTargetLeadId" style="background: rgba(0,0,0,0.2); border: 1px solid #334155; padding: 0.35rem; border-radius: 4px; color: #fff; min-width: 250px;">
+                      <option [ngValue]="null">Select target buyer...</option>
+                      <ng-container *ngFor="let otherLead of allLeads">
+                        <option *ngIf="otherLead.id !== lead.id" [ngValue]="otherLead.id">{{ otherLead.contact_name }}</option>
+                      </ng-container>
+                    </select>
+                  </div>
+                  <div style="display: flex; gap: 0.5rem; margin-top: 0.5rem;">
+                    <button class="btn btn-sm" (click)="isDuplicatingDealId = null" style="background: rgba(255,255,255,0.1); color: #fff; border: none; padding: 0.35rem 0.75rem; border-radius: 4px; cursor: pointer;">Cancel</button>
+                    <button class="btn btn-sm btn-primary" (click)="confirmDuplicate(p)" [disabled]="duplicationTarget === 'different' && !duplicationTargetLeadId" style="background: var(--accent); color: #fff; border: none; padding: 0.35rem 0.75rem; border-radius: 4px; cursor: pointer;" [style.opacity]="duplicationTarget === 'different' && !duplicationTargetLeadId ? '0.5' : '1'">Confirm Duplicate</button>
+                  </div>
+                </div>
+              </td>
+            </tr>
+          </ng-container>
         </tbody>
       </table>
 
-      <div *ngIf="filteredProducts.length === 0" class="empty-state">
+      <app-empty-state 
+        *ngIf="lead.products.length === 0"
+        icon="box"
+        title="No deals yet for this buyer"
+        description="Create a deal to start managing the export 7-phase pipeline, documents, and logistics."
+        ctaLabel="Create First Deal"
+        (ctaClicked)="openWizard()">
+      </app-empty-state>
+
+      <div *ngIf="(lead.products || []).length > 0 && filteredProducts.length === 0" class="empty-state">
         <p class="empty-state-label">No active trade records for this filter.</p>
       </div>
     </div>
 
-    <!-- Add Product -->
+    <!-- Add Deal Button -->
     <div class="add-product-section">
       <div class="add-product-trigger">
-        <button class="btn-add-product" (click)="showProductForm = !showProductForm">
-          {{ showProductForm ? 'Cancel' : '+ Add Product' }}
+        <button class="btn-add-product" (click)="openWizard()">
+          + Add Product
         </button>
-      </div>
-
-      <div *ngIf="showProductForm" class="product-form slide-up-in">
-         
-         <div class="field-group full">
-           <label>Product Name</label>
-           <input [(ngModel)]="newProductName" placeholder="e.g. EN590 Diesel Fuel">
-         </div>
-         
-         <div class="field-group">
-           <label>Category</label>
-           <select [(ngModel)]="newProductCategory" (change)="onCategoryChange()">
-             <option value="" disabled>Select Category</option>
-             <option *ngFor="let cat of categoryOptions" [value]="cat">{{ cat }}</option>
-           </select>
-         </div>
-         
-         <div class="field-group">
-           <label>Sub-Category</label>
-           <div class="compound-field" *ngIf="showOtherCategory">
-             <input [(ngModel)]="newProductCategory" placeholder="Specify other...">
-           </div>
-           <select *ngIf="!showOtherCategory" [(ngModel)]="newProductSubCategory" (change)="onSubCategoryChange()">
-             <option value="" disabled>Select Sub-category</option>
-             <option *ngFor="let sub of subCategoryOptions" [value]="sub">{{ sub }}</option>
-             <option value="Other">Other</option>
-           </select>
-           <input *ngIf="!showOtherCategory && showOtherSubCategory" [(ngModel)]="newProductSubCategory" placeholder="Specify other..." class="mt-half">
-         </div>
-
-         <div class="field-group">
-           <label>Origin Country</label>
-           <input [(ngModel)]="newOriginCountry" placeholder="e.g. United Arab Emirates">
-         </div>
-         <div class="field-group">
-           <label>Destination Country</label>
-           <input [(ngModel)]="newDestinationCountry" placeholder="e.g. India">
-         </div>
-
-         <div class="field-group">
-           <label>Port of Loading</label>
-           <input [(ngModel)]="newLoadingPort" placeholder="e.g. Jebel Ali">
-         </div>
-         <div class="field-group">
-           <label>Port of Destination</label>
-           <input [(ngModel)]="newProductDestinationPort" placeholder="e.g. Mundra Port">
-         </div>
-
-         <div class="field-group">
-           <label>Incoterm</label>
-           <select [(ngModel)]="newProductIncoterm">
-             <option *ngFor="let ic of incotermOptions" [value]="ic">{{ ic }}</option>
-           </select>
-         </div>
-         <div class="field-group">
-           <label>Packaging Type</label>
-           <input [(ngModel)]="newPackagingType" placeholder="e.g. Bulk, Flexitanks, 50kg Bags">
-         </div>
-
-         <div class="field-group full">
-           <label>Technical Specifications</label>
-           <textarea [(ngModel)]="newProductSpecs" rows="3" placeholder="Detailed requirements, grade, or certification standards..."></textarea>
-         </div>
-
-         <div class="field-group">
-           <label>Estimated Quantity</label>
-           <div class="compound-field">
-             <input [(ngModel)]="newEstimatedQty" placeholder="e.g. 50,000">
-             <select [(ngModel)]="newEstimatedQtyUnit">
-               <option value="MT">MT</option>
-               <option value="KG">KG</option>
-               <option value="Liters">Liters</option>
-               <option value="Barrels">Barrels</option>
-               <option value="Units">Units</option>
-             </select>
-           </div>
-         </div>
-         <div class="field-group">
-           <label>Target Price</label>
-           <div class="compound-field">
-             <input [(ngModel)]="newTargetPrice" placeholder="e.g. 450.00">
-             <select [(ngModel)]="newTargetCurrency">
-               <option value="USD">USD</option>
-               <option value="EUR">EUR</option>
-               <option value="GBP">GBP</option>
-               <option value="AED">AED</option>
-               <option value="INR">INR</option>
-             </select>
-           </div>
-         </div>
-
-         <div class="field-group full form-divider">
-           <label>Quote Validity</label>
-           <input [(ngModel)]="newValidityPeriod" placeholder="e.g. 7 Days, 30 Days">
-         </div>
-         
-         <div class="field-group full form-submit">
-           <button class="btn-create-product" (click)="addProduct()" [disabled]="!newProductName || isSaving">
-             {{ isSaving ? 'Creating...' : 'Create Product' }}
-           </button>
-         </div>
       </div>
     </div>
   </section>
@@ -303,8 +272,17 @@
 
 </div>
 
+<!-- ── Add Deal Wizard ──────────────────────────────────────────────────── -->
+<app-add-deal-wizard
+  *ngIf="showWizard"
+  [leadId]="leadId"
+  [firmProfile]="firmProfile"
+  [draft]="wizardDraft"
+  (close)="closeWizard()"
+  (created)="onDealCreated($event)">
+</app-add-deal-wizard>
+
 <!-- Trade Education Hub -->
-<app-trade-academy-hub *ngIf="showEducationHub" (close)="showEducationHub = false"></app-trade-academy-hub>
 
 <!-- Product Recycle Bin Modal -->
 <app-product-trash-modal 
@@ -318,19 +296,19 @@
 <div *ngIf="isRfqModalOpen" class="modal-overlay-2060 backdrop-blur">
   <div class="modal-card-2060 glass-morph shadow-glow">
     <div class="m-header">
-       <h2>RFQ Intel</h2>
-       <p>Update technical inquiry specifications</p>
+       <h2>Request for Quotation details</h2>
+       <p>Enter what your buyer is requesting</p>
     </div>
     <div class="m-body">
        <div class="f-grid">
-          <div class="f-field"><label>VOLUME</label><input [(ngModel)]="rfqQuantity" placeholder="10k MT"></div>
-          <div class="f-field"><label>QUALITY</label><input [(ngModel)]="rfqQuality" placeholder="ICUMSA 45"></div>
-          <div class="f-field full"><label>DURATION</label><input [(ngModel)]="rfqDuration" placeholder="12 Months"></div>
+          <div class="f-field"><label>Quantity requested</label><input [(ngModel)]="rfqQuantity" placeholder="10k MT"></div>
+          <div class="f-field"><label>Grade or quality standard</label><input [(ngModel)]="rfqQuality" placeholder="ICUMSA 45"></div>
+          <div class="f-field full"><label>Contract duration</label><input [(ngModel)]="rfqDuration" placeholder="12 Months"></div>
        </div>
     </div>
     <div class="m-footer">
-       <button class="btn-2060 btn-primary-2060" (click)="saveRfqDetails()">SYNC RFQ</button>
-       <button class="btn-2060 btn-secondary-2060" (click)="isRfqModalOpen = false">EXIT</button>
+       <button class="btn-2060 btn-primary-2060" (click)="saveRfqDetails()">Save RFQ</button>
+       <button class="btn-2060 btn-secondary-2060" (click)="isRfqModalOpen = false">Cancel</button>
     </div>
   </div>
 </div>

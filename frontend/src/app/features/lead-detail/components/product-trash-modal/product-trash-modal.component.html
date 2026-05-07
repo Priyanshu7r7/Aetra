@@ -4,10 +4,8 @@
     <!-- Modal Header -->
     <div class="vtrash-header">
       <div class="vtrash-title-group">
-        <div class="vtrash-text-stack">
-          <span class="vtrash-sublabel">Archived Assets</span>
-          <h2 class="vtrash-title">Identity Portfolio Archive</h2>
-        </div>
+        <span class="vtrash-sublabel">Identity Portfolio Archive</span>
+        <h2 class="vtrash-title">Archived Asset Records</h2>
       </div>
       <button class="vtrash-close-btn" (click)="closeModal()">✕</button>
     </div>
@@ -15,24 +13,40 @@
     <!-- Modal Content -->
     <div class="vtrash-content">
       
+      <!-- Action Bar (Bulk Ops) -->
+      <div *ngIf="!loading && !error && deletedProducts.length > 0" class="vtrash-action-bar">
+        <div class="action-info">
+          <span class="action-count">{{ deletedProducts.length }} archived fingerprint(s) available</span>
+        </div>
+        <div class="action-buttons">
+          <button class="btn-restore-all" [disabled]="loading" (click)="restoreAll()">
+            Restore All Assets
+          </button>
+          <button class="btn-erase-all" [disabled]="loading" (click)="deleteAll()">
+            Empty Archive
+          </button>
+        </div>
+      </div>
+      
       <!-- Loading State -->
       <div *ngIf="loading" class="vtrash-state-container">
-        <div class="spinner-premium"></div>
-        <p class="state-message">Synchronizing System Records...</p>
+        <div class="spinner-small" style="width: 32px; height: 32px; color: #60a5fa; margin-bottom: 1.5rem;"></div>
+        <p class="action-count">Synchronizing Secure Archive...</p>
       </div>
 
       <!-- Error State -->
       <div *ngIf="!loading && error" class="vtrash-state-container">
-        <h3 class="state-title error-text">Connectivity Interrupted</h3>
-        <p class="state-message">{{ error }}</p>
-        <button class="btn-enterprise-action" (click)="fetchDeletedProducts()">Retry Connection</button>
+        <h3 class="vtrash-title" style="color: #ef4444; margin-bottom: 0.5rem;">Archive Sync Interrupted</h3>
+        <p class="action-count" style="max-width: 300px; margin-bottom: 1.5rem;">{{ error }}</p>
+        <button class="btn-restore-all" (click)="fetchDeletedProducts()">Retry Handshake</button>
       </div>
 
-      <!-- Empty State (Only if not loading AND no error AND no products) -->
+      <!-- Empty State -->
       <div *ngIf="!loading && !error && deletedProducts.length === 0" class="vtrash-state-container">
-        <h3 class="state-title">Archive Null</h3>
-        <p class="state-message">No restorable asset fingerprints found for this identity.</p>
-        <button class="btn-enterprise-outline" (click)="closeModal()">Close Workspace</button>
+        <div style="font-size: 3rem; margin-bottom: 1.5rem; opacity: 0.1;">📁</div>
+        <h3 class="vtrash-title" style="opacity: 0.5; margin-bottom: 0.5rem;">Archive Vault Null</h3>
+        <p class="action-count" style="max-width: 250px; margin-bottom: 2rem;">No soft-deleted asset fingerprints found for this identity.</p>
+        <button class="btn-restore-all" (click)="closeModal()">Return to Workspace</button>
       </div>
 
       <!-- Main Table -->
@@ -41,9 +55,9 @@
           <thead>
             <tr>
               <th>Protocol ID</th>
-              <th>Asset Specification</th>
-              <th>Point of Entry</th>
-              <th class="text-right">Action</th>
+              <th>Specification</th>
+              <th>Entry Point</th>
+              <th style="text-align: right; padding-right: 2rem;">Integrity Action</th>
             </tr>
           </thead>
           <tbody>
@@ -54,12 +68,19 @@
                 <div class="prod-name-sub">{{ p.category }} • {{ p.sub_category }}</div>
               </td>
               <td class="col-port">{{ p.destination_port || 'Global Distribution' }}</td>
-              <td class="text-right">
+              <td style="text-align: right; display: flex; gap: 0.5rem; justify-content: flex-end;">
                 <button 
                   class="btn-restore-premium" 
                   [disabled]="restoringId === p.id"
                   (click)="restoreProduct(p.id)">
-                  <span *ngIf="restoringId !== p.id">Restore Asset</span>
+                  <span *ngIf="restoringId !== p.id">Restore</span>
+                  <span *ngIf="restoringId === p.id" class="spinner-small"></span>
+                </button>
+                <button 
+                  class="btn-row-erase" 
+                  [disabled]="restoringId === p.id"
+                  (click)="permanentDeleteProduct(p.id)">
+                  <span *ngIf="restoringId !== p.id">Erase</span>
                   <span *ngIf="restoringId === p.id" class="spinner-small"></span>
                 </button>
               </td>
@@ -72,8 +93,9 @@
 
     <!-- Modal Footer -->
     <div class="vtrash-footer">
-      <p class="footer-note">Note: Asset restoration will reintegrate all linked verification status and intelligence dossier items.</p>
+      <p class="footer-note">Note: Asset restoration will reintegrate all linked verification status, compliance flags, and intelligence dossier items into the active lead workspace.</p>
     </div>
 
   </div>
 </div>
+

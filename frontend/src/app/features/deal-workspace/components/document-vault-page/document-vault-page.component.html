@@ -1,0 +1,209 @@
+<div class="vault-page" *ngIf="!loading && lead && product">
+  
+  <!-- Header -->
+  <header class="studio-header">
+    <div class="header-left">
+      <button class="back-btn" (click)="goBack()">← Back to Deal</button>
+      <div class="deal-context">
+        <span class="product-tag">{{ product.product_name }}</span>
+        <span class="sep">/</span>
+        <span class="studio-title">DOCUMENT VAULT</span>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="health-mini">
+        <span class="health-label">READY</span>
+        <span class="health-val" [style.color]="getHealthColor(product.health_score || 0)">{{ product.health_score || 0 }}%</span>
+      </div>
+      <button class="btn-bulk" [disabled]="isDownloadingBulk" (click)="bulkDownload()">
+        <span *ngIf="!isDownloadingBulk">📦 DOWNLOAD ALL</span>
+        <span *ngIf="isDownloadingBulk" class="spinner-tiny"></span>
+      </button>
+    </div>
+  </header>
+
+  <main class="page-content">
+    
+    <!-- Verification Summary Card -->
+    <div class="summary-card">
+      <div class="summary-info">
+        <div class="summary-stat">
+          <span class="stat-val">{{ progressSummary.verified }}</span>
+          <span class="stat-label">Verified</span>
+        </div>
+        <div class="summary-stat">
+          <span class="stat-val">{{ progressSummary.total }}</span>
+          <span class="stat-label">Required</span>
+        </div>
+        <div class="summary-progress">
+          <div class="progress-track">
+            <div class="progress-fill" [style.width.%]="progressSummary.percent" [class.done]="progressSummary.percent === 100"></div>
+          </div>
+          <span class="progress-text">{{ progressSummary.percent }}% Coverage</span>
+        </div>
+      </div>
+      <div class="summary-tip">
+        💡 Verified documents are ready for bank presentation and customs clearance.
+      </div>
+    </div>
+
+    <!-- Phase Sections -->
+    <div class="phases-container">
+      <div *ngFor="let phase of phases" class="phase-section">
+        <div class="phase-header">
+          <div class="phase-number">{{ phase.id }}</div>
+          <div class="phase-name">{{ phase.name }}</div>
+        </div>
+
+        <div class="vault-grid">
+          <ng-container *ngFor="let slot of phase.slots">
+            <div *ngIf="isSlotVisible(slot)" class="vault-card" [ngClass]="getDocMode(slot).toLowerCase()">
+              
+              <div class="card-top">
+                <div class="card-meta">
+                  <span class="slot-name">{{ slot.name }}</span>
+                  <span *ngIf="isSlotRequired(slot)" class="badge-req" [class.missing]="getDocMode(slot) === 'Missing'">REQUIRED</span>
+                </div>
+                <div class="status-indicator">
+                  <span class="dot" [ngClass]="getDocMode(slot).toLowerCase()"></span>
+                  <span class="status-text">{{ getDocMode(slot) }}</span>
+                </div>
+              </div>
+
+              <div class="card-body">
+                <p class="slot-help">{{ slot.help }}</p>
+                
+                <!-- History Log -->
+                <div class="doc-history-log" *ngIf="getDocMode(slot) !== 'Missing' && vaultDocs[slot.key]">
+                  <div class="file-name-display">📄 {{ vaultDocs[slot.key].file_name }}</div>
+                  
+                  <div class="history-item verified" *ngIf="vaultDocs[slot.key].is_verified">
+                    Verified on {{ vaultDocs[slot.key].verified_at || vaultDocs[slot.key].updated_at | date:'dd MMM yyyy' }}
+                  </div>
+                  
+                  <div class="history-item uploaded">
+                    Uploaded on {{ vaultDocs[slot.key].created_at | date:'dd MMM yyyy' }}
+                  </div>
+                  
+                  <!-- Expiry Alert -->
+                  <div *ngIf="getDaysToExpiry(vaultDocs[slot.key]) !== null" 
+                       class="history-item expiry-alert" 
+                       [class.expired]="getDaysToExpiry(vaultDocs[slot.key])! <= 0"
+                       [class.danger]="getDaysToExpiry(vaultDocs[slot.key])! > 0 && getDaysToExpiry(vaultDocs[slot.key])! <= 7"
+                       [class.warning]="getDaysToExpiry(vaultDocs[slot.key])! > 7 && getDaysToExpiry(vaultDocs[slot.key])! <= 14"
+                       [class.normal]="getDaysToExpiry(vaultDocs[slot.key])! > 14">
+                    <span *ngIf="getDaysToExpiry(vaultDocs[slot.key])! <= 0">⚠️ DOCUMENT EXPIRED</span>
+                    <span *ngIf="getDaysToExpiry(vaultDocs[slot.key])! > 0">Expires {{ vaultDocs[slot.key].expires_at | date:'dd MMM yyyy' }}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card-actions">
+                <!-- Action: Missing -> Upload -->
+                <div *ngIf="getDocMode(slot) === 'Missing'" class="upload-wrapper">
+                  <button class="btn-action primary" [disabled]="isUploading[slot.key]">
+                    {{ isUploading[slot.key] ? 'Uploading...' : 'Upload Document' }}
+                  </button>
+                  <input type="file" (change)="onUpload($event, slot)" [disabled]="isUploading[slot.key]" accept=".pdf,.png,.jpg,.jpeg">
+                </div>
+
+                <!-- Action: Uploaded/Verified -> View/Verify/Replace -->
+                <div *ngIf="getDocMode(slot) !== 'Missing'" class="doc-controls">
+                  <button class="btn-icon-text" (click)="openDoc(vaultDocs[slot.key])">👁️ VIEW</button>
+                  
+                  <button *ngIf="getDocMode(slot) === 'Uploaded'" 
+                          class="btn-icon-text verify" 
+                          [disabled]="isVerifying[slot.key]" 
+                          (click)="markVerified(slot.key, vaultDocs[slot.key].id)">
+                    {{ isVerifying[slot.key] ? '...' : '✓ VERIFY' }}
+                  </button>
+
+                  <div class="upload-wrapper mini">
+                    <button class="btn-icon-text" [disabled]="isUploading[slot.key]">🔄 REPLACE</button>
+                    <input type="file" (change)="onUpload($event, slot)" [disabled]="isUploading[slot.key]" accept=".pdf,.png,.jpg,.jpeg">
+                  </div>
+                </div>
+              </div>
+
+              <!-- Inline LC Compliance (Special) -->
+              <div *ngIf="slot.key === 'lc' && getDocMode(slot) !== 'Missing'" class="lc-utility">
+                <button class="btn-util" (click)="toggleLcChecker()">
+                  ⚖️ LC COMPLIANCE CHECKER
+                </button>
+              </div>
+
+            </div>
+          </ng-container>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- LC Checker Modal/Overlay -->
+  <div class="lc-overlay" *ngIf="isLcCheckerOpen">
+    <div class="lc-modal">
+      <header class="modal-header">
+        <h3>LC Compliance Engine</h3>
+        <button class="close-btn" (click)="toggleLcChecker()">×</button>
+      </header>
+      
+      <div class="modal-body">
+        <div class="form-grid">
+          <div class="form-field">
+            <label>LC Number</label>
+            <input type="text" [(ngModel)]="lcCheckForm.lcNumber" placeholder="e.g. LC-001/2026">
+          </div>
+          <div class="form-field">
+            <label>LC Expiry</label>
+            <input type="date" [(ngModel)]="lcCheckForm.expiryDate">
+          </div>
+          <div class="form-field">
+            <label>LC Amount</label>
+            <input type="number" [(ngModel)]="lcCheckForm.amount">
+          </div>
+          <div class="form-field">
+            <label>Port of Loading</label>
+            <input type="text" [(ngModel)]="lcCheckForm.portOfLoading">
+          </div>
+          <div class="form-field">
+            <label>Port of Discharge</label>
+            <input type="text" [(ngModel)]="lcCheckForm.portOfDischarge">
+          </div>
+          <div class="form-field" style="grid-column: span 2;">
+            <label>Goods Description</label>
+            <textarea [(ngModel)]="lcCheckForm.goodsDescription"></textarea>
+          </div>
+        </div>
+        
+        <button class="btn-run" (click)="runLcCheck()">Run Audit Check</button>
+
+        <!-- Results Table -->
+        <div *ngIf="lcCheckStatus" class="audit-results">
+          <div class="audit-banner" [class]="lcCheckStatus">
+            {{ lcCheckStatus === 'green' ? '✓ All checks passed' : '⚠️ Discrepancies detected' }}
+          </div>
+          <table class="results-table">
+            <thead>
+              <tr>
+                <th>Criteria</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let res of lcCheckResults">
+                <td>{{ res.name }}</td>
+                <td [class]="res.status">{{ res.msg }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="loader-full" *ngIf="loading">
+  <div class="spinner-xl"></div>
+  <p>Synchronizing Secure Vault...</p>
+</div>

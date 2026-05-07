@@ -11,8 +11,10 @@ import (
 )
 
 // Setup creates and configures the Gin router with all routes.
-func Setup(authHandler *handler.AuthHandler, leadHandler *handler.LeadHandler, scoHandler *handler.SCOHandler, firmHandler *handler.FirmHandler, genDocHandler *handler.GeneratedDocHandler, uploadDir string, jwtSecret string) *gin.Engine {
+func Setup(authHandler *handler.AuthHandler, leadHandler *handler.LeadHandler, scoHandler *handler.SCOHandler, firmHandler *handler.FirmHandler, genDocHandler *handler.GeneratedDocHandler, notifHandler *handler.NotificationHandler, complianceHandler *handler.ComplianceHandler, indiaHandler *handler.IndiaHandler, searchHandler *handler.SearchHandler, uploadDir string, jwtSecret string) *gin.Engine {
 	r := gin.Default()
+
+	configHandler := handler.NewConfigHandler()
 
 	// CORS configuration
 	corsConfig := cors.DefaultConfig()
@@ -34,6 +36,7 @@ func Setup(authHandler *handler.AuthHandler, leadHandler *handler.LeadHandler, s
 		// Public auth routes
 		api.POST("/auth/signup", authHandler.SignUp)
 		api.POST("/auth/login", authHandler.Login)
+		api.GET("/share/:token", leadHandler.GetSharedDeal)
 
 		// Protected routes — require valid JWT
 		protected := api.Group("")
@@ -57,19 +60,39 @@ func Setup(authHandler *handler.AuthHandler, leadHandler *handler.LeadHandler, s
 			protected.DELETE("/leads/deleted", leadHandler.EmptyDeleted)
 			protected.GET("/leads/:id", leadHandler.GetByID)
 			protected.PUT("/leads/:id", leadHandler.Update)
+			protected.PATCH("/leads/:id/notes", leadHandler.UpdateLeadNotes)
 			protected.PUT("/leads/:id/platform", leadHandler.AddPlatform)
 			protected.PUT("/leads/:id/status", leadHandler.UpdateStatus)
 			protected.POST("/leads/:id/products", leadHandler.AddProduct)
 			protected.GET("/leads/:id/products/deleted", leadHandler.GetDeletedProductsByLead)
+			protected.POST("/leads/:id/products/restore-all", leadHandler.RestoreAllProducts)
+			protected.DELETE("/leads/:id/products/deleted", leadHandler.EmptyDeletedProductsByLead)
 			protected.POST("/leads/products/:id/restore", leadHandler.RestoreProduct)
 			protected.PUT("/leads/products/:id", leadHandler.UpdateProduct)
 			protected.PATCH("/leads/products/:id/stage", leadHandler.UpdateProductStage)
+			protected.PATCH("/leads/products/:id/notes", leadHandler.UpdateProductNotes)
 			protected.PATCH("/leads/products/:id/rfq", leadHandler.UpdateProductRFQ)
+			protected.PATCH("/leads/products/:id/payment-method", leadHandler.UpdatePaymentMethod)
 			protected.POST("/leads/products/:id/documents", leadHandler.UploadProductDocument)
+			protected.GET("/leads/products/:id/documents/vault", leadHandler.GetVaultDocuments)
+			protected.GET("/leads/products/:id/documents/bulk", leadHandler.BulkDownloadDocuments)
+			protected.POST("/leads/documents/:id/verify", leadHandler.VerifyDocument)
 			protected.DELETE("/leads/products/:id/documents/:stage", leadHandler.DeleteProductDocument)
 			protected.DELETE("/leads/products/:id", leadHandler.RemoveProduct)
+			protected.DELETE("/leads/products/:id/permanent", leadHandler.PermanentDeleteProduct)
 			protected.POST("/leads/products/:id/activities", leadHandler.AddActivity)
 			protected.DELETE("/leads/activities/:id", leadHandler.DeleteActivity)
+			protected.GET("/leads/products/:id/health", leadHandler.GetProductHealth)
+			protected.GET("/leads/products/:id/costs", leadHandler.GetDealCosts)
+			protected.PUT("/leads/products/:id/costs", leadHandler.UpsertDealCosts)
+			protected.POST("/leads/products/:id/duplicate", leadHandler.DuplicateProduct)
+			protected.POST("/leads/products/:id/share-token", leadHandler.GenerateShareToken)
+			
+			// Confirmations
+			protected.GET("/leads/products/:id/confirmations", leadHandler.GetDealConfirmations)
+			protected.POST("/leads/products/:id/confirmations", leadHandler.SaveDealConfirmation)
+			protected.DELETE("/leads/products/:id/confirmations/:key", leadHandler.DeleteDealConfirmation)
+			protected.GET("/search", searchHandler.Search)
 
 			// SCO routes
 			protected.POST("/leads/:id/sco", scoHandler.Upload)
@@ -79,6 +102,7 @@ func Setup(authHandler *handler.AuthHandler, leadHandler *handler.LeadHandler, s
 			protected.PUT("/firm/profile", middleware.RequireRole("firm_owner", "individual"), firmHandler.SaveProfile)
 			protected.POST("/firm/profile/stamp", middleware.RequireRole("firm_owner", "individual"), firmHandler.UploadStamp)
 			protected.POST("/firm/profile/signature", middleware.RequireRole("firm_owner", "individual"), firmHandler.UploadSignature)
+			protected.POST("/firm/profile/logo", middleware.RequireRole("firm_owner", "individual"), firmHandler.UploadLogo)
 
 			// Document Generation routes
 			protected.POST("/leads/products/:id/generate/:docType", genDocHandler.Generate)
@@ -86,9 +110,30 @@ func Setup(authHandler *handler.AuthHandler, leadHandler *handler.LeadHandler, s
 			protected.GET("/leads/products/generated/:docId", genDocHandler.GetOne)
 			protected.DELETE("/leads/products/generated/:docId", genDocHandler.Delete)
 			protected.PATCH("/leads/products/generated/:docId/finalize", genDocHandler.Finalize)
+			protected.GET("/leads/products/generated/:docId/pdf", genDocHandler.DownloadPDF)
+			protected.POST("/leads/products/generated/:docId/send", genDocHandler.SendEmail)
 
 			// Analytics routes (Phase 6)
 			protected.GET("/analytics/dashboard", leadHandler.GetAnalytics)
+			protected.GET("/analytics/export", leadHandler.ExportCSV)
+			protected.GET("/leads/products/:id/diary", leadHandler.ExportDealDiary)
+
+			// System routes
+			protected.GET("/system/config", configHandler.GetSystemConfig)
+
+			// Notification routes
+			protected.GET("/notifications", notifHandler.GetNotifications)
+			protected.GET("/notifications/unread-count", notifHandler.GetUnreadCount)
+			protected.PATCH("/notifications/:id/read", notifHandler.MarkRead)
+			protected.PATCH("/notifications/read-all", notifHandler.MarkAllRead)
+
+			// Compliance routes
+			protected.GET("/compliance/rules", complianceHandler.GetRules)
+
+			// India Compliance routes (403 for non-IN firms — enforced in handler)
+			protected.POST("/india/products/:id/mark-payment", indiaHandler.MarkPaymentReceived)
+			protected.POST("/india/products/:id/mark-ebrc", indiaHandler.MarkEbrcFiled)
+			protected.GET("/india/compliance", indiaHandler.GetIndiaCompliance)
 		}
 	}
 

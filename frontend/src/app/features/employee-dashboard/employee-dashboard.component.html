@@ -1,36 +1,39 @@
 <div class="employee-container">
-  <div class="operator-header">
-    <div class="sector-stamp">AETRA_OPERATOR_CHASSIS_09</div>
-    <h1 class="operator-title">WELCOME, {{ userName }}</h1>
-    <p style="color: var(--text-tertiary); font-size: 0.85rem; margin-top: 0.5rem;">Operational status: Active | Synchronized with Global Node</p>
+  <div class="operator-header" style="display: flex; justify-content: space-between; align-items: flex-start;">
+    <div>
+      <div class="sector-stamp">Employee Workspace</div>
+      <h1 class="operator-title">Welcome, {{ userName }}</h1>
+      <p style="color: var(--text-tertiary); font-size: 0.85rem; margin-top: 0.5rem;">Status: Online</p>
+    </div>
+    <app-notification-bell></app-notification-bell>
   </div>
 
   <!-- Operator Stats -->
   <div class="stats-grid">
     <div class="stat-unit card-tilt">
       <div class="stat-value">{{ leads.length }}</div>
-      <div class="stat-label">Assigned Lead Payloads</div>
+      <div class="stat-label">Assigned contacts</div>
     </div>
     <div class="stat-unit card-tilt">
       <div class="stat-value">64%</div>
-      <div class="stat-label">System Efficiency Rating</div>
+      <div class="stat-label">Response rate</div>
     </div>
   </div>
 
   <!-- Lead Queue Module -->
   <div class="data-module">
     <div class="module-header">
-      <h2>LEAD_QUEUE_SYNCHRONIZATION</h2>
+      <h2>Assigned leads</h2>
     </div>
     <div class="glass-panel" style="padding: 0; overflow: hidden;">
       <table class="terminal-table">
         <thead>
           <tr>
-            <th>Target Contact</th>
-            <th>Comm Channel</th>
-            <th>Payload Payload</th>
-            <th>Access Platform</th>
-            <th>Entity Status</th>
+            <th>Contact</th>
+            <th>Email</th>
+            <th>Products</th>
+            <th>Platform</th>
+            <th>Status</th>
           </tr>
         </thead>
         <tbody>
@@ -46,13 +49,13 @@
           </tr>
           <tr *ngIf="!loading && leads.length === 0">
             <td colspan="5" style="text-align: center; padding: 4rem; color: var(--text-tertiary);">
-              NO ASSIGNED PAYLOADS DETECTED. STANDBY FOR MANAGER COMMANDS.
+              No contacts assigned yet.
             </td>
           </tr>
           <tr *ngIf="loading">
             <td colspan="5" style="text-align: center; padding: 4rem; color: var(--text-tertiary);">
               <div class="spinner"></div>
-              <p style="margin-top: 1.5rem; letter-spacing: 0.1em; font-size: 0.7rem;">UPLINKING TO CORE...</p>
+              <p style="margin-top: 1.5rem; letter-spacing: 0.1em; font-size: 0.7rem;">Loading...</p>
             </td>
           </tr>
         </tbody>

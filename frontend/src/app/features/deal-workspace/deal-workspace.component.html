@@ -1,432 +1,642 @@
 <div class="deal-workspace-container" *ngIf="lead && product && !loading">
 
-  <!-- Workspace Tab Toggle -->
-  <div style="display: flex; gap: 0; margin-bottom: 1.5rem; background: var(--surface); border-radius: 12px; border: 1px solid var(--border); overflow: hidden; max-width: 400px;">
-    <button (click)="activeWorkspaceTab = 'pipeline'" 
-            [style.background]="activeWorkspaceTab === 'pipeline' ? 'var(--accent)' : 'transparent'"
-            [style.color]="activeWorkspaceTab === 'pipeline' ? '#fff' : 'var(--text-tertiary)'"
-            style="flex: 1; padding: 0.6rem 1rem; border: none; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.08em; cursor: pointer; transition: all 0.2s;">
-      🔄 PIPELINE
-    </button>
-    <button (click)="activeWorkspaceTab = 'documents'; loadGeneratedDocs()" 
-            [style.background]="activeWorkspaceTab === 'documents' ? 'var(--accent)' : 'transparent'"
-            [style.color]="activeWorkspaceTab === 'documents' ? '#fff' : 'var(--text-tertiary)'"
-            style="flex: 1; padding: 0.6rem 1rem; border: none; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.08em; cursor: pointer; transition: all 0.2s;">
-      📁 DOCUMENTS ({{ generatedDocs.length }})
-    </button>
-  </div>
+  <!-- SECTION 2 — THE STICKY DEAL HEADER BAR -->
+  <app-deal-header
+    [leadId]="leadId"
+    [product]="product"
+    [lead]="lead"
+    [pipelineStages]="pipelineStages"
+    (shareDeal)="generateShareLink()"
+    (openNotes)="scrollToElement('notes-accordion'); openNotesAccordion()"
+    (openHelp)="isHelpDrawerOpen = true"
+    (openHealthPanel)="toggleHealthPanel()">
+  </app-deal-header>
 
-  <!-- ═══════════════════════════════════════════════════════ -->
-  <!-- TAB 1: PIPELINE VIEW (existing)                        -->
-  <!-- ═══════════════════════════════════════════════════════ -->
-  <div *ngIf="activeWorkspaceTab === 'pipeline'">
+  <!-- Share Deal Popup -->
+    <div *ngIf="showSharePopup" class="confirm-overlay" style="z-index: 1000;">
+      <div class="confirm-card" style="max-width: 450px; text-align: center; padding: 2.5rem;">
+        <div style="font-size: 3rem; margin-bottom: 1.5rem;">🔗</div>
+        <h3 style="font-size: 1.25rem; font-weight: 800; color: var(--text); margin-bottom: 1rem;">Deal Status Link Ready</h3>
+        <p style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.6; margin-bottom: 2rem;">
+          Share this link with your buyer so they can track the deal progress without logging in.
+        </p>
+        
+        <div style="background: rgba(0,0,0,0.2); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin-bottom: 2rem; display: flex; align-items: center; gap: 0.5rem; word-break: break-all;">
+          <input type="text" [value]="shareUrl" readonly style="background: transparent; border: none; font-family: monospace; font-size: 0.75rem; color: var(--accent); flex: 1;">
+          <button (click)="copyShareUrl()" style="background: var(--accent); border: none; color: white; border-radius: 4px; padding: 0.4rem 0.8rem; font-size: 0.65rem; cursor: pointer;">COPY</button>
+        </div>
 
-  <!-- Holographic Pipeline Navigator -->
-  <div class="holographic-pipeline">
-    <div class="pipeline-line">
-      <div class="pipeline-line-fill" [style.width.%]="(((product.pipeline_stage || 1) > 8 ? 8 : (product.pipeline_stage || 1)) - 1) * 14.285"></div>
-    </div>
-
-    <div *ngFor="let stage of pipelineStages" class="pipeline-node" 
-         [class.active]="viewingStageId === stage.id"
-         (click)="selectStage(stage.id)">
-      <div class="node-ring">
-        {{ (product.pipeline_stage || 1) > stage.id ? '✓' : stage.icon }}
+        <button class="btn-secondary" style="width: 100%;" (click)="showSharePopup = false">CLOSE</button>
       </div>
-      <div class="node-label">{{ stage.label }}</div>
     </div>
-  </div>
 
-  <div class="tactical-grid">
-    <!-- Main Command Console (Left) -->
-    <div class="command-console">
-      
-      <div *ngFor="let stage of pipelineStages">
-        <div *ngIf="viewingStageId === stage.id" class="milestone-view">
+
+
+  <!-- SECTION 3 — THE 7-PHASE PIPELINE STEPPER -->
+  <section class="stepper-section" *ngIf="product">
+    <div class="stepper-card">
+      <div class="stepper-track">
+        <div class="phase-col" *ngFor="let phase of pipelineStages; let i = index; let last = last"
+             [class.completed]="(product.pipeline_stage || 1) > phase.id"
+             [class.active]="(product.pipeline_stage || 1) === phase.id"
+             [class.future]="(product.pipeline_stage || 1) < phase.id"
+             [class.selected]="viewingStageId === phase.id"
+             (click)="selectStage(phase.id)">
           
-          <div class="milestone-header">
-            <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 1rem;">
-              <div class="sector-stamp">STEP {{ stage.id }} / 8</div>
-              <div class="sector-stamp" style="color: var(--accent); font-size: 0.6rem;">Verification Progress: {{ (getVerificationProgress() | number:'1.0-0') }}%</div>
-            </div>
-            <h1 class="milestone-title">{{ stage.label }}</h1>
-            <div class="step-guide-box glass-panel" style="margin-top: 1.5rem; padding: 1.5rem; border-left: 4px solid var(--accent); background: rgba(0, 243, 255, 0.03);">
-              <p style="color: var(--text); font-size: 0.95rem; line-height: 1.6; margin-bottom: 1rem;">{{ stage.description }}</p>
-              <div style="display: flex; gap: 0.75rem; align-items: center; color: var(--accent-gold); font-size: 0.8rem; font-weight: 700;">
-                <span>💡 PRO TIP:</span>
-                <span style="letter-spacing: 0.02em;">{{ stage.tip }}</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Main Action Hub -->
-          <div class="action-area glass-panel card-tilt">
-            <div style="font-size: 4rem; margin-bottom: 2rem;">{{ stage.icon }}</div>
-            
-            <div style="max-width: 600px; margin: 0 auto; display: flex; flex-direction: column; gap: 1.5rem;">
+          <div class="node-container">
+            <div class="node-circle">
+              <!-- State 1: Completed (Checkmark) -->
+              <svg *ngIf="(product.pipeline_stage || 1) > phase.id" class="checkmark-svg" viewBox="0 0 24 24">
+                <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" fill="white"/>
+              </svg>
+              <!-- State 2 & 3: Number -->
+              <span *ngIf="(product.pipeline_stage || 1) <= phase.id" class="node-number">{{ phase.id }}</span>
               
-              <!-- Lead Metadata for context -->
-              <div *ngIf="stage.id === 1 && (product.rfq_quantity || product.rfq_duration)" 
-                   style="display: flex; gap: 1rem; justify-content: center; margin-bottom: 1rem;">
-                <span class="sector-stamp" style="font-size: 0.8rem;">📦 {{ product.rfq_quantity || '??' }} MT</span>
-                <span class="sector-stamp" style="font-size: 0.8rem;">⏳ {{ product.rfq_duration || '??' }} Mo</span>
-              </div>
-
-              <!-- Primary Actions -->
-              <div class="btn-magnetic">
-                <button *ngIf="stage.id === 1" (click)="openRfqModal()" class="btn-tactical" style="background: var(--accent-gold);">
-                  SET RFQ DATA
-                </button>
-              </div>
-
-              <!-- Document Generation Buttons (Phase 4) -->
-              <div *ngIf="stage.id === 1" style="display: flex; gap: 0.75rem;">
-                <button class="btn-tactical" style="flex: 1; background: rgba(99, 102, 241, 0.15); color: var(--accent); border: 1px solid rgba(99, 102, 241, 0.3); font-size: 0.65rem;" 
-                        (click)="generateDoc('PI')" [disabled]="isGeneratingDoc">
-                  {{ isGeneratingDoc ? '...' : '📄 Generate Proforma Invoice' }}
-                </button>
-              </div>
-              <div *ngIf="stage.id === 4" style="display: flex; gap: 0.75rem;">
-                <button class="btn-tactical" style="flex: 1; background: rgba(99, 102, 241, 0.15); color: var(--accent); border: 1px solid rgba(99, 102, 241, 0.3); font-size: 0.65rem;" 
-                        (click)="generateDoc('SPA')" [disabled]="isGeneratingDoc">
-                  {{ isGeneratingDoc ? '...' : '📋 Generate Sales Contract' }}
-                </button>
-              </div>
-              <div *ngIf="stage.id === 6" style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
-                <button class="btn-tactical" style="flex: 1; background: rgba(99, 102, 241, 0.15); color: var(--accent); border: 1px solid rgba(99, 102, 241, 0.3); font-size: 0.65rem;" 
-                        (click)="generateDoc('PackingList')" [disabled]="isGeneratingDoc">
-                  📦 Packing List
-                </button>
-                <button class="btn-tactical" style="flex: 1; background: rgba(99, 102, 241, 0.15); color: var(--accent); border: 1px solid rgba(99, 102, 241, 0.3); font-size: 0.65rem;" 
-                        (click)="generateDoc('ShippingInstructions')" [disabled]="isGeneratingDoc">
-                  🚢 Shipping Instructions
-                </button>
-              </div>
-              <div *ngIf="stage.id === 7" style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
-                <button class="btn-tactical" style="flex: 1; background: rgba(99, 102, 241, 0.15); color: var(--accent); border: 1px solid rgba(99, 102, 241, 0.3); font-size: 0.65rem;" 
-                        (click)="generateDoc('CommercialInvoice')" [disabled]="isGeneratingDoc">
-                  💰 Commercial Invoice
-                </button>
-                <button class="btn-tactical" style="flex: 1; background: rgba(99, 102, 241, 0.15); color: var(--accent); border: 1px solid rgba(99, 102, 241, 0.3); font-size: 0.65rem;" 
-                        (click)="generateDoc('CertificateOfOrigin')" [disabled]="isGeneratingDoc">
-                  🏛️ Certificate of Origin
-                </button>
-              </div>
-              <div *ngIf="stage.id === 8" style="display: flex; gap: 0.75rem;">
-                <button class="btn-tactical" style="flex: 1; background: rgba(34, 197, 94, 0.15); color: var(--success); border: 1px solid rgba(34, 197, 94, 0.3); font-size: 0.65rem;" 
-                        (click)="generateDoc('DealClosureReport')" [disabled]="isGeneratingDoc">
-                  🤝 Generate Deal Closure Report
-                </button>
-              </div>
-
-              <input type="file" #docInputHub style="display: none;" (change)="onDocSelected($event, stage.id)">
-
-              <div *ngIf="!getDocForStage(stage.id)" class="btn-magnetic">
-                <button (click)="docInputHub.click()" [disabled]="isUploadingDoc" class="btn-tactical">
-                  {{ isUploadingDoc ? 'UPLOADING...' : 'UPLOAD ' + stage.label + ' DOC' }}
-                </button>
-              </div>
-
-              <div *ngIf="getDocForStage(stage.id) as doc" style="display: flex; gap: 1rem;">
-                <button (click)="openDocument(doc)" class="btn-tactical" style="background: var(--success); flex: 4;">
-                  VIEW VERIFIED DOC
-                </button>
-                <button (click)="removeDocument(stage.id)" class="btn-tactical" style="background: var(--danger); flex: 1; padding: 0;">
-                  🗑️
-                </button>
-              </div>
-
-              <!-- Step Pipeline Controls -->
-              <div *ngIf="viewingStageId === (product.pipeline_stage || 1)" style="margin-top: 3rem;">
-                <div *ngIf="(product.pipeline_stage || 1) < 8" class="next-step-preview">
-                  <span class="sector-stamp" style="font-size: 0.6rem; opacity: 0.6;">Next Milestone</span>
-                  <div style="display: flex; align-items: center; gap: 0.5rem; margin-top: 0.25rem;">
-                    <span style="font-size: 1.2rem;">{{ pipelineStages[(product.pipeline_stage || 1)].icon }}</span>
-                    <span style="font-weight: 800; font-size: 0.9rem;">{{ pipelineStages[(product.pipeline_stage || 1)].label }}</span>
-                  </div>
-                </div>
-
-                <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 1rem; margin-top: 1.5rem;">
-                  <button class="btn-secondary" style="border-radius: 12px; font-weight: 800; font-size: 0.7rem;" 
-                          (click)="updateProductStage((product.pipeline_stage || 1) - 1)" 
-                          [disabled]="(product.pipeline_stage || 1) <= 1 || isUpdatingProduct">
-                    REVERT TO {{ pipelineStages[(product.pipeline_stage || 1) - 2]?.label || 'PREVIOUS' }}
-                  </button>
-                  <button class="btn-tactical" (click)="updateProductStage((product.pipeline_stage || 1) + 1)" 
-                          [disabled]="(product.pipeline_stage || 1) >= 9 || isUpdatingProduct">
-                    VERIFY & PROCEED
-                  </button>
-                </div>
-              </div>
-
+              <!-- Pulse for Active -->
+              <div *ngIf="(product.pipeline_stage || 1) === phase.id" class="pulse-ring"></div>
+              
+              <!-- Critical Amber Dot (Top Right) -->
+              <div *ngIf="[2, 5, 7].includes(phase.id)" class="critical-dot"></div>
             </div>
+
+            <!-- Connecting Line -->
+            <div *ngIf="!last" class="connecting-line"></div>
           </div>
 
-          <!-- Documentation Vault Recap (Quick View) -->
-          <div class="data-module" style="margin-top: 4rem;">
-            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 0.75rem;">
-              <div class="sector-stamp">Document Verification Vault</div>
-               <div class="sector-stamp" style="font-size: 0.6rem; color: var(--text-tertiary);">Total Secured: {{ (product.documents?.length || 0) }} / 8</div>
-            </div>
-            <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-top: 1.5rem;">
-              <div *ngFor="let s of pipelineStages" class="audit-node" 
-                   [class.verified]="getDocForStage(s.id)"
-                   [class.current]="product.pipeline_stage === s.id"
-                   (click)="selectStage(s.id)">
-                <div class="audit-icon">{{ s.icon }}</div>
-                <div class="audit-info">
-                  <div class="audit-label">{{ s.label }}</div>
-                  <div class="audit-status">{{ getDocForStage(s.id) ? 'VERIFIED' : (product.pipeline_stage === s.id ? 'PENDING' : 'MISSING') }}</div>
-                </div>
-                <div *ngIf="getDocForStage(s.id)" class="verified-check">✓</div>
-              </div>
-            </div>
+          <div class="phase-info">
+            <span class="phase-name">{{ PHASE_LABELS[phase.id] }}</span>
+            
+            <!-- Contextual Sub-labels -->
+            <span *ngIf="(product.pipeline_stage || 1) > phase.id" class="phase-sub completed-date">
+              {{ getPhaseCompletionDate(phase.id) }}
+            </span>
+            <span *ngIf="(product.pipeline_stage || 1) === phase.id" class="phase-sub active-label">
+              Current phase
+            </span>
+            
+            <!-- Critical Indicator -->
+            <span *ngIf="[2, 5, 7].includes(phase.id)" class="critical-text">CRITICAL</span>
           </div>
-
         </div>
       </div>
+
+      <!-- Centered Progress Summary -->
+      <div class="stepper-summary">
+        {{ (product.pipeline_stage || 1) - 1 }} phases complete · {{ getDocProgress().ready }} required documents verified · Health: {{ product.health_score || 0 }}%
       </div>
     </div>
+  </section>
 
-    <!-- Tactical Activity Stream (Moved Below Vault, Full-Width Ledger) -->
-    <div class="activity-stream">
-      <div class="module-header" style="margin-bottom: 2.5rem; border-bottom: 1px solid var(--border); padding-bottom: 1.5rem;">
-        <div class="sector-stamp">Institutional Ledger</div>
-        <h2>Deal Activity Tracker</h2>
-      </div>
+    <!-- SECTION 4 — THE PRIMARY ACTION CARD (Command Center) -->
+    <div class="primary-action-container" *ngIf="product && activeNudge">
+      <div class="primary-action-card" [class.on-track]="activeNudge.status === 'success'">
+        
+        <!-- Row 1: Eyebrow -->
+        <div class="action-eyebrow" *ngIf="activeNudge.status !== 'success'">YOUR NEXT ACTION</div>
+        <div class="action-eyebrow success" *ngIf="activeNudge.status === 'success'">STATUS: ON TRACK</div>
 
-      <div class="activity-stream-grid">
-        <!-- Log Form (Left Column) -->
-        <div class="ledger-controls log-input">
-          <label style="font-size: 0.65rem; letter-spacing: 0.1em; color: var(--text-tertiary); margin-bottom: 0.75rem;">ACTION CONTROLS</label>
-          <div style="background: rgba(255,255,255,0.02); padding: 1.5rem; border-radius: 12px; border: 1px solid rgba(255,255,255,0.05);">
-            <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem;">
-              <select class="form-input" [(ngModel)]="activityPlatform" style="flex: 1; background: transparent; border: none; border-bottom: 1px solid rgba(255,255,255,0.1); font-size: 0.75rem; font-weight: 800; color: var(--accent); padding: 0.5rem 0;">
-                <option value="WhatsApp">WhatsApp</option>
-                <option value="LinkedIn">LinkedIn</option>
-                <option value="Email">Email</option>
-                <option value="Call">Call</option>
-              </select>
-              <input type="datetime-local" class="form-input" [(ngModel)]="activityOccurredAt" style="flex: 1; background: transparent; border: none; border-bottom: 1px solid rgba(255,255,255,0.1); font-size: 0.75rem; color: #fff; padding: 0.5rem 0;">
-            </div>
-            
-            <textarea class="form-input" [(ngModel)]="activitySummary" placeholder="Daily Summary or Action Taken..." 
-                      style="background: transparent; border: none; border-bottom: 1px solid rgba(255,255,255,0.1); font-size: 0.9rem; height: 50px; resize: none; margin-bottom: 1rem; width: 100%; color: #fff;"></textarea>
-            
-            <textarea class="form-input" [(ngModel)]="activityRemarks" placeholder="Supplemental Remarks (Optional)..." 
-                      style="background: transparent; border: none; border-bottom: 1px solid rgba(255,255,255,0.1); font-size: 0.8rem; height: 50px; resize: none; width: 100%; color: var(--text-secondary);"></textarea>
-            
-            <button class="btn-command btn-magnetic" (click)="addActivity(viewingStageId)" 
-                    [disabled]="!activitySummary.trim() || isAddingActivity" style="width: 100%; margin-top: 1.5rem; font-size: 0.75rem;">
-              {{ isAddingActivity ? 'Logging...' : 'Secure Entry' }}
+        <!-- Row 2: Title -->
+        <h2 class="action-title" *ngIf="activeNudge.status !== 'success'">{{ activeNudge.title }}</h2>
+        <h2 class="action-title" *ngIf="activeNudge.status === 'success'">This deal is on track</h2>
+
+        <!-- Row 3: Explanation + Button -->
+        <div class="action-row-footer">
+          <div class="action-explanation-box">
+            <p class="action-explanation" *ngIf="activeNudge.status !== 'success'">{{ activeNudge.explanation }}</p>
+            <p class="action-explanation" *ngIf="activeNudge.status === 'success'">All required actions for the current phase are complete. Advance to the next phase when you are ready.</p>
+          </div>
+          
+          <div class="action-btn-box">
+            <!-- Normal Action Button -->
+            <button *ngIf="activeNudge.status !== 'success' && activeNudge.buttonText" 
+                    class="btn-primary-action" 
+                    (click)="activeNudge.action()">
+              {{ activeNudge.buttonText }}
+            </button>
+
+            <!-- Success State: Advance Button inside the card -->
+            <button *ngIf="activeNudge.status === 'success' && (product.pipeline_stage || 0) < 8"
+                    class="btn-advance-now"
+                    (click)="updateProductStage((product.pipeline_stage || 1) + 1)"
+                    [disabled]="isUpdatingProduct">
+              <span *ngIf="isUpdatingProduct" class="btn-spinner-sm"></span>
+              <span *ngIf="!isUpdatingProduct">Advance to Phase {{ (product.pipeline_stage || 1) + 1 }} →</span>
             </button>
           </div>
         </div>
 
-        <!-- Scrollable Log (Right Column) -->
-        <div class="stream-log">
-          <label style="font-size: 0.65rem; letter-spacing: 0.1em; color: var(--text-tertiary); margin-bottom: 0.75rem; display: block; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 0.75rem;">EVENT HISTORY</label>
-          
-          <div *ngFor="let event of (groupedStory[viewingStageId-1]?.events || [])" class="log-entry">
-            <div class="log-header">
-              <div style="display: flex; gap: 0.75rem; align-items: baseline;">
-                <span class="log-status" style="color: var(--accent);">[{{ event.type === 'micro' ? event.platform : (event.type | uppercase) }}]</span>
-                <span style="color: var(--text-tertiary); font-size: 0.75rem;">{{ (event.label || event.summary) | slice:0:30 }}...</span>
-              </div>
-              <div class="log-time">
-                {{ event.timestamp | date:'MMM d, y' }} &nbsp;|&nbsp; {{ event.timestamp | date:'h:mm a' }}
-              </div>
-            </div>
+        <!-- Success Icon (Green checkmark) -->
+        <div class="success-icon-badge" *ngIf="activeNudge.status === 'success'">
+          <svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" fill="currentColor"/></svg>
+        </div>
+      </div>
+    </div>
+    <!-- SECTION 5 — THE PHASE DETAIL PANEL -->
+    <div class="phase-detail-container" *ngIf="product">
+      <div class="phase-detail-card">
+        
+        <!-- Panel Header -->
+        <div class="phase-header-row">
+          <div class="phase-title-group">
+            <h3 class="phase-name">{{ PHASE_LABELS[viewingStageId] }}</h3>
+            <!-- Pill Badges -->
+            <span *ngIf="viewingStageId !== (product.pipeline_stage || 1)" class="phase-pill viewing-only-pill">
+              Viewing only — not your current phase
+            </span>
+            <span *ngIf="viewingStageId === (product.pipeline_stage || 1)" class="phase-pill current-phase-pill">
+              Your current phase
+            </span>
+          </div>
+        </div>
+
+        <!-- Checklist Section -->
+        <div class="phase-checklist-container">
+          <h4 class="checklist-title">What needs to happen in this phase</h4>
+          <div *ngFor="let item of getPhaseChecklist(viewingStageId)" class="checklist-item-row" [class.is-hidden]="item.isHidden">
             
-            <div class="log-summary">
-              {{ event.label || event.summary }}
+            <!-- Left: Status Indicator -->
+            <div class="checklist-status">
+              <ng-container *ngIf="item.isChecked; else notMet">
+                <div class="status-circle met-circle">
+                  <svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" fill="white"/></svg>
+                </div>
+              </ng-container>
+              <ng-template #notMet>
+                <div class="status-circle unmet-circle" 
+                     [class.active-unmet]="viewingStageId === (product.pipeline_stage || 1)"
+                     [class.inactive-unmet]="viewingStageId !== (product.pipeline_stage || 1)">
+                </div>
+              </ng-template>
             </div>
-            
-            <div *ngIf="event.remarks" class="log-remarks">
-              {{ event.remarks }}
+
+            <!-- Centre: Label & Checkbox (if manual) -->
+            <div class="checklist-label-container">
+              <label class="checklist-label-wrapper" [class.met]="item.isChecked">
+                <input *ngIf="item.isManual" 
+                       type="checkbox" 
+                       [checked]="item.isChecked"
+                       (change)="toggleManualConfirmation(viewingStageId, item.key, $event)"
+                       class="manual-checkbox">
+                <span class="checklist-label-text">{{ item.label }}</span>
+              </label>
+            </div>
+
+            <!-- Right: Action Buttons -->
+            <div class="checklist-action" *ngIf="!item.isChecked && viewingStageId === (product.pipeline_stage || 1) && item.actionType">
+              
+              <button *ngIf="item.actionType === 'generate_pi'" class="action-pill-btn" (click)="goToStudio('ProformaInvoice')">
+                Generate now
+              </button>
+              
+              <ng-container *ngIf="item.actionType === 'upload_lc'">
+                <input type="file" #lcUpload hidden (change)="uploadVaultDocument($event, 'lc')">
+                <button class="action-pill-btn" (click)="lcUpload.click()">Upload LC</button>
+              </ng-container>
+
+              <button *ngIf="item.actionType === 'generate_pl'" class="action-pill-btn" (click)="goToStudio('PackingList')">
+                Generate
+              </button>
+
+              <ng-container *ngIf="item.actionType === 'upload_bl'">
+                <input type="file" #blUpload hidden (change)="uploadVaultDocument($event, 'bill_of_lading')">
+                <button class="action-pill-btn" (click)="blUpload.click()">Upload BL</button>
+              </ng-container>
+
             </div>
           </div>
+        </div>
+
+        <!-- Documents for this phase -->
+        <div class="phase-docs-container">
+          <h4 class="checklist-title docs-title">Documents for this phase</h4>
+          <div class="docs-scroll-row">
+            <ng-container *ngFor="let phase of vaultPhases">
+              <ng-container *ngIf="phase.id === viewingStageId">
+                <div *ngFor="let slot of phase.slots" class="doc-compact-card" [ngClass]="'status-' + getSlotStatus(slot).toLowerCase()">
+                  
+                  <div class="doc-card-content">
+                    <span class="doc-card-name">{{ slot.name }}</span>
+                    
+                    <ng-container [ngSwitch]="getSlotStatus(slot)">
+                      <!-- GENERATED/UPLOADED VERIFIED -->
+                      <span *ngSwitchCase="'Verified'" class="doc-badge badge-ready">✓ Ready</span>
+                      <!-- UPLOADED UNVERIFIED -->
+                      <span *ngSwitchCase="'Uploaded'" class="doc-badge badge-unverified">Uploaded · Not verified</span>
+                      <!-- REQUIRED MISSING -->
+                      <span *ngSwitchCase="'Missing'" class="doc-badge badge-missing">Required · Missing</span>
+                      <!-- OPTIONAL MISSING -->
+                      <span *ngSwitchCase="'Optional'" class="doc-badge badge-optional">Optional</span>
+                    </ng-container>
+
+                    <!-- Add doc_number if it's a generated doc and it's verified/uploaded -->
+                    <span *ngIf="(getSlotStatus(slot) === 'Verified' || getSlotStatus(slot) === 'Uploaded') && getDocForSlot(slot.key)?.doc_number" class="doc-number-label">
+                      {{ getDocForSlot(slot.key)?.doc_number }}
+                    </span>
+                  </div>
+
+                  <!-- Overlay clickable trigger for Missing Required/Optional -->
+                  <div class="doc-card-trigger" *ngIf="getSlotStatus(slot) === 'Missing' || getSlotStatus(slot) === 'Optional'">
+                    <input type="file" #slotUpload hidden (change)="uploadVaultDocument($event, slot.key)">
+                    <a (click)="handleDocCardClick(slot.key, slotUpload)" class="doc-card-click-area"></a>
+                  </div>
+
+                </div>
+              </ng-container>
+            </ng-container>
+          </div>
+        </div>
+
+        <div class="phase-divider"></div>
+
+        <!-- Phase Navigation Row -->
+        <div class="phase-nav-row">
           
-          <div *ngIf="groupedStory[viewingStageId-1]?.events?.length === 0" style="text-align: center; padding: 4rem 2rem; opacity: 0.3;">
-            <div style="font-size: 2rem; margin-bottom: 1rem;">📓</div>
-            <div style="font-size: 0.8rem; font-weight: 800; letter-spacing: 0.1em;">NO ACTIVITY LOGGED YET</div>
-            <div style="font-size: 0.7rem; margin-top: 0.5rem; color: var(--text-tertiary);">Log your first communication node using the controls panel.</div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-  </div><!-- close pipeline tab -->
-
-  <!-- ═══════════════════════════════════════════════════════ -->
-  <!-- TAB 2: DOCUMENT HUB (Phase 5)                          -->
-  <!-- ═══════════════════════════════════════════════════════ -->
-  <div *ngIf="activeWorkspaceTab === 'documents'">
-    <div class="glass-panel" style="padding: 2rem;">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
-        <div>
-          <h2 style="font-size: 1.25rem; font-weight: 800; margin: 0;">Document Hub</h2>
-          <p style="color: var(--text-tertiary); font-size: 0.75rem; margin-top: 0.25rem;">All uploaded and generated documents for this deal.</p>
-        </div>
-        <div style="display: flex; gap: 0.5rem;">
-          <button class="btn-tactical" style="font-size: 0.6rem; background: rgba(99, 102, 241, 0.1); color: var(--accent); border: 1px solid rgba(99, 102, 241, 0.2);" 
-                  (click)="generateDoc('PI')" [disabled]="isGeneratingDoc">
-            + Generate Document
-          </button>
-        </div>
-      </div>
-
-      <!-- Uploaded Pipeline Documents -->
-      <div style="margin-bottom: 2rem;">
-        <div style="font-size: 0.625rem; font-weight: 800; color: var(--accent); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 1rem;">📂 Pipeline Documents (Uploaded)</div>
-        <div style="display: flex; flex-direction: column; gap: 0.5rem;">
-          <div *ngFor="let stage of pipelineStages" style="display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 1rem; background: rgba(255,255,255,0.02); border-radius: 10px; border: 1px solid var(--border);">
-            <div style="display: flex; align-items: center; gap: 0.75rem;">
-              <span style="font-size: 1rem;">{{ stage.icon }}</span>
-              <span style="font-weight: 700; font-size: 0.8125rem;">{{ stage.label }}</span>
-            </div>
-            <div *ngIf="getDocForStage(stage.id) as doc" style="display: flex; align-items: center; gap: 0.75rem;">
-              <span style="font-size: 0.625rem; color: var(--success); font-weight: 700;">✅ Verified</span>
-              <button (click)="openDocument(doc)" style="background: none; border: 1px solid var(--border); padding: 0.25rem 0.5rem; border-radius: 6px; font-size: 0.625rem; color: var(--text-secondary); cursor: pointer;">View</button>
-            </div>
-            <span *ngIf="!getDocForStage(stage.id)" style="font-size: 0.625rem; color: var(--text-tertiary);">—</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Generated Documents -->
-      <div>
-        <div style="font-size: 0.625rem; font-weight: 800; color: var(--accent); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 1rem;">📄 System-Generated Documents</div>
-        <div *ngIf="generatedDocs.length === 0" style="text-align: center; padding: 2rem; color: var(--text-tertiary); font-size: 0.8125rem;">
-          No documents generated yet. Use the pipeline stage buttons to generate trade documents.
-        </div>
-        <div style="display: flex; flex-direction: column; gap: 0.5rem;">
-          <div *ngFor="let doc of generatedDocs" style="display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 1rem; background: rgba(99, 102, 241, 0.03); border-radius: 10px; border: 1px solid rgba(99, 102, 241, 0.1);">
-            <div style="display: flex; align-items: center; gap: 0.75rem;">
-              <span style="font-size: 1rem;">📄</span>
-              <div>
-                <div style="font-weight: 700; font-size: 0.8125rem;">{{ doc.doc_type }} <span style="color: var(--text-tertiary); font-size: 0.625rem;">v{{ doc.doc_version }}</span></div>
-                <div style="font-size: 0.625rem; color: var(--text-tertiary);">Generated {{ doc.generated_at | date:'medium' }}</div>
+          <!-- LEFT: Revert -->
+          <div class="revert-container">
+            <button class="btn-revert" 
+                    *ngIf="(product.pipeline_stage || 1) > 1"
+                    (click)="showRevertConfirm = true">
+              ← Revert to {{ PHASE_LABELS[(product.pipeline_stage || 1) - 1] }}
+            </button>
+            
+            <!-- Inline Confirmation -->
+            <div class="inline-confirm-box" *ngIf="showRevertConfirm">
+              <span class="warning-icon">⚠️</span>
+              <p class="confirm-text">
+                Are you sure? This will move the deal back to {{ PHASE_LABELS[(product.pipeline_stage || 1) - 1] }}. All activities and uploaded documents stay — only the pipeline stage changes.
+              </p>
+              <div class="confirm-actions">
+                <button class="btn-yes-revert" (click)="updateProductStage((product.pipeline_stage || 1) - 1); showRevertConfirm = false">Yes, revert</button>
+                <button class="btn-cancel-revert" (click)="showRevertConfirm = false">Cancel</button>
               </div>
             </div>
-            <div style="display: flex; align-items: center; gap: 0.5rem;">
-              <span [style.color]="doc.status === 'final' ? 'var(--success)' : 'var(--warning)'" style="font-size: 0.625rem; font-weight: 700; text-transform: uppercase;">{{ doc.status }}</span>
-              <button *ngIf="doc.status === 'draft'" (click)="finalizeDoc(doc.id)" style="background: none; border: 1px solid var(--success); padding: 0.2rem 0.4rem; border-radius: 4px; font-size: 0.6rem; color: var(--success); cursor: pointer;">Finalize</button>
-              <button (click)="viewGeneratedDoc(doc)" style="background: none; border: 1px solid var(--border); padding: 0.2rem 0.4rem; border-radius: 4px; font-size: 0.6rem; color: var(--text-secondary); cursor: pointer;">View</button>
-              <button (click)="deleteGenDoc(doc.id)" style="background: none; border: none; padding: 0.2rem; font-size: 0.75rem; cursor: pointer; color: var(--danger);">×</button>
-            </div>
           </div>
+
+          <!-- RIGHT: Advance -->
+          <div class="advance-container">
+            <div *ngIf="viewingStageId === (product.pipeline_stage || 1); else viewOnlyNote">
+              <div class="advance-tooltip-wrapper" [title]="!checkPhaseCompletion(viewingStageId) ? 'Complete all required items above to advance' : ''">
+                <button class="btn-advance-dynamic"
+                        *ngIf="viewingStageId < 8"
+                        [disabled]="!checkPhaseCompletion(viewingStageId) || isUpdatingProduct"
+                        (click)="updateProductStage((product.pipeline_stage || 1) + 1)"
+                        [class.active]="checkPhaseCompletion(viewingStageId)">
+                  <span *ngIf="isUpdatingProduct" class="btn-spinner-sm"></span>
+                  <span *ngIf="!isUpdatingProduct">
+                    {{ ADVANCE_LABELS[viewingStageId] }}
+                  </span>
+                </button>
+              </div>
+            </div>
+            <ng-template #viewOnlyNote>
+              <span class="view-only-nav-note">Advance is only available from your current phase</span>
+            </ng-template>
+          </div>
+
+        </div>
+
+      </div>
+    </div>
+
+  <!-- SECTION 4 — THE DOCUMENTS SECTION -->
+  <div class="documents-inline-section" id="doc-vault-section" *ngIf="product">
+    <div class="docs-header-row">
+      <h2 class="docs-section-title">Documents</h2>
+      <div class="docs-progress-group">
+        <span class="docs-progress-text">
+          {{ getDocProgress().ready }} of {{ getDocProgress().total }} required documents ready
+        </span>
+        <div class="docs-progress-bar-container">
+          <div class="docs-progress-bar-fill" [style.width.%]="getDocProgress().percent"></div>
         </div>
       </div>
     </div>
-  </div>
 
-</div>
-
-<!-- Special: RFQ Modal (Redesigned) -->
-<div *ngIf="isRfqModalOpen" class="modal-overlay">
-  <div class="glass-panel modal-content" style="padding: 3rem; max-width: 500px; border-radius: 24px;">
-    <div class="sector-stamp">Cargo Specification Protocol</div>
-    <h1 style="font-size: 2rem; font-weight: 900; margin-bottom: 2rem;">RFQ CONFIG</h1>
-
-    <div class="form-group" style="margin-bottom: 2rem;">
-      <label class="form-label" style="font-size: 0.65rem; letter-spacing: 0.15em;">Target Quantity (MT)</label>
-      <input type="text" class="form-input" style="background: transparent; border: none; border-bottom: 1px solid var(--border); border-radius: 0; padding: 0.75rem 0;" [(ngModel)]="rfqQuantity" placeholder="e.g. 100,000 MT">
-    </div>
-    <div class="form-group" style="margin-bottom: 2rem;">
-      <label class="form-label" style="font-size: 0.65rem; letter-spacing: 0.15em;">Grade Specifications</label>
-      <input type="text" class="form-input" style="background: transparent; border: none; border-bottom: 1px solid var(--border); border-radius: 0; padding: 0.75rem 0;" [(ngModel)]="rfqQuality" placeholder="e.g. ICUMSA 45">
-    </div>
-    <div class="form-group" style="margin-bottom: 2rem;">
-      <label class="form-label" style="font-size: 0.65rem; letter-spacing: 0.15em;">Contract Duration</label>
-      <input type="text" class="form-input" style="background: transparent; border: none; border-bottom: 1px solid var(--border); border-radius: 0; padding: 0.75rem 0;" [(ngModel)]="rfqDuration" placeholder="e.g. 12 Months">
-    </div>
-
-    <div style="display: flex; gap: 1.5rem; margin-top: 3rem;">
-      <button class="btn-command btn-magnetic" style="flex: 2; padding: 1rem;" (click)="saveRfqDetails()" [disabled]="isSaving">
-        Confirm Configuration
+    <!-- Document Phase Tabs -->
+    <div class="docs-tabs-container">
+      <button *ngFor="let phase of vaultPhases" 
+              class="doc-phase-tab" 
+              [class.active]="selectedDocumentPhase === phase.id"
+              (click)="selectedDocumentPhase = phase.id">
+        <div class="tab-dot" [class]="getPhaseDocStatus(phase.id)"></div>
+        <span class="tab-label">Phase {{ phase.id }}</span>
       </button>
-      <button class="btn-secondary" style="flex: 1; border: none; font-weight: 800; font-size: 0.7rem; letter-spacing: 0.1em;" (click)="isRfqModalOpen = false">CANCEL</button>
-    </div>
-  </div>
-</div>
-
-<!-- Generated Document Viewer Modal -->
-<div *ngIf="viewingGenDoc" style="position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.85); backdrop-filter: blur(10px);">
-  <div class="glass-panel" style="width: 95%; max-width: 800px; max-height: 90vh; overflow-y: auto; padding: 2.5rem; border-radius: 20px;">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
-      <div>
-        <h2 style="font-size: 1.25rem; font-weight: 800; margin: 0;">{{ viewingGenDoc.doc_type }}</h2>
-        <p style="font-size: 0.7rem; color: var(--text-tertiary);">Version {{ viewingGenDoc.doc_version }} • {{ viewingGenDoc.status | uppercase }}</p>
-      </div>
-      <button (click)="viewingGenDoc = null" style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--text-tertiary);">×</button>
     </div>
 
-    <!-- Render Document Content -->
-    <div style="background: #fff; color: #000; padding: 3rem; border-radius: 12px; font-family: 'Times New Roman', serif; font-size: 0.9375rem; line-height: 1.8;">
-      <div *ngIf="parsedDocData">
-        <div style="text-align: center; margin-bottom: 2rem;">
-          <h1 style="font-size: 1.5rem; font-weight: 700; margin: 0 0 0.25rem; text-transform: uppercase;">{{ parsedDocData.doc_type }}</h1>
-          <p style="color: #666; font-size: 0.8rem;">Generated: {{ parsedDocData.generated }}</p>
+    <!-- Document Grid -->
+    <div class="docs-grid-container">
+      <div *ngFor="let slot of vaultPhases[selectedDocumentPhase - 1].slots" class="doc-slot-card">
+        <div class="slot-row-1">
+          <span class="slot-name">{{ slot.name }}</span>
+          
+          <!-- Status Badge -->
+          <span class="status-badge" [class]="getSlotStatus(slot).toLowerCase().replace(' ', '-')">
+            <ng-container [ngSwitch]="getSlotStatus(slot)">
+              <span *ngSwitchCase="'Missing'">Required · Missing</span>
+              <span *ngSwitchCase="'Optional'">Optional · Not uploaded</span>
+              <span *ngSwitchCase="'Uploaded'">Uploaded</span>
+              <span *ngSwitchCase="'Verified'">Verified ✓</span>
+            </ng-container>
+          </span>
         </div>
 
-        <table style="width: 100%; border-collapse: collapse; margin-bottom: 2rem;">
-          <tr style="border-bottom: 2px solid #000;">
-            <td style="padding: 0.75rem; font-weight: 700; width: 45%;">SELLER / EXPORTER</td>
-            <td style="padding: 0.75rem; font-weight: 700;">BUYER / IMPORTER</td>
-          </tr>
-          <tr style="border-bottom: 1px solid #ddd;">
-            <td style="padding: 0.5rem 0.75rem;">{{ parsedDocData.seller_name || 'Not Configured' }}</td>
-            <td style="padding: 0.5rem 0.75rem;">{{ parsedDocData.buyer_name }}</td>
-          </tr>
-          <tr style="border-bottom: 1px solid #ddd;">
-            <td style="padding: 0.5rem 0.75rem; color: #666; font-size: 0.8rem;">{{ parsedDocData.seller_address || '—' }}</td>
-            <td style="padding: 0.5rem 0.75rem; color: #666; font-size: 0.8rem;">{{ parsedDocData.buyer_email }} | {{ parsedDocData.buyer_phone }}</td>
-          </tr>
-        </table>
+        <p class="slot-description">{{ slot.help }}</p>
 
-        <table style="width: 100%; border-collapse: collapse; margin-bottom: 2rem;">
-          <tr style="background: #f5f5f5;"><td colspan="2" style="padding: 0.5rem 0.75rem; font-weight: 700; text-transform: uppercase;">Product Details</td></tr>
-          <tr style="border-bottom: 1px solid #ddd;"><td style="padding: 0.5rem 0.75rem; width: 35%; color: #666;">Product</td><td style="padding: 0.5rem 0.75rem;">{{ parsedDocData.product }} ({{ parsedDocData.category }})</td></tr>
-          <tr style="border-bottom: 1px solid #ddd;"><td style="padding: 0.5rem 0.75rem; color: #666;">Quantity</td><td style="padding: 0.5rem 0.75rem;">{{ parsedDocData.quantity || parsedDocData.rfq_quantity || '—' }} {{ parsedDocData.qty_unit }}</td></tr>
-          <tr style="border-bottom: 1px solid #ddd;"><td style="padding: 0.5rem 0.75rem; color: #666;">Unit Price</td><td style="padding: 0.5rem 0.75rem;">{{ parsedDocData.currency }} {{ parsedDocData.price || '—' }}</td></tr>
-          <tr style="border-bottom: 1px solid #ddd;"><td style="padding: 0.5rem 0.75rem; color: #666;">Incoterm</td><td style="padding: 0.5rem 0.75rem;">{{ parsedDocData.incoterm }}</td></tr>
-          <tr style="border-bottom: 1px solid #ddd;"><td style="padding: 0.5rem 0.75rem; color: #666;">Origin / Destination</td><td style="padding: 0.5rem 0.75rem;">{{ parsedDocData.origin || '—' }} → {{ parsedDocData.destination_country || '—' }}</td></tr>
-          <tr style="border-bottom: 1px solid #ddd;"><td style="padding: 0.5rem 0.75rem; color: #666;">Loading / Discharge</td><td style="padding: 0.5rem 0.75rem;">{{ parsedDocData.loading_port || parsedDocData.default_loading_port || '—' }} → {{ parsedDocData.destination_port || '—' }}</td></tr>
-          <tr style="border-bottom: 1px solid #ddd;"><td style="padding: 0.5rem 0.75rem; color: #666;">Packaging</td><td style="padding: 0.5rem 0.75rem;">{{ parsedDocData.packaging || '—' }}</td></tr>
-          <tr style="border-bottom: 1px solid #ddd;"><td style="padding: 0.5rem 0.75rem; color: #666;">Specifications</td><td style="padding: 0.5rem 0.75rem;">{{ parsedDocData.specs || parsedDocData.rfq_quality || '—' }}</td></tr>
-          <tr style="border-bottom: 1px solid #ddd;"><td style="padding: 0.5rem 0.75rem; color: #666;">Validity</td><td style="padding: 0.5rem 0.75rem;">{{ parsedDocData.validity || '—' }}</td></tr>
-        </table>
-
-        <div *ngIf="parsedDocData.seller_bank" style="margin-top: 2rem;">
-          <div style="font-weight: 700; margin-bottom: 0.5rem; text-transform: uppercase;">Banking Details</div>
-          <table style="width: 100%; border-collapse: collapse;">
-            <tr style="border-bottom: 1px solid #ddd;"><td style="padding: 0.5rem 0.75rem; width: 35%; color: #666;">Bank</td><td style="padding: 0.5rem 0.75rem;">{{ parsedDocData.seller_bank }}, {{ parsedDocData.seller_branch }}</td></tr>
-            <tr style="border-bottom: 1px solid #ddd;"><td style="padding: 0.5rem 0.75rem; color: #666;">Account</td><td style="padding: 0.5rem 0.75rem;">{{ parsedDocData.seller_account }}</td></tr>
-            <tr style="border-bottom: 1px solid #ddd;"><td style="padding: 0.5rem 0.75rem; color: #666;">SWIFT</td><td style="padding: 0.5rem 0.75rem;">{{ parsedDocData.seller_swift }}</td></tr>
-            <tr *ngIf="parsedDocData.seller_iban" style="border-bottom: 1px solid #ddd;"><td style="padding: 0.5rem 0.75rem; color: #666;">IBAN</td><td style="padding: 0.5rem 0.75rem;">{{ parsedDocData.seller_iban }}</td></tr>
-          </table>
-        </div>
-
-        <div style="margin-top: 3rem; display: flex; justify-content: space-between;">
-          <div>
-            <div style="border-top: 1px solid #000; width: 200px; padding-top: 0.5rem; font-size: 0.8rem;">Authorized Signatory</div>
-            <div style="font-size: 0.7rem; color: #666;">{{ parsedDocData.seller_name }}</div>
+        <!-- Action Area -->
+        <div class="slot-action-area">
+          <!-- NO DOCUMENT: Upload Area -->
+          <div *ngIf="!getDocForSlot(slot.key) && !isGeneratedDoc(slot.key)" class="upload-dropzone" (click)="fileInput.click()">
+            <input type="file" #fileInput hidden (change)="onFileSelected($event, slot.phase)">
+            <span *ngIf="!isUploadingDoc">Drop file or click to upload</span>
+            <span *ngIf="isUploadingDoc" class="btn-spinner-sm"></span>
           </div>
-          <div *ngIf="parsedDocData.seller_iec">
-            <div style="font-size: 0.7rem; color: #666;">IEC: {{ parsedDocData.seller_iec }}</div>
-            <div style="font-size: 0.7rem; color: #666;">GSTIN: {{ parsedDocData.seller_gstin }}</div>
+
+          <!-- GENERATED DOC (No file yet) -->
+          <div *ngIf="!getDocForSlot(slot.key) && isGeneratedDoc(slot.key)" class="gen-doc-actions">
+            <button class="btn-generate">Generate</button>
+            <button class="btn-preview-slot">Preview</button>
+          </div>
+
+          <!-- DOCUMENT UPLOADED: Actions -->
+          <div *ngIf="getDocForSlot(slot.key) as doc" class="uploaded-actions">
+            <div class="action-buttons-row">
+              <button class="btn-slot-action" (click)="openDocument(doc)">View</button>
+              <button class="btn-slot-action" (click)="fileInput.click()">Replace</button>
+              <input type="file" #fileInput hidden (change)="onFileSelected($event, slot.phase)">
+              
+              <button *ngIf="!doc.is_verified" class="btn-verify-slot" (click)="verifyDocument(doc)">
+                Verify ✓
+              </button>
+            </div>
+
+            <!-- Additional Actions for Generated Docs -->
+            <div *ngIf="isGeneratedDoc(slot.key)" class="extra-actions-row">
+              <button class="btn-link-action">Download PDF</button>
+              <button class="btn-link-action">Send to buyer</button>
+            </div>
+
+            <!-- Expiry Warning -->
+            <div *ngIf="getDaysToExpiryInline(doc) as days" class="expiry-warning-box">
+              <span *ngIf="days <= 7" class="expiry-pill">⚠ Expires in {{ days }} days</span>
+            </div>
           </div>
         </div>
       </div>
     </div>
+  </div>
 
-    <div style="display: flex; gap: 1rem; margin-top: 1.5rem;">
-      <button (click)="printDocument()" class="btn-tactical" style="flex: 1; background: var(--accent); font-size: 0.7rem;">🖨️ PRINT / SAVE AS PDF</button>
-      <button (click)="viewingGenDoc = null" class="btn-secondary" style="flex: 0 0 auto; padding: 0.5rem 1rem; font-size: 0.7rem;">Close</button>
+  <!-- SECTION 6 — THE ACTIVITY LOG -->
+  <div class="activity-section" id="activity-log-section" *ngIf="product">
+    <div class="section-header-row">
+      <div class="header-left-meta">
+        <h2 class="section-title-main">Activity log</h2>
+      </div>
+      <div class="header-center-meta">
+        <span class="activity-count-badge">{{ getTotalActivityCount() }} activities logged</span>
+      </div>
+      <div class="header-right-meta">
+        <span class="inactivity-chip" *ngIf="getDaysSinceLastActivity() !== null && getDaysSinceLastActivity()! > 5">
+          ⚠️ No activity in {{ getDaysSinceLastActivity() }} days
+        </span>
+        <a class="export-link" (click)="exportDealDiary()">Export diary PDF →</a>
+      </div>
     </div>
+
+    <div class="activity-two-column-layout">
+      <!-- LEFT: Input Form -->
+      <div class="activity-form-column">
+        <div class="quick-log-pills">
+          <button class="quick-pill" (click)="openQuickLog('Phone Call', 'Called buyer. ')">📞 Called buyer</button>
+          <button class="quick-pill" (click)="openQuickLog('Email', 'Sent email to buyer. ')">📧 Emailed buyer</button>
+          <button class="quick-pill" (click)="openQuickLog('WhatsApp', 'WhatsApp conversation. ')">💬 WhatsApp</button>
+          <button class="quick-pill" (click)="openQuickLog('Video Call', 'Video call with buyer. ')">🎥 Video call</button>
+          <button class="quick-pill" (click)="openQuickLog('Other', '')">📦 Internal note</button>
+        </div>
+        <p class="tip-line">Tip: Press Alt+A to log instantly</p>
+
+        <div class="full-log-form">
+          <div class="form-row">
+            <select class="platform-select" [(ngModel)]="activityPlatform">
+              <option value="WhatsApp">WhatsApp</option>
+              <option value="Email">Email</option>
+              <option value="Phone Call">Phone Call</option>
+              <option value="Video Call">Video Call</option>
+              <option value="Other">Other / Internal</option>
+            </select>
+          </div>
+
+          <div class="form-row date-time-row">
+            <span class="current-time-display">{{ activityOccurredAt | date:'d MMM yyyy · h:mm a' }}</span>
+            <div class="date-chips">
+              <button class="date-chip" (click)="setSmartDate('now')">Just now</button>
+              <button class="date-chip" (click)="setSmartDate('1h')">1 hr ago</button>
+              <button class="date-chip" (click)="setSmartDate('yesterday')">Yesterday</button>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <textarea class="log-textarea summary" 
+                      [(ngModel)]="activitySummary" 
+                      placeholder="What happened? e.g. Called buyer, confirmed LC opening by 20 May"></textarea>
+          </div>
+
+          <div class="form-row">
+            <textarea class="log-textarea remarks" 
+                      [(ngModel)]="activityRemarks" 
+                      placeholder="Additional notes (optional)"></textarea>
+          </div>
+
+          <!-- Collapsible Follow-up -->
+          <div class="follow-up-toggle-area">
+            <button class="btn-toggle-followup" *ngIf="!showFollowUpForm" (click)="showFollowUpForm = true">
+              Add follow-up +
+            </button>
+            
+            <div class="follow-up-inputs" *ngIf="showFollowUpForm">
+              <label class="follow-up-label">Follow-up planning</label>
+              <div class="follow-up-grid">
+                <input type="text" class="follow-up-input" [(ngModel)]="activityNextAction" placeholder="Next action">
+                <input type="date" class="follow-up-input" [(ngModel)]="activityFollowUpDate">
+              </div>
+              <button class="btn-cancel-followup" (click)="showFollowUpForm = false; activityNextAction=''; activityFollowUpDate=''">Remove follow-up</button>
+            </div>
+          </div>
+
+          <button class="btn-submit-log" 
+                  [disabled]="!activitySummary.trim() || isAddingActivity"
+                  (click)="addActivity(viewingStageId)">
+            <span *ngIf="!isAddingActivity">Log activity</span>
+            <span *ngIf="isAddingActivity" class="btn-spinner-sm">Logging...</span>
+          </button>
+          
+          <p *ngIf="activityError" class="form-error-msg">{{ activityError }}</p>
+        </div>
+      </div>
+
+      <!-- RIGHT: Activity History -->
+      <div class="activity-history-column">
+        <div class="history-controls">
+          <input type="text" class="history-search" [(ngModel)]="activitySearchQuery" placeholder="Search activities...">
+          
+          <div class="filter-chips">
+            <button *ngFor="let f of ['All', 'WhatsApp', 'Email', 'Phone Call', 'Video Call', 'System']"
+                    class="filter-chip"
+                    [class.active]="activityFilter === f"
+                    (click)="activityFilter = f">
+              {{ f }}
+            </button>
+          </div>
+        </div>
+
+        <div class="history-list">
+          <div *ngFor="let event of getFilteredActivities(groupedStory[viewingStageId-1]?.events || [])" 
+               class="activity-entry-card"
+               [class.system-milestone]="event.type === 'system' || event.platform === 'System'"
+               (click)="toggleActivityExpand(event.id)">
+            
+            <!-- Collapsed state content -->
+            <div class="entry-header">
+              <div class="entry-meta-left">
+                <span class="platform-badge" 
+                      [class]="(event.platform || event.type).toLowerCase().replace(' ', '-')"
+                      [class.badge-system]="event.type === 'system' || event.platform === 'System'">
+                  {{ event.type === 'system' ? '[MILESTONE]' : (event.platform === 'System' ? '[SYSTEM]' : (event.platform || event.type)) }}
+                </span>
+                <span class="entry-time">{{ event.timestamp | date:'d MMM yyyy · h:mm a' }}</span>
+              </div>
+              <p class="entry-summary-short" *ngIf="!expandedActivities.has(event.id)">
+                {{ (event.label || event.summary) | slice:0:60 }}{{ (event.label || event.summary).length > 60 ? '...' : '' }}
+              </p>
+              <div class="expand-chevron" [class.expanded]="expandedActivities.has(event.id)">
+                <svg viewBox="0 0 24 24"><path d="M7 10l5 5 5-5z" fill="currentColor"/></svg>
+              </div>
+            </div>
+
+            <!-- Expanded state content -->
+            <div class="entry-expanded-body" *ngIf="expandedActivities.has(event.id)">
+              <p class="full-summary">{{ event.label || event.summary }}</p>
+              <p class="entry-remarks" *ngIf="event.remarks"><em>{{ event.remarks }}</em></p>
+              
+              <div class="entry-followup-meta" *ngIf="event.nextAction || event.followUpDate">
+                <div class="next-action" *ngIf="event.nextAction">
+                  <strong>Next:</strong> {{ event.nextAction }}
+                </div>
+                <div class="follow-up-date" *ngIf="event.followUpDate">
+                  <strong>By:</strong> {{ event.followUpDate | date:'d MMM yyyy' }}
+                </div>
+              </div>
+
+              <div class="entry-footer">
+                <a class="delete-link" (click)="deleteActivity(event.id); $event.stopPropagation()">Delete</a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Empty State -->
+          <div *ngIf="!groupedStory[viewingStageId-1]?.events?.length" class="activity-empty-state">
+            <div class="empty-icon">💬</div>
+            <h3 class="empty-title">No activity yet</h3>
+            <p class="empty-desc">Log your first call, email, or update. This becomes your legal record if a dispute arises.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 6: Supporting Information (Accordions) -->
+  <div class="supporting-info-section">
+  <!-- SECTION 7: THE THREE BOTTOM ACCORDIONS -->
+  <div class="bottom-accordions-group">
+    
+    <app-pnl-accordion
+      [isExpanded]="isPnlExpanded"
+      [product]="product"
+      [dealCosts]="dealCosts"
+      [estimatedRevenue]="estimatedRevenue"
+      [totalCosts]="totalCosts"
+      [grossProfit]="grossProfit"
+      [marginPercentage]="marginPercentage"
+      [editingCosts]="editingCosts"
+      [savingCosts]="savingCosts"
+      [costsForm]="costsForm"
+      [costCurrencies]="costCurrencies"
+      (toggleExpand)="isPnlExpanded = !isPnlExpanded"
+      (toggleEdit)="toggleEditCosts()"
+      (save)="saveCosts()">
+    </app-pnl-accordion>
+
+    <app-compliance-accordion
+      [isExpanded]="isComplianceExpanded"
+      [product]="product"
+      [complianceRule]="complianceRule"
+      [originFullName]="originFullName"
+      [destinationFullName]="destinationFullName"
+      [isFetchingCompliance]="isFetchingCompliance"
+      [complianceMessage]="complianceMessage"
+      (toggleExpand)="isComplianceExpanded = !isComplianceExpanded">
+    </app-compliance-accordion>
+
+    <app-deal-notes-accordion
+      [isExpanded]="isNotesExpanded"
+      [dealNotes]="dealNotes"
+      [dealNotesSavingStatus]="dealNotesSavingStatus"
+      (toggleExpand)="isNotesExpanded = !isNotesExpanded"
+      (notesChange)="onNotesChange($event)">
+    </app-deal-notes-accordion>
+
+  </div>
+  </div>
+
+
+
+
+<!-- Trade Academy -->
+
+<!-- ── Health Breakdown Side Panel ────────────────────────── -->
+<div class="health-panel-overlay" *ngIf="showHealthPanel" (click)="toggleHealthPanel()"></div>
+<div class="health-side-panel" [class.open]="showHealthPanel">
+  <div class="hp-header">
+    <h3>DEAL HEALTH MONITOR</h3>
+    <button class="hp-close" (click)="toggleHealthPanel()">×</button>
+  </div>
+  
+  <div class="hp-hero">
+    <div class="hero-score" [style.color]="getHealthColor(product.health_score || 0)">
+      {{ product.health_score || 0 }}<span style="font-size: 1rem; opacity: 0.6;">%</span>
+    </div>
+    <div class="hero-label">Overall Readiness</div>
+    <p class="hero-desc">Your deal health is calculated based on activity recency, document completeness, and data accuracy.</p>
+  </div>
+
+  <div class="hp-content">
+    <div *ngFor="let item of healthBreakdown" class="hp-criterion" [class.met]="item.met">
+      <div class="hp-crit-header">
+        <span class="crit-status">{{ item.met ? '✓' : '○' }}</span>
+        <span class="crit-name">{{ item.name }}</span>
+        <span class="crit-points">{{ item.points_earned }}/{{ item.points_possible }}</span>
+      </div>
+      <div *ngIf="!item.met" class="hp-crit-action">
+        <span class="action-bulb">💡</span>
+        {{ item.action_if_not_met }}
+      </div>
+    </div>
+  </div>
+
+  <div class="hp-footer">
+    <div class="footer-tip">Health score updates automatically as you complete tasks.</div>
   </div>
 </div>
 
-<!-- Trade Academy (Untouched as it's separate) -->
-<app-trade-academy-hub [isOpen]="showEducationHub" (close)="showEducationHub = false"></app-trade-academy-hub>
+<app-command-palette 
+  [isOpen]="isCommandPaletteOpen" 
+  [categories]="commandCategories" 
+  (close)="isCommandPaletteOpen = false">
+</app-command-palette>
+
+<app-contextual-help-drawer
+  [isOpen]="isHelpDrawerOpen"
+  [currentPhase]="viewingStageId"
+  (close)="isHelpDrawerOpen = false">
+</app-contextual-help-drawer>
+
+</div>
