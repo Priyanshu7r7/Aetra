@@ -61,14 +61,24 @@ export class DealWorkspaceComponent implements OnInit {
     7: 'Payment Collection'
   };
 
+  readonly PHASE_DESCRIPTIONS: { [key: number]: string } = {
+    1: 'You have received an enquiry from a buyer. Your goal here is to agree on price and terms, then send a formal Proforma Invoice. The buyer uses the PI to arrange payment or open a Letter of Credit at their bank.',
+    2: 'The buyer is arranging to pay you. If paying by TT Advance they will wire the funds. If paying by Letter of Credit their bank will issue an LC to your bank. Wait for written confirmation before moving to shipment.',
+    3: 'Goods are being prepared for export. Arrange quality inspection if required, pack goods into containers, generate the Packing List for your freight forwarder, and send Shipping Instructions.',
+    4: 'Your Customs House Agent files the export declaration with your country\'s customs authority. Goods cannot leave without customs approval. Upload the approved Shipping Bill when received.',
+    5: 'Your goods are loading onto the vessel. Review the Bill of Lading draft carefully — every field must match your PI and LC exactly. Upload the final BL the moment you receive it.',
+    6: 'The vessel has sailed. Generate the final Commercial Invoice using the actual BL number and ship date. Get the Certificate of Origin stamped by your Chamber of Commerce. Prepare the full document set.',
+    7: 'Present all documents to your bank (LC payments) or send to your buyer (TT balance). Once payment arrives in your account, mark it received to close the deal.'
+  };
+
   readonly ADVANCE_LABELS: { [key: number]: string } = {
-    1: 'Confirmed — move to Payment Arrangement →',
-    2: 'Payment confirmed — move to Pre-Shipment →',
-    3: 'Goods ready — move to Export Clearance →',
-    4: 'Customs cleared — move to Shipment →',
-    5: 'BL received — move to Post-Shipment →',
-    6: 'Documents ready — move to Payment Collection →',
-    7: 'Deal closed — mark as complete →'
+    1: 'Confirmed — advance to Payment Arrangement →',
+    2: 'Payment confirmed — advance to Pre-Shipment →',
+    3: 'Goods ready — advance to Export Clearance →',
+    4: 'Customs approved — advance to Shipment →',
+    5: 'BL received — advance to Post-Shipment Docs →',
+    6: 'Documents ready — advance to Payment Collection →',
+    7: 'Payment received — close deal →'
   };
 
   readonly PAYMENT_OPTIONS = [
@@ -77,6 +87,43 @@ export class DealWorkspaceComponent implements OnInit {
     { value: 'DP', label: 'DP', icon: '📄', desc: 'Documents Against Payment' },
     { value: 'DA', label: 'DA', icon: '🤝', desc: 'Documents Against Acceptance' },
   ];
+
+  readonly PHASE_DOC_CARDS: { [key: number]: { key: string; name: string; type: 'generated' | 'upload'; docType?: string; required: boolean; indiaOnly?: boolean }[] } = {
+    1: [
+      { key: 'quotation',       name: 'Quotation',         type: 'generated', docType: 'Quotation',        required: false },
+      { key: 'proforma_invoice',name: 'Proforma Invoice',  type: 'generated', docType: 'ProformaInvoice',  required: true },
+      { key: 'sales_contract',  name: 'Sales Contract',    type: 'generated', docType: 'SalesContract',    required: true },
+    ],
+    2: [
+      { key: 'lc',               name: 'Letter of Credit',      type: 'upload',    required: true },
+      { key: 'lc_compliance_report', name: 'LC Compliance Report', type: 'generated', docType: 'LcComplianceReport', required: false },
+    ],
+    3: [
+      { key: 'inspection_cert', name: 'Inspection Certificate',    type: 'upload',    required: false },
+      { key: 'phytosanitary',   name: 'Phytosanitary Certificate', type: 'upload',    required: false },
+      { key: 'packing_list',    name: 'Packing List',              type: 'generated', docType: 'PackingList', required: true },
+      { key: 'shipping_instructions', name: 'Shipping Instructions', type: 'generated', docType: 'ShippingInstructions', required: true },
+    ],
+    4: [
+      { key: 'shipping_bill',   name: 'Shipping Bill',     type: 'upload',    required: true },
+      { key: 'eway_bill',       name: 'e-Way Bill',        type: 'upload',    required: false, indiaOnly: true },
+    ],
+    5: [
+      { key: 'bl_draft',        name: 'BL Draft',          type: 'upload',    required: true },
+      { key: 'bill_of_lading',  name: 'Final Bill of Lading', type: 'upload', required: true },
+    ],
+    6: [
+      { key: 'commercial_invoice', name: 'Commercial Invoice',   type: 'generated', docType: 'CommercialInvoice',  required: true },
+      { key: 'coo',                name: 'Certificate of Origin', type: 'generated', docType: 'CertificateOfOrigin', required: true },
+      { key: 'non_dg_declaration', name: 'Non-DG Declaration',   type: 'generated', docType: 'NonDgDeclaration',   required: false },
+      { key: 'insurance_cert',     name: 'Insurance Certificate', type: 'upload',    required: false },
+    ],
+    7: [
+      { key: 'bank_cover_letter', name: 'Bank Cover Letter', type: 'generated', docType: 'BankCoverLetter',  required: true },
+      { key: 'bill_of_exchange',  name: 'Bill of Exchange',  type: 'generated', docType: 'BillOfExchange',  required: false },
+      { key: 'ebrc',              name: 'eBRC',              type: 'upload',    required: false, indiaOnly: true },
+    ],
+  };
 
   isRfqModalOpen = false;
   isSaving = false;
@@ -270,90 +317,171 @@ export class DealWorkspaceComponent implements OnInit {
     if (!this.product) return null;
     const stage = this.product.pipeline_stage || 1;
 
-    // 1. Payment method
-    if (!this.product.payment_method) {
+    // 1. Phase 1 (No PI)
+    const piDoc = this.generatedDocs.find(d => d.doc_type === 'PI' || d.doc_type === 'ProformaInvoice');
+    if (stage === 1 && !piDoc) {
       return {
+        eyebrow: 'YOUR NEXT ACTION',
+        title: 'Generate your Proforma Invoice',
+        explanation: 'Your buyer needs this document to arrange payment or open a Letter of Credit at their bank. It takes one click.',
+        buttonText: 'Generate PI',
+        action: () => this.goToStudio('ProformaInvoice'),
+        status: 'action'
+      };
+    }
+
+    // 2. Phase 1 (PI exists, not final)
+    if (stage === 1 && piDoc && piDoc.status !== 'final') {
+      return {
+        eyebrow: 'YOUR NEXT ACTION',
+        title: 'Finalise your Proforma Invoice',
+        explanation: 'The PI has been generated. Review it, then click Finalise so your buyer has an official document to act on.',
+        buttonText: 'Finalise PI',
+        action: () => {
+          this.api.finalizeDocument(piDoc.id).subscribe({
+            next: () => {
+              this.toast.success('PI finalized successfully');
+              this.fetchWorkspaceDetails();
+            },
+            error: () => this.toast.error('Failed to finalize PI')
+          });
+        },
+        status: 'action'
+      };
+    }
+
+    // 3. Phase 1 (PI final)
+    if (stage === 1 && piDoc && piDoc.status === 'final') {
+      return {
+        eyebrow: 'PHASE 1 COMPLETE',
+        title: 'Proforma Invoice sent — move to Payment Arrangement',
+        explanation: 'Your buyer has received the PI. Now wait for them to arrange payment or open a Letter of Credit.',
+        buttonText: 'Advance to Phase 2',
+        action: () => this.advanceStage(),
+        status: 'success'
+      };
+    }
+
+    // 4. Phase 2 (No payment method)
+    if (stage === 2 && !this.product.payment_method) {
+      return {
+        eyebrow: 'YOUR NEXT ACTION',
         title: 'Select how your buyer will pay',
-        explanation: 'Payment method determines the required documents and compliance steps for the rest of the deal.',
+        explanation: 'Payment method determines which documents are required for the rest of this deal.',
         buttonText: 'Set payment method',
         action: () => this.scrollToElement('payment-selector-node'),
         status: 'action'
       };
     }
 
-    // 2. Phase 1 PI
-    if (stage === 1 && !this.getDocForStage(1) && !this.generatedDocs.some(d => d.doc_type === 'ProformaInvoice')) {
+    // 5. Phase 2 (Payment = LC, no LC uploaded)
+    const lcUploaded = this.getDocForSlot('lc');
+    if (stage === 2 && this.product.payment_method === 'Letter of Credit' && !lcUploaded) {
       return {
-        title: 'Generate your Proforma Invoice',
-        explanation: 'Your buyer needs this to arrange payment or open a Letter of Credit.',
-        buttonText: 'Generate now',
-        action: () => this.goToStudio('ProformaInvoice'),
-        status: 'action'
-      };
-    }
-
-    // 3. Phase 2 LC
-    if (stage === 2 && this.product.payment_method === 'Letter of Credit' && !this.getDocForStage(2)) {
-      return {
-        title: 'Upload the Letter of Credit you received',
-        explanation: 'Your buyer\'s bank should have sent you an LC. Upload it for verification.',
+        eyebrow: 'YOUR NEXT ACTION',
+        title: "Waiting for Letter of Credit from buyer's bank",
+        explanation: "Your buyer's bank should send the LC via SWIFT. Upload it here as soon as you receive it.",
         buttonText: 'Upload LC',
         action: () => this.scrollToElement('doc-vault-section'),
         status: 'action'
       };
     }
 
-    // 4. Phase 3 Packing List
-    if (stage === 3 && !this.getDocForStage(3) && !this.generatedDocs.some(d => d.doc_type === 'PackingList')) {
+    // 6. Phase 2 (Payment = TT OR LC is uploaded)
+    if (stage === 2 && (this.product.payment_method === 'TT Advance' || (this.product.payment_method === 'Letter of Credit' && lcUploaded))) {
       return {
+        eyebrow: 'PHASE 2 READY',
+        title: 'Payment arrangement confirmed',
+        explanation: 'Payment is in place. Proceed to prepare the goods for shipment.',
+        buttonText: 'Advance to Phase 3',
+        action: () => this.advanceStage(),
+        status: 'success'
+      };
+    }
+
+    // 7. Phase 3 (No Packing List)
+    const packingList = this.generatedDocs.find(d => d.doc_type === 'PackingList');
+    if (stage === 3 && !packingList) {
+      return {
+        eyebrow: 'YOUR NEXT ACTION',
         title: 'Generate your Packing List',
-        explanation: 'Your freight forwarder needs this to book the container.',
-        buttonText: 'Generate now',
+        explanation: 'Your freight forwarder needs this to book the container and arrange loading.',
+        buttonText: 'Generate Packing List',
         action: () => this.goToStudio('PackingList'),
         status: 'action'
       };
     }
 
-    // 5. Phase 5 BL
-    if (stage === 5 && !this.getDocForStage(5)) {
+    // 8. Phase 4 (Customs)
+    if (stage === 4) {
       return {
+        eyebrow: 'YOUR NEXT ACTION',
+        title: 'Provide data to your Customs Agent',
+        explanation: 'Your Customs House Agent (CHA) or freight forwarder will file the export declaration. Upload the approved Shipping Bill here when received.',
+        buttonText: 'Mark customs filed',
+        action: () => this.scrollToElement('phase-checklist-section'),
+        status: 'action'
+      };
+    }
+
+    // 9. Phase 5 (No BL)
+    const blUploaded = this.getDocForSlot('bill_of_lading');
+    if (stage === 5 && !blUploaded) {
+      return {
+        eyebrow: 'YOUR NEXT ACTION',
         title: 'Upload the Bill of Lading',
-        explanation: 'The shipping line issues this when your cargo is loaded. It is the most important trade document.',
-        buttonText: 'Upload BL',
+        explanation: 'The shipping line has issued the BL. Upload it here immediately — this is the most critical document for payment collection.',
+        buttonText: 'Upload Bill of Lading',
         action: () => this.scrollToElement('doc-vault-section'),
         status: 'action'
       };
     }
 
-    // 6. Phase 6 Commercial Invoice
-    if (stage === 6 && !this.getDocForStage(6) && !this.generatedDocs.some(d => d.doc_type === 'CommercialInvoice')) {
+    // 10. Phase 6 (No CI)
+    const ciDoc = this.generatedDocs.find(d => d.doc_type === 'CommercialInvoice');
+    if (stage === 6 && !ciDoc) {
       return {
+        eyebrow: 'YOUR NEXT ACTION',
         title: 'Generate your Commercial Invoice',
-        explanation: 'This is the final invoice used for customs clearance at the destination.',
-        buttonText: 'Generate now',
+        explanation: 'Add the BL number and actual ship date to create the final invoice for your bank or buyer.',
+        buttonText: 'Generate Commercial Invoice',
         action: () => this.goToStudio('CommercialInvoice'),
         status: 'action'
       };
     }
 
-    // 7. No activity in last 5 days
-    if (this.isActivityStale()) {
+    // 11. Phase 7 (Payment not received)
+    if (stage === 7 && !this.product.payment_received_at) {
       return {
-        title: 'Log your latest update on this deal',
-        explanation: 'It has been more than 5 days since your last recorded activity. Keep the deal moving.',
-        buttonText: 'Log activity',
-        action: () => this.scrollToElement('activity-log-section'),
+        eyebrow: 'FINAL STEP',
+        title: 'Confirm payment received in your account',
+        explanation: 'Present documents to your bank. Once payment arrives, mark it received to close this deal.',
+        buttonText: 'Mark payment received',
+        action: () => this.scrollToElement('phase-detail-section'),
         status: 'action'
       };
     }
 
-    // 8. Default
+    // 12. Phase 7 (Payment received)
+    if (stage === 7 && this.product.payment_received_at) {
+      return {
+        eyebrow: 'DEAL CLOSED',
+        title: 'Payment received — this deal is complete',
+        explanation: 'All phases complete. Documents archived. Great work.',
+        buttonText: '',
+        action: () => {},
+        status: 'success'
+      };
+    }
+
+    // 13. Default
     return {
-      title: 'Deal is on track',
-      explanation: 'All priority actions are complete for the current phase.',
-      buttonText: '',
-      action: () => {},
-      status: 'success'
+      eyebrow: 'DEAL ON TRACK',
+      title: `${this.PHASE_LABELS[stage]} in progress`,
+      explanation: 'Complete the checklist items below, then advance to the next phase when ready.',
+      buttonText: 'View checklist',
+      action: () => this.scrollToElement('phase-detail-section'),
+      status: 'action'
     };
   }
 
@@ -412,182 +540,166 @@ export class DealWorkspaceComponent implements OnInit {
 
   getPhaseChecklist(phaseId: number): any[] {
     if (!this.product) return [];
-    
+
     switch (phaseId) {
       case 1:
         return [
           {
-            key: 'send_quotation',
-            label: 'Send quotation to buyer',
-            isManual: false,
-            isOptional: false,
-            isChecked: this.groupedStory.some(group => group.events?.some((e: any) => e.platform === 'Email' || e.action.toLowerCase().includes('email')))
+            key: 'send_quotation', label: 'Send quotation to buyer',
+            isRequired: true, isManual: false, isHidden: false,
+            actionType: 'generate_quotation', actionLabel: 'Generate Quotation',
+            isChecked: this.product.activities?.some((a: any) =>
+              a.summary?.toLowerCase().includes('quotation') || a.summary?.toLowerCase().includes('quote')
+            ) || this.generatedDocs.some(d => d.doc_type === 'Quotation' && !!d.sent_at)
           },
           {
-            key: 'generate_pi',
-            label: 'Generate Proforma Invoice',
-            isManual: false,
-            isOptional: false,
-            actionType: 'generate_pi',
-            isChecked: this.generatedDocs.some(d => d.doc_type === 'ProformaInvoice')
+            key: 'generate_pi', label: 'Generate Proforma Invoice',
+            isRequired: true, isManual: false, isHidden: false,
+            actionType: 'generate_pi', actionLabel: 'Generate PI',
+            isChecked: this.generatedDocs.some(d => d.doc_type === 'PI' || d.doc_type === 'ProformaInvoice')
           },
           {
-            key: 'agree_price',
-            label: 'Agree on price and terms',
-            isManual: false,
-            isOptional: false,
-            isChecked: this.generatedDocs.some(d => d.doc_type === 'ProformaInvoice' && d.status === 'final')
+            key: 'buyer_confirmed_pi', label: 'Buyer confirms PI terms',
+            isRequired: false, isManual: true, isHidden: false, manualPhase: 1,
+            isChecked: this.isManualChecked('buyer_confirmed_pi')
           }
         ];
+
       case 2:
         return [
           {
-            key: 'select_payment',
-            label: 'Select payment method',
-            isManual: false,
-            isOptional: false,
+            key: 'select_payment', label: 'Payment method selected',
+            isRequired: true, isManual: false, isHidden: false,
+            actionType: 'payment_cards',
             isChecked: !!this.product.payment_method
           },
           {
-            key: 'receive_payment',
-            label: 'Receive payment confirmation or LC',
-            isManual: false,
-            isOptional: false,
-            actionType: this.product.payment_method === 'Letter of Credit' ? 'upload_lc' : undefined,
-            isChecked: (this.product.payment_method === 'TT Advance' && (!!this.product.payment_received_at || this.groupedStory.some(g => g.events?.some((e: any) => e.action.toLowerCase().includes('payment') || e.action.toLowerCase().includes('remittance'))))) ||
-                       (this.product.payment_method === 'Letter of Credit' && this.getDocForStage(2) !== null)
+            key: 'lc_received', label: 'LC received from buyer\'s bank',
+            isRequired: true, isManual: false,
+            isHidden: this.product.payment_method !== 'Letter of Credit',
+            actionType: 'upload_lc', actionLabel: 'Upload LC',
+            isChecked: !!this.getDocForSlot('lc')
           },
           {
-            key: 'verify_payment',
-            label: 'Verify payment arrangement before proceeding',
-            isManual: true,
-            isOptional: false,
-            isChecked: this.isManualChecked('verify_payment')
+            key: 'tt_received', label: 'TT payment confirmed',
+            isRequired: true, isManual: true,
+            isHidden: this.product.payment_method !== 'TT Advance',
+            manualPhase: 2,
+            isChecked: this.isManualChecked('tt_received')
           }
         ];
+
       case 3:
         return [
           {
-            key: 'arrange_inspection',
-            label: 'Arrange quality inspection if required',
-            isManual: true,
-            isOptional: true,
-            isChecked: this.isManualChecked('arrange_inspection')
+            key: 'inspection_arranged', label: 'Quality inspection arranged (if required)',
+            isRequired: false, isManual: true, isHidden: false, manualPhase: 3,
+            note: '(tick if not required for your product)',
+            isChecked: this.isManualChecked('inspection_arranged')
           },
           {
-            key: 'generate_packing_list',
-            label: 'Generate Packing List',
-            isManual: false,
-            isOptional: false,
-            actionType: 'generate_pl',
+            key: 'generate_packing_list', label: 'Packing List generated',
+            isRequired: true, isManual: false, isHidden: false,
+            actionType: 'generate_pl', actionLabel: 'Generate',
             isChecked: this.generatedDocs.some(d => d.doc_type === 'PackingList')
           },
           {
-            key: 'send_si',
-            label: 'Send Shipping Instructions to freight forwarder',
-            isManual: false,
-            isOptional: false,
-            isChecked: this.generatedDocs.some(d => d.doc_type === 'ShippingInstructions' && (d.status === 'final' || !!d.sent_at))
+            key: 'si_sent', label: 'Shipping Instructions sent to freight forwarder',
+            isRequired: true, isManual: true, isHidden: false, manualPhase: 3,
+            actionType: 'generate_si', actionLabel: 'Generate & Send',
+            isChecked: this.generatedDocs.some(d => d.doc_type === 'ShippingInstructions' && !!d.sent_at) || this.isManualChecked('si_sent')
           }
         ];
+
       case 4:
         return [
           {
-            key: 'provide_cargo_data',
-            label: 'Provide cargo data to your Customs House Agent',
-            isManual: true,
-            isOptional: false,
-            isChecked: this.isManualChecked('provide_cargo_data')
+            key: 'cha_briefed', label: 'Cargo data provided to Customs Agent',
+            isRequired: true, isManual: true, isHidden: false, manualPhase: 4,
+            isChecked: this.isManualChecked('cha_briefed')
           },
           {
-            key: 'upload_sb',
-            label: 'Upload approved Shipping Bill from customs',
-            isManual: false,
-            isOptional: false,
-            isChecked: this.getDocForStage(4) !== null
+            key: 'upload_shipping_bill', label: 'Shipping Bill uploaded',
+            isRequired: true, isManual: false, isHidden: false,
+            actionType: 'upload_sb', actionLabel: 'Upload Shipping Bill',
+            isChecked: !!this.getDocForSlot('shipping_bill')
           }
         ];
+
       case 5:
         return [
           {
-            key: 'confirm_vessel',
-            label: 'Confirm vessel loading with freight forwarder',
-            isManual: true,
-            isOptional: false,
-            isChecked: this.isManualChecked('confirm_vessel')
+            key: 'bl_draft_reviewed', label: 'BL draft reviewed for errors',
+            isRequired: true, isManual: true, isHidden: false, manualPhase: 5,
+            isChecked: this.isManualChecked('bl_draft_reviewed')
           },
           {
-            key: 'review_bl_draft',
-            label: 'Review Bill of Lading draft for errors',
-            isManual: true,
-            isOptional: false,
-            isChecked: this.isManualChecked('review_bl_draft')
+            key: 'upload_bl', label: 'Final Bill of Lading uploaded',
+            isRequired: true, isManual: false, isHidden: false,
+            actionType: 'upload_bl', actionLabel: 'Upload BL',
+            isChecked: !!this.getDocForSlot('bill_of_lading')
           },
           {
-            key: 'upload_bl',
-            label: 'Upload final Bill of Lading',
-            isManual: false,
-            isOptional: false,
-            actionType: 'upload_bl',
-            isChecked: this.getDocForStage(5) !== null
+            key: 'bl_verified', label: 'BL details match your PI and LC',
+            isRequired: true, isManual: true, isHidden: false, manualPhase: 5,
+            isChecked: this.isManualChecked('bl_verified')
           }
         ];
+
       case 6:
         return [
           {
-            key: 'generate_ci',
-            label: 'Generate Commercial Invoice with BL number',
-            isManual: false,
-            isOptional: false,
+            key: 'generate_ci', label: 'Commercial Invoice generated with BL number',
+            isRequired: true, isManual: false, isHidden: false,
+            actionType: 'generate_ci', actionLabel: 'Generate CI',
             isChecked: this.generatedDocs.some(d => d.doc_type === 'CommercialInvoice')
           },
           {
-            key: 'generate_coo',
-            label: 'Generate Certificate of Origin draft',
-            isManual: false,
-            isOptional: false,
+            key: 'generate_coo', label: 'Certificate of Origin generated',
+            isRequired: true, isManual: false, isHidden: false,
+            actionType: 'generate_coo', actionLabel: 'Generate CoO',
             isChecked: this.generatedDocs.some(d => d.doc_type === 'CertificateOfOrigin')
           },
           {
-            key: 'certify_coo',
-            label: 'Get Certificate of Origin certified by Chamber of Commerce',
-            isManual: true,
-            isOptional: false,
-            isChecked: this.isManualChecked('certify_coo')
+            key: 'coo_certified', label: 'CoO certified by Chamber of Commerce',
+            isRequired: true, isManual: true, isHidden: false, manualPhase: 6,
+            note: 'Take your CoO draft to the Chamber of Commerce for stamping before presenting to your bank.',
+            noteColor: 'amber',
+            isChecked: this.isManualChecked('coo_certified')
           },
           {
-            key: 'prepare_docs',
-            label: 'Prepare all documents for bank or buyer',
-            isManual: true,
-            isOptional: false,
-            isChecked: this.isManualChecked('prepare_docs')
+            key: 'docs_ready', label: 'Full document set ready for bank or buyer',
+            isRequired: true, isManual: true, isHidden: false, manualPhase: 6,
+            isChecked: this.isManualChecked('docs_ready')
           }
         ];
+
       case 7:
         return [
           {
-            key: 'present_docs',
-            label: 'Present documents to bank or send to buyer',
-            isManual: true,
-            isOptional: false,
-            isChecked: this.isManualChecked('present_docs')
+            key: 'docs_presented', label: 'Documents presented to bank or buyer',
+            isRequired: true, isManual: true, isHidden: false, manualPhase: 7,
+            isChecked: this.isManualChecked('docs_presented')
           },
           {
-            key: 'confirm_payment_receipt',
-            label: 'Confirm payment received in bank account',
+            key: 'payment_received', label: 'Payment received in bank account',
+            isRequired: true,
             isManual: this.firmProfile?.firm_country !== 'IN',
-            isOptional: false,
-            isChecked: this.firmProfile?.firm_country === 'IN' ? !!this.product.payment_received_at : this.isManualChecked('confirm_payment_receipt')
+            isHidden: false, manualPhase: 7,
+            actionType: this.firmProfile?.firm_country === 'IN' ? 'mark_payment_received' : undefined,
+            actionLabel: 'Mark Payment Received',
+            isChecked: !!this.product.payment_received_at
           },
           {
-            key: 'file_ebrc',
-            label: 'File eBRC if required',
+            key: 'ebrc_filed', label: 'eBRC filed (India only)',
+            isRequired: true,
             isManual: false,
-            isOptional: false,
             isHidden: this.firmProfile?.firm_country !== 'IN',
+            actionType: 'mark_ebrc_filed', actionLabel: 'Mark Filed',
             isChecked: !!this.product.ebrc_filed
           }
         ];
+
       default:
         return [];
     }
@@ -595,7 +707,22 @@ export class DealWorkspaceComponent implements OnInit {
 
   isPhaseComplete(phaseId: number): boolean {
     const checklist = this.getPhaseChecklist(phaseId);
-    return checklist.filter(item => !item.isOptional && !item.isHidden).every(item => item.isChecked);
+    return checklist.filter(item => item.isRequired && !item.isHidden).every(item => item.isChecked);
+  }
+
+  getPhaseDocCards(phaseId: number): { key: string; name: string; type: 'generated' | 'upload'; docType?: string; required: boolean; indiaOnly?: boolean }[] {
+    const cards = this.PHASE_DOC_CARDS[phaseId] || [];
+    return cards.filter(c => !c.indiaOnly || this.firmProfile?.firm_country === 'IN');
+  }
+
+  getGeneratedDocStatus(docType: string): { exists: boolean; status?: string; doc?: any } {
+    const doc = this.generatedDocs.find(d => d.doc_type === docType);
+    if (!doc) return { exists: false };
+    return { exists: true, status: doc.status, doc };
+  }
+
+  advanceStage() {
+    this.updateProductStage((this.product!.pipeline_stage || 1) + 1);
   }
 
   scrollToElement(elementId: string) {
@@ -879,7 +1006,7 @@ export class DealWorkspaceComponent implements OnInit {
 
   checkPhaseCompletion(stageId: number): boolean {
     const items = this.getPhaseChecklist(stageId);
-    return items.filter((i: any) => !i.isOptional).every((i: any) => i.isChecked);
+    return items.filter((i: any) => i.isRequired && !i.isHidden).every((i: any) => i.isChecked);
   }
 
   fetchWorkspaceDetails() {
@@ -1879,5 +2006,39 @@ Congratulations on completing this export deal via Aetra.`,
       },
       error: () => this.toast.error('Could not verify document')
     });
+  }
+
+  // ─── PDP Helper Aliases ───
+  finalizeDocById(docId: number) {
+    this.api.finalizeDocument(docId).subscribe({
+      next: () => {
+        const doc = this.generatedDocs.find(d => d.id === docId);
+        if (doc) doc.status = 'final';
+        this.toast.success('Document finalised');
+        this.cdr.detectChanges();
+      },
+      error: () => this.toast.error('Failed to finalise document')
+    });
+  }
+
+  markEbrcFiled() {
+    if (!this.product) return;
+    this.api.markEbrcFiled(this.product.id).subscribe({
+      next: () => {
+        if (this.product) this.product.ebrc_filed = true;
+        this.toast.success('eBRC marked as filed');
+        this.cdr.detectChanges();
+      },
+      error: () => this.toast.error('Failed to mark eBRC filed')
+    });
+  }
+
+  openDoc(doc: any) {
+    this.openDocument(doc as any);
+  }
+
+  sendDoc(doc: any) {
+    // Placeholder: route to send flow for the generated document
+    this.goToStudio(doc?.doc_type);
   }
 }

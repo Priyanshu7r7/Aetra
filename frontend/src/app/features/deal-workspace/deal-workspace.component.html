@@ -43,40 +43,33 @@
              [class.selected]="viewingStageId === phase.id"
              (click)="selectStage(phase.id)">
           
-          <div class="node-container">
-            <div class="node-circle">
-              <!-- State 1: Completed (Checkmark) -->
-              <svg *ngIf="(product.pipeline_stage || 1) > phase.id" class="checkmark-svg" viewBox="0 0 24 24">
-                <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" fill="white"/>
-              </svg>
-              <!-- State 2 & 3: Number -->
-              <span *ngIf="(product.pipeline_stage || 1) <= phase.id" class="node-number">{{ phase.id }}</span>
-              
-              <!-- Pulse for Active -->
-              <div *ngIf="(product.pipeline_stage || 1) === phase.id" class="pulse-ring"></div>
-              
-              <!-- Critical Amber Dot (Top Right) -->
-              <div *ngIf="[2, 5, 7].includes(phase.id)" class="critical-dot"></div>
-            </div>
+          <!-- Connecting Line -->
+          <div *ngIf="!last" class="connecting-line"></div>
 
-            <!-- Connecting Line -->
-            <div *ngIf="!last" class="connecting-line"></div>
+          <!-- Phase Node Circle -->
+          <div class="node-circle">
+            <!-- Completed Checkmark -->
+            <svg *ngIf="(product.pipeline_stage || 1) > phase.id" class="checkmark-svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+            
+            <!-- Active/Future Number -->
+            <span *ngIf="(product.pipeline_stage || 1) <= phase.id" class="node-number">{{ phase.id }}</span>
+            
+            <!-- Critical Amber Dot -->
+            <div *ngIf="[2, 5, 7].includes(phase.id)" class="critical-dot"></div>
           </div>
 
-          <div class="phase-info">
-            <span class="phase-name">{{ PHASE_LABELS[phase.id] }}</span>
-            
-            <!-- Contextual Sub-labels -->
-            <span *ngIf="(product.pipeline_stage || 1) > phase.id" class="phase-sub completed-date">
-              {{ getPhaseCompletionDate(phase.id) }}
-            </span>
-            <span *ngIf="(product.pipeline_stage || 1) === phase.id" class="phase-sub active-label">
-              Current phase
-            </span>
-            
-            <!-- Critical Indicator -->
-            <span *ngIf="[2, 5, 7].includes(phase.id)" class="critical-text">CRITICAL</span>
-          </div>
+          <!-- Phase Name -->
+          <span class="phase-name">{{ PHASE_LABELS[phase.id] }}</span>
+          
+          <!-- Status Label -->
+          <span *ngIf="(product.pipeline_stage || 1) > phase.id && getPhaseCompletionDate(phase.id)" class="phase-sub completed-date">
+            {{ getPhaseCompletionDate(phase.id) }}
+          </span>
+          <span *ngIf="(product.pipeline_stage || 1) === phase.id" class="phase-sub active-label">
+            Current phase
+          </span>
         </div>
       </div>
 
@@ -92,35 +85,24 @@
       <div class="primary-action-card" [class.on-track]="activeNudge.status === 'success'">
         
         <!-- Row 1: Eyebrow -->
-        <div class="action-eyebrow" *ngIf="activeNudge.status !== 'success'">YOUR NEXT ACTION</div>
-        <div class="action-eyebrow success" *ngIf="activeNudge.status === 'success'">STATUS: ON TRACK</div>
+        <div class="action-eyebrow" [class.success]="activeNudge.status === 'success'">{{ activeNudge.eyebrow }}</div>
 
         <!-- Row 2: Title -->
-        <h2 class="action-title" *ngIf="activeNudge.status !== 'success'">{{ activeNudge.title }}</h2>
-        <h2 class="action-title" *ngIf="activeNudge.status === 'success'">This deal is on track</h2>
+        <h2 class="action-title">{{ activeNudge.title }}</h2>
 
         <!-- Row 3: Explanation + Button -->
         <div class="action-row-footer">
           <div class="action-explanation-box">
-            <p class="action-explanation" *ngIf="activeNudge.status !== 'success'">{{ activeNudge.explanation }}</p>
-            <p class="action-explanation" *ngIf="activeNudge.status === 'success'">All required actions for the current phase are complete. Advance to the next phase when you are ready.</p>
+            <p class="action-explanation">{{ activeNudge.explanation }}</p>
           </div>
           
-          <div class="action-btn-box">
-            <!-- Normal Action Button -->
-            <button *ngIf="activeNudge.status !== 'success' && activeNudge.buttonText" 
-                    class="btn-primary-action" 
-                    (click)="activeNudge.action()">
-              {{ activeNudge.buttonText }}
-            </button>
-
-            <!-- Success State: Advance Button inside the card -->
-            <button *ngIf="activeNudge.status === 'success' && (product.pipeline_stage || 0) < 8"
-                    class="btn-advance-now"
-                    (click)="updateProductStage((product.pipeline_stage || 1) + 1)"
+          <div class="action-btn-box" *ngIf="activeNudge.buttonText">
+            <button class="btn-primary-action" 
+                    [class.btn-advance-now]="activeNudge.status === 'success'"
+                    (click)="activeNudge.action()"
                     [disabled]="isUpdatingProduct">
-              <span *ngIf="isUpdatingProduct" class="btn-spinner-sm"></span>
-              <span *ngIf="!isUpdatingProduct">Advance to Phase {{ (product.pipeline_stage || 1) + 1 }} →</span>
+              <span *ngIf="isUpdatingProduct && activeNudge.status === 'success'" class="btn-spinner-sm"></span>
+              <span *ngIf="!isUpdatingProduct || activeNudge.status !== 'success'">{{ activeNudge.buttonText }}</span>
             </button>
           </div>
         </div>
@@ -132,138 +114,233 @@
       </div>
     </div>
     <!-- SECTION 5 — THE PHASE DETAIL PANEL -->
-    <div class="phase-detail-container" *ngIf="product">
+    <section id="phase-detail-section" class="phase-detail-container" *ngIf="product">
       <div class="phase-detail-card">
-        
-        <!-- Panel Header -->
-        <div class="phase-header-row">
-          <div class="phase-title-group">
-            <h3 class="phase-name">{{ PHASE_LABELS[viewingStageId] }}</h3>
-            <!-- Pill Badges -->
-            <span *ngIf="viewingStageId !== (product.pipeline_stage || 1)" class="phase-pill viewing-only-pill">
-              Viewing only — not your current phase
-            </span>
-            <span *ngIf="viewingStageId === (product.pipeline_stage || 1)" class="phase-pill current-phase-pill">
-              Your current phase
-            </span>
+
+        <!-- PANEL HEADER -->
+        <div class="pdp-header">
+          <div class="pdp-title-group">
+            <h3 class="pdp-phase-name">{{ PHASE_LABELS[viewingStageId] }}</h3>
+            <span class="pdp-status-pill pdp-pill-active" *ngIf="viewingStageId === (product.pipeline_stage || 1)">Your current phase</span>
+            <span class="pdp-status-pill pdp-pill-completed" *ngIf="viewingStageId < (product.pipeline_stage || 1)">Completed</span>
+            <span class="pdp-status-pill pdp-pill-upcoming" *ngIf="viewingStageId > (product.pipeline_stage || 1)">Upcoming</span>
           </div>
+          <a class="pdp-learn-link" (click)="isHelpDrawerOpen = true">Learn about this phase →</a>
         </div>
 
-        <!-- Checklist Section -->
-        <div class="phase-checklist-container">
-          <h4 class="checklist-title">What needs to happen in this phase</h4>
-          <div *ngFor="let item of getPhaseChecklist(viewingStageId)" class="checklist-item-row" [class.is-hidden]="item.isHidden">
-            
-            <!-- Left: Status Indicator -->
-            <div class="checklist-status">
-              <ng-container *ngIf="item.isChecked; else notMet">
-                <div class="status-circle met-circle">
-                  <svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" fill="white"/></svg>
-                </div>
-              </ng-container>
-              <ng-template #notMet>
-                <div class="status-circle unmet-circle" 
-                     [class.active-unmet]="viewingStageId === (product.pipeline_stage || 1)"
-                     [class.inactive-unmet]="viewingStageId !== (product.pipeline_stage || 1)">
-                </div>
-              </ng-template>
-            </div>
-
-            <!-- Centre: Label & Checkbox (if manual) -->
-            <div class="checklist-label-container">
-              <label class="checklist-label-wrapper" [class.met]="item.isChecked">
-                <input *ngIf="item.isManual" 
-                       type="checkbox" 
-                       [checked]="item.isChecked"
-                       (change)="toggleManualConfirmation(viewingStageId, item.key, $event)"
-                       class="manual-checkbox">
-                <span class="checklist-label-text">{{ item.label }}</span>
-              </label>
-            </div>
-
-            <!-- Right: Action Buttons -->
-            <div class="checklist-action" *ngIf="!item.isChecked && viewingStageId === (product.pipeline_stage || 1) && item.actionType">
-              
-              <button *ngIf="item.actionType === 'generate_pi'" class="action-pill-btn" (click)="goToStudio('ProformaInvoice')">
-                Generate now
-              </button>
-              
-              <ng-container *ngIf="item.actionType === 'upload_lc'">
-                <input type="file" #lcUpload hidden (change)="uploadVaultDocument($event, 'lc')">
-                <button class="action-pill-btn" (click)="lcUpload.click()">Upload LC</button>
-              </ng-container>
-
-              <button *ngIf="item.actionType === 'generate_pl'" class="action-pill-btn" (click)="goToStudio('PackingList')">
-                Generate
-              </button>
-
-              <ng-container *ngIf="item.actionType === 'upload_bl'">
-                <input type="file" #blUpload hidden (change)="uploadVaultDocument($event, 'bill_of_lading')">
-                <button class="action-pill-btn" (click)="blUpload.click()">Upload BL</button>
-              </ng-container>
-
-            </div>
-          </div>
+        <!-- PHASE DESCRIPTION -->
+        <div class="pdp-description-block">
+          <p class="pdp-description-text">{{ PHASE_DESCRIPTIONS[viewingStageId] }}</p>
         </div>
 
-        <!-- Documents for this phase -->
-        <div class="phase-docs-container">
-          <h4 class="checklist-title docs-title">Documents for this phase</h4>
-          <div class="docs-scroll-row">
-            <ng-container *ngFor="let phase of vaultPhases">
-              <ng-container *ngIf="phase.id === viewingStageId">
-                <div *ngFor="let slot of phase.slots" class="doc-compact-card" [ngClass]="'status-' + getSlotStatus(slot).toLowerCase()">
-                  
-                  <div class="doc-card-content">
-                    <span class="doc-card-name">{{ slot.name }}</span>
-                    
-                    <ng-container [ngSwitch]="getSlotStatus(slot)">
-                      <!-- GENERATED/UPLOADED VERIFIED -->
-                      <span *ngSwitchCase="'Verified'" class="doc-badge badge-ready">✓ Ready</span>
-                      <!-- UPLOADED UNVERIFIED -->
-                      <span *ngSwitchCase="'Uploaded'" class="doc-badge badge-unverified">Uploaded · Not verified</span>
-                      <!-- REQUIRED MISSING -->
-                      <span *ngSwitchCase="'Missing'" class="doc-badge badge-missing">Required · Missing</span>
-                      <!-- OPTIONAL MISSING -->
-                      <span *ngSwitchCase="'Optional'" class="doc-badge badge-optional">Optional</span>
-                    </ng-container>
+        <!-- CHECKLIST -->
+        <div class="pdp-checklist" id="phase-checklist-section">
+          <h4 class="pdp-checklist-title">Steps for this phase</h4>
 
-                    <!-- Add doc_number if it's a generated doc and it's verified/uploaded -->
-                    <span *ngIf="(getSlotStatus(slot) === 'Verified' || getSlotStatus(slot) === 'Uploaded') && getDocForSlot(slot.key)?.doc_number" class="doc-number-label">
-                      {{ getDocForSlot(slot.key)?.doc_number }}
-                    </span>
+          <ng-container *ngFor="let item of getPhaseChecklist(viewingStageId); let last = last">
+            <div class="pdp-checklist-item" *ngIf="!item.isHidden" [class.pdp-item-last]="last">
+
+              <!-- LEFT: Status circle -->
+              <div class="pdp-check-circle"
+                   [class.pdp-circle-met]="item.isChecked"
+                   [class.pdp-circle-active]="!item.isChecked && viewingStageId === (product.pipeline_stage || 1)"
+                   [class.pdp-circle-inactive]="!item.isChecked && viewingStageId !== (product.pipeline_stage || 1)">
+                <svg *ngIf="item.isChecked" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="pdp-check-svg">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </div>
+
+              <!-- CENTRE: Label -->
+              <div class="pdp-item-centre">
+                <span class="pdp-item-label" [class.pdp-label-met]="item.isChecked">{{ item.label }}</span>
+                <span *ngIf="item.note" class="pdp-item-note" [class.pdp-note-amber]="item.noteColor === 'amber'">{{ item.note }}</span>
+              </div>
+
+              <!-- RIGHT: Action or toggle -->
+              <div class="pdp-item-right" *ngIf="viewingStageId === (product.pipeline_stage || 1) && !item.isChecked">
+
+                <!-- Manual toggle -->
+                <label *ngIf="item.isManual && !item.actionType" class="pdp-toggle-label">
+                  <input type="checkbox" [checked]="item.isChecked"
+                         (change)="toggleManualConfirmation(item.manualPhase, item.key, $event)"
+                         class="pdp-toggle-input">
+                  <span class="pdp-toggle-switch"></span>
+                </label>
+
+                <!-- Generate Quotation -->
+                <button *ngIf="item.actionType === 'generate_quotation'" class="pdp-action-btn" (click)="goToStudio('Quotation')">
+                  {{ item.actionLabel }}
+                </button>
+
+                <!-- Generate PI -->
+                <button *ngIf="item.actionType === 'generate_pi'" class="pdp-action-btn" (click)="goToStudio('ProformaInvoice')">
+                  {{ item.actionLabel }}
+                </button>
+
+                <!-- Payment method inline cards -->
+                <ng-container *ngIf="item.actionType === 'payment_cards' && !product.payment_method">
+                  <span class="pdp-action-hint">Choose below ↓</span>
+                </ng-container>
+
+                <!-- Upload LC -->
+                <ng-container *ngIf="item.actionType === 'upload_lc'">
+                  <input type="file" #lcUploadPdp hidden (change)="uploadVaultDocument($event, 'lc')">
+                  <button class="pdp-action-btn" (click)="lcUploadPdp.click()">{{ item.actionLabel }}</button>
+                </ng-container>
+
+                <!-- Generate Packing List -->
+                <button *ngIf="item.actionType === 'generate_pl'" class="pdp-action-btn" (click)="goToStudio('PackingList')">
+                  {{ item.actionLabel }}
+                </button>
+
+                <!-- Generate & Send Shipping Instructions -->
+                <ng-container *ngIf="item.actionType === 'generate_si'">
+                  <button *ngIf="item.isManual" class="pdp-toggle-label">
+                    <input type="checkbox" [checked]="item.isChecked"
+                           (change)="toggleManualConfirmation(item.manualPhase, item.key, $event)"
+                           class="pdp-toggle-input">
+                    <span class="pdp-toggle-switch"></span>
+                  </button>
+                  <button class="pdp-action-btn" (click)="goToStudio('ShippingInstructions')">{{ item.actionLabel }}</button>
+                </ng-container>
+
+                <!-- Upload Shipping Bill -->
+                <ng-container *ngIf="item.actionType === 'upload_sb'">
+                  <input type="file" #sbUploadPdp hidden (change)="uploadVaultDocument($event, 'shipping_bill')">
+                  <button class="pdp-action-btn" (click)="sbUploadPdp.click()">{{ item.actionLabel }}</button>
+                </ng-container>
+
+                <!-- Upload BL -->
+                <ng-container *ngIf="item.actionType === 'upload_bl'">
+                  <input type="file" #blUploadPdp hidden (change)="uploadVaultDocument($event, 'bill_of_lading')">
+                  <button class="pdp-action-btn" (click)="blUploadPdp.click()">{{ item.actionLabel }}</button>
+                </ng-container>
+
+                <!-- Generate CI -->
+                <button *ngIf="item.actionType === 'generate_ci'" class="pdp-action-btn" (click)="goToStudio('CommercialInvoice')">
+                  {{ item.actionLabel }}
+                </button>
+
+                <!-- Generate CoO -->
+                <button *ngIf="item.actionType === 'generate_coo'" class="pdp-action-btn" (click)="goToStudio('CertificateOfOrigin')">
+                  {{ item.actionLabel }}
+                </button>
+
+                <!-- Mark Payment Received (India) -->
+                <button *ngIf="item.actionType === 'mark_payment_received'" class="pdp-action-btn" (click)="showPaymentConfirm = true">
+                  {{ item.actionLabel }}
+                </button>
+
+                <!-- Mark eBRC Filed -->
+                <button *ngIf="item.actionType === 'mark_ebrc_filed'" class="pdp-action-btn" (click)="markEbrcFiled()">
+                  {{ item.actionLabel }}
+                </button>
+              </div>
+
+              <!-- RIGHT: Checked manual toggle (dimmed) -->
+              <div class="pdp-item-right" *ngIf="item.isManual && item.isChecked && !item.actionType && viewingStageId === (product.pipeline_stage || 1)">
+                <label class="pdp-toggle-label">
+                  <input type="checkbox" [checked]="item.isChecked"
+                         (change)="toggleManualConfirmation(item.manualPhase, item.key, $event)"
+                         class="pdp-toggle-input">
+                  <span class="pdp-toggle-switch"></span>
+                </label>
+              </div>
+            </div>
+
+            <!-- Payment method inline cards (below Item 1 in Phase 2) -->
+            <div class="pdp-payment-cards" *ngIf="item.actionType === 'payment_cards' && !product.payment_method && !item.isHidden">
+              <div *ngFor="let opt of PAYMENT_OPTIONS"
+                   class="pdp-payment-card"
+                   [class.pdp-payment-selected]="product.payment_method === opt.value"
+                   (click)="setPaymentMethod(opt.value)">
+                <span class="pdp-pay-icon">{{ opt.icon }}</span>
+                <span class="pdp-pay-label">{{ opt.label }}</span>
+                <span class="pdp-pay-desc">{{ opt.desc }}</span>
+              </div>
+            </div>
+          </ng-container>
+        </div>
+
+        <!-- PHASE DOCUMENTS SUBSECTION -->
+        <div class="pdp-docs-section">
+          <h5 class="pdp-docs-title">Documents for this phase</h5>
+          <div class="pdp-docs-scroll">
+            <ng-container *ngFor="let card of getPhaseDocCards(viewingStageId)">
+
+              <!-- GENERATED DOC CARD -->
+              <ng-container *ngIf="card.type === 'generated'">
+                <ng-container *ngIf="getGeneratedDocStatus(card.docType!) as docStatus">
+                  <!-- Not generated yet -->
+                  <div *ngIf="!docStatus.exists" class="pdp-doc-card pdp-doc-not-generated">
+                    <span class="pdp-doc-name">{{ card.name }}</span>
+                    <button class="pdp-doc-gen-btn" (click)="goToStudio(card.docType!)">Generate</button>
                   </div>
-
-                  <!-- Overlay clickable trigger for Missing Required/Optional -->
-                  <div class="doc-card-trigger" *ngIf="getSlotStatus(slot) === 'Missing' || getSlotStatus(slot) === 'Optional'">
-                    <input type="file" #slotUpload hidden (change)="uploadVaultDocument($event, slot.key)">
-                    <a (click)="handleDocCardClick(slot.key, slotUpload)" class="doc-card-click-area"></a>
+                  <!-- Draft -->
+                  <div *ngIf="docStatus.exists && docStatus.status === 'draft'" class="pdp-doc-card pdp-doc-draft">
+                    <div class="pdp-doc-top">
+                      <span class="pdp-doc-name">{{ card.name }}</span>
+                      <span class="pdp-doc-badge pdp-badge-draft">Draft</span>
+                    </div>
+                    <button class="pdp-doc-gen-btn pdp-doc-finalise-btn" (click)="finalizeDocById(docStatus.doc.id)">Finalise</button>
                   </div>
-
-                </div>
+                  <!-- Final -->
+                  <div *ngIf="docStatus.exists && docStatus.status === 'final'" class="pdp-doc-card pdp-doc-final">
+                    <div class="pdp-doc-top">
+                      <span class="pdp-doc-name">{{ card.name }}</span>
+                      <span class="pdp-doc-badge pdp-badge-final">✓ Final</span>
+                    </div>
+                    <div class="pdp-doc-actions">
+                      <button class="pdp-doc-action-btn" (click)="openDoc(docStatus.doc)">Download</button>
+                      <button class="pdp-doc-action-btn" (click)="sendDoc(docStatus.doc)">Send</button>
+                    </div>
+                  </div>
+                </ng-container>
               </ng-container>
+
+              <!-- UPLOAD DOC CARD -->
+              <ng-container *ngIf="card.type === 'upload'">
+                <ng-container *ngIf="getDocForSlot(card.key) as uploadedDoc; else notUploaded">
+                  <!-- Uploaded, not verified -->
+                  <div *ngIf="!uploadedDoc.is_verified" class="pdp-doc-card pdp-doc-uploaded-unverified">
+                    <span class="pdp-doc-name">{{ card.name }}</span>
+                    <span class="pdp-doc-badge pdp-badge-unverified">Uploaded · Verify →</span>
+                  </div>
+                  <!-- Uploaded and verified -->
+                  <div *ngIf="uploadedDoc.is_verified" class="pdp-doc-card pdp-doc-verified">
+                    <span class="pdp-doc-name">{{ card.name }}</span>
+                    <span class="pdp-doc-badge pdp-badge-verified">✓ Verified</span>
+                  </div>
+                </ng-container>
+                <ng-template #notUploaded>
+                  <div class="pdp-doc-card" [class.pdp-doc-missing-required]="card.required" [class.pdp-doc-missing-optional]="!card.required">
+                    <span class="pdp-doc-name">{{ card.name }}</span>
+                    <input type="file" #pdpSlotUpload hidden (change)="uploadVaultDocument($event, card.key)">
+                    <button class="pdp-doc-gen-btn" (click)="pdpSlotUpload.click()">Upload</button>
+                  </div>
+                </ng-template>
+              </ng-container>
+
             </ng-container>
           </div>
         </div>
 
-        <div class="phase-divider"></div>
-
-        <!-- Phase Navigation Row -->
-        <div class="phase-nav-row">
-          
+        <!-- PHASE NAVIGATION ROW -->
+        <div class="pdp-nav-row" *ngIf="viewingStageId === (product.pipeline_stage || 1); else pdpViewNote">
           <!-- LEFT: Revert -->
           <div class="revert-container">
-            <button class="btn-revert" 
+            <button class="btn-revert"
                     *ngIf="(product.pipeline_stage || 1) > 1"
                     (click)="showRevertConfirm = true">
-              ← Revert to {{ PHASE_LABELS[(product.pipeline_stage || 1) - 1] }}
+              ← Back to Phase {{ (product.pipeline_stage || 1) - 1 }} — {{ PHASE_LABELS[(product.pipeline_stage || 1) - 1] }}
             </button>
-            
-            <!-- Inline Confirmation -->
-            <div class="inline-confirm-box" *ngIf="showRevertConfirm">
+            <div *ngIf="(product.pipeline_stage || 1) <= 1" class="pdp-revert-placeholder"></div>
+
+            <!-- Inline Confirm Block -->
+            <div class="pdp-revert-confirm" *ngIf="showRevertConfirm">
               <span class="warning-icon">⚠️</span>
               <p class="confirm-text">
-                Are you sure? This will move the deal back to {{ PHASE_LABELS[(product.pipeline_stage || 1) - 1] }}. All activities and uploaded documents stay — only the pipeline stage changes.
+                Revert to {{ PHASE_LABELS[(product.pipeline_stage || 1) - 1] }}? Your activities, uploaded documents, and generated documents stay intact — only the pipeline stage moves back.
               </p>
               <div class="confirm-actions">
                 <button class="btn-yes-revert" (click)="updateProductStage((product.pipeline_stage || 1) - 1); showRevertConfirm = false">Yes, revert</button>
@@ -274,29 +351,31 @@
 
           <!-- RIGHT: Advance -->
           <div class="advance-container">
-            <div *ngIf="viewingStageId === (product.pipeline_stage || 1); else viewOnlyNote">
-              <div class="advance-tooltip-wrapper" [title]="!checkPhaseCompletion(viewingStageId) ? 'Complete all required items above to advance' : ''">
-                <button class="btn-advance-dynamic"
-                        *ngIf="viewingStageId < 8"
-                        [disabled]="!checkPhaseCompletion(viewingStageId) || isUpdatingProduct"
-                        (click)="updateProductStage((product.pipeline_stage || 1) + 1)"
-                        [class.active]="checkPhaseCompletion(viewingStageId)">
-                  <span *ngIf="isUpdatingProduct" class="btn-spinner-sm"></span>
-                  <span *ngIf="!isUpdatingProduct">
-                    {{ ADVANCE_LABELS[viewingStageId] }}
-                  </span>
-                </button>
-              </div>
+            <div class="advance-tooltip-wrapper"
+                 [title]="!checkPhaseCompletion(viewingStageId) ? 'Complete all required steps above to advance.' : ''">
+              <button class="btn-advance-dynamic"
+                      *ngIf="viewingStageId < 8"
+                      [disabled]="!checkPhaseCompletion(viewingStageId) || isUpdatingProduct"
+                      (click)="updateProductStage((product.pipeline_stage || 1) + 1)"
+                      [class.active]="checkPhaseCompletion(viewingStageId)">
+                <span *ngIf="isUpdatingProduct" class="btn-spinner-sm"></span>
+                <span *ngIf="!isUpdatingProduct">{{ ADVANCE_LABELS[viewingStageId] }}</span>
+              </button>
             </div>
-            <ng-template #viewOnlyNote>
-              <span class="view-only-nav-note">Advance is only available from your current phase</span>
-            </ng-template>
           </div>
-
         </div>
 
+        <!-- View-only note when browsing a different phase -->
+        <ng-template #pdpViewNote>
+          <p class="pdp-view-only-note">
+            You are viewing Phase {{ viewingStageId }}. Your active phase is Phase {{ product.pipeline_stage || 1 }}.
+            Navigate to your active phase to take action.
+          </p>
+        </ng-template>
+
       </div>
-    </div>
+    </section>
+
 
   <!-- SECTION 4 — THE DOCUMENTS SECTION -->
   <div class="documents-inline-section" id="doc-vault-section" *ngIf="product">
