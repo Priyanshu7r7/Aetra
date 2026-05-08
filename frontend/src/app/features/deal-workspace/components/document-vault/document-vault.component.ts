@@ -332,8 +332,8 @@ export class DocumentVaultComponent implements OnInit {
     }
 
     // Comp 4: Amount vs Deal Value
-    const targetPrice = parseFloat(this.product?.target_price || '0');
-    const estQty = parseFloat(this.product?.estimated_qty || '0');
+    const targetPrice = this.product?.target_price || 0;
+    const estQty = this.product?.estimated_qty || 0;
     const calcVal = targetPrice * estQty;
     const lcVal = this.lcCheckForm.amount || 0;
     if (calcVal > 0) {
