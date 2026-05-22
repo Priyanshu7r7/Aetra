@@ -1,0 +1,11 @@
+# Binaries
+main
+server
+server_new
+tmp_app
+
+# Temporary and upload directories
+cmd/server/uploads/
+uploads/
+tmp/
+.env
