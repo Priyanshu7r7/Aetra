@@ -1,0 +1,203 @@
+<div class="activity-section" id="activity-log-section" *ngIf="product">
+  
+  <!-- Section Header Row -->
+  <div class="section-header-row">
+    <div class="header-left">
+      <h2 class="section-title-main">Activity log</h2>
+      <span class="entry-count">{{ product.activities?.length || 0 }} activities</span>
+      <span class="stale-pill" *ngIf="isActivityStale()">No update in {{ getDaysSinceLastActivity() }} days</span>
+    </div>
+    <div class="header-right">
+      <a class="export-link" 
+         [class.disabled]="isDiaryExporting"
+         [style.pointer-events]="isDiaryExporting ? 'none' : 'auto'"
+         [style.opacity]="isDiaryExporting ? '0.5' : '1'"
+         (click)="exportDiaryPdf()">
+        {{ isDiaryExporting ? 'Exporting...' : 'Export diary PDF →' }}
+      </a>
+    </div>
+  </div>
+
+  <div class="activity-two-column-layout">
+    
+    <!-- LEFT COLUMN: Form -->
+    <div class="activity-form-column">
+      
+      <!-- Collapsed State: Pills Only -->
+      <div class="collapsed-form-state" *ngIf="!isFormExpanded">
+        <div class="quick-log-pills">
+          <button class="quick-pill" (click)="quickLog('Called buyer')">📞 Called buyer</button>
+          <button class="quick-pill" (click)="quickLog('Emailed buyer')">📧 Emailed buyer</button>
+          <button class="quick-pill" (click)="quickLog('WhatsApp')">💬 WhatsApp</button>
+          <button class="quick-pill" (click)="quickLog('Video call')">🎥 Video call</button>
+          <button class="quick-pill" (click)="quickLog('Internal note')">📦 Internal note</button>
+        </div>
+        <a class="full-form-link" (click)="isFormExpanded = true">Full form ↓</a>
+      </div>
+
+      <!-- Expanded State: Full Form -->
+      <div class="full-log-form" [class.expanded]="isFormExpanded">
+        
+        <!-- Platform Select Dropdown -->
+        <div class="form-row">
+          <select [(ngModel)]="activityPlatform" class="platform-select">
+            <option value="WhatsApp">WhatsApp</option>
+            <option value="Email">Email</option>
+            <option value="Phone Call">Phone Call</option>
+            <option value="Video Call (Zoom / Teams / Meet)">Video Call (Zoom / Teams / Meet)</option>
+            <option value="In-Person Meeting">In-Person Meeting</option>
+            <option value="LinkedIn">LinkedIn</option>
+            <option value="Trade Portal">Trade Portal</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+
+        <!-- Date Time Row with Shortcuts -->
+        <div class="datetime-row">
+          <span class="datetime-display">{{ activityOccurredAt | date:'d MMM y · h:mm a' }}</span>
+          <div class="time-shortcuts">
+            <button class="time-chip" (click)="setOccurredAtShortcut(0)">Just now</button>
+            <button class="time-chip" (click)="setOccurredAtShortcut(60)">1 hr ago</button>
+            <button class="time-chip" (click)="setOccurredAtShortcut(1440)">Yesterday</button>
+          </div>
+        </div>
+
+        <!-- Summary Input -->
+        <div class="form-row">
+          <textarea id="activitySummaryTextarea" 
+                    [(ngModel)]="activitySummary" 
+                    class="log-textarea summary-textarea" 
+                    placeholder="What happened? e.g. Called buyer, confirmed LC opening by 20 May"></textarea>
+        </div>
+
+        <!-- Remarks Input -->
+        <div class="form-row">
+          <textarea [(ngModel)]="activityRemarks" 
+                    class="log-textarea remarks-textarea" 
+                    placeholder="Additional notes (optional)"></textarea>
+        </div>
+
+        <!-- Collapsed Follow-up section -->
+        <div class="follow-up-section">
+          <a *ngIf="!showFollowUpFields" class="add-follow-up-link" (click)="showFollowUpFields = true">＋ Add follow-up reminder</a>
+          <div class="follow-up-fields" *ngIf="showFollowUpFields">
+            <input type="text" [(ngModel)]="activityNextAction" class="follow-up-input" placeholder="Next action">
+            <input type="date" [(ngModel)]="activityFollowUpDate" class="follow-up-input" placeholder="Follow-up date">
+          </div>
+        </div>
+
+        <!-- Error Panel -->
+        <div *ngIf="activityError" class="activity-error">{{ activityError }}</div>
+
+        <!-- Submit Button -->
+        <button class="btn-submit-log" [disabled]="!activitySummary.trim() || isAddingActivity" (click)="addActivity()">
+          <ng-container *ngIf="isSuccessState">
+            ✓ Logged
+          </ng-container>
+          <ng-container *ngIf="!isSuccessState && isAddingActivity">
+            <svg class="btn-spinner-sm" viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2" stroke-dasharray="31.4 31.4" stroke-linecap="round"/>
+            </svg>
+            Logging...
+          </ng-container>
+          <ng-container *ngIf="!isSuccessState && !isAddingActivity">
+            Log activity
+          </ng-container>
+        </button>
+
+        <!-- Optional Manual Collapse Trigger -->
+        <a class="manual-collapse-link" (click)="isFormExpanded = false">Collapse ↑</a>
+      </div>
+
+    </div>
+
+    <!-- RIGHT COLUMN: Activity history -->
+    <div class="activity-history-column">
+      
+      <!-- History Search & Filters -->
+      <div class="history-controls">
+        <input type="text" [(ngModel)]="activitySearchQuery" class="search-input" placeholder="Search activities...">
+        <div class="filter-chips">
+          <button class="filter-chip" [class.active]="activityFilter === 'All'" (click)="activityFilter = 'All'">All</button>
+          <button class="filter-chip" [class.active]="activityFilter === 'WhatsApp'" (click)="activityFilter = 'WhatsApp'">WhatsApp</button>
+          <button class="filter-chip" [class.active]="activityFilter === 'Email'" (click)="activityFilter = 'Email'">Email</button>
+          <button class="filter-chip" [class.active]="activityFilter === 'Phone Call'" (click)="activityFilter = 'Phone Call'">Phone Call</button>
+          <button class="filter-chip" [class.active]="activityFilter === 'Video Call'" (click)="activityFilter = 'Video Call'">Video Call</button>
+          <button class="filter-chip" [class.active]="activityFilter === 'System'" (click)="activityFilter = 'System'">System</button>
+        </div>
+      </div>
+
+      <!-- Activity Entry List -->
+      <div class="activity-list">
+        
+        <!-- Empty State View -->
+        <div *ngIf="getFilteredActivities().length === 0" class="empty-state">
+          <svg class="empty-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+          </svg>
+          <h4 class="empty-title">No activity yet</h4>
+          <p class="empty-desc">Log your first call, email, or update. This becomes your legal record if a dispute arises.</p>
+        </div>
+
+        <!-- Rendered Activity Entry Cards -->
+        <div *ngFor="let activity of getFilteredActivities()" 
+             class="activity-card" 
+             [class.system-entry]="isSystemEntry(activity)"
+             [class.expanded]="expandedActivities.has(activity.id)"
+             (click)="toggleActivityExpand(activity.id)">
+          
+          <!-- Collapsed State Header Row -->
+          <div class="activity-card-header">
+            <!-- Badges -->
+            <span *ngIf="isSystemEntry(activity)" class="platform-badge system-badge">
+              {{ activity.summary.includes('Phase') ? '[MILESTONE]' : '[SYSTEM]' }}
+            </span>
+            <span *ngIf="!isSystemEntry(activity)" class="platform-badge">{{ activity.platform }}</span>
+            
+            <span class="activity-date">{{ (activity.occurred_at || activity.created_at) | date:'d MMM y · h:mm a' }}</span>
+            
+            <!-- Collapsed text preview (first 60 chars) -->
+            <p *ngIf="!expandedActivities.has(activity.id)" class="summary-collapsed">
+              {{ (activity.summary?.length > 60) ? (activity.summary | slice:0:60) + '...' : activity.summary }}
+            </p>
+
+            <span class="expand-chevron" [class.rotated]="expandedActivities.has(activity.id)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </span>
+          </div>
+
+          <!-- Expanded Content Block -->
+          <div class="activity-content" *ngIf="expandedActivities.has(activity.id)">
+            <p class="summary-expanded">{{ activity.summary }}</p>
+            <p *ngIf="activity.remarks" class="activity-remarks">{{ activity.remarks }}</p>
+            
+            <!-- Follow-up parameters -->
+            <div class="follow-up-details" *ngIf="activity.next_action || activity.follow_up_date">
+              <span *ngIf="activity.next_action" class="next-action-text">Next: {{ activity.next_action }}</span>
+              <span *ngIf="activity.follow_up_date" class="follow-up-text">Follow up: {{ activity.follow_up_date | date:'d MMM y' }}</span>
+            </div>
+
+            <!-- Inline Delete Prompt controls -->
+            <div class="card-footer-actions">
+              <ng-container *ngIf="deletingActivityId !== activity.id">
+                <a class="delete-link" (click)="confirmDelete(activity.id, $event)">Delete</a>
+              </ng-container>
+              <ng-container *ngIf="deletingActivityId === activity.id">
+                <span class="delete-confirm-label">Delete?</span>
+                <a class="delete-yes-link" (click)="executeDelete(activity.id, $event)">Yes</a>
+                <span class="delete-sep">/</span>
+                <a class="delete-cancel-link" (click)="cancelDelete($event)">Cancel</a>
+              </ng-container>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+
+  </div>
+
+</div>

@@ -223,7 +223,7 @@ export class DocumentVaultPageComponent implements OnInit {
       next: (doc) => {
         this.zone.run(() => {
           this.vaultDocs[slot.key] = doc;
-          this.toast.success(`${slot.name} uploaded successfully`);
+          this.toast.success(`${slot.name} uploaded — verify it when confirmed.`);
         });
       },
       error: (err) => {
@@ -245,7 +245,7 @@ export class DocumentVaultPageComponent implements OnInit {
       next: (updatedDoc) => {
         this.zone.run(() => {
           this.vaultDocs[slotKey] = updatedDoc;
-          this.toast.success('Document verified');
+          this.toast.success('Document verified and recorded.');
         });
       },
       error: (err) => this.toast.error('Verification failed')

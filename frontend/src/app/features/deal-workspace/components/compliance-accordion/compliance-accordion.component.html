@@ -1,19 +1,19 @@
 <div class="workspace-accordion" [class.expanded]="isExpanded">
   <div class="accordion-header" (click)="toggleExpand.emit()">
     <div class="header-left">
-      <span class="accordion-icon">🗺️</span>
+      <span class="accordion-icon">🗺</span>
       <span class="accordion-title">Trade Lane Compliance</span>
     </div>
     <div class="header-center">
       <span class="context-summary" *ngIf="product?.origin_country && product?.destination_country">
-        {{ complianceRule?.required_vault_slots?.length || 0 }} requirements · {{ product?.origin_country }} → {{ product?.destination_country }}
+        {{ complianceRule?.required_vault_slots?.length || 0 }} requirements for {{ originFullName || product?.origin_country }} → {{ destinationFullName || product?.destination_country }}
       </span>
-      <span class="context-summary" *ngIf="!product?.origin_country || !product?.destination_country">
-        Set origin and destination countries on the deal to see requirements
+      <span class="context-summary empty" *ngIf="!product?.origin_country || !product?.destination_country">
+        Set deal origin and destination to see requirements
       </span>
     </div>
     <div class="header-right">
-      <div class="accordion-chevron">▼</div>
+      <div class="accordion-chevron">▾</div>
     </div>
   </div>
   <div class="accordion-body">

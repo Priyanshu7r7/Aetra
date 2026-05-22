@@ -105,7 +105,7 @@
             <div class="status-trail-item" *ngIf="statusInfo.doc.sent_at">
               <div class="status-dot dot-blue"></div>
               <div class="status-text sent-status-row">
-                <span>Sent to {{ statusInfo.doc.sent_to_email || 'email' }} — {{ statusInfo.doc.sent_at | date:'dd MMM yyyy, HH:mm' }}</span>
+                <span>Sent to {{ statusInfo.doc.sent_to_email || 'email' }} — {{ statusInfo.doc.sent_at | date:'d MMM y · h:mm a' }}</span>
                 <button class="btn-resend-inline" (click)="openSendPanel(statusInfo.doc)">Resend</button>
               </div>
             </div>
@@ -113,13 +113,13 @@
             <!-- Finalized -->
             <div class="status-trail-item" *ngIf="statusInfo.doc.status === 'Final' || statusInfo.doc.status === 'final'">
               <div class="status-dot dot-teal"></div>
-              <div class="status-text">Finalized — {{ statusInfo.doc.updated_at | date:'dd MMM yyyy, HH:mm' }}</div>
+              <div class="status-text">Finalized — {{ statusInfo.doc.updated_at | date:'d MMM y · h:mm a' }}</div>
             </div>
 
             <!-- Generated -->
             <div class="status-trail-item">
               <div class="status-dot dot-green"></div>
-              <div class="status-text">Generated — {{ statusInfo.doc.generated_at || statusInfo.doc.created_at | date:'dd MMM yyyy, HH:mm' }}</div>
+              <div class="status-text">Generated — {{ statusInfo.doc.generated_at || statusInfo.doc.created_at | date:'d MMM y · h:mm a' }}</div>
             </div>
 
           </div>

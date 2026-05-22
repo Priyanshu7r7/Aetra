@@ -83,6 +83,14 @@ export class ContextualHelpDrawerComponent {
         "Losing original documents in transit to the bank.",
         "Not following up with the bank on payment status."
       ]
+    },
+    {
+      phase: 8,
+      title: "Deal Complete — What happens now?",
+      body: "Your deal has been fully closed. Here is what to do next: \n\n1. File your eBRC through ICEGATE within 9 months of payment receipt (Indian exporters only). \n\n2. Claim your RoDTEP incentive through the DGFT portal if eligible (Indian exporters only). \n\n3. Use the Export Deal Diary PDF as a record for your accounts and any future dispute resolution. \n\n4. Review your Profit and Loss figures in the P&L accordion below to record your final margin for this shipment.",
+      mistakes: [
+        "Do not neglect eBRC filing — missed filings can block your IEC for future exports."
+      ]
     }
   ];
 

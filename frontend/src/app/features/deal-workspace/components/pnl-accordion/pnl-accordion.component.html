@@ -2,16 +2,16 @@
   <div class="accordion-header" (click)="toggleExpand.emit()">
     <div class="header-left">
       <span class="accordion-icon">💰</span>
-      <span class="accordion-title">Profit & Loss Tracking</span>
+      <span class="accordion-title">Profit and Loss</span>
     </div>
     <div class="header-center">
       <span class="context-summary" *ngIf="dealCosts">
-        {{ product?.target_currency }} {{ estimatedRevenue | number:'1.2-2' }} · Margin {{ marginPercentage | number:'1.2-2' }}%
+        {{ dealCosts.currency || product?.target_currency }} {{ estimatedRevenue | number:'1.2-2' }} · Margin {{ marginPercentage | number:'1.2-2' }}%
       </span>
-      <span class="context-summary" *ngIf="!dealCosts">No costs entered — click to add</span>
+      <span class="context-summary empty" *ngIf="!dealCosts">No costs entered — click to track your profit margin</span>
     </div>
     <div class="header-right">
-      <div class="accordion-chevron">▼</div>
+      <div class="accordion-chevron">▾</div>
     </div>
   </div>
   <div class="accordion-body">
@@ -61,14 +61,13 @@
         <div *ngIf="editingCosts" style="background: #0f1115; border: 1px solid var(--aetra-border); border-radius: 8px; padding: 1.5rem;" (click)="$event.stopPropagation()">
           <h4 style="font-size: 0.9rem; margin: 0 0 1rem 0; color: var(--aetra-text-primary); border-bottom: 1px solid var(--aetra-border); padding-bottom: 0.5rem;">Itemized Deal Costs</h4>
           <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem;">
-            <!-- Currency & Fields (Keep same logic) -->
+            <!-- Currency & Fields -->
             <div class="form-group" style="margin: 0;">
               <label style="font-size: 0.75rem; color: var(--aetra-text-tertiary); margin-bottom: 0.4rem; display: block;">Currency</label>
               <select [(ngModel)]="costsForm.currency" class="form-input" style="width: 100%; background: var(--aetra-bg-inset); border: 1px solid var(--aetra-border); border-radius: 4px; padding: 6px; color: var(--aetra-text-primary);">
                 <option *ngFor="let curr of costCurrencies" [value]="curr">{{ curr }}</option>
               </select>
             </div>
-            <!-- ... other fields ... -->
             <div class="form-group" style="margin: 0;"><label style="font-size: 0.75rem; color: var(--aetra-text-tertiary); margin-bottom: 0.4rem; display: block;">Cost of Goods</label><input type="number" step="0.01" [(ngModel)]="costsForm.cost_of_goods" class="form-input" style="width:100%; background:var(--aetra-bg-inset); border:1px solid var(--aetra-border); border-radius:4px; padding:6px; color:white;"/></div>
             <div class="form-group" style="margin: 0;"><label style="font-size: 0.75rem; color: var(--aetra-text-tertiary); margin-bottom: 0.4rem; display: block;">Freight Cost</label><input type="number" step="0.01" [(ngModel)]="costsForm.freight_cost" class="form-input" style="width:100%; background:var(--aetra-bg-inset); border:1px solid var(--aetra-border); border-radius:4px; padding:6px; color:white;"/></div>
             <div class="form-group" style="margin: 0;"><label style="font-size: 0.75rem; color: var(--aetra-text-tertiary); margin-bottom: 0.4rem; display: block;">Insurance Cost</label><input type="number" step="0.01" [(ngModel)]="costsForm.insurance_cost" class="form-input" style="width:100%; background:var(--aetra-bg-inset); border:1px solid var(--aetra-border); border-radius:4px; padding:6px; color:white;"/></div>

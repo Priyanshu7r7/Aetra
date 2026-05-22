@@ -2,40 +2,41 @@
   <div class="header-content">
     <!-- Left group -->
     <div class="header-group left">
-      <a [routerLink]="['/firm/lead', leadId]" class="back-link" title="Back to lead">←</a>
+      <a [routerLink]="['/firm/lead', leadId]" class="back-icon-btn" title="Back to lead">←</a>
       <span class="product-name">{{ product?.product_name }}</span>
-      <span class="separator">→</span>
-      <span class="buyer-name">{{ lead?.contact_name }}</span>
+      <span class="separator desktop-only">·</span>
+      <span class="buyer-name desktop-only">{{ lead?.contact_name }}</span>
     </div>
 
     <!-- Centre group -->
     <div class="header-group centre">
-      <div class="vertical-divider"></div>
-      <div class="phase-badge-pill active">
-        Phase {{ product?.pipeline_stage || 1 }} of 7 · {{ currentStageLabel }}
+      <div class="phase-badge-pill" *ngIf="(product?.pipeline_stage || 1) < 8; else closedBadge">
+        Phase {{ product?.pipeline_stage || 1 }} of 7 — {{ currentStageLabel }}
       </div>
+      <ng-template #closedBadge>
+        <div class="phase-badge-pill closed-badge">
+          Deal Closed ✓
+        </div>
+      </ng-template>
     </div>
 
     <!-- Right group -->
     <div class="header-group right">
-      <div class="vertical-divider"></div>
-      
       <div class="health-score-container" (click)="openHealthPanel.emit()">
-        <svg viewBox="0 0 36 36" class="health-ring-svg">
-          <circle class="health-ring-bg" cx="18" cy="18" r="16"></circle>
-          <circle class="health-ring-meter" cx="18" cy="18" r="16"
-                  [style.stroke]="getHealthColor(product?.health_score || 0)"
-                  [style.stroke-dashoffset]="getDashOffset(product?.health_score || 0)"></circle>
-        </svg>
-        <span class="health-percentage">{{ product?.health_score || 0 }}</span>
+        <div class="health-pill" [ngClass]="getHealthClass(product?.health_score || 0)">
+          {{ product?.health_score || 0 }}% health
+        </div>
+        <div class="health-tooltip">
+          Click to see what to improve
+        </div>
       </div>
 
-      <div class="vertical-divider desktop-only"></div>
+      <div class="vertical-divider"></div>
 
       <div class="header-actions desktop-only">
-        <button class="header-icon-btn" (click)="shareDeal.emit()" title="Share Deal">🔗</button>
-        <button class="header-icon-btn" (click)="openNotes.emit()" title="Deal Notes">📝</button>
-        <button class="header-icon-btn help-btn" (click)="openHelp.emit()" title="Contextual Help">?</button>
+        <button class="header-circle-btn" (click)="shareDeal.emit()" title="Share Deal">🔗</button>
+        <button class="header-circle-btn" (click)="openNotes.emit()" title="Deal Notes">📝</button>
+        <button class="header-circle-btn" (click)="openHelp.emit()" title="Contextual Help">?</button>
       </div>
     </div>
   </div>

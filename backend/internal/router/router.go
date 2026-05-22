@@ -30,6 +30,20 @@ func Setup(authHandler *handler.AuthHandler, leadHandler *handler.LeadHandler, s
 		c.JSON(http.StatusOK, gin.H{"message": "pong"})
 	})
 
+	// Root path welcome status
+	r.GET("/", func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{
+			"status":      "running",
+			"application": "Aetra EXIM Backend",
+			"version":     "1.0.0",
+		})
+	})
+
+	// Favicon bypass
+	r.GET("/favicon.ico", func(c *gin.Context) {
+		c.Status(http.StatusNoContent)
+	})
+
 	// API routes
 	api := r.Group("/api")
 	{

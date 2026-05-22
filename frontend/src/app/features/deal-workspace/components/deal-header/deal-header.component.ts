@@ -27,14 +27,9 @@ export class DealHeaderComponent {
     return stage ? stage.label : '';
   }
 
-  getHealthColor(score: number): string {
-    if (score >= 70) return '#22c55e'; // Green
-    if (score >= 40) return '#f59e0b'; // Amber
-    return '#ef4444'; // Red
-  }
-
-  getDashOffset(score: number): number {
-    const circumference = 100.53; // 2 * PI * 16 (where r=16)
-    return circumference - (score / 100) * circumference;
+  getHealthClass(score: number): string {
+    if (score >= 70) return 'health-good';
+    if (score >= 40) return 'health-warning';
+    return 'health-critical';
   }
 }

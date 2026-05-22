@@ -2,18 +2,21 @@ package handler
 
 import (
 	"archive/zip"
+	"bytes"
 	"encoding/csv"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"exim-backend/internal/models"
 	"exim-backend/internal/service"
 
 	"github.com/gin-gonic/gin"
+	"github.com/go-pdf/fpdf"
 )
 
 // LeadHandler handles HTTP requests for lead operations.
@@ -1246,23 +1249,159 @@ func (h *LeadHandler) UpdateProductNotes(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "product notes updated"})
 }
 // ExportDealDiary handles GET /api/leads/products/:id/diary
+// ExportDealDiary handles GET /api/leads/products/:id/diary
 func (h *LeadHandler) ExportDealDiary(c *gin.Context) {
+	// Step 1: Parse product ID
 	productID, err := strconv.ParseUint(c.Param("id"), 10, 32)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid product id"})
 		return
 	}
 
-	pdfBytes, fileName, err := h.service.ExportDealDiary(uint(productID))
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+	db := h.service.DB()
+
+	// Step 2: Load LeadProduct
+	var product models.LeadProduct
+	if err := db.Where("id = ?", productID).First(&product).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "product not found"})
 		return
 	}
 
-	c.Header("Content-Disposition", fmt.Sprintf("attachment; filename=%s", fileName))
+	// Step 3: Load Lead
+	var lead models.Lead
+	if err := db.Where("id = ?", product.LeadID).First(&lead).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "lead not found"})
+		return
+	}
+
+	// Step 4: Load FirmProfile
+	var firmProfile models.FirmProfile
+	if err := db.Where("id = ?", getTargetFirmID(c)).First(&firmProfile).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "firm profile not found"})
+		return
+	}
+
+	// Step 5: Load DealActivity records
+	var activities []models.DealActivity
+	if err := db.Where("product_id = ?", productID).Order("occurred_at asc").Find(&activities).Error; err != nil {
+		// Log the error but continue, it's fine if zero records are found
+		fmt.Printf("Error loading activities: %v\n", err)
+	}
+
+	// Step 6 & 7: Generate PDF using fpdf
+	pdf := fpdf.New("P", "mm", "A4", "")
+	pdf.SetMargins(20, 20, 20)
+	pdf.AliasNbPages("{nb}")
+
+	// Define footer function so it runs on every page
+	pdf.SetFooterFunc(func() {
+		pdf.SetY(282)
+		pdf.SetDrawColor(0, 0, 0)
+		pdf.Line(20, pdf.GetY(), 190, pdf.GetY())
+		pdf.SetFont("Arial", "", 7)
+		pdf.SetX(20)
+		footerLeft := "Deal Activity Record \u2014 " + product.ProductName + " \u2014 " + firmProfile.CompanyName
+		pdf.CellFormat(100, 4, footerLeft, "", 0, "L", false, 0, "")
+		footerRight := fmt.Sprintf("Page %d of {nb}", pdf.PageNo())
+		pdf.CellFormat(70, 4, footerRight, "", 0, "R", false, 0, "")
+	})
+
+	pdf.AddPage()
+
+	// HEADER SECTION
+	pdf.SetFont("Arial", "B", 16)
+	pdf.CellFormat(170, 10, "DEAL ACTIVITY RECORD", "", 1, "C", false, 0, "")
+	pdf.Ln(6)
+
+	pdf.SetFont("Arial", "", 10)
+	todayStr := time.Now().Format("02 Jan 2006")
+	pdf.CellFormat(170, 5, "Deal: "+product.ProductName, "", 1, "L", false, 0, "")
+	pdf.CellFormat(170, 5, "Buyer: "+lead.ContactName, "", 1, "L", false, 0, "")
+	pdf.CellFormat(170, 5, "Prepared by: "+firmProfile.CompanyName, "", 1, "L", false, 0, "")
+	pdf.CellFormat(170, 5, "Date generated: "+todayStr, "", 1, "L", false, 0, "")
+	pdf.Ln(4)
+
+	pdf.SetDrawColor(0, 0, 0)
+	pdf.Line(20, pdf.GetY(), 190, pdf.GetY())
+	pdf.Ln(6)
+
+	// EMPTY STATE
+	if len(activities) == 0 {
+		pdf.SetFont("Arial", "", 11)
+		pdf.CellFormat(170, 10, "No activities have been logged for this deal.", "", 1, "C", false, 0, "")
+	} else {
+		// ACTIVITY ENTRIES
+		for _, act := range activities {
+			// Check space
+			if pdf.GetY() > 252 {
+				pdf.AddPage()
+			}
+
+			// Date and Time
+			pdf.SetFont("Arial", "B", 10)
+			dateStr := "Date not recorded"
+			if act.OccurredAt != nil {
+				dateStr = act.OccurredAt.Format("02 Jan 2006 \u00B7 3:04 PM")
+			}
+			pdf.CellFormat(70, 5, dateStr, "", 0, "L", false, 0, "")
+
+			// Platform
+			pdf.SetFont("Arial", "", 9)
+			pdf.CellFormat(100, 5, "["+act.Platform+"]", "", 1, "L", false, 0, "")
+
+			// Summary
+			pdf.SetFont("Arial", "", 10)
+			summaryText := act.Summary
+			if summaryText == "" {
+				summaryText = "(no summary)"
+			}
+			pdf.MultiCell(170, 5, summaryText, "", "L", false)
+
+			// Remarks
+			if act.Remarks != "" {
+				pdf.SetFont("Arial", "I", 9)
+				pdf.Write(5, "Notes: ")
+				pdf.MultiCell(170, 5, act.Remarks, "", "L", false)
+			}
+
+			// Next Action
+			if act.NextAction != "" {
+				pdf.SetFont("Arial", "I", 9)
+				pdf.Write(5, "Next action: "+act.NextAction+"\n")
+			}
+
+			// Follow-up Date
+			if act.FollowUpDate != nil {
+				pdf.SetFont("Arial", "I", 9)
+				pdf.Write(5, "Follow-up date: "+act.FollowUpDate.Format("02 Jan 2006")+"\n")
+			}
+
+			// Divider
+			pdf.Ln(2)
+			pdf.SetDrawColor(200, 200, 200) // light line ~20% opacity
+			pdf.Line(20, pdf.GetY(), 190, pdf.GetY())
+			pdf.Ln(3)
+		}
+	}
+
+	// Step 8: Build PDF Output
+	var buf bytes.Buffer
+	if err := pdf.Output(&buf); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error":  "PDF generation failed",
+			"detail": err.Error(),
+		})
+		return
+	}
+
+	// Step 9: Set Response Headers
+	fileName := fmt.Sprintf("Aetra_DealDiary_%s_%s.pdf", 
+		strings.ReplaceAll(product.ProductName, " ", "_"), 
+		time.Now().Format("2006-01-02"))
+		
 	c.Header("Content-Type", "application/pdf")
-	c.Header("Content-Length", strconv.Itoa(len(pdfBytes)))
-	c.Data(http.StatusOK, "application/pdf", pdfBytes)
+	c.Header("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, fileName))
+	c.Data(http.StatusOK, "application/pdf", buf.Bytes())
 }
 
 // GetDealConfirmations fetches all manual confirmations for a deal

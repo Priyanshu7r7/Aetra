@@ -11,6 +11,8 @@ import (
 	"exim-backend/internal/models"
 	"exim-backend/internal/repository"
 	"exim-backend/internal/utils"
+
+	"gorm.io/gorm"
 )
 
 // LeadService contains business logic for lead operations.
@@ -22,6 +24,11 @@ type LeadService struct {
 // NewLeadService creates a new LeadService.
 func NewLeadService(repo *repository.LeadRepository, firmRepo *repository.FirmRepository) *LeadService {
 	return &LeadService{repo: repo, firmRepo: firmRepo}
+}
+
+// DB exposes the underlying gorm.DB.
+func (s *LeadService) DB() *gorm.DB {
+	return s.repo.GetDB()
 }
 
 // GetAllLeads returns all leads.

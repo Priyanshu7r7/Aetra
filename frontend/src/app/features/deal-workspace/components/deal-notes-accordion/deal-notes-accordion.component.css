@@ -1,25 +1,53 @@
+/* ── Deal Notes Accordion ── */
 .workspace-accordion {
   margin-bottom: 8px;
-  background: var(--aetra-bg-card);
-  border: 1px solid var(--aetra-border);
-  border-radius: var(--aetra-radius-card);
-  overflow: hidden;
-  transition: all 0.3s ease;
 }
 
-.workspace-accordion.expanded {
-  border-radius: var(--aetra-radius-card) var(--aetra-radius-card) 0 0;
-}
-
+/* Header — always visible */
 .accordion-header {
-  padding: 16px 20px;
+  height: 56px;
+  box-sizing: border-box;
+  padding: 0 20px;
   display: flex;
   align-items: center;
+  gap: 12px;
   cursor: pointer;
-  background: var(--aetra-bg-card);
+  background: #181C27;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 14px;
   user-select: none;
+  transition: border-radius 0ms 250ms, background-color 0.2s ease;
 }
 
+.accordion-header:hover {
+  background: rgba(255, 255, 255, 0.02) !important;
+}
+
+.workspace-accordion.expanded .accordion-header {
+  border-radius: 14px 14px 0 0;
+  transition: border-radius 0ms 0ms, background-color 0.2s ease;
+}
+
+/* Body */
+.accordion-body {
+  max-height: 0;
+  overflow: hidden;
+  transition: max-height 250ms ease;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-top: none;
+  border-radius: 0 0 14px 14px;
+}
+
+.workspace-accordion.expanded .accordion-body {
+  max-height: 800px;
+}
+
+.accordion-inner-content {
+  padding: 20px;
+}
+
+/* Header layout */
 .header-left {
   display: flex;
   align-items: center;
@@ -29,13 +57,13 @@
 }
 
 .accordion-icon {
-  font-size: 18px;
+  font-size: 16px;
 }
 
 .accordion-title {
   font-size: 14px;
   font-weight: 500;
-  color: var(--aetra-text-primary);
+  color: white;
 }
 
 .header-center {
@@ -44,7 +72,11 @@
 
 .context-summary {
   font-size: 12px;
-  color: var(--aetra-text-secondary);
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.context-summary.empty {
+  color: rgba(255, 255, 255, 0.4);
 }
 
 .header-right {
@@ -52,34 +84,34 @@
   align-items: center;
 }
 
+/* Chevron */
 .accordion-chevron {
-  font-size: 10px;
-  color: var(--aetra-text-tertiary);
-  transition: transform 0.2s ease;
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.35);
+  transition: transform 200ms ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  line-height: 1;
 }
 
 .workspace-accordion.expanded .accordion-chevron {
   transform: rotate(180deg);
 }
 
-.accordion-body {
-  max-height: 0;
-  overflow: hidden;
-  transition: max-height 250ms ease;
-  background: var(--aetra-bg-card);
-}
-
-.workspace-accordion.expanded .accordion-body {
-  max-height: 1500px;
-}
-
-.accordion-inner-content {
-  padding: 0 20px 20px 20px;
-}
-
 @media (max-width: 768px) {
-  .accordion-header { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .accordion-header {
+    height: auto;
+    min-height: 56px;
+    padding: 12px 20px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    position: relative;
+  }
   .header-left { width: 100%; }
   .header-center { width: 100%; }
-  .header-right { position: absolute; right: 20px; top: 16px; }
+  .header-right { position: absolute; right: 20px; top: 18px; }
 }

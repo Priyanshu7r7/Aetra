@@ -2,15 +2,14 @@
   <div class="accordion-header" (click)="toggleExpand.emit()">
     <div class="header-left">
       <span class="accordion-icon">📝</span>
-      <span class="accordion-title">Deal notes</span>
+      <span class="accordion-title">Deal Notes</span>
     </div>
     <div class="header-center">
-      <span class="context-summary">
-        {{ dealNotes ? (dealNotes | slice:0:50) + (dealNotes.length > 50 ? '...' : '') : 'No notes yet — click to add' }}
-      </span>
+      <span class="context-summary" *ngIf="dealNotes">{{ dealNotes | slice:0:55 }}{{ dealNotes.length > 55 ? '...' : '' }}</span>
+      <span class="context-summary empty" *ngIf="!dealNotes">No notes yet — click to add a private note</span>
     </div>
     <div class="header-right">
-      <div class="accordion-chevron">▼</div>
+      <div class="accordion-chevron">▾</div>
     </div>
   </div>
   <div class="accordion-body">

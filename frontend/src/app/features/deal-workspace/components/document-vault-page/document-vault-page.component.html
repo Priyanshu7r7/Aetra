@@ -78,11 +78,11 @@
                   <div class="file-name-display">📄 {{ vaultDocs[slot.key].file_name }}</div>
                   
                   <div class="history-item verified" *ngIf="vaultDocs[slot.key].is_verified">
-                    Verified on {{ vaultDocs[slot.key].verified_at || vaultDocs[slot.key].updated_at | date:'dd MMM yyyy' }}
+                    Verified on {{ vaultDocs[slot.key].verified_at || vaultDocs[slot.key].updated_at | date:'d MMM y · h:mm a' }}
                   </div>
                   
                   <div class="history-item uploaded">
-                    Uploaded on {{ vaultDocs[slot.key].created_at | date:'dd MMM yyyy' }}
+                    Uploaded on {{ vaultDocs[slot.key].created_at | date:'d MMM y · h:mm a' }}
                   </div>
                   
                   <!-- Expiry Alert -->
@@ -93,7 +93,7 @@
                        [class.warning]="getDaysToExpiry(vaultDocs[slot.key])! > 7 && getDaysToExpiry(vaultDocs[slot.key])! <= 14"
                        [class.normal]="getDaysToExpiry(vaultDocs[slot.key])! > 14">
                     <span *ngIf="getDaysToExpiry(vaultDocs[slot.key])! <= 0">⚠️ DOCUMENT EXPIRED</span>
-                    <span *ngIf="getDaysToExpiry(vaultDocs[slot.key])! > 0">Expires {{ vaultDocs[slot.key].expires_at | date:'dd MMM yyyy' }}</span>
+                    <span *ngIf="getDaysToExpiry(vaultDocs[slot.key])! > 0">Expires {{ vaultDocs[slot.key].expires_at | date:'d MMM y' }}</span>
                   </div>
                 </div>
               </div>

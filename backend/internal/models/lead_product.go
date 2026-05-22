@@ -1,6 +1,8 @@
 package models
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"time"
 
 	"gorm.io/gorm"
@@ -56,4 +58,17 @@ type HealthCriterion struct {
 	PointsPossible  int    `json:"points_possible"`
 	ActionIfNotMet  string `json:"action_if_not_met"`
 	Met             bool   `json:"met"`
+}
+
+// BeforeCreate is a GORM hook that runs before a record is created.
+// It generates a secure random 32-character hex share token if one is not already set.
+func (lp *LeadProduct) BeforeCreate(tx *gorm.DB) error {
+	if lp.ShareToken == "" {
+		bytes := make([]byte, 16)
+		if _, err := rand.Read(bytes); err != nil {
+			return err
+		}
+		lp.ShareToken = hex.EncodeToString(bytes)
+	}
+	return nil
 }

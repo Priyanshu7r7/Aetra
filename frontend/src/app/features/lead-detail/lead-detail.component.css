@@ -468,9 +468,16 @@
 .compound-field {
   display: flex;
   gap: 0.5rem;
+  width: 100%;
 }
-.compound-field > *:first-child { flex: 1; }
-.compound-field > *:last-child { width: 120px; flex-shrink: 0; }
+.compound-field > *:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.compound-field > *:last-child {
+  width: 120px;
+  flex-shrink: 0;
+}
 
 
 .expansion-btn-hull {

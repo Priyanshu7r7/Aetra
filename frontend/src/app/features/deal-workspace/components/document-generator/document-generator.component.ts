@@ -227,7 +227,8 @@ export class DocumentGeneratorComponent implements OnInit {
         this.zone.run(() => {
           this.cancelGeneration();
           this.loadGeneratedDocs();
-          this.toast.success(`Document generated — review and finalize when ready`);
+          const docName = this.DOCUMENT_TYPES.find(d => d.type === doc.doc_type)?.label || doc.doc_type;
+          this.toast.success(`${docName} generated — review and finalise when ready.`);
         });
       },
       error: (err) => {
@@ -249,7 +250,8 @@ export class DocumentGeneratorComponent implements OnInit {
     this.api.finalizeDocument(id).subscribe({
       next: () => {
         this.loadGeneratedDocs();
-        this.toast.success('Document finalized — ready to send to buyer or bank');
+        const docName = this.DOCUMENT_TYPES.find(d => d.type === this.viewingGenDoc?.doc_type)?.label || 'Document';
+        this.toast.success(`${docName} finalised — ready to send.`);
       }
     });
   }

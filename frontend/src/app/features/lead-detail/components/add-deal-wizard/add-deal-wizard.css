@@ -289,9 +289,16 @@
 .compound-field {
   display: flex;
   gap: 0.5rem;
+  width: 100%;
 }
-.compound-field > input { flex: 1; }
-.compound-field > select { width: 110px; flex-shrink: 0; }
+.compound-field > input {
+  flex: 1;
+  min-width: 0;
+}
+.compound-field > select {
+  width: 110px;
+  flex-shrink: 0;
+}
 
 /* ── Validity Chips ───────────────────────────────────────────────────────── */
 .validity-chips {

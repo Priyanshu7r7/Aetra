@@ -1,0 +1,562 @@
+.activity-section {
+  margin-top: 40px;
+  margin-bottom: 48px;
+}
+
+/* SECTION HEADER ROW */
+.section-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+  padding-bottom: 16px;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.section-title-main {
+  font-size: 18px;
+  font-weight: 500;
+  color: white;
+  margin: 0;
+}
+
+.entry-count {
+  font-size: 12px;
+  color: rgba(255,255,255,0.4);
+  font-weight: 400;
+}
+
+.stale-pill {
+  background: rgba(246,166,35,0.1);
+  border: 1px solid rgba(246,166,35,0.3);
+  color: #F6A623;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+}
+
+.export-link {
+  font-size: 12px;
+  color: #00C896;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+
+.export-link:hover {
+  opacity: 0.8;
+}
+
+/* TWO COLUMN LAYOUT */
+.activity-two-column-layout {
+  display: flex;
+  gap: 20px;
+}
+
+/* LEFT COLUMN — THE LOG FORM */
+.activity-form-column {
+  width: 400px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.collapsed-form-state {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.quick-log-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.quick-pill {
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-size: 12px;
+  color: rgba(255,255,255,0.6);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.quick-pill:hover {
+  border-color: rgba(0, 200, 150, 0.35);
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.full-form-link {
+  font-size: 12px;
+  color: rgba(255,255,255,0.45);
+  text-decoration: underline;
+  cursor: pointer;
+  align-self: flex-start;
+  transition: color 0.15s;
+}
+
+.full-form-link:hover {
+  color: white;
+}
+
+/* EXPAND ANIMATION */
+.full-log-form {
+  max-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: max-height 250ms ease, opacity 250ms ease, margin-top 250ms ease;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.full-log-form.expanded {
+  max-height: 1000px;
+  opacity: 1;
+  margin-top: 16px;
+}
+
+.form-row {
+  width: 100%;
+}
+
+.platform-select {
+  width: 100%;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 8px;
+  padding: 9px 12px;
+  font-size: 13px;
+  color: white;
+  outline: none;
+}
+
+/* DateTime row */
+.datetime-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.datetime-display {
+  font-size: 12px;
+  color: rgba(255,255,255,0.45);
+}
+
+.time-shortcuts {
+  display: flex;
+  gap: 6px;
+}
+
+.time-chip {
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 10px;
+  color: rgba(255,255,255,0.6);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.time-chip:hover {
+  border-color: rgba(255,255,255,0.3);
+  color: white;
+}
+
+/* Textareas */
+.log-textarea {
+  width: 100%;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 8px;
+  padding: 10px 12px;
+  color: white;
+  font-size: 13px;
+  resize: vertical;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.log-textarea:focus {
+  border-color: rgba(0, 200, 150, 0.35);
+}
+
+.summary-textarea {
+  min-height: 72px;
+}
+
+.remarks-textarea {
+  min-height: 48px;
+}
+
+/* Follow Up */
+.follow-up-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.add-follow-up-link {
+  font-size: 12px;
+  color: rgba(255,255,255,0.45);
+  text-decoration: none;
+  cursor: pointer;
+  align-self: flex-start;
+  transition: color 0.15s;
+}
+
+.add-follow-up-link:hover {
+  color: #00C896;
+}
+
+.follow-up-fields {
+  display: flex;
+  gap: 8px;
+}
+
+.follow-up-input {
+  flex: 1;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 8px;
+  padding: 8px 12px;
+  color: white;
+  font-size: 13px;
+  outline: none;
+}
+
+/* Submit Log Button */
+.btn-submit-log {
+  width: 100%;
+  background: #00C896;
+  color: #0F1117;
+  border: none;
+  border-radius: 8px;
+  padding: 11px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  transition: filter 0.15s;
+}
+
+.btn-submit-log:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+.btn-submit-log:disabled {
+  background: rgba(255,255,255,0.08) !important;
+  color: rgba(255,255,255,0.3) !important;
+  cursor: not-allowed;
+}
+
+.btn-spinner-sm {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(15, 17, 23, 0.3);
+  border-top-color: #0F1117;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+.manual-collapse-link {
+  font-size: 11px;
+  color: rgba(255,255,255,0.3);
+  cursor: pointer;
+  align-self: center;
+  margin-top: 4px;
+}
+
+.manual-collapse-link:hover {
+  color: rgba(255,255,255,0.6);
+}
+
+/* RIGHT COLUMN — ACTIVITY HISTORY */
+.activity-history-column {
+  flex: 1;
+}
+
+.history-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.search-input {
+  width: 100%;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 8px;
+  padding: 8px 12px;
+  color: white;
+  font-size: 12px;
+  outline: none;
+}
+
+.search-input::placeholder {
+  color: rgba(255,255,255,0.3);
+}
+
+.filter-chips {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.filter-chip {
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 12px;
+  color: rgba(255,255,255,0.5);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.filter-chip.active {
+  background: rgba(0,200,150,0.12);
+  border-color: rgba(0,200,150,0.35);
+  color: #00C896;
+}
+
+/* Activity Card Entries */
+.activity-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.activity-card {
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(255,255,255,0.05);
+  border-radius: 10px;
+  padding: 12px 14px;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.activity-card:hover {
+  background: rgba(255,255,255,0.05);
+  border-color: rgba(255,255,255,0.09);
+}
+
+.activity-card-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.platform-badge {
+  background: rgba(255,255,255,0.07);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 11px;
+  color: rgba(255,255,255,0.7);
+  white-space: nowrap;
+}
+
+.activity-date {
+  font-size: 12px;
+  color: rgba(255,255,255,0.4);
+  white-space: nowrap;
+}
+
+.summary-collapsed {
+  font-size: 13px;
+  color: rgba(255,255,255,0.9);
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+}
+
+.expand-chevron {
+  width: 14px;
+  height: 14px;
+  color: rgba(255,255,255,0.3);
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.2s ease;
+}
+
+.expand-chevron.rotated {
+  transform: rotate(180deg);
+}
+
+/* Expanded Content */
+.activity-content {
+  margin-top: 14px;
+  border-top: 1px solid rgba(255,255,255,0.05);
+  padding-top: 12px;
+  cursor: default;
+}
+
+.summary-expanded {
+  font-size: 13px;
+  color: white;
+  line-height: 1.5;
+  margin: 0 0 8px 0;
+}
+
+.activity-remarks {
+  font-size: 12px;
+  font-style: italic;
+  color: rgba(255,255,255,0.5);
+  margin: 0 0 12px 0;
+  line-height: 1.5;
+}
+
+.follow-up-details {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.next-action-text {
+  font-size: 12px;
+  color: #00C896;
+}
+
+.follow-up-text {
+  font-size: 12px;
+  color: #F6A623;
+}
+
+/* Delete controls inside card */
+.card-footer-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  align-items: center;
+}
+
+.delete-link {
+  font-size: 12px;
+  color: rgba(240,84,84,0.6);
+  cursor: pointer;
+  text-decoration: underline;
+  transition: color 0.15s;
+}
+
+.delete-link:hover {
+  color: rgba(240,84,84,0.95);
+}
+
+.delete-confirm-label {
+  font-size: 12px;
+  color: rgba(255,255,255,0.55);
+}
+
+.delete-yes-link {
+  font-size: 12px;
+  color: #F05454;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.delete-yes-link:hover {
+  color: #ff6b6b;
+}
+
+.delete-sep {
+  font-size: 12px;
+  color: rgba(255,255,255,0.3);
+}
+
+.delete-cancel-link {
+  font-size: 12px;
+  color: rgba(255,255,255,0.5);
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.delete-cancel-link:hover {
+  color: white;
+}
+
+/* SYSTEM / MILESTONE CARD LAYOUTS */
+.activity-card.system-entry {
+  background: rgba(79,172,254,0.04);
+  border-left: 3px solid #4FACFE;
+}
+
+.system-badge {
+  color: #4FACFE;
+  background: rgba(79,172,254,0.15);
+  font-weight: 600;
+}
+
+/* EMPTY STATE VIEW */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 48px 24px;
+}
+
+.empty-icon {
+  width: 48px;
+  height: 48px;
+  color: rgba(255,255,255,0.12);
+  margin-bottom: 16px;
+}
+
+.empty-title {
+  font-size: 14px;
+  color: rgba(255,255,255,0.5);
+  font-weight: 500;
+  margin: 0 0 8px 0;
+}
+
+.empty-desc {
+  font-size: 12px;
+  color: rgba(255,255,255,0.3);
+  line-height: 1.6;
+  max-width: 320px;
+  margin: 0;
+}
+
+/* RESPONSIVE LAYOUT */
+@media (max-width: 768px) {
+  .activity-two-column-layout {
+    flex-direction: column;
+    gap: 24px;
+  }
+  .activity-form-column {
+    width: 100%;
+  }
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}

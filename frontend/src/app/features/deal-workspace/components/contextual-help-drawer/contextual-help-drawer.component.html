@@ -7,7 +7,7 @@
 
     <div class="help-body">
       <div class="phase-title">
-        <span class="phase-number">Phase {{ currentHelp.phase }}</span>
+        <span class="phase-number" *ngIf="currentHelp.phase <= 7">Phase {{ currentHelp.phase }}</span>
         <h3>{{ currentHelp.title }}</h3>
       </div>
 
