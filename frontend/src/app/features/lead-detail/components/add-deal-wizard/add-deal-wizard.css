@@ -6,9 +6,10 @@
   background: rgba(0, 0, 0, 0.75);
   backdrop-filter: blur(8px);
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  padding: 1.5rem;
+  padding: 2rem 1.5rem;
+  overflow-y: auto;
   animation: overlayIn 0.2s ease;
 }
 
@@ -24,7 +25,7 @@
   border-radius: 20px;
   width: 100%;
   max-width: 680px;
-  max-height: 92vh;
+  margin: auto;
   display: flex;
   flex-direction: column;
   box-shadow: 0 24px 80px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255,255,255,0.04);
@@ -171,15 +172,9 @@
 /* ── Body ─────────────────────────────────────────────────────────────────── */
 .wizard-body {
   flex: 1;
-  overflow-y: auto;
+  overflow: visible;
   padding: 1.5rem 1.75rem;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255,255,255,0.1) transparent;
 }
-
-.wizard-body::-webkit-scrollbar { width: 5px; }
-.wizard-body::-webkit-scrollbar-track { background: transparent; }
-.wizard-body::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
 
 .step-panel {
   display: flex;

@@ -209,7 +209,7 @@ export class DealWorkspaceComponent implements OnInit {
 
   // Notes state
   dealNotes = '';
-  dealNotesSavingStatus: 'idle' | 'saving' | 'saved' = 'idle';
+  dealNotesSavingStatus: 'idle' | 'saving' | 'saved' | 'error' = 'idle';
   private notesSubject = new Subject<string>();
 
   // Accordion expansion states
@@ -744,7 +744,16 @@ export class DealWorkspaceComponent implements OnInit {
   }
 
   getPhaseDocCards(phaseId: number): { key: string; name: string; type: 'generated' | 'upload'; docType?: string; required: boolean; indiaOnly?: boolean }[] {
-    const cards = this.PHASE_DOC_CARDS[phaseId] || [];
+    let cards: { key: string; name: string; type: 'generated' | 'upload'; docType?: string; required: boolean; indiaOnly?: boolean }[] = [];
+    if (phaseId === 0) {
+      Object.keys(this.PHASE_DOC_CARDS).forEach(key => {
+        cards = cards.concat(this.PHASE_DOC_CARDS[parseInt(key)] || []);
+      });
+      // Filter out 'generated' documents so the Vault Uploads tab only shows manual uploads
+      cards = cards.filter(c => c.type === 'upload');
+    } else {
+      cards = this.PHASE_DOC_CARDS[phaseId] || [];
+    }
     return cards.filter(c => !c.indiaOnly || this.firmProfile?.firm_country === 'IN');
   }
 
@@ -839,12 +848,17 @@ export class DealWorkspaceComponent implements OnInit {
 
   generateShareLink() {
     if (!this.product) return;
+    
+    // Open the popup immediately to provide instant visual feedback
+    this.showSharePopup = true;
+    this.shareUrl = ''; // Clear previous URL so we can show loading state
     this.isGeneratingToken = true;
+    this.cdr.detectChanges();
+
     this.api.generateShareToken(this.product.id).subscribe({
       next: (res) => {
         const baseUrl = window.location.origin;
         this.shareUrl = `${baseUrl}/share/${res.token}`;
-        this.showSharePopup = true;
         this.isGeneratingToken = false;
         this.cdr.detectChanges();
       },
@@ -1305,16 +1319,23 @@ Congratulations on completing this export deal via Aetra.`,
     this.api.updateProductNotes(this.product.id, notes).subscribe({
       next: () => {
         this.dealNotesSavingStatus = 'saved';
+        this.cdr.detectChanges();
         setTimeout(() => {
           if (this.dealNotesSavingStatus === 'saved') {
             this.dealNotesSavingStatus = 'idle';
+            this.cdr.detectChanges();
           }
         }, 2000);
       },
       error: (err) => {
         console.error('Failed to save notes:', err);
-        this.dealNotesSavingStatus = 'idle';
+        this.dealNotesSavingStatus = 'error';
+        this.cdr.detectChanges();
         this.toast.error('Notes could not be saved — check your connection');
+        setTimeout(() => {
+          this.dealNotesSavingStatus = 'idle';
+          this.cdr.detectChanges();
+        }, 3000);
       }
     });
   }
@@ -1849,6 +1870,11 @@ Congratulations on completing this export deal via Aetra.`,
     if (hasMissingRequired) return 'red';
     if (hasAllRequiredVerified) return 'green';
     return 'amber';
+  }
+
+  get verifiedDocumentCount(): number {
+    if (!this.product?.documents) return 0;
+    return this.product.documents.filter(d => d.product_id === this.product?.id && d.is_verified === true).length;
   }
 
   getGlobalDocProgress() {

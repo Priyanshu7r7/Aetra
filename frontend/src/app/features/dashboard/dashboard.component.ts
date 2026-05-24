@@ -1,7 +1,7 @@
 import { Component, OnInit, OnDestroy, ChangeDetectorRef, NgZone } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterModule } from '@angular/router';
+import { Router, RouterModule } from '@angular/router';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { ApiService } from '../../core/services/api.service';
 import { Lead } from '../../core/models/lead.interface';
@@ -73,7 +73,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
     private zone: NgZone,
     private confirmService: ConfirmService,
     private shortcutService: ShortcutService,
-    public authService: AuthService
+    public authService: AuthService,
+    private router: Router
   ) {}
 
   ngOnInit() {
@@ -313,9 +314,28 @@ export class DashboardComponent implements OnInit, OnDestroy {
           this.closeModal();
           this.cdr.detectChanges();
         },
-        error: (err) => {
+        error: async (err) => {
           console.error('Create failed:', err);
-          alert('Failed to create lead. Please ensure the backend is restarted.');
+          if (err.status === 409 && err.error && err.error.existing_lead_id) {
+            const confirmed = await this.confirmService.confirm({
+              title: 'Lead Already Exists',
+              message: err.error.error + ' Would you like to view this existing lead now?',
+              confirmLabel: 'View Existing Lead',
+              isDestructive: false
+            });
+            if (confirmed) {
+              this.zone.run(() => {
+                this.router.navigate(['lead', err.error.existing_lead_id]);
+                this.closeModal();
+              });
+            } else {
+              this.zone.run(() => {
+                this.closeModal();
+              });
+            }
+          } else {
+            alert('Failed to create lead. Please ensure the backend is restarted.');
+          }
         }
       });
     }

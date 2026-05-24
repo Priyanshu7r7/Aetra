@@ -27,6 +27,23 @@ export class PnlAccordionComponent {
   @Output() toggleEdit = new EventEmitter<void>();
   @Output() save = new EventEmitter<void>();
 
+  get hasCostsEntered(): boolean {
+    if (!this.dealCosts) return false;
+    return (
+      (this.dealCosts.cost_of_goods || 0) > 0 ||
+      (this.dealCosts.freight_cost || 0) > 0 ||
+      (this.dealCosts.insurance_cost || 0) > 0 ||
+      (this.dealCosts.inspection_fees || 0) > 0 ||
+      (this.dealCosts.customs_fees || 0) > 0 ||
+      (this.dealCosts.bank_charges || 0) > 0 ||
+      (this.dealCosts.other_costs || 0) > 0
+    );
+  }
+
+  get hasRevenue(): boolean {
+    return this.estimatedRevenue !== null && !isNaN(this.estimatedRevenue) && this.estimatedRevenue > 0;
+  }
+
   getMarginColor(margin: number): string {
     if (margin >= 15) return '#3B6D11';
     if (margin >= 5) return '#854F0B';

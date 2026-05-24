@@ -60,8 +60,9 @@ func Setup(authHandler *handler.AuthHandler, leadHandler *handler.LeadHandler, s
 			protected.GET("/users/me", authHandler.GetMe)
 			protected.POST("/users", middleware.RequireRole("firm_owner", "manager"), authHandler.CreateUser)
 			protected.GET("/users/my-team", middleware.RequireRole("firm_owner", "manager"), authHandler.GetMyTeam)
-			protected.GET("/users/firm-owners", middleware.RequireRole("super_admin"), authHandler.GetAllFirmOwners)
+			protected.GET("/users/platform-tenants", middleware.RequireRole("super_admin"), authHandler.GetAllPlatformTenants)
 			protected.DELETE("/users/:id", middleware.RequireRole("super_admin"), authHandler.DeleteUser)
+			protected.PUT("/users/:id", middleware.RequireRole("super_admin"), authHandler.UpdateUser)
 
 			// Lead routes (accessible by firm_owner, manager, employee)
 			protected.GET("/leads", leadHandler.GetAll)

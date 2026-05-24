@@ -2,41 +2,51 @@
   <div class="header-content">
     <!-- Left group -->
     <div class="header-group left">
-      <a [routerLink]="['/firm/lead', leadId]" class="back-icon-btn" title="Back to lead">←</a>
-      <span class="product-name">{{ product?.product_name }}</span>
-      <span class="separator desktop-only">·</span>
-      <span class="buyer-name desktop-only">{{ lead?.contact_name }}</span>
+      <a [routerLink]="['/firm/lead', leadId]" class="back-icon-btn" title="Back to lead">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+      </a>
+      
+      <div class="header-titles">
+        <div class="primary-row">
+          <span class="product-icon">📦</span>
+          <span class="product-name">{{ product?.product_name || 'Loading Deal...' }}</span>
+          <span class="status-badge" *ngIf="product?.pipeline_stage === 8">CLOSED ✓</span>
+        </div>
+        <div class="secondary-row desktop-only">
+          <span class="buyer-label">Buyer:</span>
+          <span class="buyer-name">{{ lead?.contact_name || 'Unknown' }}</span>
+        </div>
+      </div>
     </div>
 
-    <!-- Centre group -->
-    <div class="header-group centre">
-      <div class="phase-badge-pill" *ngIf="(product?.pipeline_stage || 1) < 8; else closedBadge">
-        Phase {{ product?.pipeline_stage || 1 }} of 7 — {{ currentStageLabel }}
-      </div>
-      <ng-template #closedBadge>
-        <div class="phase-badge-pill closed-badge">
-          Deal Closed ✓
-        </div>
-      </ng-template>
-    </div>
 
     <!-- Right group -->
     <div class="header-group right">
       <div class="health-score-container" (click)="openHealthPanel.emit()">
         <div class="health-pill" [ngClass]="getHealthClass(product?.health_score || 0)">
-          {{ product?.health_score || 0 }}% health
-        </div>
-        <div class="health-tooltip">
-          Click to see what to improve
+          <svg *ngIf="(product?.health_score || 0) >= 80" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+          <svg *ngIf="(product?.health_score || 0) >= 50 && (product?.health_score || 0) < 80" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+          <svg *ngIf="(product?.health_score || 0) < 50" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+          <span>{{ product?.health_score || 0 }}% Health</span>
         </div>
       </div>
 
       <div class="vertical-divider"></div>
 
       <div class="header-actions desktop-only">
-        <button class="header-circle-btn" (click)="shareDeal.emit()" title="Share Deal">🔗</button>
-        <button class="header-circle-btn" (click)="openNotes.emit()" title="Deal Notes">📝</button>
-        <button class="header-circle-btn" (click)="openHelp.emit()" title="Contextual Help">?</button>
+        <button class="header-studio-btn" (click)="openStudio.emit()" title="Open Document Studio">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+          Document Studio
+        </button>
+        <button class="header-icon-btn" (click)="shareDeal.emit()" title="Share Deal">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
+        </button>
+        <button class="header-icon-btn" (click)="openNotes.emit()" title="Deal Notes">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+        </button>
+        <button class="header-icon-btn highlight" (click)="openHelp.emit()" title="Contextual Help">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+        </button>
       </div>
     </div>
   </div>

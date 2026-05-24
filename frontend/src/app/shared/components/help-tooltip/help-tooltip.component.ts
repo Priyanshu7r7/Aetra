@@ -10,7 +10,7 @@ import { HELP_TEXTS, HelpContent } from '../../../core/constants/help-text.const
     <div class="tooltip-container" (mouseenter)="show()" (mouseleave)="hide()" (click)="toggle($event)">
       <div class="help-icon">?</div>
       
-      <div class="popover glass-morph" *ngIf="isVisible" (click)="$event.stopPropagation()">
+      <div class="popover glass-morph" *ngIf="isVisible" (click)="$event.stopPropagation()" [ngClass]="{'pos-right': align === 'right', 'pos-left': align === 'left'}">
         <div class="popover-section">
           <label>WHAT IT IS</label>
           <p>{{ content?.what }}</p>
@@ -61,14 +61,29 @@ import { HELP_TEXTS, HelpContent } from '../../../core/constants/help-text.const
       position: absolute;
       bottom: calc(100% + 10px);
       left: 50%;
-      transform: translateX(-50%);
+      margin-left: -140px;
       width: 280px;
       padding: 1.25rem;
       border-radius: 12px;
       background: rgba(13, 17, 23, 0.95);
       border: 1px solid rgba(255, 255, 255, 0.08);
       box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
-      animation: popIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+      animation: popIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+      z-index: 99999;
+      transform-origin: bottom center;
+    }
+
+    .popover.pos-right {
+      left: auto;
+      right: -14px;
+      margin-left: 0;
+      transform-origin: bottom right;
+    }
+
+    .popover.pos-left {
+      left: -14px;
+      margin-left: 0;
+      transform-origin: bottom left;
     }
 
     /* Popover Arrow */
@@ -77,15 +92,26 @@ import { HELP_TEXTS, HelpContent } from '../../../core/constants/help-text.const
       position: absolute;
       top: 100%;
       left: 50%;
-      transform: translateX(-50%);
+      margin-left: -6px;
       border-width: 6px;
       border-style: solid;
       border-color: rgba(255, 255, 255, 0.08) transparent transparent transparent;
     }
 
+    .popover.pos-right::after {
+      left: auto;
+      right: 17px;
+      margin-left: 0;
+    }
+
+    .popover.pos-left::after {
+      left: 17px;
+      margin-left: 0;
+    }
+
     @keyframes popIn {
-      from { opacity: 0; transform: translateX(-50%) translateY(10px) scale(0.95); }
-      to { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+      from { opacity: 0; transform: translateY(8px) scale(0.95); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
     }
 
     .popover-section {
@@ -132,6 +158,7 @@ import { HELP_TEXTS, HelpContent } from '../../../core/constants/help-text.const
 })
 export class HelpTooltipComponent {
   @Input() fieldKey: string = '';
+  @Input() align: 'center' | 'left' | 'right' = 'center';
   
   isVisible = false;
   

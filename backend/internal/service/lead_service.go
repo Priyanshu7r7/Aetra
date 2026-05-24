@@ -45,6 +45,14 @@ func (s *LeadService) GetLeadByID(firmID uint, id uint) (*models.Lead, error) {
 	return lead, nil
 }
 
+type DuplicateLeadError struct {
+	ExistingLeadID uint
+}
+
+func (e *DuplicateLeadError) Error() string {
+	return "a lead with this email or phone number already exists in your firm"
+}
+
 // CreateLead validates and creates a new lead with its initial products.
 func (s *LeadService) CreateLead(lead *models.Lead) error {
 	// Validation
@@ -56,6 +64,16 @@ func (s *LeadService) CreateLead(lead *models.Lead) error {
 	}
 	if lead.CurrentPlatform == "" {
 		return errors.New("current platform is required")
+	}
+
+	// Check for duplicate lead within the same firm
+	if lead.Email != "" || lead.MobileNo != "" {
+		existingLead, err := s.repo.FindByContactInfo(lead.FirmID, lead.Email, lead.MobileNo)
+		if err == nil && existingLead != nil {
+			return &DuplicateLeadError{ExistingLeadID: existingLead.ID}
+		} else if err != nil && err != gorm.ErrRecordNotFound {
+			return fmt.Errorf("failed to check for duplicate lead: %w", err)
+		}
 	}
 
 	// Create lead (Products will be created automatically if included in the slice)

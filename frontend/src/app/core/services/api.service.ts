@@ -20,6 +20,18 @@ export class ApiService {
     return { headers: new HttpHeaders({ 'Authorization': `Bearer ${this.authService.getToken()}` }) };
   }
 
+  getPlatformTenants(): Observable<any[]> {
+    return this.http.get<any[]>(`${this.apiUrl}/users/platform-tenants`, this.getHeaders());
+  }
+
+  deleteUser(id: number): Observable<any> {
+    return this.http.delete(`${this.apiUrl}/users/${id}`, this.getHeaders());
+  }
+
+  updateUser(id: number, data: {name: string, email: string}): Observable<any> {
+    return this.http.put(`${this.apiUrl}/users/${id}`, data, this.getHeaders());
+  }
+
   getLeads(): Observable<Lead[]> {
     return this.http.get<Lead[]>(`${this.apiUrl}/leads`, this.getHeaders());
   }

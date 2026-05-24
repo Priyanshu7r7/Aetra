@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/csv"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -81,6 +82,14 @@ func (h *LeadHandler) Create(c *gin.Context) {
 	}
 
 	if err := h.service.CreateLead(&lead); err != nil {
+		var dupErr *service.DuplicateLeadError
+		if errors.As(err, &dupErr) {
+			c.JSON(http.StatusConflict, gin.H{
+				"error": dupErr.Error(),
+				"existing_lead_id": dupErr.ExistingLeadID,
+			})
+			return
+		}
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
 		return
 	}
@@ -692,12 +701,17 @@ func (h *LeadHandler) AddActivity(c *gin.Context) {
 		Platform   string `json:"platform" binding:"required"`
 		Summary    string `json:"summary" binding:"required"`
 		Remarks    string `json:"remarks"`
-		StageID    int    `json:"stage_id" binding:"required"`
+		StageID    int    `json:"stage_id"`
 		OccurredAt string `json:"occurred_at"`
 	}
 
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	if strings.TrimSpace(input.Summary) == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "summary must not be empty or whitespace only"})
 		return
 	}
 

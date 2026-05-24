@@ -17,9 +17,10 @@
       <div class="deal-notes-section" style="background: rgba(254, 252, 232, 0.03); border: 1px solid var(--aetra-border); border-radius: 12px; padding: 1.5rem;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
           <h4 style="font-size: 11px; letter-spacing: 1px; color: var(--aetra-text-tertiary); text-transform: uppercase; margin: 0;">Internal Deal Notes</h4>
-          <div style="font-size: 11px; color: var(--aetra-teal);">
-            <span *ngIf="dealNotesSavingStatus === 'saving'">⏳ Saving...</span>
-            <span *ngIf="dealNotesSavingStatus === 'saved'">✅ Saved</span>
+          <div style="font-size: 11px;">
+            <span *ngIf="dealNotesSavingStatus === 'saving'" style="color: var(--aetra-teal);">⏳ Saving...</span>
+            <span *ngIf="dealNotesSavingStatus === 'saved'" style="color: #22c55e;">✅ Saved</span>
+            <span *ngIf="dealNotesSavingStatus === 'error'" style="color: #ef4444;">✗ Save failed</span>
           </div>
         </div>
         <textarea [ngModel]="dealNotes" (ngModelChange)="onNotesChange($event)" placeholder="Type internal notes here..." maxlength="2000"

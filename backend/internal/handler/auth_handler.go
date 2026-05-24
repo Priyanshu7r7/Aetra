@@ -119,9 +119,9 @@ func (h *AuthHandler) GetMyTeam(c *gin.Context) {
 	c.JSON(http.StatusOK, users)
 }
 
-// GetAllFirmOwners returns all firm_owner users (super_admin only).
-func (h *AuthHandler) GetAllFirmOwners(c *gin.Context) {
-	users, err := h.authService.GetAllFirmOwners()
+// GetAllPlatformTenants returns all firm_owner and individual users (super_admin only).
+func (h *AuthHandler) GetAllPlatformTenants(c *gin.Context) {
+	users, err := h.authService.GetAllPlatformTenants()
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -144,4 +144,32 @@ func (h *AuthHandler) DeleteUser(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "user deleted successfully"})
+}
+
+// UpdateUser updates a user's details (for super_admin).
+func (h *AuthHandler) UpdateUser(c *gin.Context) {
+	idStr := c.Param("id")
+	var id uint
+	if _, err := fmt.Sscanf(idStr, "%d", &id); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid user id"})
+		return
+	}
+
+	var input struct {
+		Name  string `json:"name" binding:"required"`
+		Email string `json:"email" binding:"required,email"`
+	}
+
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	updatedUser, err := h.authService.UpdateUser(id, input.Name, input.Email)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, updatedUser)
 }

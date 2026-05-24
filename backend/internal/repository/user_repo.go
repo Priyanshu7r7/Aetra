@@ -26,6 +26,10 @@ func (r *UserRepository) Create(user *models.User) error {
 	return r.db.Create(user).Error
 }
 
+func (r *UserRepository) Update(user *models.User) error {
+	return r.db.Save(user).Error
+}
+
 func (r *UserRepository) FindByID(id uint) (*models.User, error) {
 	var user models.User
 	if err := r.db.First(&user, id).Error; err != nil {
@@ -52,6 +56,15 @@ func (r *UserRepository) FindByRole(role string) ([]models.User, error) {
 	return users, nil
 }
 
+// FindPlatformTenants returns all top-level platform accounts (firm owners and individuals).
+func (r *UserRepository) FindPlatformTenants() ([]models.User, error) {
+	var users []models.User
+	if err := r.db.Where("role IN ?", []string{"firm_owner", "individual"}).Find(&users).Error; err != nil {
+		return nil, err
+	}
+	return users, nil
+}
+
 // FindByCreatedBy returns all users created by a specific parent user.
 func (r *UserRepository) FindByCreatedBy(creatorID uint) ([]models.User, error) {
 	var users []models.User
@@ -69,7 +82,29 @@ func (r *UserRepository) FindByFirmID(firmID uint) ([]models.User, error) {
 	}
 	return users, nil
 }
-// Delete removes a user by ID.
-func (r *UserRepository) Delete(id uint) error {
-	return r.db.Delete(&models.User{}, id).Error
+// PurgeFirmData performs a hard delete of a user and all their associated data across the platform.
+func (r *UserRepository) PurgeFirmData(id uint) error {
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		// 1. Delete associated Leads
+		if err := tx.Unscoped().Where("firm_id = ? OR user_id = ?", id, id).Delete(&models.Lead{}).Error; err != nil {
+			return err
+		}
+		
+		// 2. Delete the FirmProfile
+		if err := tx.Unscoped().Where("user_id = ?", id).Delete(&models.FirmProfile{}).Error; err != nil {
+			return err
+		}
+		
+		// 3. Delete any sub-users created by this user
+		if err := tx.Unscoped().Where("created_by_id = ?", id).Delete(&models.User{}).Error; err != nil {
+			return err
+		}
+		
+		// 4. Delete the User themselves
+		if err := tx.Unscoped().Delete(&models.User{}, id).Error; err != nil {
+			return err
+		}
+		
+		return nil
+	})
 }

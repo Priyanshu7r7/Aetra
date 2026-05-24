@@ -126,14 +126,15 @@ export class ActivityLogComponent implements OnInit {
 
     this.isAddingActivity = true;
 
-    const payload = {
+    const payload: any = {
       platform: this.activityPlatform,
       activity_type: 'Interaction',
       summary: this.activitySummary.trim(),
       remarks: this.activityRemarks.trim(),
-      occurred_at: this.activityOccurredAt,
+      stage_id: this.product.pipeline_stage || 1,
+      occurred_at: new Date(this.activityOccurredAt).toISOString(),
       next_action: this.activityNextAction.trim(),
-      follow_up_date: this.activityFollowUpDate || null
+      follow_up_date: this.activityFollowUpDate ? new Date(this.activityFollowUpDate).toISOString() : null
     };
 
     this.api.addDealActivity(this.product.id, payload).pipe(finalize(() => this.isAddingActivity = false)).subscribe({
@@ -166,7 +167,8 @@ export class ActivityLogComponent implements OnInit {
       },
       error: (err: any) => {
         console.error('Failed to log activity:', err);
-        this.activityError = 'Failed to log activity. Please try again.';
+        this.activityError = 'Activity could not be saved — please try again.';
+        this.toast.error('Activity could not be saved — please try again.');
       }
     });
   }
@@ -249,32 +251,53 @@ export class ActivityLogComponent implements OnInit {
 
   exportDiaryPdf() {
     if (!this.product?.id) return;
-    const url = 'http://localhost:8080/api/leads/products/' + this.product.id + '/diary';
+
     const token = localStorage.getItem('token');
+    if (!token) {
+      this.toast.error('You must be logged in to export. Please refresh the page.');
+      return;
+    }
+
+    const url = 'http://localhost:8080/api/leads/products/' + this.product.id + '/diary';
     this.isDiaryExporting = true;
+
     fetch(url, {
-      headers: { 'Authorization': 'Bearer ' + token }
+      method: 'GET',
+      headers: {
+        'Authorization': 'Bearer ' + token,
+        'Content-Type': 'application/json'
+      }
     })
     .then(response => {
+      if (response.status === 401) {
+        throw new Error('Unauthorized — please log in again.');
+      }
+      if (response.status === 500) {
+        throw new Error('Server error — PDF generation failed.');
+      }
       if (!response.ok) {
-        throw new Error('Server returned ' + response.status);
+        throw new Error('Request failed with status ' + response.status);
       }
       return response.blob();
     })
     .then(blob => {
+      const productName = (this.product?.product_name || 'Deal').replace(/\s+/g, '_');
+      const today = new Date().toISOString().split('T')[0];
+      const filename = 'Aetra_DealDiary_' + productName + '_' + today + '.pdf';
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'Aetra_DealDiary.pdf';
+      a.download = filename;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(a.href);
       this.isDiaryExporting = false;
+      this.toast.success('Deal diary PDF downloaded successfully.');
     })
     .catch(err => {
       console.error('Failed to export diary:', err);
       this.isDiaryExporting = false;
-      this.toast.error('Could not export diary PDF. Please try again.');
+      this.toast.error('Could not export diary PDF: ' + err.message);
     });
   }
 }

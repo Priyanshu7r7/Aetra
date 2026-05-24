@@ -175,12 +175,12 @@ export class AddDealWizardComponent implements OnChanges {
     }
 
     if (this.currentStep === 3) {
-      if (this.draft.estimated_qty && isNaN(Number(this.draft.estimated_qty))) {
-        this.step3Error = 'Quantity must be a number — for example: 5000. Select the unit separately.';
+      if (this.draft.estimated_qty && (isNaN(Number(this.draft.estimated_qty)) || Number(this.draft.estimated_qty) < 0)) {
+        this.step3Error = 'Quantity must be a positive number — for example: 5000. Select the unit separately.';
         return;
       }
-      if (this.draft.target_price && isNaN(Number(this.draft.target_price))) {
-        this.step3Error = 'Enter numbers only — no currency symbols or commas. For example: 420 or 1250.50';
+      if (this.draft.target_price && (isNaN(Number(this.draft.target_price)) || Number(this.draft.target_price) < 0)) {
+        this.step3Error = 'Target price must be a positive number — for example: 420 or 1250.50';
         return;
       }
       if (!this.draft.payment_method) {

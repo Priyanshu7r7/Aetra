@@ -18,15 +18,37 @@
   </header>
 
   <main class="page-content">
+    
+    <!-- Filter Segmented Control -->
+    <div class="studio-filters-row">
+      <div class="studio-segmented-control">
+        <button class="filter-tab" [class.active]="currentFilter === 'all'" (click)="setFilter('all')">All Documents</button>
+        <button class="filter-tab" [class.active]="currentFilter === 'generated'" (click)="setFilter('generated')">Generate</button>
+        <button class="filter-tab" [class.active]="currentFilter === 'upload'" (click)="setFilter('upload')">Upload</button>
+      </div>
+    </div>
+
     <div class="vault-grid">
-      <div *ngFor="let docDef of DOCUMENT_TYPES" class="doc-card">
-        <ng-container *ngIf="getDocStatus(docDef.type) as statusInfo">
+      <div *ngFor="let docDef of unifiedDocs" class="doc-card">
+        
+        <!-- GENERATED DOCUMENT CARD -->
+        <ng-container *ngIf="docDef.type === 'generated'">
+          <ng-container *ngIf="getDocStatus(docDef.docType) as statusInfo">
           
           <div class="doc-card-header">
             <div style="display: flex; gap: 0.75rem; align-items: flex-start;">
               <div class="doc-card-icon">{{ docDef.icon }}</div>
               <div>
-                <div class="doc-card-title">{{ docDef.label }}</div>
+                <div class="doc-card-title" style="display: flex; align-items: center; gap: 0.5rem;">
+                  {{ docDef.label }}
+                  <div *ngIf="docDef.details" class="info-tooltip-wrapper">
+                    <svg class="info-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                    <div class="tooltip-content">
+                      <div class="tooltip-title">About {{ docDef.label }}</div>
+                      <div class="tooltip-body">{{ docDef.details }}</div>
+                    </div>
+                  </div>
+                </div>
                 <div class="doc-card-desc">{{ docDef.desc }}</div>
                 <div *ngIf="docDef.subtitle" style="font-size: 0.7rem; color: var(--text-tertiary); margin-top: 0.4rem; line-height: 1.3;">{{ docDef.subtitle }}</div>
               </div>
@@ -175,6 +197,81 @@
           </div>
 
         </ng-container>
+        </ng-container>
+
+        <!-- UPLOAD DOCUMENT CARD -->
+        <ng-container *ngIf="docDef.type === 'upload'">
+          <ng-container *ngIf="getVaultDocStatus(docDef.key) as vaultDoc; else notUploadedVault">
+            <!-- Uploaded State -->
+            <div class="doc-card-header">
+              <div style="display: flex; gap: 0.75rem; align-items: flex-start;">
+                <div class="doc-card-icon" style="background: rgba(99, 102, 241, 0.1); border: 1px solid rgba(99, 102, 241, 0.2);">📁</div>
+                <div>
+                  <div class="doc-card-title" style="display: flex; align-items: center; gap: 0.5rem;">
+                    {{ docDef.name }}
+                    <div *ngIf="docDef.details" class="info-tooltip-wrapper">
+                      <svg class="info-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                      <div class="tooltip-content">
+                        <div class="tooltip-title">About {{ docDef.name }}</div>
+                        <div class="tooltip-body">{{ docDef.details }}</div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="doc-card-desc">Phase {{ docDef.phaseId }} • {{ docDef.required ? 'Required' : 'Optional' }}</div>
+                </div>
+              </div>
+              <div class="doc-badge badge-success">Uploaded</div>
+            </div>
+            
+            <div class="doc-card-content" style="margin-top: auto; padding-top: 1rem;">
+              <div class="doc-number-row">
+                <span class="doc-seq-label">FILE ATTACHED:</span>
+                <span class="doc-seq-val" style="text-transform: none; word-break: break-all;">{{ vaultDoc.doc_number || 'document.pdf' }}</span>
+              </div>
+            </div>
+
+            <div class="doc-action-row" style="margin-top: 1.5rem;">
+              <button class="btn-secondary" (click)="viewUploadedDoc(vaultDoc)">PREVIEW</button>
+              
+              <label class="btn-tactical" style="display:flex; align-items:center; justify-content:center; gap:0.4rem; cursor:pointer; margin:0;">
+                REPLACE FILE
+                <input type="file" style="display:none" (change)="uploadVaultDocument($event, docDef.key, docDef.phaseId)">
+              </label>
+            </div>
+          </ng-container>
+
+          <!-- Not Uploaded State -->
+          <ng-template #notUploadedVault>
+            <div class="doc-card-header">
+              <div style="display: flex; gap: 0.75rem; align-items: flex-start;">
+                <div class="doc-card-icon" style="opacity: 0.5; filter: grayscale(1); background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);">📁</div>
+                <div>
+                  <div class="doc-card-title" style="color: rgba(255,255,255,0.7); display: flex; align-items: center; gap: 0.5rem;">
+                    {{ docDef.name }}
+                    <div *ngIf="docDef.details" class="info-tooltip-wrapper">
+                      <svg class="info-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                      <div class="tooltip-content">
+                        <div class="tooltip-title">About {{ docDef.name }}</div>
+                        <div class="tooltip-body">{{ docDef.details }}</div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="doc-card-desc">Phase {{ docDef.phaseId }} • {{ docDef.required ? 'Required' : 'Optional' }}</div>
+                </div>
+              </div>
+              <div class="doc-badge badge-inactive">Pending</div>
+            </div>
+
+            <label class="studio-upload-area" [class.req-border]="docDef.required">
+              <input type="file" style="display:none" (change)="uploadVaultDocument($event, docDef.key, docDef.phaseId)">
+              <div class="upload-icon-wrapper">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+              </div>
+              <div class="upload-text">Browse or drop file</div>
+            </label>
+          </ng-template>
+        </ng-container>
+
       </div>
     </div>
   </main>
@@ -188,7 +285,15 @@
     (download)="downloadPDF($event.id, $event.doc_number)">
 </app-a4-document-preview>
 
+<div class="loader-full" *ngIf="!loading && errorMessage">
+  <div style="text-align: center; max-width: 400px;">
+    <div style="font-size: 2.5rem; margin-bottom: 1rem;">⚠️</div>
+    <p style="color: #f87171; font-size: 1rem; margin-bottom: 1.5rem;">{{ errorMessage }}</p>
+    <button class="btn-secondary" (click)="goBack()" style="padding: 0.6rem 1.5rem;">← Back to Deal</button>
+  </div>
+</div>
+
 <div class="loader-full" *ngIf="loading">
   <div class="spinner-xl"></div>
-  <p>Loading documents...</p>
+  <p>Loading documents (v2)...</p>
 </div>

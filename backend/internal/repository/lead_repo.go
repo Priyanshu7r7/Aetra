@@ -38,6 +38,29 @@ func (r *LeadRepository) FindByID(firmID uint, id uint) (*models.Lead, error) {
 	return &lead, nil
 }
 
+// FindByContactInfo checks if a lead already exists in the same firm with the same email or mobile number.
+func (r *LeadRepository) FindByContactInfo(firmID uint, email string, mobileNo string) (*models.Lead, error) {
+	var lead models.Lead
+	
+	query := r.db.Where("firm_id = ?", firmID)
+	
+	if email != "" && mobileNo != "" {
+		query = query.Where("email = ? OR mobile_no = ?", email, mobileNo)
+	} else if email != "" {
+		query = query.Where("email = ?", email)
+	} else if mobileNo != "" {
+		query = query.Where("mobile_no = ?", mobileNo)
+	} else {
+		return nil, gorm.ErrRecordNotFound
+	}
+	
+	err := query.First(&lead).Error
+	if err != nil {
+		return nil, err
+	}
+	return &lead, nil
+}
+
 // Create inserts a new lead into the database.
 func (r *LeadRepository) Create(lead *models.Lead) error {
 	return r.db.Create(lead).Error
@@ -164,19 +187,43 @@ func (r *LeadRepository) EmptyAllDeleted(firmID uint) error {
 		}
 
 		// 2. Permanently delete all associations for these leads
-		// We use Unscoped() for associations that also have soft-delete (like LeadProduct)
+		var productIDs []uint
+		if err := tx.Unscoped().Model(&models.LeadProduct{}).Where("lead_id IN ?", leadIDs).Pluck("id", &productIDs).Error; err != nil {
+			return err
+		}
+
+		if len(productIDs) > 0 {
+			if err := tx.Unscoped().Where("product_id IN ?", productIDs).Delete(&models.ProductDocument{}).Error; err != nil {
+				return err
+			}
+			if err := tx.Unscoped().Where("product_id IN ?", productIDs).Delete(&models.DealActivity{}).Error; err != nil {
+				return err
+			}
+			if err := tx.Unscoped().Where("product_id IN ?", productIDs).Delete(&models.ProductStageHistory{}).Error; err != nil {
+				return err
+			}
+			if err := tx.Unscoped().Where("product_id IN ?", productIDs).Delete(&models.DealCosts{}).Error; err != nil {
+				return err
+			}
+			if err := tx.Unscoped().Where("product_id IN ?", productIDs).Delete(&models.DealPhaseConfirmation{}).Error; err != nil {
+				return err
+			}
+			if err := tx.Unscoped().Where("product_id IN ?", productIDs).Delete(&models.GeneratedDocument{}).Error; err != nil {
+				return err
+			}
+			if err := tx.Unscoped().Where("deal_product_id IN ?", productIDs).Delete(&models.Notification{}).Error; err != nil {
+				return err
+			}
+		}
+
 		if err := tx.Unscoped().Where("lead_id IN ?", leadIDs).Delete(&models.LeadProduct{}).Error; err != nil {
 			return err
 		}
+
 		if err := tx.Unscoped().Where("lead_id IN ?", leadIDs).Delete(&models.PlatformHistory{}).Error; err != nil {
 			return err
 		}
 		if err := tx.Unscoped().Where("lead_id IN ?", leadIDs).Delete(&models.SCO{}).Error; err != nil {
-			return err
-		}
-
-		// 2.1 Permanently delete product documents for these leads' products
-		if err := tx.Unscoped().Exec("DELETE FROM product_documents WHERE product_id IN (SELECT id FROM lead_products WHERE lead_id IN ?)", leadIDs).Error; err != nil {
 			return err
 		}
 
@@ -290,6 +337,9 @@ func (r *LeadRepository) PermanentDeleteProduct(firmID uint, id uint) error {
 		tx.Unscoped().Where("product_id = ?", id).Delete(&models.DealActivity{})
 		tx.Unscoped().Where("product_id = ?", id).Delete(&models.ProductStageHistory{})
 		tx.Unscoped().Where("product_id = ?", id).Delete(&models.DealCosts{})
+		tx.Unscoped().Where("product_id = ?", id).Delete(&models.DealPhaseConfirmation{})
+		tx.Unscoped().Where("product_id = ?", id).Delete(&models.GeneratedDocument{})
+		tx.Unscoped().Where("deal_product_id = ?", id).Delete(&models.Notification{})
 
 		// Delete the product
 		return tx.Unscoped().Delete(&models.LeadProduct{}, id).Error
@@ -331,6 +381,15 @@ func (r *LeadRepository) DeleteAllProducts(firmID uint, leadID uint) error {
 			return err
 		}
 		if err := tx.Unscoped().Where("product_id IN ?", productIDs).Delete(&models.DealCosts{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Unscoped().Where("product_id IN ?", productIDs).Delete(&models.DealPhaseConfirmation{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Unscoped().Where("product_id IN ?", productIDs).Delete(&models.GeneratedDocument{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Unscoped().Where("deal_product_id IN ?", productIDs).Delete(&models.Notification{}).Error; err != nil {
 			return err
 		}
 

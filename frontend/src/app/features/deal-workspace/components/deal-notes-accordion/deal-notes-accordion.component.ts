@@ -12,7 +12,7 @@ import { FormsModule } from '@angular/forms';
 export class DealNotesAccordionComponent {
   @Input() isExpanded = false;
   @Input() dealNotes: string = '';
-  @Input() dealNotesSavingStatus: 'idle' | 'saving' | 'saved' = 'idle';
+  @Input() dealNotesSavingStatus: 'idle' | 'saving' | 'saved' | 'error' = 'idle';
 
   @Output() toggleExpand = new EventEmitter<void>();
   @Output() notesChange = new EventEmitter<string>();

@@ -8,10 +8,10 @@
     </div>
   </div>
   <div class="topnav-center">
-    <a class="topnav-link active" href="#">Dashboard</a>
-    <a class="topnav-link" href="#">Firm Registry</a>
-    <a class="topnav-link" href="#">Platform Health</a>
-    <a class="topnav-link" href="#">Audit Logs</a>
+    <a class="topnav-link" [class.active]="activeTab === 'dashboard'" href="#" (click)="setActiveTab('dashboard', $event)">Dashboard</a>
+    <a class="topnav-link" [class.active]="activeTab === 'registry'" href="#" (click)="setActiveTab('registry', $event)">Firm Registry</a>
+    <a class="topnav-link" [class.active]="activeTab === 'health'" href="#" (click)="setActiveTab('health', $event)">Platform Health</a>
+    <a class="topnav-link" [class.active]="activeTab === 'audit'" href="#" (click)="setActiveTab('audit', $event)">Audit Logs</a>
   </div>
   <div class="topnav-right">
     <div class="topnav-user">
@@ -22,7 +22,7 @@
   </div>
 </nav>
 
-<div class="container animate-fadedown">
+<div class="container animate-fadedown" *ngIf="activeTab === 'dashboard'">
   <!-- Top Header Section -->
   <div class="dashboard-header">
     <div class="header-content">
@@ -36,7 +36,7 @@
       <p class="subtitle">Global overview of registered firms and platform health.</p>
     </div>
     <div class="header-actions">
-      <button class="btn btn-refresh" (click)="fetchFirmOwners()">
+      <button class="btn btn-refresh" (click)="fetchTenants()">
         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
         Sync Data
       </button>
@@ -50,8 +50,8 @@
         <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h18v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/><path d="m3 9 2.45-4.91A2 2 0 0 1 7.24 3h9.52a2 2 0 0 1 1.8 1.09L21 9"/><path d="M12 3v6"/></svg>
       </div>
       <div class="stat-info">
-        <span class="stat-label">Total Registered Firms</span>
-        <h2 class="stat-value">{{ firmOwners.length }}</h2>
+        <span class="stat-label">Total Registered Accounts</span>
+        <h2 class="stat-value">{{ platformTenants.length }}</h2>
       </div>
       <div class="stat-decoration"></div>
     </div>
@@ -62,7 +62,7 @@
       </div>
       <div class="stat-info">
         <span class="stat-label">Active Subscriptions</span>
-        <h2 class="stat-value">{{ firmOwners.length }}</h2>
+        <h2 class="stat-value">{{ platformTenants.length }}</h2>
       </div>
       <div class="stat-decoration"></div>
     </div>
@@ -108,7 +108,7 @@
           </tr>
         </thead>
         <tbody>
-          <tr *ngFor="let owner of filteredOwners" class="table-row">
+          <tr *ngFor="let owner of filteredTenants" class="table-row">
             <td>
               <div class="firm-identity">
                 <div class="avatar-premium">{{ getInitial(owner.name) }}</div>
@@ -138,7 +138,7 @@
             </td>
             <td>
               <div class="action-group">
-                <button class="action-btn edit" title="Edit Firm">
+                <button class="action-btn edit" title="Edit Firm" (click)="openEditModal(owner)">
                   <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>
                 </button>
                 <button class="action-btn delete" (click)="confirmDelete(owner)" title="Delete Account">
@@ -149,14 +149,14 @@
           </tr>
 
           <!-- Empty State -->
-          <tr *ngIf="!loading && filteredOwners.length === 0">
+          <tr *ngIf="!loading && filteredTenants.length === 0">
             <td colspan="5">
               <div class="empty-state">
                 <div class="empty-icon">
                   <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6"/><path d="M8 11h6"/></svg>
                 </div>
-                <h3>No firms found</h3>
-                <p>We couldn't find any firms matching your search criteria.</p>
+                <h3>No accounts found</h3>
+                <p>We couldn't find any accounts matching your search criteria.</p>
                 <button class="btn btn-secondary mt-4" (click)="searchTerm = ''; applyFilter()">Clear Search</button>
               </div>
             </td>
@@ -178,8 +178,8 @@
 </div>
 
 <!-- Premium Deletion Modal -->
-<div class="modal-overlay animate-fadein" *ngIf="showDeleteModal">
-  <div class="modal-card animate-scaleup">
+<div class="modal-overlay animate-fadein" *ngIf="showDeleteModal" (click)="closeModal()">
+  <div class="modal-card animate-scaleup" (click)="stopPropagation($event)">
     <div class="modal-header">
       <div class="warning-icon">
         <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
@@ -188,7 +188,7 @@
     </div>
     <div class="modal-body">
       <p>Are you absolutely sure you want to delete <strong>{{ ownerToDelete?.name }}</strong>?</p>
-      <p class="warning-text">This action is irreversible and will purge all associated firm data from the platform.</p>
+      <p class="warning-text">This action is irreversible and will purge all associated data from the platform.</p>
     </div>
     <div class="modal-footer">
       <button class="btn btn-secondary" (click)="closeModal()" [disabled]="deleting">Cancel</button>
@@ -197,5 +197,65 @@
         <span *ngIf="deleting" class="spinner-small"></span>
       </button>
     </div>
+  </div>
+</div>
+
+<!-- Edit Modal -->
+<div class="modal-overlay animate-fadein" *ngIf="showEditModal" (click)="closeEditModal()">
+  <div class="modal-card animate-scaleup" (click)="stopPropagation($event)">
+    <div class="modal-header">
+      <div class="edit-icon">
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>
+      </div>
+      <h2>Edit Account</h2>
+    </div>
+    <div class="modal-body form-body">
+      <div class="form-group">
+        <label>Account Name</label>
+        <input type="text" class="form-control" [(ngModel)]="editName" placeholder="Enter name">
+      </div>
+      <div class="form-group mt-3">
+        <label>Email Address</label>
+        <input type="email" class="form-control" [(ngModel)]="editEmail" placeholder="Enter email">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" (click)="closeEditModal()" [disabled]="savingEdit">Cancel</button>
+      <button class="btn btn-primary" (click)="saveEdit()" [disabled]="savingEdit || !editName || !editEmail">
+        <span *ngIf="!savingEdit">Save Changes</span>
+        <span *ngIf="savingEdit" class="spinner-small"></span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Placeholders for other tabs -->
+<div class="container animate-fadedown" *ngIf="activeTab === 'registry'">
+  <div class="empty-state mt-5 pt-5">
+    <div class="empty-icon">
+      <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+    </div>
+    <h3>Firm Registry</h3>
+    <p>Detailed firm registry and compliance tracking coming soon.</p>
+  </div>
+</div>
+
+<div class="container animate-fadedown" *ngIf="activeTab === 'health'">
+  <div class="empty-state mt-5 pt-5">
+    <div class="empty-icon">
+      <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+    </div>
+    <h3>Platform Health</h3>
+    <p>System metrics and performance monitoring coming soon.</p>
+  </div>
+</div>
+
+<div class="container animate-fadedown" *ngIf="activeTab === 'audit'">
+  <div class="empty-state mt-5 pt-5">
+    <div class="empty-icon">
+      <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+    </div>
+    <h3>Audit Logs</h3>
+    <p>System-wide activity audit trail coming soon.</p>
   </div>
 </div>

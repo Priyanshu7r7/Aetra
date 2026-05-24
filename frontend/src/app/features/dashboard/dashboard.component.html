@@ -457,56 +457,96 @@
 </div>
 
 <!-- 2060 Management Modal -->
-<div *ngIf="showModal" class="modal-overlay-2060 backdrop-blur">
-  <div class="modal-card-2060 glass-morph shadow-glow">
-    <div class="m-header">
-       <h2>{{ isEditMode ? 'Modify Entity' : 'New Trade Lead' }}</h2>
-       <p>{{ isEditMode ? 'Update data cluster for ' + newContactName : 'Register a new data-point into the pipeline.' }}</p>
+<div *ngIf="showModal" class="modal-overlay-2060 backdrop-blur animate-fadein">
+  <div class="modal-card-2060 glass-morph shadow-glow" style="max-width: 550px; border-top: 4px solid var(--accent);">
+    <div class="m-header" style="display: flex; align-items: flex-start; gap: 1.25rem; padding-bottom: 1.5rem; border-bottom: 1px solid rgba(255, 255, 255, 0.05);">
+       <div class="header-icon" style="background: rgba(99, 102, 241, 0.1); color: var(--accent); width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; border: 1px solid rgba(99, 102, 241, 0.2);">
+         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><line x1="20" y1="8" x2="20" y2="14"></line><line x1="23" y1="11" x2="17" y2="11"></line></svg>
+       </div>
+       <div>
+         <h2 style="font-size: 1.4rem; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 0.25rem;">{{ isEditMode ? 'Modify Entity' : 'New Trade Lead' }}</h2>
+         <p style="font-size: 0.85rem; color: var(--text-muted); margin: 0;">{{ isEditMode ? 'Update data cluster for ' + newContactName : 'Register a new buyer or partner into your pipeline.' }}</p>
+       </div>
     </div>
-    <form (submit)="saveLead()" class="m-body">
-      <div class="f-grid">
+    <form (submit)="saveLead()" class="m-body" style="padding: 2rem;">
+      <div class="f-grid" style="gap: 1.5rem;">
         <div class="f-field full">
-          <label>Contact name</label>
-          <input type="text" name="contactName" [(ngModel)]="newContactName" placeholder="Acme Logistics..." required>
+          <label style="display: flex; align-items: center; gap: 0.4rem;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+            Contact Name
+          </label>
+          <input type="text" name="contactName" [(ngModel)]="newContactName" placeholder="e.g. Global Commodities LLC" required>
         </div>
         <div class="f-field full" *ngIf="!isEditMode">
-          <label>Products they trade (comma separated)</label>
-          <input type="text" name="product" [(ngModel)]="newProduct" placeholder="ICUMSA 45, EN590...">
+          <label style="display: flex; align-items: center; gap: 0.4rem;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg>
+            Products they trade
+          </label>
+          <input type="text" name="product" [(ngModel)]="newProduct" placeholder="e.g. ICUMSA 45, EN590 (comma separated)">
         </div>
         <div class="f-field full">
-          <label>Email address</label>
+          <label style="display: flex; align-items: center; gap: 0.4rem;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+            Email Address
+          </label>
           <input type="email" name="email" [(ngModel)]="newEmail" placeholder="ops@entity.io">
         </div>
         <div class="f-field full">
-          <label>MOBILE NUMBER</label>
-          <div style="display: flex; gap: 0.5rem;">
-            <input type="text" name="countryCode" [(ngModel)]="newCountryCode" placeholder="+91" style="width: 80px;">
-            <input type="text" name="mobileNo" [(ngModel)]="newMobileNo" placeholder="9876543210" style="flex: 1;">
+          <label style="display: flex; align-items: center; gap: 0.4rem;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>
+            Mobile Number
+          </label>
+          <div class="input-group-2060">
+            <select name="countryCode" [(ngModel)]="newCountryCode">
+              <option value="+1">🇺🇸 +1 (US)</option>
+              <option value="+44">🇬🇧 +44 (UK)</option>
+              <option value="+91">🇮🇳 +91 (IN)</option>
+              <option value="+971">🇦🇪 +971 (AE)</option>
+              <option value="+61">🇦🇺 +61 (AU)</option>
+              <option value="+49">🇩🇪 +49 (DE)</option>
+              <option value="+33">🇫🇷 +33 (FR)</option>
+              <option value="+86">🇨🇳 +86 (CN)</option>
+              <option value="+81">🇯🇵 +81 (JP)</option>
+              <option value="+55">🇧🇷 +55 (BR)</option>
+              <option value="+27">🇿🇦 +27 (ZA)</option>
+              <option value="+7">🇷🇺 +7 (RU)</option>
+              <option value="+65">🇸🇬 +65 (SG)</option>
+            </select>
+            <input type="tel" name="mobileNo" [(ngModel)]="newMobileNo" placeholder="98765 43210" style="flex: 1; font-family: monospace;">
           </div>
         </div>
-        <div class="f-row">
-           <div class="f-field">
-             <label>Where you found them</label>
-             <input type="text" name="platform" [(ngModel)]="newCurrentPlatform" placeholder="LinkedIn, WhatsApp">
-           </div>
-           <div class="f-field">
-             <label>Their role in trade</label>
-             <select name="role" [(ngModel)]="newLeadRole">
-               <option value="Exporter">Exporter</option>
-               <option value="Importer">Importer</option>
-               <option value="Broker">Broker</option>
-               <option value="Buyer Mandate">Buyer Mandate</option>
-               <option value="Seller Mandate">Seller Mandate</option>
-             </select>
-           </div>
+        <div class="f-field">
+          <label style="display: flex; align-items: center; gap: 0.4rem;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
+            Where you found them
+          </label>
+          <input type="text" name="platform" [(ngModel)]="newCurrentPlatform" placeholder="e.g. LinkedIn, WhatsApp">
+        </div>
+        <div class="f-field">
+          <label style="display: flex; align-items: center; gap: 0.4rem;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 17 22 12"></polyline></svg>
+            Their role in trade
+          </label>
+          <select name="role" [(ngModel)]="newLeadRole">
+            <option value="Exporter">Exporter</option>
+            <option value="Importer">Importer</option>
+            <option value="Broker">Broker</option>
+            <option value="Buyer Mandate">Buyer Mandate</option>
+            <option value="Seller Mandate">Seller Mandate</option>
+          </select>
         </div>
       </div>
     </form>
-    <div class="m-footer">
-       <button class="btn-2060 btn-primary-2060" (click)="saveLead()" [disabled]="isSaving">
-         {{ isSaving ? 'Saving...' : 'Save contact' }}
-       </button>
-       <button class="btn-2060 btn-secondary-2060" (click)="closeModal()">Cancel</button>
+    <div class="m-footer" style="background: rgba(0, 0, 0, 0.2); border-top: 1px solid rgba(255, 255, 255, 0.05); padding: 1.5rem 2rem; display: flex; justify-content: space-between; align-items: center;">
+       <span style="font-size: 0.75rem; color: var(--text-dim);">Fields can be updated later.</span>
+       <div style="display: flex; gap: 1rem;">
+         <button class="btn-2060 btn-secondary-2060" type="button" (click)="closeModal()" style="background: transparent; border-color: rgba(255,255,255,0.1);">Cancel</button>
+         <button class="btn-2060 btn-primary-2060" type="submit" (click)="saveLead()" [disabled]="isSaving" style="background: linear-gradient(135deg, var(--accent) 0%, #7c3aed 100%); box-shadow: 0 4px 15px rgba(99, 102, 241, 0.3); border: none;">
+           <svg *ngIf="!isSaving" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+           <svg *ngIf="isSaving" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="animation: spin 1s linear infinite;"><line x1="12" y1="2" x2="12" y2="6"></line><line x1="12" y1="18" x2="12" y2="22"></line><line x1="4.93" y1="4.93" x2="7.76" y2="7.76"></line><line x1="16.24" y1="16.24" x2="19.07" y2="19.07"></line><line x1="2" y1="12" x2="6" y2="12"></line><line x1="18" y1="12" x2="22" y2="12"></line><line x1="4.93" y1="19.07" x2="7.76" y2="16.24"></line><line x1="16.24" y1="7.76" x2="19.07" y2="4.93"></line></svg>
+           {{ isSaving ? 'Saving...' : 'Save contact' }}
+         </button>
+       </div>
     </div>
   </div>
 </div>

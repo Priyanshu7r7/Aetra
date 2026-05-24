@@ -292,23 +292,63 @@
   (restored)="onProductRestored()">
 </app-product-trash-modal>
 
-<!-- Modal remains consistent -->
-<div *ngIf="isRfqModalOpen" class="modal-overlay-2060 backdrop-blur">
-  <div class="modal-card-2060 glass-morph shadow-glow">
-    <div class="m-header">
-       <h2>Request for Quotation details</h2>
-       <p>Enter what your buyer is requesting</p>
-    </div>
-    <div class="m-body">
-       <div class="f-grid">
-          <div class="f-field"><label>Quantity requested</label><input [(ngModel)]="rfqQuantity" placeholder="10k MT"></div>
-          <div class="f-field"><label>Grade or quality standard</label><input [(ngModel)]="rfqQuality" placeholder="ICUMSA 45"></div>
-          <div class="f-field full"><label>Contract duration</label><input [(ngModel)]="rfqDuration" placeholder="12 Months"></div>
+<!-- Professional RFQ Modal -->
+<div *ngIf="isRfqModalOpen" class="modal-overlay-2060 backdrop-blur animate-fadein">
+  <div class="modal-card-2060 glass-morph shadow-glow" style="max-width: 550px; border-top: 4px solid var(--accent);">
+    <div class="m-header" style="display: flex; align-items: flex-start; gap: 1.25rem; padding-bottom: 1.5rem; border-bottom: 1px solid rgba(255, 255, 255, 0.05);">
+       <div class="header-icon" style="background: rgba(99, 102, 241, 0.1); color: var(--accent); width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; border: 1px solid rgba(99, 102, 241, 0.2);">
+         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+       </div>
+       <div>
+         <h2 style="font-size: 1.4rem; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 0.25rem;">Request for Quotation</h2>
+         <p style="font-size: 0.85rem; color: var(--text-muted); margin: 0;">Specify the exact commodity details your buyer needs.</p>
        </div>
     </div>
-    <div class="m-footer">
-       <button class="btn-2060 btn-primary-2060" (click)="saveRfqDetails()">Save RFQ</button>
-       <button class="btn-2060 btn-secondary-2060" (click)="isRfqModalOpen = false">Cancel</button>
+    
+    <div class="m-body" style="padding: 2rem;">
+       <div class="info-banner" style="background: rgba(16, 185, 129, 0.05); border: 1px solid rgba(16, 185, 129, 0.15); border-radius: 8px; padding: 0.85rem 1rem; margin-bottom: 2rem; display: flex; align-items: center; gap: 0.75rem;">
+         <span style="color: var(--success); font-size: 1.1rem;">💡</span>
+         <span style="font-size: 0.8rem; color: rgba(255,255,255,0.8); line-height: 1.4;">This information will be used to automatically generate a formal Soft Corporate Offer (SCO) later in the pipeline.</span>
+       </div>
+
+       <div class="f-grid" style="gap: 1.5rem;">
+          <div class="f-field">
+            <label style="display: flex; align-items: center; gap: 0.4rem;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg>
+              Target Quantity
+            </label>
+            <input [(ngModel)]="rfqQuantity" placeholder="e.g. 12,500 MT" style="font-family: monospace; font-size: 0.95rem;">
+          </div>
+          
+          <div class="f-field">
+            <label style="display: flex; align-items: center; gap: 0.4rem;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="M12 8v4l3 3"></path></svg>
+              Quality / Grade
+            </label>
+            <input [(ngModel)]="rfqQuality" placeholder="e.g. ICUMSA 45">
+          </div>
+          
+          <div class="f-field full">
+            <label style="display: flex; align-items: center; gap: 0.4rem;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+              Contract Duration
+            </label>
+            <div style="display: flex; gap: 0.5rem;">
+              <input [(ngModel)]="rfqDuration" placeholder="e.g. 12 Months (Spot or Contract)" style="flex: 1;">
+            </div>
+          </div>
+       </div>
+    </div>
+    
+    <div class="m-footer" style="background: rgba(0, 0, 0, 0.2); border-top: 1px solid rgba(255, 255, 255, 0.05); padding: 1.5rem 2rem; display: flex; justify-content: space-between; align-items: center;">
+       <span style="font-size: 0.75rem; color: var(--text-dim);">Fields can be updated later.</span>
+       <div style="display: flex; gap: 1rem;">
+         <button class="btn-2060 btn-secondary-2060" (click)="isRfqModalOpen = false" style="background: transparent; border-color: rgba(255,255,255,0.1);">Cancel</button>
+         <button class="btn-2060 btn-primary-2060" (click)="saveRfqDetails()" style="background: linear-gradient(135deg, var(--accent) 0%, #7c3aed 100%); box-shadow: 0 4px 15px rgba(99, 102, 241, 0.3); border: none;">
+           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+           Save Details
+         </button>
+       </div>
     </div>
   </div>
 </div>

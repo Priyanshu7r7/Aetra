@@ -5,10 +5,10 @@
       <span class="accordion-title">Profit and Loss</span>
     </div>
     <div class="header-center">
-      <span class="context-summary" *ngIf="dealCosts">
+      <span class="context-summary" *ngIf="hasCostsEntered && hasRevenue">
         {{ dealCosts.currency || product?.target_currency }} {{ estimatedRevenue | number:'1.2-2' }} · Margin {{ marginPercentage | number:'1.2-2' }}%
       </span>
-      <span class="context-summary empty" *ngIf="!dealCosts">No costs entered — click to track your profit margin</span>
+      <span class="context-summary empty" *ngIf="!(hasCostsEntered && hasRevenue)">No costs entered — click to track your profit margin</span>
     </div>
     <div class="header-right">
       <div class="accordion-chevron">▾</div>

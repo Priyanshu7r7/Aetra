@@ -115,9 +115,9 @@ func (s *AuthService) GetTeam(creatorID uint) ([]models.User, error) {
 	return s.userRepo.FindByCreatedBy(creatorID)
 }
 
-// GetAllFirmOwners returns all firm_owner users (for super_admin).
-func (s *AuthService) GetAllFirmOwners() ([]models.User, error) {
-	return s.userRepo.FindByRole("firm_owner")
+// GetAllPlatformTenants returns all firm_owner and individual users (for super_admin).
+func (s *AuthService) GetAllPlatformTenants() ([]models.User, error) {
+	return s.userRepo.FindPlatformTenants()
 }
 
 // GenerateToken creates a JWT with user_id, role, and firm_id claims.
@@ -135,7 +135,21 @@ func (s *AuthService) GenerateToken(user *models.User) (string, error) {
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	return token.SignedString(s.jwtSecret)
 }
-// DeleteUser removes a user by their ID.
+// DeleteUser removes a user and their associated data (for super_admin hard purges).
 func (s *AuthService) DeleteUser(id uint) error {
-	return s.userRepo.Delete(id)
+	return s.userRepo.PurgeFirmData(id)
+}
+
+// UpdateUser updates a user's details.
+func (s *AuthService) UpdateUser(id uint, name, email string) (*models.User, error) {
+	user, err := s.userRepo.FindByID(id)
+	if err != nil {
+		return nil, err
+	}
+	user.Name = name
+	user.Email = email
+	if err := s.userRepo.Update(user); err != nil {
+		return nil, err
+	}
+	return user, nil
 }

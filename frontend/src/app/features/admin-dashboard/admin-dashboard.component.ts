@@ -1,32 +1,43 @@
 import { Component, OnInit, ChangeDetectorRef, NgZone } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { AuthService } from '../../core/services/auth.service';
+import { ApiService } from '../../core/services/api.service';
 import { Router } from '@angular/router';
+
+import { FormsModule } from '@angular/forms';
 
 @Component({
   selector: 'app-admin-dashboard',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, FormsModule],
   templateUrl: './admin-dashboard.component.html',
   styleUrls: ['./admin-dashboard.component.css']
 })
 export class AdminDashboardComponent implements OnInit {
-  firmOwners: any[] = [];
-  filteredOwners: any[] = [];
+  platformTenants: any[] = [];
+  filteredTenants: any[] = [];
   loading = true;
   searchTerm = '';
   userName = '';
   userInitial = '';
+  activeTab = 'dashboard';
 
   // Modal state
   showDeleteModal = false;
   ownerToDelete: any = null;
   deleting = false;
 
+  // Edit Modal State
+  showEditModal = false;
+  tenantToEdit: any = null;
+  editName = '';
+  editEmail = '';
+  savingEdit = false;
+
   constructor(
-    private http: HttpClient,
     private authService: AuthService,
+    private apiService: ApiService,
     private cdr: ChangeDetectorRef,
     private zone: NgZone,
     private router: Router
@@ -38,7 +49,7 @@ export class AdminDashboardComponent implements OnInit {
       this.userName = user.name || 'Admin';
       this.userInitial = this.userName.charAt(0).toUpperCase();
     }
-    this.fetchFirmOwners();
+    this.fetchTenants();
   }
 
   logout() {
@@ -46,17 +57,16 @@ export class AdminDashboardComponent implements OnInit {
     this.router.navigate(['/auth']);
   }
 
-  fetchFirmOwners() {
+  fetchTenants() {
     this.loading = true;
-    const headers = new HttpHeaders({ 'Authorization': `Bearer ${this.authService.getToken()}` });
-    this.http.get<any[]>('http://localhost:8080/api/users/firm-owners', { headers }).subscribe({
+    this.apiService.getPlatformTenants().subscribe({
       next: (data) => {
         this.zone.run(() => {
           try {
-            this.firmOwners = data || [];
+            this.platformTenants = data || [];
             this.applyFilter();
           } catch (err) {
-            console.error('Error processing firm owners:', err);
+            console.error('Error processing platform tenants:', err);
           } finally {
             this.loading = false;
             this.cdr.detectChanges();
@@ -64,7 +74,7 @@ export class AdminDashboardComponent implements OnInit {
         });
       },
       error: (err) => {
-        console.error('Failed to fetch firm owners:', err);
+        console.error('Failed to fetch platform tenants:', err);
         this.zone.run(() => {
           this.loading = false;
           this.cdr.detectChanges();
@@ -77,9 +87,9 @@ export class AdminDashboardComponent implements OnInit {
     const term = this.searchTerm?.trim().toLowerCase();
     
     if (!term) {
-      this.filteredOwners = [...this.firmOwners];
+      this.filteredTenants = [...this.platformTenants];
     } else {
-      this.filteredOwners = this.firmOwners.filter(owner => {
+      this.filteredTenants = this.platformTenants.filter(owner => {
         const name = (owner.name || '').toLowerCase();
         const email = (owner.email || '').toLowerCase();
         return name.includes(term) || email.includes(term);
@@ -93,6 +103,13 @@ export class AdminDashboardComponent implements OnInit {
     this.applyFilter();
   }
 
+  // Top Navigation
+  setActiveTab(tab: string, event: Event) {
+    event.preventDefault();
+    this.activeTab = tab;
+  }
+
+  // Delete Modal Methods
   confirmDelete(owner: any) {
     this.ownerToDelete = owner;
     this.showDeleteModal = true;
@@ -103,18 +120,66 @@ export class AdminDashboardComponent implements OnInit {
     this.ownerToDelete = null;
   }
 
+  // Edit Modal Methods
+  openEditModal(owner: any) {
+    this.tenantToEdit = owner;
+    this.editName = owner.name || '';
+    this.editEmail = owner.email || '';
+    this.showEditModal = true;
+  }
+
+  closeEditModal() {
+    this.showEditModal = false;
+    this.tenantToEdit = null;
+    this.editName = '';
+    this.editEmail = '';
+  }
+
+  saveEdit() {
+    if (!this.tenantToEdit) return;
+    this.savingEdit = true;
+    
+    const updateData = {
+      name: this.editName,
+      email: this.editEmail
+    };
+    
+    this.apiService.updateUser(this.tenantToEdit.id || this.tenantToEdit.ID, updateData).subscribe({
+      next: (updatedUser) => {
+        this.zone.run(() => {
+          this.tenantToEdit.name = updatedUser.name || this.editName;
+          this.tenantToEdit.email = updatedUser.email || this.editEmail;
+          this.applyFilter();
+          this.savingEdit = false;
+          this.closeEditModal();
+          this.cdr.detectChanges();
+        });
+      },
+      error: (err) => {
+        console.error('Failed to update account:', err);
+        this.zone.run(() => {
+          this.savingEdit = false;
+          this.cdr.detectChanges();
+        });
+      }
+    });
+  }
+
+  stopPropagation(event: Event) {
+    event.stopPropagation();
+  }
+
   deleteFirmOwner() {
     if (!this.ownerToDelete) return;
     
     this.deleting = true;
-    const headers = new HttpHeaders({ 'Authorization': `Bearer ${this.authService.getToken()}` });
     // Use .id (mapped from backend JSON) instead of .ID
     const id = this.ownerToDelete.id || this.ownerToDelete.ID;
     
-    this.http.delete(`http://localhost:8080/api/users/${id}`, { headers }).subscribe({
+    this.apiService.deleteUser(id).subscribe({
       next: () => {
         this.zone.run(() => {
-          this.firmOwners = this.firmOwners.filter(o => (o.id || o.ID) !== id);
+          this.platformTenants = this.platformTenants.filter(o => (o.id || o.ID) !== id);
           this.applyFilter();
           this.deleting = false;
           this.closeModal();

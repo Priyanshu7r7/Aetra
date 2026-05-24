@@ -1,7 +1,7 @@
 import { Component, OnInit, ChangeDetectorRef, NgZone } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterModule } from '@angular/router';
+import { Router, RouterModule } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { ApiService } from '../../core/services/api.service';
 import { Lead } from '../../core/models/lead.interface';
@@ -45,7 +45,8 @@ export class IndividualDashboardComponent implements OnInit {
     private cdr: ChangeDetectorRef,
     private zone: NgZone,
     private confirmService: ConfirmService,
-    private authService: AuthService
+    private authService: AuthService,
+    private router: Router
   ) {}
 
   ngOnInit() {
@@ -117,7 +118,29 @@ export class IndividualDashboardComponent implements OnInit {
         user_id: this.authService.getCurrentUser()?.id || 0
       }).pipe(finalize(() => { this.isSaving = false; this.cdr.detectChanges(); })).subscribe({
         next: () => { this.fetchLeads(); this.closeModal(); },
-        error: (err) => console.error(err)
+        error: async (err) => {
+          console.error('Create failed:', err);
+          if (err.status === 409 && err.error && err.error.existing_lead_id) {
+            const confirmed = await this.confirmService.confirm({
+              title: 'Lead Already Exists',
+              message: err.error.error + ' Would you like to view this existing lead now?',
+              confirmLabel: 'View Existing Lead',
+              isDestructive: false
+            });
+            if (confirmed) {
+              this.zone.run(() => {
+                this.router.navigate(['lead', err.error.existing_lead_id]);
+                this.closeModal();
+              });
+            } else {
+              this.zone.run(() => {
+                this.closeModal();
+              });
+            }
+          } else {
+            alert('Failed to create lead. Please ensure the backend is restarted.');
+          }
+        }
       });
     }
   }

@@ -38,7 +38,7 @@ body {
   font-family: 'Inter', -apple-system, sans-serif;
   background: var(--bg);
   color: var(--text-main);
-  overflow-x: hidden;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -291,3 +291,157 @@ input, select, textarea, button {
 }
 
 /* Aetra responsive breakpoints: 600px mobile, 900px tablet. Applied to all components. */
+
+/* ==========================================================================
+   GLOBAL FORM ELEMENTS (SELECT & DROPDOWNS)
+   ========================================================================== */
+select {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--glass-border);
+  border-radius: 8px;
+  padding: 0.6rem 1rem;
+  color: var(--text-main);
+  outline: none;
+  transition: var(--tm-fast);
+  cursor: pointer;
+}
+
+select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 10px var(--accent-glow);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+select option {
+  background-color: var(--bg);
+  color: var(--text-main);
+  padding: 10px;
+}
+
+/* ==========================================================================
+   GLOBAL MODAL FORM GRIDS (.f-grid, .f-field)
+   ========================================================================== */
+.f-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, 1fr) !important;
+  gap: 1.5rem !important;
+}
+
+.f-field {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 0.5rem !important;
+}
+
+.f-field.full {
+  grid-column: span 2 !important;
+}
+
+.f-field label {
+  font-size: 0.75rem !important;
+  font-weight: 700 !important;
+  color: var(--text-muted) !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.05em !important;
+}
+
+.f-field input, .f-field select, .f-field textarea {
+  background: rgba(255, 255, 255, 0.03) !important;
+  border: 1px solid var(--glass-border) !important;
+  border-radius: 12px !important;
+  padding: 0.85rem 1.2rem !important;
+  color: #fff !important;
+  font-size: 0.9rem !important;
+  transition: all 0.2s ease !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+.f-field input:focus, .f-field select:focus, .f-field textarea:focus {
+  border-color: var(--accent) !important;
+  background: rgba(99, 102, 241, 0.05) !important;
+  outline: none !important;
+  box-shadow: 0 0 15px rgba(99, 102, 241, 0.15) !important;
+  color: white !important;
+  -webkit-text-fill-color: white !important;
+}
+
+/* Fix for Chrome/Webkit Autofill breaking dark theme */
+input:-webkit-autofill,
+input:-webkit-autofill:hover, 
+input:-webkit-autofill:focus, 
+input:-webkit-autofill:active,
+select:-webkit-autofill,
+select:-webkit-autofill:hover,
+select:-webkit-autofill:focus,
+select:-webkit-autofill:active {
+    -webkit-box-shadow: 0 0 0 30px #0a0a0f inset !important;
+    -webkit-text-fill-color: white !important;
+    color: white !important;
+    caret-color: white !important;
+    transition: background-color 5000s ease-in-out 0s;
+}
+
+/* ==========================================================================
+   INTEGRATED INPUT GROUPS (e.g. Phone number with country code)
+   ========================================================================== */
+.input-group-2060 {
+  display: flex;
+  align-items: stretch;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--glass-border);
+  border-radius: 12px;
+  overflow: hidden;
+  transition: all 0.2s ease;
+}
+
+.input-group-2060:focus-within {
+  border-color: var(--accent);
+  background: rgba(99, 102, 241, 0.05);
+  box-shadow: 0 0 15px rgba(99, 102, 241, 0.15);
+}
+
+.input-group-2060 select, .input-group-2060 input {
+  border: none !important;
+  background: transparent !important;
+  border-radius: 0 !important;
+  box-shadow: none;
+}
+
+.input-group-2060 select:focus, .input-group-2060 input:focus {
+  border: none !important;
+  background: transparent !important;
+  color: white !important;
+  -webkit-text-fill-color: white !important;
+  box-shadow: none;
+}
+
+/* Re-apply autofill hack strictly for these inputs to override any box-shadow: none */
+.input-group-2060 input:-webkit-autofill,
+.input-group-2060 select:-webkit-autofill,
+.input-group-2060 input:-webkit-autofill:focus,
+.input-group-2060 select:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 30px #0a0a0f inset !important;
+  -webkit-text-fill-color: white !important;
+  caret-color: white !important;
+}
+
+.input-group-2060 select {
+  border-right: 1px solid var(--glass-border) !important;
+  padding-right: 0.5rem !important;
+  width: 140px !important;
+  text-overflow: ellipsis;
+}
+
+/* ==========================================================================
+   HIDE NUMBER INPUT SPINNERS GLOBALLY
+   ========================================================================== */
+input::-webkit-outer-spin-button,
+input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type=number] {
+  -moz-appearance: textfield;
+}
