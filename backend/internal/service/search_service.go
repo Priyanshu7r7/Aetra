@@ -34,8 +34,8 @@ func (s *SearchService) GlobalSearch(firmID uint, query string) (*SearchResults,
 
 	// 1. Search Leads
 	if err := s.db.Where("firm_id = ?", firmID).
-		Where("contact_name ILIKE ? OR email ILIKE ?", searchPattern, searchPattern).
-		Limit(3).
+		Where("contact_name ILIKE ? OR email ILIKE ? OR mobile_no ILIKE ? OR product ILIKE ?", searchPattern, searchPattern, searchPattern, searchPattern).
+		Limit(10).
 		Find(&results.Leads).Error; err != nil {
 		return nil, err
 	}
@@ -45,7 +45,7 @@ func (s *SearchService) GlobalSearch(firmID uint, query string) (*SearchResults,
 	if err := s.db.Joins("JOIN leads ON leads.id = lead_products.lead_id").
 		Where("leads.firm_id = ?", firmID).
 		Where("product_name ILIKE ? OR destination_country ILIKE ? OR origin_country ILIKE ?", searchPattern, searchPattern, searchPattern).
-		Limit(3).
+		Limit(10).
 		Find(&results.Deals).Error; err != nil {
 		return nil, err
 	}
@@ -58,7 +58,7 @@ func (s *SearchService) GlobalSearch(firmID uint, query string) (*SearchResults,
 		Joins("JOIN leads ON leads.id = lead_products.lead_id").
 		Where("leads.firm_id = ?", firmID).
 		Where("generated_documents.doc_number ILIKE ? OR generated_documents.doc_type ILIKE ?", searchPattern, searchPattern).
-		Limit(3).
+		Limit(10).
 		Find(&results.Documents).Error; err != nil {
 		return nil, err
 	}

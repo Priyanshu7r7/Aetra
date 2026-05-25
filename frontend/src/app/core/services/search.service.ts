@@ -1,9 +1,10 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { Lead } from '../models/lead.interface';
 import { LeadProduct } from '../models/lead-product.interface';
 import { ProductDocument } from '../models/product-document.interface';
+import { AuthService } from './auth.service';
 
 export interface SearchResults {
   leads: Lead[];
@@ -15,11 +16,15 @@ export interface SearchResults {
   providedIn: 'root'
 })
 export class SearchService {
-  private apiUrl = 'api/search'; // Relative to base URL in HttpClient proxy
+  private apiUrl = 'http://localhost:8080/api/search';
 
-  constructor(private http: HttpClient) { }
+  constructor(private http: HttpClient, private authService: AuthService) { }
+
+  private getHeaders(): { headers: HttpHeaders } {
+    return { headers: new HttpHeaders({ 'Authorization': `Bearer ${this.authService.getToken()}` }) };
+  }
 
   search(query: string): Observable<SearchResults> {
-    return this.http.get<SearchResults>(`${this.apiUrl}?q=${encodeURIComponent(query)}`);
+    return this.http.get<SearchResults>(`${this.apiUrl}?q=${encodeURIComponent(query)}`, this.getHeaders());
   }
 }

@@ -33,7 +33,7 @@
         
         <!-- GENERATED DOCUMENT CARD -->
         <ng-container *ngIf="docDef.type === 'generated'">
-          <ng-container *ngIf="getDocStatus(docDef.docType) as statusInfo">
+          <ng-container *ngIf="docDef.statusInfo as statusInfo">
           
           <div class="doc-card-header">
             <div style="display: flex; gap: 0.75rem; align-items: flex-start;">
@@ -201,7 +201,7 @@
 
         <!-- UPLOAD DOCUMENT CARD -->
         <ng-container *ngIf="docDef.type === 'upload'">
-          <ng-container *ngIf="getVaultDocStatus(docDef.key) as vaultDoc; else notUploadedVault">
+          <ng-container *ngIf="docDef.vaultDoc as vaultDoc; else notUploadedVault">
             <!-- Uploaded State -->
             <div class="doc-card-header">
               <div style="display: flex; gap: 0.75rem; align-items: flex-start;">

@@ -272,6 +272,9 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
           if (meta) {
             extendedDoc = { ...extendedDoc, ...meta, type: doc.type };
           }
+          extendedDoc.statusInfo = this.getDocStatus(doc.docType!);
+        } else {
+          extendedDoc.vaultDoc = this.getVaultDocStatus(doc.key);
         }
 
         allDocs.push(extendedDoc);
