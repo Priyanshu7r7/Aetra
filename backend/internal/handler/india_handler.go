@@ -135,6 +135,27 @@ func getIndiaFirmID(c *gin.Context) uint {
 	return 0
 }
 
+// isValidIEC checks if an IEC code matches the specific 10-character pattern.
+func isValidIEC(iec string) bool {
+    if len(iec) != 10 {
+        return false
+    }
+    for i := 0; i < 5; i++ {
+        if iec[i] < 'A' || iec[i] > 'Z' {
+            return false
+        }
+    }
+    for i := 5; i < 9; i++ {
+        if iec[i] < '0' || iec[i] > '9' {
+            return false
+        }
+    }
+    if iec[9] < 'A' || iec[9] > 'Z' {
+        return false
+    }
+    return true
+}
+
 // GetIndiaCompliance returns data for the India Compliance Centre dashboard.
 // Returns: pending eBRC filings (payment_received_at not null, ebrc_filed = false).
 // Only accessible to IN firms.
@@ -148,7 +169,7 @@ func (h *IndiaHandler) GetIndiaCompliance(c *gin.Context) {
 	profile, _ := h.firmRepo.FindByUserID(userID.(uint))
 	firmID := getIndiaFirmID(c)
 
-	// Query: leads for this firm_id via join, products with payment received but eBRC not filed.
+	// Query: closed deals for this firm requiring eBRC
 	type PendingEbrcRow struct {
 		ProductID         uint       `json:"product_id"`
 		ProductName       string     `json:"product_name"`
@@ -156,25 +177,50 @@ func (h *IndiaHandler) GetIndiaCompliance(c *gin.Context) {
 		PaymentReceivedAt *time.Time `json:"payment_received_at"`
 		TargetPrice       string     `json:"target_price"`
 		TargetCurrency    string     `json:"target_currency"`
+		PipelineStage     int        `json:"-"`
+		DaysSincePayment  int        `json:"days_since_payment"`
 	}
 
 	var pending []PendingEbrcRow
 	h.db.Raw(`
 		SELECT lp.id AS product_id, lp.product_name, l.contact_name AS buyer_name,
-		       lp.payment_received_at, lp.target_price, lp.target_currency
+		       lp.payment_received_at, lp.target_price, lp.target_currency, lp.pipeline_stage
 		FROM lead_products lp
 		JOIN leads l ON l.id = lp.lead_id
 		WHERE l.firm_id = ?
-		  AND lp.payment_received_at IS NOT NULL
 		  AND lp.ebrc_filed = FALSE
+		  AND (lp.payment_received_at IS NOT NULL OR lp.pipeline_stage >= 8)
 		  AND lp.deleted_at IS NULL
 		  AND l.deleted_at IS NULL
 		ORDER BY lp.payment_received_at ASC
 	`, firmID).Scan(&pending)
 
+	now := time.Now()
+	for i := range pending {
+		if pending[i].PaymentReceivedAt != nil {
+			pending[i].DaysSincePayment = int(now.Sub(*pending[i].PaymentReceivedAt).Hours() / 24)
+		} else if pending[i].PipelineStage >= 8 {
+			var lastStage time.Time
+			h.db.Raw("SELECT MAX(created_at) FROM product_stage_histories WHERE product_id = ?", pending[i].ProductID).Scan(&lastStage)
+			if !lastStage.IsZero() {
+				pending[i].DaysSincePayment = int(now.Sub(lastStage).Hours() / 24)
+			} else {
+				pending[i].DaysSincePayment = -1
+			}
+		} else {
+			pending[i].DaysSincePayment = -1
+		}
+	}
+
+	iecCodeStr := profile.IECCode
+	if iecCodeStr == "" && profile.TaxId1 != "" {
+		iecCodeStr = profile.TaxId1
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"pending_ebrc": pending,
-		"iec_code":     profile.TaxId1,
+		"iec_code":     iecCodeStr,
+		"iec_valid":    isValidIEC(iecCodeStr),
 		"rodtep_rate":  profile.RodtepRate,
 	})
 }

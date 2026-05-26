@@ -1,4 +1,4 @@
-<div class="content-viewport">
+<div class="dashboard-layout-container">
 
   <!-- Welcome Bar for New Users -->
   <div *ngIf="showWelcomeBar && leads.length === 0 && !isFetchingDeleted"
@@ -15,238 +15,277 @@
     </div>
   </div>
   
-  <!-- 2060 Management Header -->
-  <header class="console-header-v2">
-    <div class="console-title-cluster">
-      <div class="console-badge">Admin</div>
-      <h1 class="console-h1">Dashboard</h1>
-      <div class="console-status-row">
-        <span class="status-indicator-v2 verified"></span>
-        <span class="status-label-v2">Online</span>
-        <span class="divider-v2"></span>
-        <span class="meta-label-v2">Aetra Trade Management</span>
+  <!-- Page Header Bar -->
+  <header class="page-header-bar">
+    <div class="page-header-left">
+      <h1>Dashboard</h1>
+      <div class="page-header-status">
+        <span class="status-dot"></span>
+        <span class="status-text">Online</span>
+        <span class="status-divider">|</span>
+        <span class="status-meta">Aetra Trade Management</span>
       </div>
     </div>
 
-    <!-- Central Search HUD -->
-    <div class="console-search-v2">
-      <span class="search-icon-v2">🔍</span>
-      <input type="text" [(ngModel)]="searchTerm" (ngModelChange)="onSearchChange()" placeholder="Search by Entity, Pipeline, or Email...">
-    </div>
-
     <!-- Action Group -->
-    <div class="console-actions-v2">
+    <div class="page-header-right">
+      <div class="search-container">
+        <input type="text" class="search-input" [(ngModel)]="searchTerm" (ngModelChange)="onSearchChange()" placeholder="Search contacts, deals, documents...">
+        <span class="search-shortcut">Ctrl+K</span>
+      </div>
+      
       <app-notification-bell></app-notification-bell>
-      <button class="btn-console-v2 btn-archive" (click)="exportToCSV()" [disabled]="isExportingCSV">
-        <span class="icon" *ngIf="!isExportingCSV">📊</span>
-        <span class="icon" *ngIf="isExportingCSV" style="display:inline-block; animation: spin 1s linear infinite;">⟳</span>
+      
+      <button class="btn-secondary header-btn-export" (click)="exportToCSV()" [disabled]="isExportingCSV">
+        <span *ngIf="isExportingCSV" style="display:inline-block; animation: spin 1s linear infinite; margin-right: 4px;">⟳</span>
         Export CSV
       </button>
-      <button class="btn-console-v2 btn-archive" (click)="openRecycleBin()">
-        <span class="icon">📦</span> Archive
+      
+      <button class="btn-secondary header-btn-archive" (click)="openRecycleBin()">
+        Archive
       </button>
-      <button class="btn-console-v2 btn-primary" (click)="openNewLeadModal()">
-        + New Lead
+      
+      <button class="btn-primary-new" (click)="openNewLeadModal()">
+        + New contact
       </button>
     </div>
   </header>
 
-  <!-- Primary Analytics Grid -->
-  <section class="stats-grid-v2">
-    <div class="pro-card">
-      <div class="pro-card-header">
-        <span class="pro-card-label">Total contacts</span>
-        <span class="pro-card-badge sync">LIVE_SYNC</span>
-      </div>
-      <div class="pro-card-body">
-        <div class="pro-card-value">{{ analytics.total_leads }}<span class="pro-card-trend pos">▴ 4%</span></div>
-        <div class="pro-card-sub">Total active payload leads</div>
+  <!-- Welcome Bar for New Users -->
+  <div *ngIf="leads.length === 0 && showWelcomeBar" class="welcome-bar">
+    <div class="wb-content">
+      <div class="wb-icon">🎉</div>
+      <div class="wb-text">
+        <h3 class="wb-title">Welcome to Aetra &mdash; let's set up your first export deal</h3>
+        <p class="wb-desc">Start by adding your first buyer contact. Every deal begins here &mdash; it takes less than 60 seconds.</p>
       </div>
     </div>
-    
-    <div class="pro-card">
-      <div class="pro-card-header">
-        <span class="pro-card-label">Active deals</span>
-        <span class="pro-card-badge ops">OPERATIONAL</span>
+    <div class="wb-actions">
+      <button class="wb-btn-primary" (click)="openNewLeadModal()">Add my first buyer</button>
+      <button class="wb-btn-dismiss" (click)="dismissWelcomeBar()">Dismiss</button>
+    </div>
+  </div>
+
+  <!-- Three Primary KPI Cards -->
+  <section class="super-kpi-grid">
+    <!-- Card 1: Active deals -->
+    <div class="super-kpi-card">
+      <div class="super-kpi-dec-ring"></div>
+      <div class="super-kpi-dec-ring inner"></div>
+      
+      <div class="super-kpi-top">
+        <span class="super-kpi-label">Active deals</span>
+        <span class="super-kpi-badge live">LIVE</span>
       </div>
-      <div class="pro-card-body">
-        <div class="pro-card-value">{{ analytics.active_deals }}</div>
-        <div class="pro-card-sub">Current in-progress deals</div>
+      
+      <div class="super-kpi-mid">
+        <div class="super-kpi-val">{{ analytics.active_deals }}</div>
+        <div class="super-kpi-sub">deals currently in pipeline</div>
+      </div>
+      
+      <div class="super-kpi-bot">
+        <div class="super-kpi-mini">
+          <span class="mini-val">{{ analytics.total_leads }}</span>
+          <span class="mini-label">total contacts</span>
+        </div>
+        <div class="super-kpi-divider"></div>
+        <div class="super-kpi-mini">
+          <span class="mini-val">{{ analytics.completed_deals }}</span>
+          <span class="mini-label">completed</span>
+        </div>
       </div>
     </div>
 
-    <div class="pro-card">
-      <div class="pro-card-header">
-        <span class="pro-card-label">Completed deals</span>
-        <span class="pro-card-badge opt">OPTIMIZED</span>
+    <!-- Card 2: Needs attention -->
+    <div class="super-kpi-card">
+      <div class="super-kpi-dec-ring" [ngClass]="analytics.pending_actions?.length > 0 ? 'ring-alert' : 'ring-clear'"></div>
+      <div class="super-kpi-dec-ring inner" [ngClass]="analytics.pending_actions?.length > 0 ? 'ring-alert' : 'ring-clear'"></div>
+      
+      <div class="super-kpi-top">
+        <span class="super-kpi-label">Needs attention</span>
+        <span *ngIf="analytics.pending_actions?.length > 0" class="super-kpi-badge alert">{{ analytics.pending_actions.length }}</span>
+        <span *ngIf="!analytics.pending_actions || analytics.pending_actions.length === 0" class="super-kpi-badge clear">ALL CLEAR</span>
       </div>
-      <div class="pro-card-body">
-        <div class="pro-card-value">{{ analytics.completed_deals }}</div>
-        <div class="pro-card-sub">Successful trade completions</div>
+      
+      <div class="super-kpi-mid">
+        <ng-container *ngIf="!analytics.pending_actions || analytics.pending_actions.length === 0">
+          <div class="super-kpi-val clear-val">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#27C97E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+            All deals on track
+          </div>
+        </ng-container>
+        <ng-container *ngIf="analytics.pending_actions?.length > 0">
+          <div class="super-kpi-val alert-val">{{ analytics.pending_actions.length }}</div>
+          <div class="super-kpi-sub">actions needed</div>
+        </ng-container>
+      </div>
+      
+      <div class="super-kpi-bot alerts-list">
+        <ng-container *ngIf="!analytics.pending_actions || analytics.pending_actions.length === 0">
+          <div class="alert-empty-text">Keep it up. Your pipeline is healthy.</div>
+        </ng-container>
+        <ng-container *ngIf="analytics.pending_actions?.length > 0">
+          <div *ngFor="let alert of pendingActions | slice:0:2" class="mini-alert-line">
+            <span class="mini-alert-dot" [ngClass]="alert.action_type === 'stage_stuck' ? 'dot-red' : 'dot-amber'"></span>
+            <span class="mini-alert-text" [title]="alert.product_name + ' — ' + alert.message">
+              {{ (alert.product_name + ' — ' + alert.message).length > 45 ? (alert.product_name + ' — ' + alert.message).substring(0, 45) + '...' : (alert.product_name + ' — ' + alert.message) }}
+            </span>
+          </div>
+        </ng-container>
       </div>
     </div>
 
-    <div class="pro-card">
-      <div class="pro-card-header">
-        <span class="pro-card-label">Flagged contacts</span>
-        <span class="pro-card-badge threat">THREAT_SCAN</span>
+    <!-- Card 3: Financial overview -->
+    <div class="super-kpi-card">
+      <div class="super-kpi-dec-ring ring-blue"></div>
+      <div class="super-kpi-dec-ring inner ring-blue"></div>
+      
+      <div class="super-kpi-top">
+        <span class="super-kpi-label">Portfolio P&L</span>
+        <span class="super-kpi-badge blue">USD BASE</span>
       </div>
-      <div class="pro-card-body">
-        <div class="pro-card-value danger">{{ analytics.scam_leads }}</div>
-        <div class="pro-card-sub">Detected security anomalies</div>
+      
+      <div class="super-kpi-mid">
+        <div class="super-kpi-val profit-val" 
+             [style.color]="analytics.portfolio_pl?.gross_profit > 0 ? '#27C97E' : (analytics.portfolio_pl?.gross_profit < 0 ? '#F05454' : 'rgba(255,255,255,0.4)')">
+          {{ analytics.portfolio_pl?.gross_profit | number:'1.0-0' }}
+        </div>
+        <div class="super-kpi-sub">total profit</div>
+      </div>
+      
+      <div class="super-kpi-bot">
+        <div class="super-kpi-mini">
+          <span class="mini-val">{{ analytics.portfolio_pl?.average_margin_percent | number:'1.2-2' }}%</span>
+          <span class="mini-label">avg margin</span>
+        </div>
+        <div class="super-kpi-divider"></div>
+        <div class="super-kpi-mini">
+          <span class="mini-val">${{ analytics.portfolio_pl?.total_revenue | number:'1.0-0' }}</span>
+          <span class="mini-label">pipeline value</span>
+        </div>
       </div>
     </div>
   </section>
 
-  <!-- Portfolio P&L Analytics Grid -->
-  <section class="stats-grid-v2" style="margin-top: 1rem;">
-    <div class="pro-card">
-      <div class="pro-card-header">
-        <span class="pro-card-label">Pipeline revenue</span>
-        <span class="pro-card-badge sync">USD BASE</span>
+  <!-- Needs Attention Alert Strip -->
+  <div *ngIf="analytics.pending_actions?.length > 0" class="compact-alert-strip">
+    <div class="alert-strip-left">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F05454" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+        <line x1="12" y1="9" x2="12" y2="13"></line>
+        <line x1="12" y1="17" x2="12.01" y2="17"></line>
+      </svg>
+      <span class="alert-strip-title">Action required</span>
+    </div>
+    <div class="alert-strip-chips">
+      <div *ngFor="let alert of pendingActions | slice:0:4" 
+           class="alert-chip"
+           [ngClass]="alert.action_type === 'stage_stuck' ? 'chip-red' : 'chip-amber'"
+           (click)="navigateToDeal(alert.product_id)">
+        {{ alert.product_name }} &mdash; {{ alert.action_type === 'stage_stuck' ? 'Stage stuck' : 'No activity' }}
       </div>
-      <div class="pro-card-body">
-        <div class="pro-card-value">{{ analytics.portfolio_pl?.total_revenue | number:'1.0-0' }}</div>
-        <div class="pro-card-sub">Total Projected Revenue</div>
+      <div *ngIf="analytics.pending_actions?.length > 4" class="alert-chip chip-more">
+        +{{ analytics.pending_actions.length - 4 }} more
       </div>
     </div>
-    
-    <div class="pro-card">
-      <div class="pro-card-header">
-        <span class="pro-card-label">Total costs tracked</span>
-        <span class="pro-card-badge" style="color: var(--warning); background: rgba(245, 158, 11, 0.1);">ALL DEALS</span>
-      </div>
-      <div class="pro-card-body">
-        <div class="pro-card-value">{{ analytics.portfolio_pl?.total_costs | number:'1.0-0' }}</div>
-        <div class="pro-card-sub">Total Tracked Costs</div>
-      </div>
+    <div class="alert-strip-right">
+      <a class="alert-strip-link" (click)="scrollToTable()">View all {{ analytics.pending_actions.length }} &rarr;</a>
     </div>
+  </div>
 
-    <div class="pro-card">
-      <div class="pro-card-header">
-        <span class="pro-card-label">Gross profit</span>
-        <span class="pro-card-badge ops" [style.background]="(analytics.portfolio_pl?.gross_profit || 0) >= 0 ? 'rgba(16, 185, 129, 0.1)' : 'rgba(239, 68, 68, 0.1)'" [style.color]="(analytics.portfolio_pl?.gross_profit || 0) >= 0 ? 'var(--success)' : 'var(--danger)'">NET YIELD</span>
-      </div>
-      <div class="pro-card-body">
-        <div class="pro-card-value" [style.color]="(analytics.portfolio_pl?.gross_profit || 0) >= 0 ? 'var(--success)' : 'var(--danger)'">{{ analytics.portfolio_pl?.gross_profit | number:'1.0-0' }}</div>
-        <div class="pro-card-sub">Total Portfolio Profit</div>
-      </div>
-    </div>
-
-    <div class="pro-card">
-      <div class="pro-card-header">
-        <span class="pro-card-label">Average margin</span>
-        <span class="pro-card-badge opt">PORTFOLIO AVG</span>
-      </div>
-      <div class="pro-card-body">
-        <div class="pro-card-value">{{ analytics.portfolio_pl?.average_margin_percent | number:'1.2-2' }}%</div>
-        <div class="pro-card-sub">Average Margin</div>
-      </div>
-    </div>
-  </section>
-
-
-  <!-- Enterprise Analytics: Pipeline + Attention -->
-  <div class="analytics-grid-v2">
-
-    <!-- Top Block: Full-Width Pipeline Story -->
-    <div class="analytics-panel-v2 pipeline-story-panel">
-
-      <!-- Panel Header -->
-      <div class="panel-header-v2">
-        <div class="panel-title-group">
-          <span class="panel-badge-v2">PIPELINE INTELLIGENCE</span>
-          <h3 class="panel-h3-v2">Deal Flow — Full Picture</h3>
-        </div>
-        <div class="panel-meta-v2">
-          <span class="panel-dot-v2 pulse"></span>
-          <span class="panel-meta-text-v2">LIVE</span>
-        </div>
+  <!-- TWO-COLUMN ANALYTICS SECTION -->
+  <div class="analytics-split-layout">
+    <!-- LEFT COLUMN: Pipeline Intelligence -->
+    <div class="super-kpi-card left-col-card">
+      <!-- Header row -->
+      <div class="finance-header">
+        <h3 style="font-size: 16px; font-weight: 500; color: #fff; margin: 0;">Pipeline overview</h3>
+        <span class="super-kpi-badge live">LIVE</span>
       </div>
 
-      <!-- KPI Chips Row (Full Width) -->
+      <!-- 4 KPI chips -->
       <div class="pipeline-kpi-strip">
-        <div class="kpi-chip">
-          <span class="kpi-chip-val">{{ analytics.active_deals || 0 }}</span>
-          <span class="kpi-chip-label">In Pipeline</span>
+        <div class="kpi-chip-new">
+          <span class="kpi-chip-val-new" style="color: #00C896;">{{ analytics.active_deals || 0 }}</span>
+          <span class="kpi-chip-label-new">In pipeline</span>
         </div>
-        <div class="kpi-chip warn">
-          <span class="kpi-chip-val">{{ getStuckCount() }}</span>
-          <span class="kpi-chip-label">Stuck &gt;7d</span>
+        <div class="kpi-chip-new">
+          <span class="kpi-chip-val-new" [style.color]="getStuckCount() > 0 ? '#F59E0B' : 'rgba(255,255,255,0.4)'">{{ getStuckCount() }}</span>
+          <span class="kpi-chip-label-new">Stuck >7d</span>
         </div>
-        <div class="kpi-chip muted">
-          <span class="kpi-chip-val">{{ getIdleCount() }}</span>
-          <span class="kpi-chip-label">No Activity &gt;5d</span>
+        <div class="kpi-chip-new">
+          <span class="kpi-chip-val-new" [style.color]="getIdleCount() > 0 ? '#F59E0B' : 'rgba(255,255,255,0.4)'">{{ getIdleCount() }}</span>
+          <span class="kpi-chip-label-new">Idle >5d</span>
         </div>
-        <div class="kpi-chip success">
-          <span class="kpi-chip-val">{{ analytics.completed_deals || 0 }}</span>
-          <span class="kpi-chip-label">Closed Total</span>
+        <div class="kpi-chip-new">
+          <span class="kpi-chip-val-new" style="color: rgba(255,255,255,0.4);">{{ analytics.completed_deals || 0 }}</span>
+          <span class="kpi-chip-label-new">Closed total</span>
         </div>
       </div>
 
-      <!-- 3-Chart Grid -->
-      <div class="charts-row">
-        
-        <!-- Chart 1: Deal Health (Donut) -->
-        <div class="chart-wrapper">
-          <div class="chart-sub-label">DEAL HEALTH</div>
-          <div id="healthEChart" class="echart-container echart-md"></div>
+      <!-- Charts stacked vertically -->
+      <div class="charts-col">
+        <!-- Chart 1: Phase Distribution -->
+        <div class="chart-wrapper-new">
+          <div class="chart-title-new">Deals by phase</div>
+          <div id="pipelineEChart" style="height: 180px; width: 100%;"></div>
         </div>
 
-        <!-- Chart 2: Phase Distribution (Vertical Bar) -->
-        <div class="chart-wrapper">
-          <div class="chart-sub-label">PHASE DISTRIBUTION</div>
-          <div id="pipelineEChart" class="echart-container echart-md"></div>
-        </div>
-
-        <!-- Chart 3: Closure Trend (Area) -->
-        <div class="chart-wrapper">
-          <div class="chart-sub-label">CLOSURE VELOCITY (12M)</div>
-          <div id="closureTrendChart" class="echart-container echart-md"></div>
-        </div>
-
-      </div>
-
-    </div>
-
-    <!-- Bottom Block: Full-Width Needs Attention Panel -->
-    <div class="analytics-panel-v2">
-      <div class="panel-header-v2">
-        <div class="panel-title-group">
-          <span class="panel-badge-v2 warn">ALERTS</span>
-          <h3 class="panel-h3-v2">Needs Your Attention</h3>
-        </div>
-        <span *ngIf="analytics.pending_actions?.length > 0" class="alert-count-badge">
-          {{ analytics.pending_actions.length }}
-        </span>
-      </div>
-
-      <!-- Empty State -->
-      <div *ngIf="!analytics.pending_actions || analytics.pending_actions.length === 0" class="attention-empty">
-        <div class="attention-empty-icon">✓</div>
-        <div class="attention-empty-text">All active deals on track</div>
-        <div class="attention-empty-sub">No action required at this time</div>
-      </div>
-
-      <!-- Alert List (Now a grid) -->
-      <div *ngIf="analytics.pending_actions?.length > 0" class="attention-list">
-        <div *ngFor="let alert of analytics.pending_actions"
-             class="attention-item"
-             (click)="navigateToDeal(alert.product_id)">
-          <div class="attention-severity"
-               [class.danger]="alert.action_type === 'stage_stuck'"
-               [class.warning]="alert.action_type !== 'stage_stuck'">
-          </div>
-          <div class="attention-content">
-            <div class="attention-name">{{ alert.product_name }}</div>
-            <div class="attention-buyer">Buyer: {{ alert.buyer_name }}</div>
-            <div class="attention-msg">{{ alert.message }}</div>
-          </div>
-          <div class="attention-arrow">›</div>
+        <!-- Chart 2: Closure Velocity -->
+        <div class="chart-wrapper-new">
+          <div class="chart-title-new">Deals closed per month (12 months)</div>
+          <div id="closureTrendChart" style="height: 140px; width: 100%;"></div>
         </div>
       </div>
     </div>
 
+    <!-- RIGHT COLUMN: Financial summary -->
+    <div class="super-kpi-card right-col-card">
+      <h3 style="font-size: 16px; font-weight: 500; color: #fff; margin: 0; margin-bottom: 20px;">Financial health</h3>
+      
+      <div class="finance-rows">
+        <div class="finance-row">
+          <span class="f-label">Total pipeline value</span>
+          <span class="f-val">${{ analytics.total_pipeline_value | number:'1.2-2' }}</span>
+        </div>
+        <div class="finance-row">
+          <span class="f-label">Projected revenue</span>
+          <span class="f-val">${{ analytics.portfolio_pl?.total_revenue | number:'1.2-2' }}</span>
+        </div>
+        <div class="finance-row">
+          <span class="f-label">Total costs tracked</span>
+          <span class="f-val">${{ analytics.portfolio_pl?.total_costs | number:'1.2-2' }}</span>
+        </div>
+        <div class="finance-row">
+          <span class="f-label">Gross profit</span>
+          <span class="f-val" [style.color]="analytics.portfolio_pl?.gross_profit > 0 ? '#27C97E' : (analytics.portfolio_pl?.gross_profit < 0 ? '#F05454' : 'rgba(255,255,255,0.4)')">
+            ${{ analytics.portfolio_pl?.gross_profit | number:'1.2-2' }}
+          </span>
+        </div>
+        <div class="finance-row">
+          <span class="f-label">Average margin</span>
+          <span class="f-val" [style.color]="analytics.portfolio_pl?.average_margin_percent > 15 ? '#27C97E' : (analytics.portfolio_pl?.average_margin_percent >= 5 ? '#F6A623' : '#F05454')">
+            {{ analytics.portfolio_pl?.average_margin_percent | number:'1.2-2' }}%
+          </span>
+        </div>
+        <div class="finance-row" style="border-bottom: none;">
+          <span class="f-label">Deals with costs tracked</span>
+          <span class="f-val">{{ getDealsWithCostsCount() }}/{{ analytics.active_deals }}</span>
+        </div>
+      </div>
+      
+      <div class="finance-note">
+        Financial data based on deals with costs entered. Add deal costs in the deal workspace to improve accuracy.
+      </div>
+      
+      <div class="finance-quick-links" style="margin-top: auto;">
+        <a class="f-pill" (click)="exportToCSV()">Export CSV</a>
+        <a class="f-pill" (click)="scrollToTable()">View all deals</a>
+        <a class="f-pill" (click)="scrollToTable()">Add deal costs</a>
+      </div>
+    </div>
   </div>
 
 
@@ -255,24 +294,10 @@
   <section *ngIf="firmProfile?.firm_country === 'IN'" style="margin: 2rem 0;">
     
     <!-- Section Header -->
-    <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1.25rem;">
-      <h2 style="font-size: 1.4rem; font-weight: 800; color: var(--text); margin: 0;">🇮🇳 India Compliance Centre</h2>
-      <span *ngIf="indiaCompliance.pending_ebrc?.length > 0"
-            style="background: var(--danger); color: #fff; border-radius: 20px; padding: 0.2rem 0.7rem; font-size: 0.75rem; font-weight: 800;">
-        {{ indiaCompliance.pending_ebrc.length }} pending
-      </span>
-    </div>
+    <div style="font-size: 16px; font-weight: 500; color: #fff; margin-bottom: 12px;">🇮🇳 India Compliance Centre</div>
 
-    <!-- Amber Warning Banner -->
-    <div style="background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 10px; padding: 1rem 1.25rem; margin-bottom: 1.5rem; display: flex; gap: 0.75rem; align-items: flex-start;">
-      <span style="font-size: 1.1rem; flex-shrink: 0;">⚠️</span>
-      <span style="font-size: 0.83rem; color: var(--text-secondary); line-height: 1.5;">
-        eBRC must be filed within 9 months of payment receipt. Missing filings can block your IEC and prevent future export license renewals under DGFT regulations.
-      </span>
-    </div>
-
-    <!-- IEC Validator -->
-    <div *ngIf="!isValidIEC(indiaCompliance.iec_code)"
+    <!-- IEC Validator: ONLY SHOW WHEN INVALID -->
+    <div *ngIf="indiaCompliance?.iec_code && !isValidIEC(indiaCompliance.iec_code)" 
          style="background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 10px; padding: 1rem 1.25rem; margin-bottom: 1.5rem; display: flex; gap: 0.75rem; align-items: flex-start;">
       <span style="font-size: 1rem; flex-shrink: 0;">🔴</span>
       <span style="font-size: 0.83rem; color: var(--text-secondary); line-height: 1.5;">
@@ -280,165 +305,177 @@
       </span>
     </div>
 
-    <!-- eBRC Pending Table -->
-    <div class="glass-morph-2060" style="border-radius: 12px; padding: 1.5rem; margin-bottom: 1.5rem;">
-      <h3 style="font-size: 1rem; font-weight: 700; margin: 0 0 1.25rem 0;">Pending eBRC Filings</h3>
-
-      <div *ngIf="indiaCompliance.pending_ebrc?.length === 0" style="text-align: center; padding: 2rem; color: var(--success); font-weight: 600; font-size: 0.95rem; background: rgba(16, 185, 129, 0.05); border-radius: 8px;">
-        All payment receipts have been eBRC filed. Your export compliance record is clean.
-      </div>
-
-      <table *ngIf="indiaCompliance.pending_ebrc?.length > 0" style="width: 100%; border-collapse: collapse;">
-        <thead>
-          <tr style="border-bottom: 1px solid var(--border);">
-            <th style="text-align: left; padding: 0.5rem 0.75rem; font-size: 0.7rem; color: var(--text-tertiary); letter-spacing: 0.05em; font-weight: 700;">DEAL NAME</th>
-            <th style="text-align: left; padding: 0.5rem 0.75rem; font-size: 0.7rem; color: var(--text-tertiary); letter-spacing: 0.05em; font-weight: 700;">BUYER</th>
-            <th style="text-align: left; padding: 0.5rem 0.75rem; font-size: 0.7rem; color: var(--text-tertiary); letter-spacing: 0.05em; font-weight: 700;">PAYMENT RECEIVED</th>
-            <th style="text-align: left; padding: 0.5rem 0.75rem; font-size: 0.7rem; color: var(--text-tertiary); letter-spacing: 0.05em; font-weight: 700;">INVOICE VALUE</th>
-            <th style="text-align: right; padding: 0.5rem 0.75rem; font-size: 0.7rem; color: var(--text-tertiary); letter-spacing: 0.05em; font-weight: 700;">DAYS SINCE</th>
-            <th style="text-align: right; padding: 0.5rem 0.75rem; font-size: 0.7rem; color: var(--text-tertiary); letter-spacing: 0.05em; font-weight: 700;">ACTION</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr *ngFor="let row of indiaCompliance.pending_ebrc" style="border-bottom: 1px solid rgba(255,255,255,0.04);">
-            <td style="padding: 0.75rem; font-weight: 600; font-size: 0.85rem; color: var(--text);">{{ row.product_name }}</td>
-            <td style="padding: 0.75rem; font-size: 0.82rem; color: var(--text-secondary);">{{ row.buyer_name }}</td>
-            <td style="padding: 0.75rem; font-size: 0.82rem; color: var(--text-secondary);">{{ formatIndiaDate(row.payment_received_at) }}</td>
-            <td style="padding: 0.75rem; font-size: 0.82rem; color: var(--text-secondary);">{{ row.target_price }} {{ row.target_currency }}</td>
-            <td style="padding: 0.75rem; text-align: right; font-size: 0.82rem;"
-                [style.color]="daysSince(row.payment_received_at) > 200 ? 'var(--danger)' : 'var(--warning)'">
-              {{ daysSince(row.payment_received_at) }} days
-            </td>
-            <td style="padding: 0.75rem; text-align: right;">
-              <button class="btn-secondary" style="font-size: 0.75rem; padding: 0.35rem 0.85rem;" (click)="markEbrcFiled(row.product_id)">
-                Mark eBRC Filed
-              </button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+    <!-- eBRC warning banner: ONLY SHOW WHEN PENDING -->
+    <div *ngIf="indiaCompliance.pending_ebrc?.length > 0" class="ic-ebrc-warning">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F6A623" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+      <span>eBRC must be filed within 9 months of payment receipt. Missing filings can block your IEC.</span>
     </div>
 
-    <!-- RoDTEP Calculator -->
-    <div class="glass-morph-2060" style="border-radius: 12px; padding: 1.5rem;">
-      <h3 style="font-size: 1rem; font-weight: 700; margin: 0 0 0.5rem 0;">RoDTEP Calculator</h3>
-      <p style="font-size: 0.8rem; color: var(--text-tertiary); margin: 0 0 1.25rem 0;">Calculate your claimable RoDTEP benefit based on your FOB value and applicable rate.</p>
-
-      <div style="display: flex; gap: 0.75rem; align-items: flex-end; margin-bottom: 1rem; flex-wrap: wrap;">
-        <div style="flex: 1; min-width: 200px;">
-          <label style="font-size: 0.75rem; color: var(--text-secondary); display: block; margin-bottom: 0.4rem;">Enter FOB value (INR)</label>
-          <input type="number" [(ngModel)]="rodtepFobValue" class="form-control" style="height: 38px;" placeholder="e.g. 1500000" />
+    <!-- Two column layout -->
+    <div class="ic-split-layout">
+      <!-- LEFT: Pending eBRC filings table -->
+      <div class="ic-card left-card">
+        <div class="ic-card-header">
+          <span class="ic-card-title">Pending eBRC Filings</span>
+          <span *ngIf="indiaCompliance.pending_ebrc?.length > 0" class="ic-badge-red">{{ indiaCompliance.pending_ebrc.length }} pending</span>
+          <span *ngIf="!indiaCompliance.pending_ebrc || indiaCompliance.pending_ebrc.length === 0" class="ic-badge-green">All filed ✓</span>
         </div>
-        <button class="btn-primary" style="height: 38px; padding: 0 1.5rem; white-space: nowrap;" (click)="calculateRodtep()">
-          Calculate
-        </button>
+
+        <div *ngIf="!indiaCompliance.pending_ebrc || indiaCompliance.pending_ebrc.length === 0" class="ic-empty-state">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#27C97E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom: 12px;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+          <div class="ic-empty-title">All payments have been eBRC filed.</div>
+          <div class="ic-empty-sub">Your export compliance record is clean.</div>
+        </div>
+
+        <table *ngIf="indiaCompliance.pending_ebrc?.length > 0" class="ic-table">
+          <thead>
+            <tr>
+              <th>DEAL</th>
+              <th>BUYER</th>
+              <th>PAYMENT DATE</th>
+              <th>VALUE</th>
+              <th>DAYS SINCE</th>
+              <th>ACTION</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let row of indiaCompliance.pending_ebrc">
+              <td>{{ row.product_name }}</td>
+              <td>{{ row.buyer_name }}</td>
+              <td>{{ formatIndiaDate(row.payment_received_at) }}</td>
+              <td>{{ row.target_price }} {{ row.target_currency }}</td>
+              <td [style.color]="daysSince(row.payment_received_at) > 200 ? '#F05454' : (daysSince(row.payment_received_at) > 120 ? '#F6A623' : 'rgba(255,255,255,0.5)')">
+                {{ daysSince(row.payment_received_at) }}
+              </td>
+              <td>
+                <button class="ic-btn-mark" (click)="markEbrcFiled(row.product_id)">Mark filed</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
 
-      <!-- Rate not set warning -->
-      <div *ngIf="rodtepError === 'not_set'" style="background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 8px; padding: 0.9rem 1.1rem; font-size: 0.82rem; color: var(--text-secondary); line-height: 1.5;">
-        ⚠️ Your RoDTEP rate is not set. Go to Firm Profile and enter your product's applicable RoDTEP rate. You can find the current rate schedule on the DGFT website at <strong>dgft.gov.in</strong>.
-      </div>
+      <!-- RIGHT: RoDTEP Calculator -->
+      <div class="ic-card right-card">
+        <div class="ic-card-header" style="flex-direction: column; align-items: flex-start; gap: 4px;">
+          <span class="ic-card-title">RoDTEP Calculator</span>
+          <span class="ic-card-sub">Calculate claimable incentive based on your FOB value.</span>
+        </div>
 
-      <!-- Other validation error -->
-      <div *ngIf="rodtepError && rodtepError !== 'not_set'" style="color: var(--danger); font-size: 0.82rem; margin-top: 0.5rem;">
-        {{ rodtepError }}
-      </div>
+        <div class="ic-rodtep-input-group">
+          <label>FOB value (INR)</label>
+          <input type="number" [(ngModel)]="rodtepFobValue" placeholder="e.g. 1500000">
+          <div *ngIf="!indiaCompliance?.rodtep_rate" class="ic-rodtep-warn">
+            Set your RoDTEP rate in Firm Profile to use this calculator.
+          </div>
+        </div>
 
-      <!-- Result -->
-      <div *ngIf="rodtepResult" style="background: rgba(29, 158, 117, 0.08); border: 1px solid rgba(29, 158, 117, 0.25); border-radius: 8px; padding: 1.1rem 1.25rem; margin-top: 0.75rem;">
-        <div style="font-size: 0.87rem; color: var(--text); margin-bottom: 0.4rem;">FOB Value: <strong>INR {{ formatIndianNumber(rodtepResult.fob) }}</strong></div>
-        <div style="font-size: 0.87rem; color: var(--text); margin-bottom: 0.4rem;">Applicable Rate: <strong>{{ rodtepResult.rate }}%</strong></div>
-        <div style="font-size: 1.05rem; font-weight: 700; color: var(--accent);">Claimable RoDTEP: INR {{ formatIndianNumber(rodtepResult.claimable) }}</div>
-        <div style="font-size: 0.75rem; color: var(--text-tertiary); margin-top: 0.75rem; line-height: 1.5;">
-          File your RoDTEP claim through the ICEGATE portal after receiving the LEO (Let Export Order) confirmation on your Shipping Bill. Claims must be filed before the prescribed DGFT deadline.
+        <button class="ic-btn-calc" (click)="calculateRodtep()">Calculate</button>
+
+        <div *ngIf="rodtepResult" class="ic-rodtep-result">
+          <div class="ic-res-row">
+            <span class="ic-res-label">FOB Value</span>
+            <span class="ic-res-val">INR {{ formatIndianNumber(rodtepResult.fob) }}</span>
+          </div>
+          <div class="ic-res-row">
+            <span class="ic-res-label">Rate</span>
+            <span class="ic-res-val">{{ rodtepResult.rate }}%</span>
+          </div>
+          <div class="ic-res-row" style="margin-top: 8px;">
+            <span class="ic-res-label">Claimable RoDTEP</span>
+            <span class="ic-res-val highlight">INR {{ formatIndianNumber(rodtepResult.claimable) }}</span>
+          </div>
+          <div class="ic-res-note">
+            File through ICEGATE after receiving LEO on your Shipping Bill.
+          </div>
         </div>
       </div>
     </div>
-
   </section>
 
   <!-- Main Pipeline View -->
-  <div class="table-container-2060 glass-morph-2060">
-    <table class="grid-table">
+  <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 14px; margin-top: 2rem;">
+    <h2 style="font-size: 18px; font-weight: 500; color: #fff; margin: 0;">Your contacts</h2>
+    <span style="font-size: 12px; color: rgba(255,255,255,0.4);">{{ leads.length }} contacts</span>
+  </div>
+
+  <div id="main-pipeline-table" class="contacts-table-card">
+    <div class="table-header-row">
+      <div class="table-search">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+        <input type="text" [(ngModel)]="searchTerm" placeholder="Search contacts, deals, documents..." class="table-search-input">
+      </div>
+      <button class="btn-new-contact" (click)="openNewLeadModal()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><line x1="20" y1="8" x2="20" y2="14"></line><line x1="23" y1="11" x2="17" y2="11"></line></svg>
+        New contact
+      </button>
+    </div>
+
+    <table class="contacts-table" *ngIf="filteredLeads.length > 0 || !searchTerm">
       <thead>
         <tr>
           <th class="col-cb">
-            <label class="checkbox-container-2060">
+            <label class="table-cb-container">
               <input type="checkbox" (change)="toggleSelectAll()" [checked]="selectedIds.size === leads.length && leads.length > 0">
               <span class="checkmark"></span>
             </label>
           </th>
-          <th (click)="toggleSort('entity')" style="cursor: pointer;">
-            Contact 
-            <span *ngIf="sortKey === 'entity'">{{ sortDir === 'asc' ? '▴' : '▾' }}</span>
-          </th>
-          <th>Email</th>
-          <th>Products</th>
-          <th>Role</th>
-          <th (click)="toggleSort('current_platform')" style="cursor: pointer;">
-            Platform
-            <span *ngIf="sortKey === 'current_platform'">{{ sortDir === 'asc' ? '▴' : '▾' }}</span>
-          </th>
-          <th (click)="toggleSort('status')" style="cursor: pointer;">
-            Status
-            <span *ngIf="sortKey === 'status'">{{ sortDir === 'asc' ? '▴' : '▾' }}</span>
-          </th>
-          <th class="col-actions">Actions</th>
+          <th (click)="toggleSort('entity')" style="cursor: pointer;">CONTACT <span *ngIf="sortKey === 'entity'">{{ sortDir === 'asc' ? '▴' : '▾' }}</span></th>
+          <th (click)="toggleSort('email')" style="cursor: pointer;">EMAIL <span *ngIf="sortKey === 'email'">{{ sortDir === 'asc' ? '▴' : '▾' }}</span></th>
+          <th>PRODUCTS</th>
+          <th>ROLE</th>
+          <th (click)="toggleSort('current_platform')" style="cursor: pointer;">PLATFORM <span *ngIf="sortKey === 'current_platform'">{{ sortDir === 'asc' ? '▴' : '▾' }}</span></th>
+          <th (click)="toggleSort('status')" style="cursor: pointer;">STATUS <span *ngIf="sortKey === 'status'">{{ sortDir === 'asc' ? '▴' : '▾' }}</span></th>
+          <th>ACTIONS</th>
         </tr>
       </thead>
-      <tbody>
+      <tbody *ngIf="filteredLeads.length > 0">
         <tr *ngFor="let lead of filteredLeads" [class.row-selected]="selectedIds.has(lead.id)">
           <td class="col-cb">
-            <label class="checkbox-container-2060">
+            <label class="table-cb-container">
               <input type="checkbox" (change)="toggleSelection(lead.id)" [checked]="selectedIds.has(lead.id)">
               <span class="checkmark"></span>
             </label>
           </td>
+          <td class="cell-contact">{{ lead.contact_name }}</td>
+          <td class="cell-email">{{ lead.email || '—' }}</td>
           <td>
-            <div style="font-weight: 800; font-size: 0.95rem;">{{ lead.contact_name }}</div>
-          </td>
-          <td style="color: var(--text-dim); font-size: 0.8rem;">{{ lead.email || '—' }}</td>
-          <td>
-            <div style="display: flex; gap: 0.4rem; flex-wrap: wrap;">
-              <span *ngFor="let p of lead.products" class="pill-2060" 
-                    [title]="'Deal Health: ' + (p.health_score || 0) + '%'"
-                    style="display: flex; align-items: center; gap: 0.4rem;">
-                <span class="health-dot" [style.background]="getHealthColor(p.health_score || 0)"></span>
+            <div class="product-pills">
+              <span *ngFor="let p of lead.products" class="product-pill">
+                <span class="health-dot" [style.background]="(p.health_score || 0) > 80 ? '#27C97E' : ((p.health_score || 0) >= 50 ? '#F6A623' : '#F05454')"></span>
                 {{ p.product_name }}
               </span>
               <span *ngIf="!lead.products.length" style="color: rgba(255,255,255,0.15);">—</span>
             </div>
           </td>
+          <td><span class="role-pill">{{ lead.lead_role || 'Exporter' }}</span></td>
+          <td><span class="platform-pill">{{ lead.current_platform }}</span></td>
           <td>
-            <span class="badge-2060">{{ lead.lead_role || 'Exporter' }}</span>
-          </td>
-          <td>
-             <span class="badge-2060 secondary">{{ lead.current_platform }}</span>
-          </td>
-          <td>
-            <div class="status-indicator" [ngClass]="getStatusBadgeClass(lead.status)">
-              <span class="dot"></span>
-              {{ lead.status === 'potential' ? 'Pending' : lead.status }}
+            <div class="status-cell">
+              <span class="status-dot" [ngClass]="{'green': lead.status === 'verified', 'amber': lead.status === 'potential', 'red': lead.status === 'scam' || lead.status === 'flagged'}"></span>
+              <span class="status-text" [ngClass]="{'green': lead.status === 'verified', 'amber': lead.status === 'potential', 'red': lead.status === 'scam' || lead.status === 'flagged'}">
+                {{ lead.status === 'potential' ? 'Pending' : (lead.status === 'scam' ? 'Flagged' : (lead.status === 'verified' ? 'Verified' : 'Flagged')) }}
+              </span>
             </div>
           </td>
-          <td class="col-actions">
-            <div class="action-strip">
-              <button (click)="openEditModal(lead)" class="action-btn" title="Modify Record">✏️</button>
-              <a [routerLink]="['lead', lead.id]" class="view-profile-link">View Profile</a>
+          <td>
+            <div class="actions-cell">
+              <button class="btn-edit" (click)="openEditModal(lead)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
+              </button>
+              <a [routerLink]="['lead', lead.id]" class="btn-view-profile">View profile &rarr;</a>
             </div>
           </td>
         </tr>
       </tbody>
     </table>
 
-    <app-empty-state 
-      *ngIf="filteredLeads.length === 0"
-      icon="contacts"
-      [title]="searchTerm ? 'No Matching Encrypted Data' : 'Add your first buyer contact'"
-      [description]="searchTerm ? 'Try adjusting your frequency or entity criteria.' : 'Register a lead to start tracking their deals, documents, and communication history.'"
-      [ctaLabel]="searchTerm ? undefined : 'Add First Buyer'"
-      (ctaClicked)="openNewLeadModal()">
-    </app-empty-state>
+    <div *ngIf="filteredLeads.length === 0" class="table-empty-state">
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="empty-icon"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+      <div class="empty-title">{{ searchTerm ? 'No matching contacts' : 'No contacts yet' }}</div>
+      <div class="empty-desc">{{ searchTerm ? 'No contacts match your search. Try a different name, email, or product.' : 'Add your first buyer contact to start managing export deals.' }}</div>
+      <button *ngIf="!searchTerm" class="btn-add-first" (click)="openNewLeadModal()">Add your first buyer</button>
+    </div>
   </div>
 </div>
 
@@ -457,47 +494,32 @@
 </div>
 
 <!-- 2060 Management Modal -->
-<div *ngIf="showModal" class="modal-overlay-2060 backdrop-blur animate-fadein">
-  <div class="modal-card-2060 glass-morph shadow-glow" style="max-width: 550px; border-top: 4px solid var(--accent);">
-    <div class="m-header" style="display: flex; align-items: flex-start; gap: 1.25rem; padding-bottom: 1.5rem; border-bottom: 1px solid rgba(255, 255, 255, 0.05);">
-       <div class="header-icon" style="background: rgba(99, 102, 241, 0.1); color: var(--accent); width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; border: 1px solid rgba(99, 102, 241, 0.2);">
-         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><line x1="20" y1="8" x2="20" y2="14"></line><line x1="23" y1="11" x2="17" y2="11"></line></svg>
-       </div>
+<div *ngIf="showModal" class="modal-overlay-2060">
+  <div class="modal-card-2060">
+    <div class="m-header">
        <div>
-         <h2 style="font-size: 1.4rem; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 0.25rem;">{{ isEditMode ? 'Modify Entity' : 'New Trade Lead' }}</h2>
-         <p style="font-size: 0.85rem; color: var(--text-muted); margin: 0;">{{ isEditMode ? 'Update data cluster for ' + newContactName : 'Register a new buyer or partner into your pipeline.' }}</p>
+         <h2 class="modal-title">{{ isEditMode ? 'Modify Entity' : 'New Trade Lead' }}</h2>
+         <p class="modal-subtitle">{{ isEditMode ? 'Update data cluster for ' + newContactName : 'Register a new buyer or partner into your pipeline.' }}</p>
        </div>
     </div>
-    <form (submit)="saveLead()" class="m-body" style="padding: 2rem;">
-      <div class="f-grid" style="gap: 1.5rem;">
+    <form (submit)="saveLead()" class="m-body">
+      <div class="f-grid">
         <div class="f-field full">
-          <label style="display: flex; align-items: center; gap: 0.4rem;">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
-            Contact Name
-          </label>
+          <label>Contact Name</label>
           <input type="text" name="contactName" [(ngModel)]="newContactName" placeholder="e.g. Global Commodities LLC" required>
         </div>
         <div class="f-field full" *ngIf="!isEditMode">
-          <label style="display: flex; align-items: center; gap: 0.4rem;">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg>
-            Products they trade
-          </label>
+          <label>Products they trade</label>
           <input type="text" name="product" [(ngModel)]="newProduct" placeholder="e.g. ICUMSA 45, EN590 (comma separated)">
         </div>
         <div class="f-field full">
-          <label style="display: flex; align-items: center; gap: 0.4rem;">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
-            Email Address
-          </label>
+          <label>Email Address</label>
           <input type="email" name="email" [(ngModel)]="newEmail" placeholder="ops@entity.io">
         </div>
         <div class="f-field full">
-          <label style="display: flex; align-items: center; gap: 0.4rem;">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>
-            Mobile Number
-          </label>
-          <div class="input-group-2060">
-            <select name="countryCode" [(ngModel)]="newCountryCode">
+          <label>Mobile Number</label>
+          <div class="input-group-2060" style="display: flex; gap: 8px;">
+            <select name="countryCode" [(ngModel)]="newCountryCode" style="width: auto;">
               <option value="+1">🇺🇸 +1 (US)</option>
               <option value="+44">🇬🇧 +44 (UK)</option>
               <option value="+91">🇮🇳 +91 (IN)</option>
@@ -512,21 +534,15 @@
               <option value="+7">🇷🇺 +7 (RU)</option>
               <option value="+65">🇸🇬 +65 (SG)</option>
             </select>
-            <input type="tel" name="mobileNo" [(ngModel)]="newMobileNo" placeholder="98765 43210" style="flex: 1; font-family: monospace;">
+            <input type="tel" name="mobileNo" [(ngModel)]="newMobileNo" placeholder="98765 43210" style="flex: 1;">
           </div>
         </div>
         <div class="f-field">
-          <label style="display: flex; align-items: center; gap: 0.4rem;">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
-            Where you found them
-          </label>
+          <label>Where you found them</label>
           <input type="text" name="platform" [(ngModel)]="newCurrentPlatform" placeholder="e.g. LinkedIn, WhatsApp">
         </div>
         <div class="f-field">
-          <label style="display: flex; align-items: center; gap: 0.4rem;">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 17 22 12"></polyline></svg>
-            Their role in trade
-          </label>
+          <label>Their role in trade</label>
           <select name="role" [(ngModel)]="newLeadRole">
             <option value="Exporter">Exporter</option>
             <option value="Importer">Importer</option>
@@ -537,62 +553,54 @@
         </div>
       </div>
     </form>
-    <div class="m-footer" style="background: rgba(0, 0, 0, 0.2); border-top: 1px solid rgba(255, 255, 255, 0.05); padding: 1.5rem 2rem; display: flex; justify-content: space-between; align-items: center;">
-       <span style="font-size: 0.75rem; color: var(--text-dim);">Fields can be updated later.</span>
-       <div style="display: flex; gap: 1rem;">
-         <button class="btn-2060 btn-secondary-2060" type="button" (click)="closeModal()" style="background: transparent; border-color: rgba(255,255,255,0.1);">Cancel</button>
-         <button class="btn-2060 btn-primary-2060" type="submit" (click)="saveLead()" [disabled]="isSaving" style="background: linear-gradient(135deg, var(--accent) 0%, #7c3aed 100%); box-shadow: 0 4px 15px rgba(99, 102, 241, 0.3); border: none;">
-           <svg *ngIf="!isSaving" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
-           <svg *ngIf="isSaving" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="animation: spin 1s linear infinite;"><line x1="12" y1="2" x2="12" y2="6"></line><line x1="12" y1="18" x2="12" y2="22"></line><line x1="4.93" y1="4.93" x2="7.76" y2="7.76"></line><line x1="16.24" y1="16.24" x2="19.07" y2="19.07"></line><line x1="2" y1="12" x2="6" y2="12"></line><line x1="18" y1="12" x2="22" y2="12"></line><line x1="4.93" y1="19.07" x2="7.76" y2="16.24"></line><line x1="16.24" y1="7.76" x2="19.07" y2="4.93"></line></svg>
-           {{ isSaving ? 'Saving...' : 'Save contact' }}
-         </button>
-       </div>
+    <div class="m-footer">
+       <button class="btn-cancel" type="button" (click)="closeModal()">Cancel</button>
+       <button class="btn-save" type="submit" (click)="saveLead()" [disabled]="isSaving">
+         <svg *ngIf="isSaving" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="animation: spin 1s linear infinite;"><line x1="12" y1="2" x2="12" y2="6"></line><line x1="12" y1="18" x2="12" y2="22"></line><line x1="4.93" y1="4.93" x2="7.76" y2="7.76"></line><line x1="16.24" y1="16.24" x2="19.07" y2="19.07"></line><line x1="2" y1="12" x2="6" y2="12"></line><line x1="18" y1="12" x2="22" y2="12"></line><line x1="4.93" y1="19.07" x2="7.76" y2="16.24"></line><line x1="16.24" y1="7.76" x2="19.07" y2="4.93"></line></svg>
+         {{ isSaving ? 'Saving...' : 'Save contact' }}
+       </button>
     </div>
   </div>
 </div>
 <!-- 2060 Archive / Recycle Bin Modal -->
-<div *ngIf="showRecycleBin" class="modal-overlay-2060 archive-backdrop">
-  <div class="modal-card-2060 glass-morph archive-modal shadow-glow slide-up-in">
+<div *ngIf="showRecycleBin" class="modal-overlay-2060">
+  <div class="modal-card-2060">
     <div class="m-header">
-       <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-         <div>
-           <h2>Archived contacts</h2>
-           <p>Contacts you have removed. You can restore them at any time.</p>
-         </div>
-         <div class="archive-actions">
-           <button class="btn-2060 btn-secondary-2060 mini" (click)="restoreAllLeads()" [disabled]="isSaving || isFetchingDeleted || deletedLeads.length === 0">Restore all</button>
-           <button class="btn-2060 btn-danger-glow mini" (click)="emptyRecycleBin()" [disabled]="isSaving || isFetchingDeleted || deletedLeads.length === 0">Delete all permanently</button>
-         </div>
+       <div>
+         <h2 class="modal-title">Archived contacts</h2>
+         <p class="modal-subtitle">Contacts you have removed. You can restore them at any time.</p>
        </div>
     </div>
     
-    <div class="m-body archive-list-body">
-      <div *ngIf="isFetchingDeleted" class="loading-state">
-        <div class="spinner"></div>
+    <div class="m-body archive-list-body" style="min-height: 150px; max-height: 300px; overflow-y: auto;">
+      <div *ngIf="isFetchingDeleted" class="loading-state" style="text-align: center; padding: 40px 0; color: rgba(255,255,255,0.4);">
         <p>RETRIEVING ARCHIVAL DATA...</p>
       </div>
 
-      <div *ngIf="!isFetchingDeleted && deletedLeads.length === 0" class="empty-archive">
-        <div class="empty-icon-2060">📦</div>
-        <p>No archived records found in the current sector.</p>
+      <div *ngIf="!isFetchingDeleted && deletedLeads.length === 0" class="empty-archive" style="text-align: center; padding: 40px 0; color: rgba(255,255,255,0.4);">
+        <p>No archived records found.</p>
       </div>
 
-      <div class="archive-grid" *ngIf="!isFetchingDeleted && deletedLeads.length > 0">
-        <div *ngFor="let lead of deletedLeads" class="archive-item glass-morph-2060">
-          <div class="ai-info">
-             <span class="ai-name">{{ lead.contact_name }}</span>
-             <span class="ai-platform badge-2060 mini">{{ lead.current_platform }}</span>
+      <div class="archive-grid" *ngIf="!isFetchingDeleted && deletedLeads.length > 0" style="display: flex; flex-direction: column; gap: 8px;">
+        <div *ngFor="let lead of deletedLeads" style="display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05); border-radius: 8px;">
+          <div class="ai-info" style="display: flex; flex-direction: column;">
+             <span class="ai-name" style="font-size: 13px; color: #fff; font-weight: 500;">{{ lead.contact_name }}</span>
+             <span class="ai-platform" style="font-size: 11px; color: rgba(255,255,255,0.4);">{{ lead.current_platform }}</span>
           </div>
-          <div class="ai-actions">
-             <button class="btn-icon-2060 success" (click)="restoreLead(lead.id)" title="Restore Record">♻️</button>
-             <button class="btn-icon-2060 danger" (click)="permanentDeleteLead(lead.id)" title="Burn Permanently">🔥</button>
+          <div class="ai-actions" style="display: flex; gap: 8px;">
+             <button style="background: transparent; border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; padding: 4px 8px; cursor: pointer; color: #27C97E;" (click)="restoreLead(lead.id)" title="Restore Record">♻️ Restore</button>
+             <button style="background: transparent; border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; padding: 4px 8px; cursor: pointer; color: #F05454;" (click)="permanentDeleteLead(lead.id)" title="Burn Permanently">🔥 Delete</button>
           </div>
         </div>
       </div>
     </div>
 
-    <div class="m-footer">
-       <button class="btn-2060 btn-secondary-2060" (click)="closeRecycleBin()">Close</button>
+    <div class="m-footer" style="display: flex; justify-content: space-between; align-items: center;">
+       <div class="archive-actions" style="display: flex; gap: 8px;">
+         <button class="btn-cancel" (click)="restoreAllLeads()" [disabled]="isSaving || isFetchingDeleted || deletedLeads.length === 0">Restore all</button>
+         <button class="btn-cancel" style="color: #F05454; border-color: rgba(240,84,84,0.2);" (click)="emptyRecycleBin()" [disabled]="isSaving || isFetchingDeleted || deletedLeads.length === 0">Delete all permanently</button>
+       </div>
+       <button class="btn-cancel" (click)="closeRecycleBin()">Close</button>
     </div>
   </div>
 </div>

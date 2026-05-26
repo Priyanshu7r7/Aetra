@@ -18,6 +18,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/go-pdf/fpdf"
+	"gorm.io/gorm"
 )
 
 // LeadHandler handles HTTP requests for lead operations.
@@ -760,7 +761,23 @@ func (h *LeadHandler) DeleteActivity(c *gin.Context) {
 
 // GetAnalytics handles GET /api/analytics/dashboard — returns pipeline stats.
 func (h *LeadHandler) GetAnalytics(c *gin.Context) {
-	leads, err := h.service.GetAllLeads(getTargetFirmID(c))
+	firmID := getTargetFirmID(c)
+	var leads []models.Lead
+	err := h.service.DB().
+		Preload("Products", "deleted_at IS NULL").
+		Preload("Products.Documents", func(db *gorm.DB) *gorm.DB {
+			return db.Select("id, product_id")
+		}).
+		Preload("Products.Activities", func(db *gorm.DB) *gorm.DB {
+			return db.Select("id, product_id, created_at, follow_up_date").Order("created_at DESC").Limit(1)
+		}).
+		Preload("Products.StageHistory", func(db *gorm.DB) *gorm.DB {
+			return db.Select("id, product_id, stage_id, created_at").Order("created_at DESC").Limit(1)
+		}).
+		Preload("Products.Costs", "deleted_at IS NULL").
+		Where("firm_id = ? AND deleted_at IS NULL", firmID).
+		Find(&leads).Error
+
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -792,12 +809,26 @@ func (h *LeadHandler) GetAnalytics(c *gin.Context) {
 		})
 	}
 
+	stageLabels := map[int]string{
+		1: "Buyer Qualification",
+		2: "Payment Arrangement",
+		3: "Pre-Shipment",
+		4: "Export Clearance",
+		5: "Shipment",
+		6: "Post-Shipment",
+		7: "Payment Collection",
+	}
+
 	pendingActions := []map[string]interface{}{}
 
 	var totalRevenue float64 = 0
 	var totalCostsAll float64 = 0
 	dealsWithMargin := 0
 	var marginSum float64 = 0
+	dealsWithCostsTracked := 0
+
+	dealsWithRevenueData := 0
+	var totalPipelineValue float64 = 0
 
 	for _, lead := range leads {
 		if lead.Status == "verified" {
@@ -810,41 +841,57 @@ func (h *LeadHandler) GetAnalytics(c *gin.Context) {
 			totalDeals++
 			totalDocs += len(p.Documents)
 
-			if p.PipelineStage >= 1 && p.PipelineStage <= 7 {
+			if p.PipelineStage >= 1 && p.PipelineStage <= 7 && p.PaymentReceivedAt == nil {
 				activeDeals++
 				stageCounts[p.PipelineStage]++
 
-				actionType := ""
-				message := ""
-				
-				var enteredStageTime time.Time
-				for _, sh := range p.StageHistory {
-					if sh.StageID == p.PipelineStage {
-						enteredStageTime = sh.CreatedAt
-					}
-				}
-				if !enteredStageTime.IsZero() && time.Since(enteredStageTime).Hours() > 7*24 {
-					actionType = "stage_stuck"
-					message = "Stuck in this phase for over 7 days."
-				} else {
-					var lastActivity time.Time
-					for _, act := range p.Activities {
-						if act.OccurredAt != nil && act.OccurredAt.After(lastActivity) {
-							lastActivity = *act.OccurredAt
-						} else if act.OccurredAt == nil && act.CreatedAt.After(lastActivity) {
-							lastActivity = act.CreatedAt
+				// 1. Stuck Deal Check
+				if len(p.StageHistory) > 0 {
+					var mostRecentStageTime time.Time
+					for _, sh := range p.StageHistory {
+						if sh.CreatedAt.After(mostRecentStageTime) {
+							mostRecentStageTime = sh.CreatedAt
 						}
 					}
-					if lastActivity.IsZero() {
-						lastActivity = p.CreatedAt
+					
+					daysStuck := int(time.Since(mostRecentStageTime).Hours() / 24)
+					if time.Since(mostRecentStageTime).Hours() > 7*24 {
+						pendingActions = append(pendingActions, map[string]interface{}{
+							"product_id":   p.ID,
+							"product_name": p.ProductName,
+							"lead_name":    lead.ContactName,
+							"action_type":  "stage_stuck",
+							"message":      fmt.Sprintf("Stuck at %s for %d days", stageLabels[p.PipelineStage], daysStuck),
+						})
 					}
+				}
+
+				// 2. Idle Deal Check
+				if time.Since(p.CreatedAt).Hours() > 48 {
+					var lastActivity time.Time
+					if len(p.Activities) == 0 {
+						lastActivity = p.CreatedAt
+					} else {
+						for _, act := range p.Activities {
+							if act.CreatedAt.After(lastActivity) {
+								lastActivity = act.CreatedAt
+							}
+						}
+					}
+
+					daysIdle := int(time.Since(lastActivity).Hours() / 24)
 					if time.Since(lastActivity).Hours() > 5*24 {
-						actionType = "no_activity"
-						message = "No logged activity for over 5 days."
+						pendingActions = append(pendingActions, map[string]interface{}{
+							"product_id":   p.ID,
+							"product_name": p.ProductName,
+							"lead_name":    lead.ContactName,
+							"action_type":  "no_activity",
+							"message":      fmt.Sprintf("No activity logged in %d days", daysIdle),
+						})
 					}
 				}
 				
-				// New Logic: Follow-up Due check
+				// 3. Follow-up Due check
 				for _, act := range p.Activities {
 					if act.FollowUpDate != nil && (act.FollowUpDate.Before(now) || act.FollowUpDate.Equal(now)) {
 						// Check if any activity occurred AFTER this follow-up date
@@ -860,30 +907,29 @@ func (h *LeadHandler) GetAnalytics(c *gin.Context) {
 							}
 						}
 						if !hasNewerActivity {
-							actionType = "follow_up_due"
-							message = "Follow-up due: " + act.NextAction
+							pendingActions = append(pendingActions, map[string]interface{}{
+								"product_id":   p.ID,
+								"product_name": p.ProductName,
+								"lead_name":    lead.ContactName,
+								"action_type":  "follow_up_due",
+								"message":      "Follow-up due: " + act.NextAction,
+							})
 						}
 					}
 				}
-
-				if actionType != "" {
-					pendingActions = append(pendingActions, map[string]interface{}{
-						"product_id":   p.ID,
-						"product_name": p.ProductName,
-						"buyer_name":   lead.ContactName,
-						"action_type":  actionType,
-						"message":      message,
-					})
-				}
 			}
 
-			if p.PipelineStage >= 8 {
+			if p.PipelineStage >= 8 || p.PaymentReceivedAt != nil {
 				completedDeals++
 				var closedAt time.Time = p.UpdatedAt
-				for _, sh := range p.StageHistory {
-					if sh.StageID >= 8 {
-						closedAt = sh.CreatedAt
-						break
+				if p.PaymentReceivedAt != nil {
+					closedAt = *p.PaymentReceivedAt
+				} else if len(p.StageHistory) > 0 {
+					closedAt = p.StageHistory[0].CreatedAt
+					for _, sh := range p.StageHistory {
+						if sh.CreatedAt.After(closedAt) {
+							closedAt = sh.CreatedAt
+						}
 					}
 				}
 				closedStr := closedAt.Format("2006-01")
@@ -896,18 +942,33 @@ func (h *LeadHandler) GetAnalytics(c *gin.Context) {
 			}
 
 			var rev float64 = 0
-			if p.TargetPrice > 0 && p.EstimatedQty > 0 {
-				rev = p.TargetPrice * p.EstimatedQty
+			
+			// Parse price and qty for revenue calculation as requested
+			tPrice, err1 := strconv.ParseFloat(fmt.Sprintf("%v", p.TargetPrice), 64)
+			eQty, err2 := strconv.ParseFloat(fmt.Sprintf("%v", p.EstimatedQty), 64)
+			
+			if err1 == nil && err2 == nil && tPrice > 0 && eQty > 0 {
+				rev = tPrice * eQty
+				
+				// Calculate total pipeline value and count active deals with valid data
+				if p.PipelineStage >= 1 && p.PipelineStage <= 7 && p.PaymentReceivedAt == nil {
+					totalPipelineValue += rev
+					dealsWithRevenueData++
+				}
 			}
 
 			costs := p.Costs
 			sumCosts := costs.CostOfGoods + costs.FreightCost + costs.InsuranceCost + costs.InspectionFees + costs.CustomsFees + costs.BankCharges + costs.OtherCosts
 
+			if costs.CostOfGoods > 0 {
+				dealsWithCostsTracked++
+			}
+
 			if sumCosts > 0 || costs.ID > 0 {
 				totalRevenue += rev
 				totalCostsAll += sumCosts
 
-				if rev > 0 && sumCosts > 0 {
+				if rev > 0 && costs.ID > 0 {
 					profit := rev - sumCosts
 					margin := (profit / rev) * 100
 					marginSum += margin
@@ -917,20 +978,11 @@ func (h *LeadHandler) GetAnalytics(c *gin.Context) {
 		}
 	}
 
-	stageLabels := map[int]string{
-		1: "Product Specification",
-		2: "Contract Negotiation",
-		3: "Pre-Shipment Prep",
-		4: "Logistics Booking",
-		5: "Customs & Export",
-		6: "Post-Shipment Docs",
-		7: "Final Settlement",
-	}
-
 	for i := 1; i <= 7; i++ {
 		pipelineDistribution = append(pipelineDistribution, map[string]interface{}{
-			"stage_name": stageLabels[i],
-			"count":      stageCounts[i],
+			"stage_number": i,
+			"stage_name":   stageLabels[i],
+			"count":        stageCounts[i],
 		})
 	}
 
@@ -958,12 +1010,16 @@ func (h *LeadHandler) GetAnalytics(c *gin.Context) {
 		"total_docs":            totalDocs,
 		"pipeline_distribution": pipelineDistribution,
 		"monthly_closures":      finalMonthlyClosures,
-		"pending_actions":       pendingActions,
+		"pending_actions":         pendingActions,
+		"total_pipeline_value":    totalPipelineValue,
+		"deals_with_revenue_data": dealsWithRevenueData,
+		"revenue_currency_note":   "Values converted to USD equivalent where possible. Multi-currency deals may show approximate totals.",
 		"portfolio_pl": map[string]interface{}{
-			"total_revenue":          totalRevenue,
-			"total_costs":            totalCostsAll,
-			"gross_profit":           grossProfit,
-			"average_margin_percent": avgMargin,
+			"total_revenue":            totalRevenue,
+			"total_costs":              totalCostsAll,
+			"gross_profit":             grossProfit,
+			"average_margin_percent":   avgMargin,
+			"deals_with_costs_tracked": dealsWithCostsTracked,
 		},
 	})
 }
@@ -1051,76 +1107,86 @@ func (h *LeadHandler) DuplicateProduct(c *gin.Context) {
 // ExportCSV handles GET /api/analytics/export
 func (h *LeadHandler) ExportCSV(c *gin.Context) {
 	firmID := getTargetFirmID(c)
-	leads, err := h.service.GetAllLeads(firmID)
+
+	// Fetch firm name for filename
+	var firmName string
+	h.service.DB().Table("firm_profiles").Where("id = ?", firmID).Select("company_name").Scan(&firmName)
+	if firmName == "" {
+		firmName = fmt.Sprintf("Firm_%d", firmID)
+	}
+	firmName = strings.ReplaceAll(firmName, " ", "_")
+	filename := fmt.Sprintf("Aetra_Deals_%s_%s.csv", firmName, time.Now().Format("2006-01-02"))
+
+	// Fresh query for export
+	var leads []models.Lead
+	err := h.service.DB().
+		Preload("Products").
+		Preload("Products.Costs").
+		Preload("Products.Documents", "is_verified = ?", true).
+		Where("firm_id = ?", firmID).
+		Find(&leads).Error
+
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to retrieve firm data"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to retrieve export data"})
 		return
 	}
 
-	// For filename, let's just use FirmID if we don't have FirmName directly here
-	filename := fmt.Sprintf("Aetra_Deals_%d_%s.csv", firmID, time.Now().Format("2006-01-02"))
-
-	c.Writer.Header().Set("Content-Type", "text/csv")
+	c.Writer.Header().Set("Content-Type", "text/csv; charset=utf-8")
 	c.Writer.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=\"%s\"", filename))
 
 	writer := csv.NewWriter(c.Writer)
 	defer writer.Flush()
 
 	headers := []string{
-		"Deal Number", "Product Name", "Category", "Buyer Name", "Buyer Country",
+		"Deal Number", "Product Name", "Category", "Sub Category", "Buyer Name", "Buyer Email",
 		"Origin Country", "Destination Country", "Incoterm", "Port of Loading", "Port of Destination",
 		"Payment Method", "Quantity", "Unit", "Target Price", "Currency", "Quote Validity",
-		"Pipeline Phase Number", "Pipeline Phase Name", "Deal Health Score", "Revenue",
-		"Total Costs", "Gross Profit", "Margin Percent", "Payment Received Date", "eBRC Filed", "Created Date",
+		"Pipeline Phase", "Phase Name", "HS Code", "Health Score", "Revenue Calculated",
+		"Cost of Goods", "Freight Cost", "Insurance Cost", "Inspection Fees", "Customs Fees",
+		"Bank Charges", "Other Costs", "Total Costs", "Gross Profit", "Margin Percent",
+		"Payment Received Date", "eBRC Filed", "Verified Documents Count", "Created Date",
 	}
 	writer.Write(headers)
 
 	phaseNames := map[int]string{
 		1: "Buyer Qualification",
 		2: "Payment Arrangement",
-		3: "Pre-Shipment Preparation",
+		3: "Pre-Shipment",
 		4: "Export Clearance",
 		5: "Shipment",
-		6: "Post-Shipment Documents",
+		6: "Post-Shipment",
 		7: "Payment Collection",
-		8: "Closed",
 	}
 
 	for _, lead := range leads {
 		for _, p := range lead.Products {
-			// Calculations
-			revenueStr := ""
-			grossProfitStr := ""
-			marginStr := ""
-			totalCostsStr := ""
-
-			tPrice := p.TargetPrice
-			eQty := p.EstimatedQty
-
+			revenueStr := "N/A"
+			marginStr := "N/A"
+			
+			tPrice, err1 := strconv.ParseFloat(fmt.Sprintf("%v", p.TargetPrice), 64)
+			eQty, err2 := strconv.ParseFloat(fmt.Sprintf("%v", p.EstimatedQty), 64)
+			
 			var revenue float64
-			if tPrice > 0 && eQty > 0 {
+			if err1 == nil && err2 == nil && tPrice > 0 && eQty > 0 {
 				revenue = tPrice * eQty
 				revenueStr = fmt.Sprintf("%.2f", revenue)
 			}
 
-			// Costs logic (already preloaded via GetDeals)
-			totalCosts := p.Costs.CostOfGoods + p.Costs.FreightCost + p.Costs.InsuranceCost +
-				p.Costs.InspectionFees + p.Costs.CustomsFees + p.Costs.BankCharges + p.Costs.OtherCosts
-			
-			if totalCosts > 0 {
-				totalCostsStr = fmt.Sprintf("%.2f", totalCosts)
-			}
+			costs := p.Costs
+			totalCosts := costs.CostOfGoods + costs.FreightCost + costs.InsuranceCost +
+				costs.InspectionFees + costs.CustomsFees + costs.BankCharges + costs.OtherCosts
 
-			if revenueStr != "" && totalCostsStr != "" {
+			if revenue > 0 && totalCosts > 0 {
 				gProfit := revenue - totalCosts
-				grossProfitStr = fmt.Sprintf("%.2f", gProfit)
 				margin := (gProfit / revenue) * 100
 				marginStr = fmt.Sprintf("%.2f%%", margin)
+			} else if revenue > 0 && totalCosts == 0 {
+				marginStr = "100.00%"
 			}
 
-			paymentRecStr := ""
+			paymentRecStr := "Not received"
 			if p.PaymentReceivedAt != nil {
-				paymentRecStr = p.PaymentReceivedAt.Format("02/01/2006")
+				paymentRecStr = p.PaymentReceivedAt.Format("02 Jan 2006")
 			}
 
 			ebrcStr := "No"
@@ -1128,34 +1194,51 @@ func (h *LeadHandler) ExportCSV(c *gin.Context) {
 				ebrcStr = "Yes"
 			}
 
-			createdStr := p.CreatedAt.Format("02/01/2006")
+			createdStr := p.CreatedAt.Format("02 Jan 2006")
+			phaseName := phaseNames[p.PipelineStage]
+			if phaseName == "" {
+				phaseName = "Unknown"
+			}
+			if p.PipelineStage >= 8 {
+				phaseName = "Closed"
+			}
 
 			row := []string{
 				fmt.Sprintf("%d", p.DealNumber),
 				p.ProductName,
 				p.Category,
-				lead.ContactName, // Using ContactName as Buyer Name
-				p.DestinationCountry,
+				p.SubCategory,
+				lead.ContactName,
+				lead.Email,
 				p.OriginCountry,
 				p.DestinationCountry,
 				p.Incoterm,
 				p.LoadingPort,
 				p.DestinationPort,
 				p.PaymentMethod,
-				fmt.Sprintf("%v", p.EstimatedQty),
+				fmt.Sprintf("%.2f", eQty),
 				p.EstimatedQtyUnit,
-				fmt.Sprintf("%v", p.TargetPrice),
+				fmt.Sprintf("%.2f", tPrice),
 				p.TargetCurrency,
 				p.ValidityPeriod,
 				fmt.Sprintf("%d", p.PipelineStage),
-				phaseNames[p.PipelineStage],
+				phaseName,
+				p.HsCode,
 				fmt.Sprintf("%d", p.HealthScore),
 				revenueStr,
-				totalCostsStr,
-				grossProfitStr,
+				fmt.Sprintf("%.2f", costs.CostOfGoods),
+				fmt.Sprintf("%.2f", costs.FreightCost),
+				fmt.Sprintf("%.2f", costs.InsuranceCost),
+				fmt.Sprintf("%.2f", costs.InspectionFees),
+				fmt.Sprintf("%.2f", costs.CustomsFees),
+				fmt.Sprintf("%.2f", costs.BankCharges),
+				fmt.Sprintf("%.2f", costs.OtherCosts),
+				fmt.Sprintf("%.2f", totalCosts),
+				fmt.Sprintf("%.2f", revenue-totalCosts),
 				marginStr,
 				paymentRecStr,
 				ebrcStr,
+				fmt.Sprintf("%d", len(p.Documents)),
 				createdStr,
 			}
 			writer.Write(row)

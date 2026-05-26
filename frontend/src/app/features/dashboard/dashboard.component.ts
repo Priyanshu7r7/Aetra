@@ -16,13 +16,13 @@ import * as echarts from 'echarts';
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, EmptyStateComponent, NotificationBellComponent],
+  imports: [CommonModule, FormsModule, RouterModule, NotificationBellComponent],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.css'
 })
 export class DashboardComponent implements OnInit, OnDestroy {
   leads: Lead[] = [];
-  
+
   newContactName = '';
   newProduct = '';
   newEmail = '';
@@ -36,15 +36,15 @@ export class DashboardComponent implements OnInit, OnDestroy {
   isEditMode = false;
   isSaving = false;
   editingLeadId: number | null = null;
-  
+
   // Multi-select state
   selectedIds = new Set<number>();
-  
+
   // Recycle Bin state
   showRecycleBin = false;
   deletedLeads: Lead[] = [];
   isFetchingDeleted = false;
-  
+
   // Sorting state
   sortKey: keyof Lead | 'entity' = 'entity';
   sortDir: 'asc' | 'desc' = 'asc';
@@ -75,7 +75,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     private shortcutService: ShortcutService,
     public authService: AuthService,
     private router: Router
-  ) {}
+  ) { }
 
   ngOnInit() {
     this.checkWelcomeBarState();
@@ -113,19 +113,19 @@ export class DashboardComponent implements OnInit, OnDestroy {
   applyFilters() {
     const term = this.searchTerm.toLowerCase().trim();
     let result = [...this.leads];
-    
+
     if (term) {
-      result = result.filter(l => 
+      result = result.filter(l =>
         l.contact_name?.toLowerCase().includes(term) ||
         l.email?.toLowerCase().includes(term) ||
         l.products?.some(p => p.product_name?.toLowerCase().includes(term))
       );
     }
-    
+
     // Apply Sorting
     result.sort((a, b) => {
       let valA: any, valB: any;
-      
+
       if (this.sortKey === 'entity') {
         valA = a.contact_name?.toLowerCase();
         valB = b.contact_name?.toLowerCase();
@@ -133,7 +133,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
         valA = (a as any)[this.sortKey];
         valB = (b as any)[this.sortKey];
       }
-      
+
       if (valA < valB) return this.sortDir === 'asc' ? -1 : 1;
       if (valA > valB) return this.sortDir === 'asc' ? 1 : -1;
       return 0;
@@ -163,7 +163,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
       next: (data) => {
         this.zone.run(() => {
           this.leads = data;
-          
+
           // Auto-hide welcome bar if they have leads
           if (this.leads.length > 0 && this.showWelcomeBar) {
             this.dismissWelcomeBar();
@@ -230,7 +230,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.newEmail = lead.email || '';
     this.newCurrentPlatform = lead.current_platform;
     this.newLeadRole = lead.lead_role;
-    
+
     // Parse mobile number
     if (lead.mobile_no && lead.mobile_no.includes(' ')) {
       const parts = lead.mobile_no.split(' ');
@@ -242,14 +242,14 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
     // Set product (using the main field since we don't allow editing products en-masse here yet)
     this.newProduct = (lead.products && lead.products.length > 0) ? lead.products.map(p => p.product_name).join(', ') : (lead.product || '');
-    
+
     this.showModal = true;
     this.cdr.detectChanges();
   }
 
   saveLead() {
     if (!this.newContactName) return;
-    
+
     let productNames = this.newProduct
       .split(',')
       .map(p => this.formatTitleCase(p.trim()))
@@ -294,12 +294,12 @@ export class DashboardComponent implements OnInit, OnDestroy {
       this.api.createLead({
         contact_name: this.formatTitleCase(this.newContactName),
         email: this.newEmail.trim().toLowerCase(),
-        product: productNames[0] || '', 
-        products: products as any, 
+        product: productNames[0] || '',
+        products: products as any,
         mobile_no: this.newCountryCode + ' ' + this.newMobileNo,
         current_platform: this.formatTitleCase(this.newCurrentPlatform),
         lead_role: this.newLeadRole,
-        user_id: this.authService.getCurrentUser()?.id || 1 
+        user_id: this.authService.getCurrentUser()?.id || 1
       }).pipe(
         timeout(15000),
         finalize(() => {
@@ -395,7 +395,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   async deleteSelected() {
     if (this.selectedIds.size === 0 || this.isSaving) return;
-    
+
     const confirmed = await this.confirmService.confirm({
       title: 'Move to Recycle Bin?',
       message: `Are you sure you want to move ${this.selectedIds.size} leads to the Recycle Bin? They can be restored later.`,
@@ -564,9 +564,9 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   getPlatformBadgeClass(platform: string): string {
     const p = platform.toLowerCase();
-    if(p.includes('linkedin')) return 'badge-linkedin';
-    if(p.includes('whatsapp')) return 'badge-whatsapp';
-    if(p.includes('go4')) return 'badge-go4worldbusiness';
+    if (p.includes('linkedin')) return 'badge-linkedin';
+    if (p.includes('whatsapp')) return 'badge-whatsapp';
+    if (p.includes('go4')) return 'badge-go4worldbusiness';
     return 'badge-other';
   }
 
@@ -599,13 +599,12 @@ export class DashboardComponent implements OnInit, OnDestroy {
           this.analytics = data;
           this.cdr.detectChanges();
           setTimeout(() => {
-            this.initHealthChart();
             this.initChart();
             this.initTrendChart();
           }, 100);
         });
       },
-      error: () => {} // Fail silently — analytics are non-critical
+      error: () => { } // Fail silently — analytics are non-critical
     });
   }
 
@@ -621,61 +620,27 @@ export class DashboardComponent implements OnInit, OnDestroy {
       .filter((a: any) => a.action_type === 'no_activity').length;
   }
 
-  initHealthChart() {
-    const el = document.getElementById('healthEChart');
-    if (!el) return;
-
-    if (this.healthChartInstance) { this.healthChartInstance.dispose(); }
-
-    const activeTotal = this.analytics.active_deals || 0;
-    const stuck = this.getStuckCount();
-    const idle = this.getIdleCount();
-    const healthy = Math.max(0, activeTotal - stuck - idle);
-
-    this.healthChartInstance = echarts.init(el, null, { renderer: 'canvas' });
-
-    const option: echarts.EChartsOption = {
-      backgroundColor: 'transparent',
-      tooltip: {
-        trigger: 'item',
-        backgroundColor: 'rgba(10,10,18,0.95)',
-        borderColor: 'rgba(255,255,255,0.08)',
-        borderWidth: 1,
-        textStyle: { color: '#fff', fontSize: 12 },
-        formatter: '{b}: <span style="font-weight:700">{c} Deals</span> ({d}%)'
-      },
-      legend: {
-        bottom: '0%',
-        left: 'center',
-        icon: 'circle',
-        itemWidth: 8,
-        textStyle: { color: 'rgba(255,255,255,0.6)', fontSize: 10 }
-      },
-      series: [
-        {
-          name: 'Deal Health',
-          type: 'pie',
-          radius: ['45%', '70%'],
-          center: ['50%', '42%'],
-          avoidLabelOverlap: false,
-          itemStyle: {
-            borderColor: 'rgba(15,23,42,1)',
-            borderWidth: 2
-          },
-          label: { show: false },
-          labelLine: { show: false },
-          data: [
-            { value: healthy, name: 'On Track', itemStyle: { color: '#10b981' } },
-            { value: idle, name: 'Idle >5d', itemStyle: { color: 'rgba(255,255,255,0.2)' } },
-            { value: stuck, name: 'Stuck >7d', itemStyle: { color: '#f59e0b' } }
-          ]
+  getDealsWithCostsCount(): number {
+    if (this.analytics?.portfolio_pl?.deals_with_costs_count !== undefined) {
+      return this.analytics.portfolio_pl.deals_with_costs_count;
+    }
+    let count = 0;
+    if (this.leads) {
+      for (const lead of this.leads) {
+        if (lead.products) {
+          for (const p of lead.products) {
+            const pAny = p as any;
+            if (pAny.deal_costs && pAny.deal_costs.cost_of_goods > 0) {
+              count++;
+            }
+          }
         }
-      ]
-    };
-
-    this.healthChartInstance.setOption(option);
-    this.attachResizeHandler();
+      }
+    }
+    return count;
   }
+
+
 
   initChart() {
     const el = document.getElementById('pipelineEChart');
@@ -684,90 +649,28 @@ export class DashboardComponent implements OnInit, OnDestroy {
     if (this.chartInstance) { this.chartInstance.dispose(); }
 
     const dist: Array<{ stage_name: string; count: number }> = this.analytics.pipeline_distribution || [];
-    const stages = dist.map(d => d.stage_name);
     const counts = dist.map(d => d.count);
-
-    // Warm colors for later stages, cool for earlier
-    const barColors = [
-      '#94a3b8', '#6366f1', '#818cf8', '#a78bfa',
-      '#f59e0b', '#f97316', '#ef4444'
-    ];
-
-    const coloredData = counts.map((val, i) => ({
-      value: val,
-      itemStyle: {
-        color: val > 0 
-          ? new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-              { offset: 0, color: barColors[i] },
-              { offset: 1, color: barColors[i] + '40' }
-            ])
-          : 'rgba(255,255,255,0.05)',
-        borderRadius: [4, 4, 0, 0]
-      }
-    }));
 
     this.chartInstance = echarts.init(el, null, { renderer: 'canvas' });
 
     const option: echarts.EChartsOption = {
-      backgroundColor: 'transparent',
-      grid: { top: 20, right: 10, bottom: 40, left: 0, containLabel: true },
-      xAxis: {
-        type: 'category',
-        data: stages,
-        axisLine: { show: false },
-        axisTick: { show: false },
-        axisLabel: {
-          color: 'rgba(255,255,255,0.4)',
-          fontSize: 9,
-          interval: 0,
-          rotate: 45,
-          formatter: (value: string) => {
-            // Shorten names if necessary to fit nicely
-            const map: any = {
-              'Product Specification': 'Spec',
-              'Contract Negotiation': 'Negotiation',
-              'Pre-Shipment Prep': 'Pre-Ship',
-              'Logistics Booking': 'Logistics',
-              'Customs & Export': 'Customs',
-              'Post-Shipment Docs': 'Docs',
-              'Final Settlement': 'Settlement'
-            };
-            return map[value] || value;
-          }
-        }
-      },
+      grid: { left: '130px', right: '20px', top: '8px', bottom: '8px', containLabel: false },
+      xAxis: { type: 'value', show: false },
       yAxis: {
-        type: 'value',
-        minInterval: 1,
+        type: 'category',
+        data: ['Buyer Qualif.', 'Payment', 'Pre-Shipment', 'Export Clear.', 'Shipment', 'Post-Shipment', 'Payment Coll.'],
         axisLine: { show: false },
         axisTick: { show: false },
-        splitLine: { lineStyle: { color: 'rgba(255,255,255,0.04)', type: 'dashed' } },
-        axisLabel: { color: 'rgba(255,255,255,0.2)', fontSize: 9 }
+        axisLabel: { color: 'rgba(255,255,255,0.5)', fontSize: 11 }
       },
       series: [{
         type: 'bar',
-        data: coloredData,
-        barMaxWidth: 16,
-        label: {
-          show: true,
-          position: 'top',
-          color: 'rgba(255,255,255,0.7)',
-          fontSize: 10,
-          formatter: (p: any) => p.value > 0 ? `${p.value}` : ''
-        },
-        emphasis: { itemStyle: { shadowBlur: 10, shadowColor: 'rgba(255,255,255,0.1)' } }
+        data: counts,
+        itemStyle: { color: '#00C896', borderRadius: [0, 4, 4, 0] },
+        label: { show: true, position: 'right', color: 'rgba(255,255,255,0.6)', fontSize: 11, formatter: '{c}' },
+        barMaxWidth: 24
       }],
-      tooltip: {
-        trigger: 'item',
-        backgroundColor: 'rgba(10,10,18,0.95)',
-        borderColor: 'rgba(255,255,255,0.08)',
-        borderWidth: 1,
-        textStyle: { color: '#fff', fontSize: 12 },
-        formatter: (params: any) => {
-          return `<span style="font-weight:700">${params.name}</span><br/>` +
-            `<span style="color:rgba(255,255,255,0.55)">${params.value} deals active</span>`;
-        }
-      }
+      backgroundColor: 'transparent'
     };
 
     this.chartInstance.setOption(option);
@@ -781,63 +684,41 @@ export class DashboardComponent implements OnInit, OnDestroy {
     if (this.trendChartInstance) { this.trendChartInstance.dispose(); }
 
     const closures: Array<{ month_label: string; count: number }> = this.analytics.monthly_closures || [];
-    const months = closures.map(c => {
-      const parts = c.month_label.split(' ');
-      return parts.length === 2 ? `${parts[0]} '${parts[1].slice(2)}` : c.month_label;
-    });
+    const months = closures.map(c => c.month_label);
     const counts = closures.map(c => c.count);
 
     this.trendChartInstance = echarts.init(el, null, { renderer: 'canvas' });
 
     const option: echarts.EChartsOption = {
-      backgroundColor: 'transparent',
-      grid: { top: 20, right: 10, bottom: 20, left: 0, containLabel: true },
+      grid: { left: '8px', right: '8px', top: '8px', bottom: '24px', containLabel: true },
       xAxis: {
         type: 'category',
-        boundaryGap: false,
         data: months,
-        axisLine: { show: false },
-        axisTick: { show: false },
-        axisLabel: { color: 'rgba(255,255,255,0.3)', fontSize: 9, interval: 1 }
+        axisLine: { lineStyle: { color: 'rgba(255,255,255,0.07)' } },
+        axisLabel: { color: 'rgba(255,255,255,0.35)', fontSize: 10 },
+        axisTick: { show: false }
       },
       yAxis: {
         type: 'value',
         minInterval: 1,
-        axisLine: { show: false },
-        axisTick: { show: false },
-        splitLine: { lineStyle: { color: 'rgba(255,255,255,0.04)', type: 'dashed' } },
-        axisLabel: { color: 'rgba(255,255,255,0.2)', fontSize: 9 }
+        axisLabel: { color: 'rgba(255,255,255,0.35)', fontSize: 10 },
+        splitLine: { lineStyle: { color: 'rgba(255,255,255,0.04)' } }
       },
       series: [{
         type: 'line',
         data: counts,
-        smooth: 0.4,
-        symbol: 'circle',
-        symbolSize: 6,
-        showSymbol: false,
-        lineStyle: { color: '#38bdf8', width: 2 },
-        itemStyle: { color: '#38bdf8', borderColor: '#111', borderWidth: 1.5 },
+        smooth: true,
+        symbol: 'circle', symbolSize: 6,
+        lineStyle: { color: '#00C896', width: 2 },
+        itemStyle: { color: '#00C896' },
         areaStyle: {
           color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-            { offset: 0, color: 'rgba(56, 189, 248, 0.3)' },
-            { offset: 1, color: 'rgba(56, 189, 248, 0.01)' }
+            { offset: 0, color: 'rgba(0,200,150,0.25)' },
+            { offset: 1, color: 'rgba(0,200,150,0.02)' }
           ])
-        },
-        emphasis: { focus: 'series' }
-      }],
-      tooltip: {
-        trigger: 'axis',
-        axisPointer: { type: 'line', lineStyle: { color: 'rgba(255,255,255,0.1)' } },
-        backgroundColor: 'rgba(10,10,18,0.95)',
-        borderColor: 'rgba(255,255,255,0.08)',
-        borderWidth: 1,
-        textStyle: { color: '#fff', fontSize: 12 },
-        formatter: (params: any) => {
-          const p = Array.isArray(params) ? params[0] : params;
-          return `<span style="font-weight:700">${p.name}</span><br/>` +
-            `<span style="color:rgba(255,255,255,0.55)">${p.value} deal${p.value !== 1 ? 's' : ''} closed</span>`;
         }
-      }
+      }],
+      backgroundColor: 'transparent'
     };
 
     this.trendChartInstance.setOption(option);
@@ -894,7 +775,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
           this.cdr.detectChanges();
         });
       },
-      error: () => {}
+      error: () => { }
     });
   }
 
@@ -968,7 +849,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     if (!dateStr) return '';
     const d = new Date(dateStr);
     const day = String(d.getDate()).padStart(2, '0');
-    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     return `${day} ${months[d.getMonth()]} ${d.getFullYear()}`;
   }
 
@@ -982,5 +863,16 @@ export class DashboardComponent implements OnInit, OnDestroy {
     if (!code) return false;
     // IEC: 5 uppercase letters + 4 digits + 1 uppercase letter = 10 chars
     return /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(code);
+  }
+
+  scrollToTable() {
+    const el = document.getElementById('main-pipeline-table');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  get pendingActions(): any[] {
+    return this.analytics?.pending_actions || [];
   }
 }
