@@ -75,12 +75,12 @@ func (s *FirmService) SaveUploadedFile(userID uint, fileType string, reader io.R
 
 	if fileType == "signature" {
 		column = "signature_path"
-		relativePath = filepath.Join("uploads", "firm", fmt.Sprintf("%d", userID), filename)
+		relativePath = fmt.Sprintf("uploads/firm/%d/%s", userID, filename)
 	} else if fileType == "logo" {
 		column = "company_logo_path"
-		relativePath = filepath.Join("uploads", "logos", filename)
+		relativePath = fmt.Sprintf("uploads/logos/%s", filename)
 	} else {
-		relativePath = filepath.Join("uploads", "firm", fmt.Sprintf("%d", userID), filename)
+		relativePath = fmt.Sprintf("uploads/firm/%d/%s", userID, filename)
 	}
 
 	// Update the path in the database

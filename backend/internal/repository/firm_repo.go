@@ -24,6 +24,9 @@ func (r *FirmRepository) Upsert(profile *models.FirmProfile) error {
 			"company_name", "company_address", "iec_code", "gstin", "ad_code",
 			"bank_name", "bank_branch", "bank_account_no", "bank_swift", "bank_iban",
 			"default_loading_port", "default_payment_term", "default_incoterm",
+			"default_currency", "firm_country", "vat_number", "eori_number",
+			"ein_number", "abn_number", "trn_number", "tax_id1", "tax_id2", "tax_id3",
+			"generic_tax_id", "generic_trade_license", "company_logo_path",
 			"rodtep_rate", "company_stamp_path", "signature_path", "updated_at",
 		}),
 	}).Create(profile).Error

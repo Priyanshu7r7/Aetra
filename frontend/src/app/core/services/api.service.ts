@@ -20,6 +20,10 @@ export class ApiService {
     return { headers: new HttpHeaders({ 'Authorization': `Bearer ${this.authService.getToken()}` }) };
   }
 
+  getBaseUrl(): string {
+    return this.apiUrl.replace('/api', '');
+  }
+
   getPlatformTenants(): Observable<any[]> {
     return this.http.get<any[]>(`${this.apiUrl}/users/platform-tenants`, this.getHeaders());
   }

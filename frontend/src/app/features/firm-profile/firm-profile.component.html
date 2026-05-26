@@ -85,7 +85,7 @@
             <p>SVG or PNG recommended for trade docs.</p>
           </div>
           <div class="asset-preview-container" *ngIf="firmProfile.company_logo_path" (click)="openPreview(firmProfile.company_logo_path)">
-            <img [src]="'http://localhost:8080/' + firmProfile.company_logo_path" alt="Logo">
+            <img [src]="baseUrl + '/' + firmProfile.company_logo_path" alt="Logo">
             <div class="preview-overlay">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>
               <span>View Full Size</span>
@@ -104,7 +104,7 @@
             <p>Transparent PNG for digital overlay.</p>
           </div>
           <div class="asset-preview-container" *ngIf="firmProfile.company_stamp_path" (click)="openPreview(firmProfile.company_stamp_path)">
-            <img [src]="'http://localhost:8080/' + firmProfile.company_stamp_path" alt="Stamp">
+            <img [src]="baseUrl + '/' + firmProfile.company_stamp_path" alt="Stamp">
             <div class="preview-overlay">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>
               <span>View Full Size</span>
@@ -123,7 +123,7 @@
             <p>Individual authorized signature.</p>
           </div>
           <div class="asset-preview-container" *ngIf="firmProfile.signature_path" (click)="openPreview(firmProfile.signature_path)">
-            <img [src]="'http://localhost:8080/' + firmProfile.signature_path" alt="Signature">
+            <img [src]="baseUrl + '/' + firmProfile.signature_path" alt="Signature">
             <div class="preview-overlay">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>
               <span>View Full Size</span>

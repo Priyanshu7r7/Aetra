@@ -37,12 +37,16 @@ export class FirmProfileComponent implements OnInit {
     rodtep_rate: '', company_logo_path: '', company_stamp_path: '', signature_path: ''
   };
 
+  baseUrl = '';
+
   constructor(
     private api: ApiService,
     private cdr: ChangeDetectorRef,
     private zone: NgZone,
     private shortcutService: ShortcutService
-  ) {}
+  ) {
+    this.baseUrl = this.api.getBaseUrl();
+  }
 
   ngOnInit() {
     this.updateDynamicFields();
@@ -78,6 +82,14 @@ export class FirmProfileComponent implements OnInit {
 
   saveFirmProfile() {
     if (!this.firmProfile.company_name) return;
+    
+    // Sync legacy India compliance fields
+    if (this.firmProfile.firm_country === 'IN') {
+      this.firmProfile.iec_code = this.firmProfile.tax_id_1;
+      this.firmProfile.gstin = this.firmProfile.tax_id_2;
+      this.firmProfile.ad_code = this.firmProfile.tax_id_3;
+    }
+
     this.isSavingFirm = true;
 
     this.api.saveFirmProfile(this.firmProfile).pipe(
@@ -90,6 +102,7 @@ export class FirmProfileComponent implements OnInit {
     ).subscribe({
       next: (data: any) => {
         this.zone.run(() => {
+          this.isSavingFirm = false;
           this.firmProfile = data;
           this.showSuccess = true;
           this.cdr.detectChanges();
@@ -100,6 +113,10 @@ export class FirmProfileComponent implements OnInit {
         });
       },
       error: (err: any) => {
+        this.zone.run(() => {
+          this.isSavingFirm = false;
+          this.cdr.detectChanges();
+        });
         console.error('Failed to save firm profile:', err);
         alert('Failed to save firm profile.');
       }
@@ -136,7 +153,7 @@ export class FirmProfileComponent implements OnInit {
 
   openPreview(path: string) {
     if (!path) return;
-    this.previewUrl = `http://localhost:8080/${path}`;
+    this.previewUrl = `${this.baseUrl}/${path}`;
     this.cdr.detectChanges();
   }
 

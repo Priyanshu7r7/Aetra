@@ -105,6 +105,14 @@
   .form-field.full { grid-column: span 1; }
   .glass-table-wrapper { padding: 1.5rem; border-radius: 20px; }
   .header-bar { margin-bottom: 2rem; }
+  
+  /* Lightbox Mobile Adjustments */
+  .lightbox-content { padding: 1.5rem; border-radius: 24px; gap: 1.5rem; }
+  .lightbox-image-wrap { height: 250px; padding: 1rem; }
+  .close-lightbox { top: 1rem; right: 1rem; width: 32px; height: 32px; font-size: 1.25rem; }
+  
+  /* Action Button Adjustments */
+  .btn-premium { font-size: 0.85rem !important; padding: 1.25rem !important; }
 }
 
 .form-field label {
