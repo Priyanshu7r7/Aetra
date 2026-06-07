@@ -13,12 +13,13 @@ import { Subject } from 'rxjs';
 import { PIPELINE_STAGES } from '../../core/constants/pipeline.constants';
 import { ProductTrashModalComponent } from './components/product-trash-modal/product-trash-modal.component';
 import { AddDealWizardComponent, AddDealDraft, blankDraft } from './components/add-deal-wizard/add-deal-wizard.component';
+import { EditDealModalComponent } from './components/edit-deal-modal/edit-deal-modal.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
 
 @Component({
   selector: 'app-lead-detail',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, ProductTrashModalComponent, AddDealWizardComponent, EmptyStateComponent],
+  imports: [CommonModule, FormsModule, RouterModule, ProductTrashModalComponent, AddDealWizardComponent, EditDealModalComponent, EmptyStateComponent],
   templateUrl: './lead-detail.component.html',
   styleUrls: ['./lead-detail.component.css']
 })
@@ -38,9 +39,21 @@ export class LeadDetailComponent implements OnInit {
   
   activeAcademyTab: 'process' | 'docs' | 'incoterms' = 'process';
   showProductForm = false;        // kept for backward compat, unused
-  showProductTrashModal = false;
+
   showWizard = false;
   wizardDraft: AddDealDraft = blankDraft();
+
+  editingProduct: any = null;
+
+  showProductTrashModal = false;
+  isRfqModalOpen = false;
+  rfqTargetProduct: any = null;
+  rfqForm = {
+    quantity: '',
+    quality: '',
+    duration: ''
+  };
+
   firmProfile: any = null;
 
   currentFilter: 'all' | 'running' | 'closed' = 'all';
@@ -184,7 +197,7 @@ export class LeadDetailComponent implements OnInit {
     }
   }
 
-  isRfqModalOpen = false;
+
   rfqProductId: number | null = null;
   rfqQuantity = '';
   rfqQuality = '';
@@ -403,15 +416,25 @@ export class LeadDetailComponent implements OnInit {
 
 
   // ── Wizard callbacks ─────────────────────────────────────────────────────
-
-  openWizard() {
+  // Add Deal Wizard
+  openAddDealWizard(): void {
+    this.wizardDraft = blankDraft();
     this.showWizard = true;
-    this.cdr.detectChanges();
   }
 
-  closeWizard() {
+  closeWizard(): void {
     this.showWizard = false;
-    this.cdr.detectChanges();
+  }
+
+  // Edit Deal Modal
+  openEditModal(product: any): void {
+    this.editingProduct = product;
+  }
+
+  onProductUpdated(updatedProduct: any): void {
+    this.editingProduct = null;
+    this.fetchLeadDetails();
+    this.toast.success('Deal details updated successfully.');
   }
 
   /** Called when wizard creates a deal; refresh list (router navigation happens inside wizard). */

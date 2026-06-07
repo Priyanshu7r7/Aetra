@@ -202,6 +202,12 @@
                       <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
                     </svg>
                   </button>
+                  <button (click)="openEditModal(p)" class="btn-edit" title="Edit Deal" style="background: none; border: none; color: #94a3b8; cursor: pointer; padding: 0.25rem;">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                    </svg>
+                  </button>
                   <button type="button" (click)="$event.stopPropagation(); removeProduct(p.id)" class="btn-remove" title="Archive">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                       <polyline points="3 6 5 6 21 6"></polyline>
@@ -250,7 +256,7 @@
         title="No deals yet for this buyer"
         description="Create a deal to start managing the export 7-phase pipeline, documents, and logistics."
         ctaLabel="Create First Deal"
-        (ctaClicked)="openWizard()">
+        (ctaClicked)="openAddDealWizard()">
       </app-empty-state>
 
       <div *ngIf="(lead.products || []).length > 0 && filteredProducts.length === 0" class="empty-state">
@@ -261,7 +267,7 @@
     <!-- Add Deal Button -->
     <div class="add-product-section">
       <div class="add-product-trigger">
-        <button class="btn-add-product" (click)="openWizard()">
+        <button class="btn-add-product" (click)="openAddDealWizard()">
           + Add Product
         </button>
       </div>
@@ -352,3 +358,11 @@
     </div>
   </div>
 </div>
+
+<!-- Edit Deal Modal -->
+<app-edit-deal-modal 
+  *ngIf="editingProduct" 
+  [product]="editingProduct" 
+  (close)="editingProduct = null" 
+  (saved)="onProductUpdated($event)">
+</app-edit-deal-modal>

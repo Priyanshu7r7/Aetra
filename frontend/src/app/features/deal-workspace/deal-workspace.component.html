@@ -254,14 +254,24 @@
                   <p class="pdp-checklist-note" *ngIf="item.note" [class.note-amber]="item.noteColor === 'amber'">{{ item.note }}</p>
                 </div>
 
-                <!-- Right Element (only active phase) -->
-                <div class="pdp-checklist-action" *ngIf="viewingStageId === (product.pipeline_stage || 1)">
+                <!-- Right Element (only active or past phases) -->
+                <div class="pdp-checklist-action" *ngIf="viewingStageId <= (product.pipeline_stage || 1)">
                   
-                  <!-- Phase 1 Item A: Generate Quotation -->
+                  <!-- Generic Manual Confirmation Button -->
+                  <ng-container *ngIf="item.isManual && item.actionType !== 'mark_payment_received'">
+                    <button *ngIf="!item.isMet" class="pdp-btn-action" (click)="setManualConfirmation(viewingStageId, item.manualKey, true)">
+                      Mark Complete
+                    </button>
+                    <button *ngIf="item.isMet" class="pdp-btn-undo" (click)="setManualConfirmation(viewingStageId, item.manualKey, false)">
+                      Undo
+                    </button>
+                  </ng-container>
+
+                  <!-- Phase 1 Item A: Generate/Send Quotation -->
                   <button *ngIf="item.actionType === 'generate_quotation' && !item.isMet" 
                           class="pdp-btn-action" 
                           (click)="goToStudio('Quotation')">
-                    Generate Quotation
+                    {{ getGeneratedDocStatus('Quotation').exists ? 'Send Quotation' : 'Generate Quotation' }}
                   </button>
 
                   <!-- Phase 1 Item B: Generate PI -->
@@ -284,19 +294,9 @@
                     <button class="pdp-btn-action" (click)="lcUploadPdp.click()">Upload LC</button>
                   </ng-container>
 
-                  <!-- Phase 2 Item C: TT Confirmation Checkbox -->
-                  <label class="pdp-checkbox-container" *ngIf="item.actionType === 'confirm_tt'">
-                    <input type="checkbox" [checked]="isManualChecked('tt_confirmed')" 
-                           (change)="toggleManualConfirmation(2, 'tt_confirmed', $event)">
-                    <span class="pdp-custom-checkbox"></span>
-                  </label>
+                  <!-- Phase 2 Item C: TT Confirmation (Handled by generic block) -->
 
-                  <!-- Phase 3 Item A: Inspection done checkbox -->
-                  <label class="pdp-checkbox-container" *ngIf="item.manualKey === 'inspection_done'">
-                    <input type="checkbox" [checked]="isManualChecked('inspection_done')" 
-                           (change)="toggleManualConfirmation(3, 'inspection_done', $event)">
-                    <span class="pdp-custom-checkbox"></span>
-                  </label>
+                  <!-- Phase 3 Item A: Inspection done (Handled by generic block) -->
 
                   <!-- Phase 3 Item B: Generate Packing List -->
                   <button *ngIf="item.actionType === 'generate_pl' && !item.isMet" 
@@ -307,20 +307,14 @@
 
                   <!-- Phase 3 Item C: Shipping Instructions button / checkbox -->
                   <div class="pdp-flex-row-gap" *ngIf="item.actionType === 'generate_si'">
-                    <label class="pdp-checkbox-container" style="margin-right: 8px;">
-                      <input type="checkbox" [checked]="isManualChecked('si_sent')" 
-                             (change)="toggleManualConfirmation(3, 'si_sent', $event)">
-                      <span class="pdp-custom-checkbox"></span>
-                    </label>
+                    <ng-container *ngIf="item.manualKey === 'si_sent'">
+                      <button *ngIf="!item.isMet" class="pdp-btn-action" (click)="setManualConfirmation(3, 'si_sent', true)">Mark Sent</button>
+                      <button *ngIf="item.isMet" class="pdp-btn-undo" (click)="setManualConfirmation(3, 'si_sent', false)">Undo</button>
+                    </ng-container>
                     <button *ngIf="!item.isMet" class="pdp-btn-action" (click)="goToStudio('ShippingInstructions')">Generate & Send</button>
                   </div>
 
-                  <!-- Phase 4 Item A: CHA Briefed checkbox -->
-                  <label class="pdp-checkbox-container" *ngIf="item.manualKey === 'cha_briefed'">
-                    <input type="checkbox" [checked]="isManualChecked('cha_briefed')" 
-                           (change)="toggleManualConfirmation(4, 'cha_briefed', $event)">
-                    <span class="pdp-custom-checkbox"></span>
-                  </label>
+                  <!-- Phase 4 Item A: CHA Briefed (Handled by generic block) -->
 
                   <!-- Phase 4 Item B: Upload Shipping Bill -->
                   <ng-container *ngIf="item.actionType === 'upload_sb' && !item.isMet">
@@ -328,12 +322,7 @@
                     <button class="pdp-btn-action" (click)="sbUploadPdp.click()">Upload</button>
                   </ng-container>
 
-                  <!-- Phase 5 Item A: BL reviewed checkbox -->
-                  <label class="pdp-checkbox-container" *ngIf="item.manualKey === 'bl_reviewed'">
-                    <input type="checkbox" [checked]="isManualChecked('bl_reviewed')" 
-                           (change)="toggleManualConfirmation(5, 'bl_reviewed', $event)">
-                    <span class="pdp-custom-checkbox"></span>
-                  </label>
+                  <!-- Phase 5 Item A: BL reviewed (Handled by generic block) -->
 
                   <!-- Phase 5 Item B: Upload BL -->
                   <ng-container *ngIf="item.actionType === 'upload_bl' && !item.isMet">
@@ -341,12 +330,7 @@
                     <button class="pdp-btn-action" (click)="blUploadPdp.click()">Upload BL</button>
                   </ng-container>
 
-                  <!-- Phase 5 Item C: BL confirmed checkbox -->
-                  <label class="pdp-checkbox-container" *ngIf="item.manualKey === 'bl_confirmed'">
-                    <input type="checkbox" [checked]="isManualChecked('bl_confirmed')" 
-                           (change)="toggleManualConfirmation(5, 'bl_confirmed', $event)">
-                    <span class="pdp-custom-checkbox"></span>
-                  </label>
+                  <!-- Phase 5 Item C: BL confirmed (Handled by generic block) -->
 
                   <!-- Phase 6 Item A: Commercial Invoice -->
                   <button *ngIf="item.actionType === 'generate_ci' && !item.isMet" 
@@ -362,36 +346,17 @@
                     Generate CoO
                   </button>
 
-                  <!-- Phase 6 Item C: CoO certified checkbox -->
-                  <label class="pdp-checkbox-container" *ngIf="item.manualKey === 'coo_certified'">
-                    <input type="checkbox" [checked]="isManualChecked('coo_certified')" 
-                           (change)="toggleManualConfirmation(6, 'coo_certified', $event)">
-                    <span class="pdp-custom-checkbox"></span>
-                  </label>
+                  <!-- Phase 6 Item C: CoO certified (Handled by generic block) -->
 
-                  <!-- Phase 6 Item D: Docs ready checkbox -->
-                  <label class="pdp-checkbox-container" *ngIf="item.manualKey === 'docs_ready'">
-                    <input type="checkbox" [checked]="isManualChecked('docs_ready')" 
-                           (change)="toggleManualConfirmation(6, 'docs_ready', $event)">
-                    <span class="pdp-custom-checkbox"></span>
-                  </label>
+                  <!-- Phase 6 Item D: Docs ready (Handled by generic block) -->
 
-                  <!-- Phase 7 Item A: Docs presented checkbox -->
-                  <label class="pdp-checkbox-container" *ngIf="item.manualKey === 'docs_presented'">
-                    <input type="checkbox" [checked]="isManualChecked('docs_presented')" 
-                           (change)="toggleManualConfirmation(7, 'docs_presented', $event)">
-                    <span class="pdp-custom-checkbox"></span>
-                  </label>
+                  <!-- Phase 7 Item A: Docs presented (Handled by generic block) -->
 
                   <!-- Phase 7 Item B: Payment received -->
                   <ng-container *ngIf="item.actionType === 'mark_payment_received'">
                     <button class="pdp-btn-action" *ngIf="!item.isMet" (click)="showPaymentConfirm = true">Mark payment received</button>
+                    <!-- Undo handled via standard activity log if needed -->
                   </ng-container>
-                  <label class="pdp-checkbox-container" *ngIf="item.manualKey === 'payment_received'">
-                    <input type="checkbox" [checked]="isManualChecked('payment_received')" 
-                           (change)="toggleManualConfirmation(7, 'payment_received', $event)">
-                    <span class="pdp-custom-checkbox"></span>
-                  </label>
 
                   <!-- Phase 7 Item C: eBRC filed -->
                   <button *ngIf="item.actionType === 'mark_ebrc_filed' && !item.isMet" 

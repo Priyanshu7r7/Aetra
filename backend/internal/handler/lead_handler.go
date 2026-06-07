@@ -315,21 +315,13 @@ func (h *LeadHandler) UpdateProduct(c *gin.Context) {
 		return
 	}
 
-	var input struct {
-		ProductName     string `json:"product_name" binding:"required"`
-		Category        string `json:"category"`
-		SubCategory     string `json:"sub_category"`
-		PipelineStage   int    `json:"pipeline_stage"`
-		DestinationPort string `json:"destination_port"`
-		Specifications  string `json:"specifications"`
-		Incoterm        string `json:"incoterm"`
-	}
+	var input models.UpdateProductInput
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
-	product, err := h.service.UpdateLeadProduct(uint(id), input.ProductName, input.Category, input.SubCategory, input.DestinationPort, input.Specifications, input.Incoterm, input.PipelineStage)
+	product, err := h.service.UpdateLeadProduct(uint(id), input)
 	if err != nil {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
 		return
@@ -667,6 +659,7 @@ func (h *LeadHandler) Update(c *gin.Context) {
 		MobileNo        string `json:"mobile_no" binding:"required"`
 		CurrentPlatform string `json:"current_platform"`
 		LeadRole        string `json:"lead_role"`
+		BuyerAddress    string `json:"buyer_address"`
 	}
 
 	if err := c.ShouldBindJSON(&input); err != nil {
@@ -682,6 +675,7 @@ func (h *LeadHandler) Update(c *gin.Context) {
 		input.MobileNo,
 		input.CurrentPlatform,
 		input.LeadRole,
+		input.BuyerAddress,
 	)
 	if err != nil {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
@@ -859,6 +853,7 @@ func (h *LeadHandler) GetAnalytics(c *gin.Context) {
 						pendingActions = append(pendingActions, map[string]interface{}{
 							"product_id":   p.ID,
 							"product_name": p.ProductName,
+							"lead_id":      lead.ID,
 							"lead_name":    lead.ContactName,
 							"action_type":  "stage_stuck",
 							"message":      fmt.Sprintf("Stuck at %s for %d days", stageLabels[p.PipelineStage], daysStuck),
@@ -884,6 +879,7 @@ func (h *LeadHandler) GetAnalytics(c *gin.Context) {
 						pendingActions = append(pendingActions, map[string]interface{}{
 							"product_id":   p.ID,
 							"product_name": p.ProductName,
+							"lead_id":      lead.ID,
 							"lead_name":    lead.ContactName,
 							"action_type":  "no_activity",
 							"message":      fmt.Sprintf("No activity logged in %d days", daysIdle),
@@ -910,6 +906,7 @@ func (h *LeadHandler) GetAnalytics(c *gin.Context) {
 							pendingActions = append(pendingActions, map[string]interface{}{
 								"product_id":   p.ID,
 								"product_name": p.ProductName,
+								"lead_id":      lead.ID,
 								"lead_name":    lead.ContactName,
 								"action_type":  "follow_up_due",
 								"message":      "Follow-up due: " + act.NextAction,

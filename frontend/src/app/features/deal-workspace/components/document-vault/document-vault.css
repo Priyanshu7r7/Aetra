@@ -259,7 +259,7 @@
 
 .btn-upload {
   background: #3b82f6;
-  color: white;
+  color: var(--text-primary);
 }
 
 .btn-upload:hover:not(:disabled) {
@@ -279,7 +279,7 @@
 
 .btn-verify {
   background: #10b981;
-  color: white;
+  color: var(--text-primary);
 }
 
 .btn-verify:hover:not(:disabled) {

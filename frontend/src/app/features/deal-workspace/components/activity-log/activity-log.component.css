@@ -23,7 +23,7 @@
 .section-title-main {
   font-size: 18px;
   font-weight: 500;
-  color: white;
+  color: var(--text-primary);
   margin: 0;
 }
 
@@ -89,7 +89,7 @@
 }
 
 .quick-pill {
-  background: rgba(255,255,255,0.04);
+  background: var(--bg-inset);
   border: 1px solid rgba(255,255,255,0.12);
   border-radius: 999px;
   padding: 7px 14px;
@@ -114,7 +114,7 @@
 }
 
 .full-form-link:hover {
-  color: white;
+  color: var(--text-primary);
 }
 
 /* EXPAND ANIMATION */
@@ -140,12 +140,12 @@
 
 .platform-select {
   width: 100%;
-  background: rgba(255,255,255,0.04);
+  background: var(--input-bg);
   border: 1px solid rgba(255,255,255,0.1);
   border-radius: 8px;
   padding: 9px 12px;
   font-size: 13px;
-  color: white;
+  color: var(--input-text);
   outline: none;
 }
 
@@ -167,7 +167,7 @@
 }
 
 .time-chip {
-  background: rgba(255,255,255,0.04);
+  background: var(--bg-inset);
   border: 1px solid rgba(255,255,255,0.1);
   border-radius: 999px;
   padding: 4px 10px;
@@ -179,17 +179,17 @@
 
 .time-chip:hover {
   border-color: rgba(255,255,255,0.3);
-  color: white;
+  color: var(--text-primary);
 }
 
 /* Textareas */
 .log-textarea {
   width: 100%;
-  background: rgba(255,255,255,0.04);
+  background: var(--input-bg);
   border: 1px solid rgba(255,255,255,0.1);
   border-radius: 8px;
   padding: 10px 12px;
-  color: white;
+  color: var(--input-text);
   font-size: 13px;
   resize: vertical;
   outline: none;
@@ -235,11 +235,11 @@
 
 .follow-up-input {
   flex: 1;
-  background: rgba(255,255,255,0.04);
+  background: var(--input-bg);
   border: 1px solid rgba(255,255,255,0.1);
   border-radius: 8px;
   padding: 8px 12px;
-  color: white;
+  color: var(--input-text);
   font-size: 13px;
   outline: none;
 }
@@ -248,7 +248,7 @@
 .btn-submit-log {
   width: 100%;
   background: #00C896;
-  color: #0F1117;
+  color: var(--bg-page);
   border: none;
   border-radius: 8px;
   padding: 11px;
@@ -276,7 +276,7 @@
   width: 14px;
   height: 14px;
   border: 2px solid rgba(15, 17, 23, 0.3);
-  border-top-color: #0F1117;
+  border-top-color: var(--bg-page);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }
@@ -307,17 +307,17 @@
 
 .search-input {
   width: 100%;
-  background: rgba(255,255,255,0.04);
-  border: 1px solid rgba(255,255,255,0.08);
+  background: var(--input-bg);
+  border: 1px solid var(--input-border);
   border-radius: 8px;
   padding: 8px 12px;
-  color: white;
+  color: var(--input-text);
   font-size: 12px;
   outline: none;
 }
 
 .search-input::placeholder {
-  color: rgba(255,255,255,0.3);
+  color: var(--input-placeholder);
 }
 
 .filter-chips {
@@ -327,7 +327,7 @@
 }
 
 .filter-chip {
-  background: rgba(255,255,255,0.04);
+  background: var(--bg-inset);
   border: 1px solid rgba(255,255,255,0.1);
   border-radius: 999px;
   padding: 6px 14px;
@@ -372,7 +372,7 @@
 }
 
 .platform-badge {
-  background: rgba(255,255,255,0.07);
+  background: var(--border-default);
   border-radius: 999px;
   padding: 4px 10px;
   font-size: 11px;
@@ -421,7 +421,7 @@
 
 .summary-expanded {
   font-size: 13px;
-  color: white;
+  color: var(--text-primary);
   line-height: 1.5;
   margin: 0 0 8px 0;
 }
@@ -472,7 +472,7 @@
 
 .delete-confirm-label {
   font-size: 12px;
-  color: rgba(255,255,255,0.55);
+  color: var(--text-secondary);
 }
 
 .delete-yes-link {
@@ -500,7 +500,7 @@
 }
 
 .delete-cancel-link:hover {
-  color: white;
+  color: var(--text-primary);
 }
 
 /* SYSTEM / MILESTONE CARD LAYOUTS */

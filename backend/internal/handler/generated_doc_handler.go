@@ -3,7 +3,9 @@ package handler
 import (
 	"fmt"
 	"net/http"
+	"os"
 
+	"exim-backend/internal/models"
 	"exim-backend/internal/service"
 
 	"github.com/gin-gonic/gin"
@@ -40,6 +42,10 @@ func (h *GeneratedDocHandler) Generate(c *gin.Context) {
 
 	doc, err := h.docService.GenerateDocument(userID.(uint), productID, docType, extraData)
 	if err != nil {
+		if valErrs, ok := err.(models.ValidationErrors); ok {
+			c.JSON(http.StatusUnprocessableEntity, valErrs)
+			return
+		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
@@ -110,6 +116,10 @@ func (h *GeneratedDocHandler) Finalize(c *gin.Context) {
 	}
 
 	if err := h.docService.FinalizeDocument(docID); err != nil {
+		if err.Error() == "document data is missing" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Document data is missing. Please re-generate the document before finalising."})
+			return
+		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
@@ -145,6 +155,14 @@ func (h *GeneratedDocHandler) DownloadPDF(c *gin.Context) {
 	c.Data(http.StatusOK, "application/pdf", pdfBytes)
 }
 
+func isSmtpReady() bool {
+	host := os.Getenv("SMTP_HOST")
+	port := os.Getenv("SMTP_PORT")
+	user := os.Getenv("SMTP_USER")
+	pass := os.Getenv("SMTP_PASS")
+	return host != "" && port != "" && user != "" && pass != ""
+}
+
 // SendEmail accepts the email form and relays to service
 func (h *GeneratedDocHandler) SendEmail(c *gin.Context) {
 	userID, _ := c.Get("user_id")
@@ -152,6 +170,16 @@ func (h *GeneratedDocHandler) SendEmail(c *gin.Context) {
 	var docID uint
 	if _, err := fmt.Sscanf(c.Param("docId"), "%d", &docID); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid document id"})
+		return
+	}
+
+	if !isSmtpReady() {
+		downloadUrl := fmt.Sprintf("/api/leads/products/%s/generated/%d/pdf", c.Param("id"), docID)
+		c.JSON(http.StatusServiceUnavailable, gin.H{
+			"error":        "email_not_configured",
+			"message":      "Email sending is not configured on this server. Please download the PDF and send manually.",
+			"download_url": downloadUrl,
+		})
 		return
 	}
 
@@ -168,7 +196,7 @@ func (h *GeneratedDocHandler) SendEmail(c *gin.Context) {
 	}
 
 	if err := h.docService.SendEmailDocument(userID.(uint), docID, req.To, req.CC, req.Subject, req.Message); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
 		return
 	}
 

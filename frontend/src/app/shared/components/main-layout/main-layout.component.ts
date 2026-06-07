@@ -1,6 +1,6 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterModule, Router } from '@angular/router';
+import { RouterModule, Router, ActivatedRoute } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { SearchService, SearchResults } from '../../../core/services/search.service';
 import { ShortcutService } from '../../../core/services/shortcut.service';
@@ -8,6 +8,7 @@ import { Subject, of } from 'rxjs';
 import { debounceTime, distinctUntilChanged, switchMap, catchError } from 'rxjs/operators';
 import { FormsModule } from '@angular/forms';
 import { TradeAcademyHubComponent } from '../trade-academy-hub/trade-academy-hub.component';
+import { ThemeService } from '../../../core/services/theme.service';
 
 @Component({
   selector: 'app-main-layout',
@@ -33,8 +34,10 @@ export class MainLayoutComponent implements OnInit {
   constructor(
     private authService: AuthService, 
     private router: Router,
+    private route: ActivatedRoute,
     private searchService: SearchService,
-    private shortcutService: ShortcutService
+    private shortcutService: ShortcutService,
+    public themeService: ThemeService
   ) {}
 
   ngOnInit() {
@@ -42,6 +45,11 @@ export class MainLayoutComponent implements OnInit {
     if (typeof window !== 'undefined' && window.innerWidth < 1024) {
       this.sidebarOpen = false;
     }
+
+    // Subscribe to query params for Academy Hub state
+    this.route.queryParams.subscribe(params => {
+      this.showEducationHub = params['academy'] === 'open';
+    });
 
     const user = this.authService.getCurrentUser();
     if (user) {
@@ -110,5 +118,21 @@ export class MainLayoutComponent implements OnInit {
   logout() {
     this.authService.logout();
     this.router.navigate(['/auth']);
+  }
+
+  openAcademy() {
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { academy: 'open' },
+      queryParamsHandling: 'merge'
+    });
+  }
+
+  closeAcademy() {
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { academy: null },
+      queryParamsHandling: 'merge'
+    });
   }
 }

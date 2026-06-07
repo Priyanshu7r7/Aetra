@@ -29,12 +29,17 @@
 
     <!-- Action Group -->
     <div class="page-header-right">
-      <div class="search-container">
-        <input type="text" class="search-input" [(ngModel)]="searchTerm" (ngModelChange)="onSearchChange()" placeholder="Search contacts, deals, documents...">
-        <span class="search-shortcut">Ctrl+K</span>
-      </div>
-      
       <app-notification-bell></app-notification-bell>
+      
+      <button class="btn-secondary header-btn-export" (click)="openActionCentre()" style="position: relative;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 6px;">
+          <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+          <line x1="12" y1="9" x2="12" y2="13"></line>
+          <line x1="12" y1="17" x2="12.01" y2="17"></line>
+        </svg>
+        Action Centre
+        <span *ngIf="analytics.pending_actions?.length > 0" style="position: absolute; top: -6px; right: -6px; background: #F05454; color: white; border-radius: 50%; width: 18px; height: 18px; font-size: 10px; display: flex; align-items: center; justify-content: center; font-weight: bold; border: 2px solid var(--bg-card);">{{ analytics.pending_actions.length }}</span>
+      </button>
       
       <button class="btn-secondary header-btn-export" (click)="exportToCSV()" [disabled]="isExportingCSV">
         <span *ngIf="isExportingCSV" style="display:inline-block; animation: spin 1s linear infinite; margin-right: 4px;">⟳</span>
@@ -69,7 +74,7 @@
   <!-- Three Primary KPI Cards -->
   <section class="super-kpi-grid">
     <!-- Card 1: Active deals -->
-    <div class="super-kpi-card">
+    <div class="super-kpi-card card-deals">
       <div class="super-kpi-dec-ring"></div>
       <div class="super-kpi-dec-ring inner"></div>
       
@@ -97,7 +102,7 @@
     </div>
 
     <!-- Card 2: Needs attention -->
-    <div class="super-kpi-card">
+    <div class="super-kpi-card card-attention">
       <div class="super-kpi-dec-ring" [ngClass]="analytics.pending_actions?.length > 0 ? 'ring-alert' : 'ring-clear'"></div>
       <div class="super-kpi-dec-ring inner" [ngClass]="analytics.pending_actions?.length > 0 ? 'ring-alert' : 'ring-clear'"></div>
       
@@ -138,7 +143,7 @@
     </div>
 
     <!-- Card 3: Financial overview -->
-    <div class="super-kpi-card">
+    <div class="super-kpi-card card-finance">
       <div class="super-kpi-dec-ring ring-blue"></div>
       <div class="super-kpi-dec-ring inner ring-blue"></div>
       
@@ -149,7 +154,7 @@
       
       <div class="super-kpi-mid">
         <div class="super-kpi-val profit-val" 
-             [style.color]="analytics.portfolio_pl?.gross_profit > 0 ? '#27C97E' : (analytics.portfolio_pl?.gross_profit < 0 ? '#F05454' : 'rgba(255,255,255,0.4)')">
+             [style.color]="analytics.portfolio_pl?.gross_profit > 0 ? '#27C97E' : (analytics.portfolio_pl?.gross_profit < 0 ? '#F05454' : 'var(--text-tertiary)')">
           {{ analytics.portfolio_pl?.gross_profit | number:'1.0-0' }}
         </div>
         <div class="super-kpi-sub">total profit</div>
@@ -169,31 +174,7 @@
     </div>
   </section>
 
-  <!-- Needs Attention Alert Strip -->
-  <div *ngIf="analytics.pending_actions?.length > 0" class="compact-alert-strip">
-    <div class="alert-strip-left">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F05454" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
-        <line x1="12" y1="9" x2="12" y2="13"></line>
-        <line x1="12" y1="17" x2="12.01" y2="17"></line>
-      </svg>
-      <span class="alert-strip-title">Action required</span>
-    </div>
-    <div class="alert-strip-chips">
-      <div *ngFor="let alert of pendingActions | slice:0:4" 
-           class="alert-chip"
-           [ngClass]="alert.action_type === 'stage_stuck' ? 'chip-red' : 'chip-amber'"
-           (click)="navigateToDeal(alert.product_id)">
-        {{ alert.product_name }} &mdash; {{ alert.action_type === 'stage_stuck' ? 'Stage stuck' : 'No activity' }}
-      </div>
-      <div *ngIf="analytics.pending_actions?.length > 4" class="alert-chip chip-more">
-        +{{ analytics.pending_actions.length - 4 }} more
-      </div>
-    </div>
-    <div class="alert-strip-right">
-      <a class="alert-strip-link" (click)="scrollToTable()">View all {{ analytics.pending_actions.length }} &rarr;</a>
-    </div>
-  </div>
+
 
   <!-- TWO-COLUMN ANALYTICS SECTION -->
   <div class="analytics-split-layout">
@@ -201,27 +182,30 @@
     <div class="super-kpi-card left-col-card">
       <!-- Header row -->
       <div class="finance-header">
-        <h3 style="font-size: 16px; font-weight: 500; color: #fff; margin: 0;">Pipeline overview</h3>
+        <h3 style="font-size: 16px; font-weight: 500; color: var(--text-primary); margin: 0;">Pipeline overview</h3>
         <span class="super-kpi-badge live">LIVE</span>
       </div>
 
       <!-- 4 KPI chips -->
       <div class="pipeline-kpi-strip">
-        <div class="kpi-chip-new">
-          <span class="kpi-chip-val-new" style="color: #00C896;">{{ analytics.active_deals || 0 }}</span>
-          <span class="kpi-chip-label-new">In pipeline</span>
+        <div class="kpi-segment">
+          <div class="kpi-segment-label">In pipeline</div>
+          <div class="kpi-segment-val" style="color: #00C896;">{{ analytics.active_deals || 0 }}</div>
         </div>
-        <div class="kpi-chip-new">
-          <span class="kpi-chip-val-new" [style.color]="getStuckCount() > 0 ? '#F59E0B' : 'rgba(255,255,255,0.4)'">{{ getStuckCount() }}</span>
-          <span class="kpi-chip-label-new">Stuck >7d</span>
+        <div class="kpi-divider"></div>
+        <div class="kpi-segment">
+          <div class="kpi-segment-label">Stuck >7d</div>
+          <div class="kpi-segment-val" [style.color]="getStuckCount() > 0 ? '#F59E0B' : 'var(--text-primary)'">{{ getStuckCount() }}</div>
         </div>
-        <div class="kpi-chip-new">
-          <span class="kpi-chip-val-new" [style.color]="getIdleCount() > 0 ? '#F59E0B' : 'rgba(255,255,255,0.4)'">{{ getIdleCount() }}</span>
-          <span class="kpi-chip-label-new">Idle >5d</span>
+        <div class="kpi-divider"></div>
+        <div class="kpi-segment">
+          <div class="kpi-segment-label">Idle >5d</div>
+          <div class="kpi-segment-val" [style.color]="getIdleCount() > 0 ? '#F59E0B' : 'var(--text-primary)'">{{ getIdleCount() }}</div>
         </div>
-        <div class="kpi-chip-new">
-          <span class="kpi-chip-val-new" style="color: rgba(255,255,255,0.4);">{{ analytics.completed_deals || 0 }}</span>
-          <span class="kpi-chip-label-new">Closed total</span>
+        <div class="kpi-divider"></div>
+        <div class="kpi-segment">
+          <div class="kpi-segment-label">Closed total</div>
+          <div class="kpi-segment-val">{{ analytics.completed_deals || 0 }}</div>
         </div>
       </div>
 
@@ -243,7 +227,7 @@
 
     <!-- RIGHT COLUMN: Financial summary -->
     <div class="super-kpi-card right-col-card">
-      <h3 style="font-size: 16px; font-weight: 500; color: #fff; margin: 0; margin-bottom: 20px;">Financial health</h3>
+      <h3 style="font-size: 16px; font-weight: 500; color: var(--text-primary); margin: 0; margin-bottom: 20px;">Financial health</h3>
       
       <div class="finance-rows">
         <div class="finance-row">
@@ -294,7 +278,7 @@
   <section *ngIf="firmProfile?.firm_country === 'IN'" style="margin: 2rem 0;">
     
     <!-- Section Header -->
-    <div style="font-size: 16px; font-weight: 500; color: #fff; margin-bottom: 12px;">🇮🇳 India Compliance Centre</div>
+    <div style="font-size: 16px; font-weight: 500; color: var(--text-primary); margin-bottom: 12px;">🇮🇳 India Compliance Centre</div>
 
     <!-- IEC Validator: ONLY SHOW WHEN INVALID -->
     <div *ngIf="indiaCompliance?.iec_code && !isValidIEC(indiaCompliance.iec_code)" 
@@ -395,8 +379,8 @@
 
   <!-- Main Pipeline View -->
   <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 14px; margin-top: 2rem;">
-    <h2 style="font-size: 18px; font-weight: 500; color: #fff; margin: 0;">Your contacts</h2>
-    <span style="font-size: 12px; color: rgba(255,255,255,0.4);">{{ leads.length }} contacts</span>
+    <h2 style="font-size: 18px; font-weight: 500; color: var(--text-primary); margin: 0;">Your contacts</h2>
+    <span style="font-size: 12px; color: var(--text-tertiary);">{{ leads.length }} contacts</span>
   </div>
 
   <div id="main-pipeline-table" class="contacts-table-card">
@@ -508,10 +492,7 @@
           <label>Contact Name</label>
           <input type="text" name="contactName" [(ngModel)]="newContactName" placeholder="e.g. Global Commodities LLC" required>
         </div>
-        <div class="f-field full" *ngIf="!isEditMode">
-          <label>Products they trade</label>
-          <input type="text" name="product" [(ngModel)]="newProduct" placeholder="e.g. ICUMSA 45, EN590 (comma separated)">
-        </div>
+
         <div class="f-field full">
           <label>Email Address</label>
           <input type="email" name="email" [(ngModel)]="newEmail" placeholder="ops@entity.io">
@@ -573,23 +554,23 @@
     </div>
     
     <div class="m-body archive-list-body" style="min-height: 150px; max-height: 300px; overflow-y: auto;">
-      <div *ngIf="isFetchingDeleted" class="loading-state" style="text-align: center; padding: 40px 0; color: rgba(255,255,255,0.4);">
+      <div *ngIf="isFetchingDeleted" class="loading-state" style="text-align: center; padding: 40px 0; color: var(--text-tertiary);">
         <p>RETRIEVING ARCHIVAL DATA...</p>
       </div>
 
-      <div *ngIf="!isFetchingDeleted && deletedLeads.length === 0" class="empty-archive" style="text-align: center; padding: 40px 0; color: rgba(255,255,255,0.4);">
+      <div *ngIf="!isFetchingDeleted && deletedLeads.length === 0" class="empty-archive" style="text-align: center; padding: 40px 0; color: var(--text-tertiary);">
         <p>No archived records found.</p>
       </div>
 
       <div class="archive-grid" *ngIf="!isFetchingDeleted && deletedLeads.length > 0" style="display: flex; flex-direction: column; gap: 8px;">
-        <div *ngFor="let lead of deletedLeads" style="display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05); border-radius: 8px;">
+        <div *ngFor="let lead of deletedLeads" style="display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; background: var(--bg-card-secondary, rgba(128,128,128,0.05)); border: 1px solid var(--border-default); border-radius: 8px;">
           <div class="ai-info" style="display: flex; flex-direction: column;">
-             <span class="ai-name" style="font-size: 13px; color: #fff; font-weight: 500;">{{ lead.contact_name }}</span>
-             <span class="ai-platform" style="font-size: 11px; color: rgba(255,255,255,0.4);">{{ lead.current_platform }}</span>
+             <span class="ai-name" style="font-size: 13px; color: var(--text-primary); font-weight: 500;">{{ lead.contact_name }}</span>
+             <span class="ai-platform" style="font-size: 11px; color: var(--text-tertiary);">{{ lead.current_platform }}</span>
           </div>
           <div class="ai-actions" style="display: flex; gap: 8px;">
-             <button style="background: transparent; border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; padding: 4px 8px; cursor: pointer; color: #27C97E;" (click)="restoreLead(lead.id)" title="Restore Record">♻️ Restore</button>
-             <button style="background: transparent; border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; padding: 4px 8px; cursor: pointer; color: #F05454;" (click)="permanentDeleteLead(lead.id)" title="Burn Permanently">🔥 Delete</button>
+             <button style="background: transparent; border: 1px solid var(--border-default); border-radius: 6px; padding: 4px 8px; cursor: pointer; color: #27C97E;" (click)="restoreLead(lead.id)" title="Restore Record">♻️ Restore</button>
+             <button style="background: transparent; border: 1px solid var(--border-default); border-radius: 6px; padding: 4px 8px; cursor: pointer; color: #F05454;" (click)="permanentDeleteLead(lead.id)" title="Burn Permanently">🔥 Delete</button>
           </div>
         </div>
       </div>
@@ -602,5 +583,87 @@
        </div>
        <button class="btn-cancel" (click)="closeRecycleBin()">Close</button>
     </div>
+  </div>
+</div>
+
+<!-- Action Centre Modal -->
+<div *ngIf="showActionCentre" class="modal-overlay-2060">
+  <div class="modal-card-2060 action-centre-modal">
+    <div class="m-header ac-header" style="display: flex; justify-content: space-between; align-items: flex-start;">
+       <div class="ac-header-content">
+         <div class="ac-header-icon">
+           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#F05454" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+             <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+             <line x1="12" y1="9" x2="12" y2="13"></line>
+             <line x1="12" y1="17" x2="12.01" y2="17"></line>
+           </svg>
+         </div>
+         <div>
+           <h2 class="modal-title">Action Centre</h2>
+           <p class="modal-subtitle">Deals in your pipeline requiring immediate attention to prevent delays.</p>
+         </div>
+       </div>
+       <button class="modal-close-btn" (click)="closeActionCentre()" aria-label="Close modal">
+         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+           <line x1="18" y1="6" x2="6" y2="18"></line>
+           <line x1="6" y1="6" x2="18" y2="18"></line>
+         </svg>
+       </button>
+    </div>
+    
+    <div class="m-body ac-list-body">
+      <div *ngIf="!analytics.pending_actions || analytics.pending_actions.length === 0" class="ac-empty-state">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+          <polyline points="22 4 12 14.01 9 11.01"></polyline>
+        </svg>
+        <h3>All clear!</h3>
+        <p>Your pipeline is healthy. No actions are currently required.</p>
+      </div>
+
+      <div class="ac-grid premium-grid" *ngIf="analytics.pending_actions?.length > 0">
+        <div *ngFor="let alert of pendingActions" class="ac-card premium-ac-card" [ngClass]="alert.action_type">
+          
+          <div class="premium-icon-wrapper">
+            <div class="icon-glow"></div>
+            <div class="icon-inner">
+              <svg *ngIf="alert.action_type === 'stage_stuck'" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="8" x2="12" y2="12"></line>
+                <line x1="12" y1="16" x2="12.01" y2="16"></line>
+              </svg>
+              <svg *ngIf="alert.action_type !== 'stage_stuck'" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"></circle>
+                <polyline points="12 6 12 12 16 14"></polyline>
+              </svg>
+            </div>
+          </div>
+          
+          <div class="premium-content">
+             <div class="premium-header">
+               <h4 class="premium-title">{{ alert.product_name }}</h4>
+               <span class="premium-badge">
+                 {{ alert.action_type === 'stage_stuck' ? 'Stuck' : 'Idle' }}
+               </span>
+             </div>
+             <p class="premium-desc">{{ alert.message }}</p>
+             
+             <div class="premium-meta">
+               <div class="meta-avatar">{{ alert.lead_name ? alert.lead_name.charAt(0) : '?' }}</div>
+               <span class="meta-name">{{ alert.lead_name || 'Unknown Contact' }}</span>
+             </div>
+          </div>
+
+          <div class="premium-action">
+             <button class="premium-btn" (click)="navigateToDeal(alert.product_id)">
+               <span>Review</span>
+               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+             </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+
   </div>
 </div>

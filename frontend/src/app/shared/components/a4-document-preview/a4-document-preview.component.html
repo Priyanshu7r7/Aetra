@@ -22,60 +22,44 @@
 
   <!-- Scrollable Paper Hub -->
   <main class="document-scroll-viewport">
-    <div class="a4-container" id="printable-a4">
+    <ng-container *ngIf="doc?.doc_type !== 'SalesContract' && doc?.doc_type !== 'SPA'">
+      <div class="a4-container" id="printable-a4">
       
       <!-- Draft Watermark -->
       <div class="draft-watermark" *ngIf="isDraft()">DRAFT</div>
 
-      <!-- 1. Header: Branding & Identity -->
-      <header class="doc-header">
-        <div class="header-left">
-          <img *ngIf="parsedData?.seller_logo" [src]="'http://localhost:8080/' + parsedData.seller_logo" class="firm-logo">
-        </div>
-        <div class="firm-info">
-          <div class="firm-name">{{ parsedData?.seller_name }}</div>
-          <div class="firm-address">
-            {{ parsedData?.seller_address }}<br>
-            <div *ngIf="parsedData?.seller_tax_slot1_label">
-              {{ parsedData.seller_tax_slot1_label }}: {{ parsedData.seller_tax_slot1_value }}
-            </div>
-            <div *ngIf="parsedData?.seller_tax_slot2_label">
-              {{ parsedData.seller_tax_slot2_label }}: {{ parsedData.seller_tax_slot2_value }}
-            </div>
-            <div *ngIf="parsedData?.seller_bank_swift">
-              SWIFT: {{ parsedData.seller_bank_swift }}
-            </div>
-          </div>
-        </div>
-      </header>
+      <!-- 1. Document Header (3 Columns) -->
+      <table class="doc-header-table" *ngIf="doc?.doc_type !== 'NonDgDeclaration' && doc?.doc_type !== 'Quotation' && doc?.doc_type !== 'ProformaInvoice' && doc?.doc_type !== 'SalesContract' && doc?.doc_type !== 'SPA'">
+        <tr>
+          <td class="header-col-left">
+            <img *ngIf="parsedData?.seller_logo" [src]="'http://localhost:8080/' + parsedData.seller_logo" class="firm-logo">
+            <div *ngIf="!parsedData?.seller_logo" class="firm-name-large">{{ parsedData?.seller_name || '[Firm Name]' }}</div>
+          </td>
+          <td class="header-col-center">
+            <h1>{{ (parsedData?.doc_type_display || doc?.doc_type) | uppercase }}</h1>
+          </td>
+          <td class="header-col-right">
+            <div class="ref-line"><strong>No:</strong> {{ doc?.doc_number || parsedData?.doc_number || 'PENDING' }}</div>
+            <div class="ref-line"><strong>Date:</strong> {{ parsedData?.date || '[Date]' }}</div>
+            <div class="ref-line"><strong>Page:</strong> 1 of 1</div>
+          </td>
+        </tr>
+      </table>
 
-      <!-- 2. Document Title -->
-      <h1 class="doc-title-centered">{{ (parsedData?.doc_type_display || doc?.doc_type) | uppercase }}</h1>
-
-      <!-- 3. Reference Block -->
-      <div class="ref-block">
-        <div class="ref-item">
-          <div class="label">Document Number</div>
-          <div class="value">{{ doc?.doc_number || parsedData?.doc_number || 'PENDING' }}</div>
-        </div>
-        <div class="ref-item" style="text-align: right;">
-          <div class="label">Date</div>
-          <div class="value">{{ parsedData?.date }}</div>
-        </div>
-      </div>
+      <div class="header-separator" *ngIf="doc?.doc_type !== 'NonDgDeclaration' && doc?.doc_type !== 'Quotation' && doc?.doc_type !== 'ProformaInvoice' && doc?.doc_type !== 'SalesContract' && doc?.doc_type !== 'SPA'"></div>
 
       <!-- 4. Dynamic Document Content -->
       <div [ngSwitch]="doc?.doc_type">
         
-        <!-- A. PROFORMA / COMMERCIAL INVOICE / QUOTATION -->
+        <!-- A. PROFORMA INVOICE -->
         <ng-container *ngSwitchCase="'ProformaInvoice'">
-          <ng-container *ngTemplateOutlet="standardInvoiceTemplate"></ng-container>
+          <ng-container *ngTemplateOutlet="proformaInvoiceTemplate"></ng-container>
         </ng-container>
         <ng-container *ngSwitchCase="'CommercialInvoice'">
           <ng-container *ngTemplateOutlet="standardInvoiceTemplate"></ng-container>
         </ng-container>
         <ng-container *ngSwitchCase="'Quotation'">
-          <ng-container *ngTemplateOutlet="standardInvoiceTemplate"></ng-container>
+          <ng-container *ngTemplateOutlet="quotationTemplate"></ng-container>
         </ng-container>
 
         <!-- B. PACKING LIST -->
@@ -88,13 +72,7 @@
           <ng-container *ngTemplateOutlet="siTemplate"></ng-container>
         </ng-container>
 
-        <!-- D. SALES CONTRACT (SPA) -->
-        <ng-container *ngSwitchCase="'SalesContract'">
-          <ng-container *ngTemplateOutlet="salesContractTemplate"></ng-container>
-        </ng-container>
-        <ng-container *ngSwitchCase="'SPA'">
-          <ng-container *ngTemplateOutlet="salesContractTemplate"></ng-container>
-        </ng-container>
+
 
         <!-- E. CERTIFICATE OF ORIGIN -->
         <ng-container *ngSwitchCase="'CertificateOfOrigin'">
@@ -111,6 +89,16 @@
           <ng-container *ngTemplateOutlet="bankCoverLetterTemplate"></ng-container>
         </ng-container>
 
+        <!-- H. SHIPPING BILL DATA SHEET -->
+        <ng-container *ngSwitchCase="'ShippingBillDataSheet'">
+          <ng-container *ngTemplateOutlet="shippingBillDataSheetTemplate"></ng-container>
+        </ng-container>
+
+        <!-- I. NON-DG DECLARATION -->
+        <ng-container *ngSwitchCase="'NonDgDeclaration'">
+          <ng-container *ngTemplateOutlet="nonDgDeclarationTemplate"></ng-container>
+        </ng-container>
+
         <!-- H. DEFAULT TEMPLATE -->
         <ng-container *ngSwitchDefault>
           <div style="padding: 2rem; border: 1px dashed #ccc; text-align: center;">
@@ -121,18 +109,25 @@
       </div>
 
       <!-- Signatures Footer -->
-      <footer style="margin-top: 4rem; display: flex; justify-content: space-between; align-items: flex-end;">
+      <footer style="margin-top: 4rem; display: flex; justify-content: space-between; align-items: flex-end;" *ngIf="doc?.doc_type !== 'NonDgDeclaration' && doc?.doc_type !== 'Quotation' && doc?.doc_type !== 'ProformaInvoice' && doc?.doc_type !== 'SalesContract' && doc?.doc_type !== 'SPA'">
         <div style="width: 250px; text-align: center;">
             <div style="font-size: 8pt; color: #6b7280; border-bottom: 0.5pt solid #000; padding-bottom: 3rem; margin-bottom: 0.5rem;">
                 <!-- Placeholder for signature -->
-                <img *ngIf="parsedData?.seller_signature" [src]="'http://localhost:8080/' + parsedData.seller_signature" style="max-height: 60px;">
+                <img *ngIf="parsedData?.seller_signature" [src]="'http://localhost:8080/' + parsedData.seller_signature" style="max-height: 60px; max-width: 150px; object-fit: contain;">
             </div>
             <div style="font-size: 9pt; font-weight: 800;">Authorized Signatory</div>
-            <div style="font-size: 8pt; color: #4b5563;">{{ parsedData?.seller_name }}</div>
+            <div style="font-size: 8pt; color: #4b5563;">{{ parsedData?.seller_name || parsedData?.exporter_name || parsedData?.shipper_name || parsedData?.drawer_name || '[Firm Name]' }}</div>
         </div>
       </footer>
 
-    </div>
+      </div>
+    </ng-container>
+
+    <!-- Multi-page Sales Contract -->
+    <ng-container *ngIf="doc?.doc_type === 'SalesContract' || doc?.doc_type === 'SPA'">
+      <ng-container *ngTemplateOutlet="salesContractTemplate"></ng-container>
+    </ng-container>
+
   </main>
 </div>
 
@@ -140,20 +135,45 @@
 <!-- TEMPLATE: STANDARD INVOICE (PI / CI)       -->
 <!-- ========================================== -->
 <ng-template #standardInvoiceTemplate>
+  <!-- IMPORTANT REFERENCE BLOCK (Only for Commercial Invoice) -->
+  <div class="ci-reference-block" *ngIf="doc?.doc_type === 'CommercialInvoice'" style="background-color: #fefce8; border: 1px solid #e2e8f0; padding: 0.75rem; margin-bottom: 1.5rem; border-radius: 4px; font-size: 8.5pt;">
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
+      <div>
+        <span style="color: #64748b;">LC Reference Number (if applicable):</span> 
+        <strong>{{ parsedData?.lc_number || '' }}</strong>
+      </div>
+      <div>
+        <span style="color: #64748b;">BL Number:</span> 
+        <strong [ngStyle]="{'color': !parsedData?.bl_number ? '#dc2626' : 'inherit'}">{{ parsedData?.bl_number || 'PENDING' }}</strong>
+      </div>
+      <div>
+        <span style="color: #64748b;">Vessel / Flight:</span> 
+        <strong>{{ parsedData?.vessel_name || '' }}</strong>
+      </div>
+      <div>
+        <span style="color: #64748b;">Actual Ship Date:</span> 
+        <strong>{{ parsedData?.actual_ship_date || '' }}</strong>
+      </div>
+    </div>
+    <div *ngIf="!parsedData?.bl_number" style="color: #dc2626; font-weight: bold; text-align: center; margin-top: 0.5rem;">
+      WARNING: Bill of Lading number is required for customs clearance and LC presentation.
+    </div>
+  </div>
+
   <div class="parties-grid">
     <div class="party-box">
-      <div class="party-header">Seller / Exporter</div>
+      <div class="party-header">EXPORTER / SELLER</div>
       <div class="party-content">
-        <strong>{{ parsedData?.seller_name }}</strong><br>
-        {{ parsedData?.seller_address }}
+        <strong>{{ getValue('seller_name', '[Firm Name]') }}</strong><br>
+        <span [class.waiting-field]="isFieldWaiting('seller_address')">{{ getValue('seller_address', '[Firm Address]') }}</span>
       </div>
     </div>
     <div class="party-box">
-      <div class="party-header">Buyer / Consignee</div>
+      <div class="party-header">IMPORTER / BUYER</div>
       <div class="party-content">
-        <strong>{{ parsedData?.buyer_name }}</strong><br>
-        {{ parsedData?.buyer_address }}<br>
-        {{ parsedData?.buyer_country }}
+        <strong>{{ getValue('buyer_name', '[Buyer Name]') }}</strong><br>
+        <span [class.waiting-field]="isFieldWaiting('buyer_address')">{{ getValue('buyer_address', '[Buyer Address]') }}</span><br>
+        <span [class.waiting-field]="isFieldWaiting('buyer_country')">{{ getValue('buyer_country', '[Buyer Country]') }}</span>
       </div>
     </div>
   </div>
@@ -170,11 +190,11 @@
     <tbody>
       <tr>
         <td>
-          <strong>{{ parsedData?.product_name }}</strong><br>
-          <span style="font-size: 8pt; color: #4b5563;" *ngIf="parsedData?.hs_code">HS Code: {{ parsedData?.hs_code }}</span><br>
-          <p style="font-size: 8pt; margin-top: 0.5rem;" *ngIf="parsedData?.specifications">{{ parsedData?.specifications }}</p>
+          <strong>{{ getValue('product_name') }}</strong><br>
+          <span style="font-size: 8pt; color: #4b5563;" *ngIf="parsedData?.hs_code">HS Code: {{ getValue('hs_code') }}</span><br>
+          <p style="font-size: 8pt; margin-top: 0.5rem;" *ngIf="parsedData?.specifications">{{ getValue('specifications') }}</p>
         </td>
-        <td>{{ parsedData?.quantity_with_unit }}</td>
+        <td>{{ getValue('quantity_with_unit') }}</td>
         <td>{{ getValue('unit_price') }}</td>
         <td *ngIf="doc?.doc_type !== 'Quotation'" style="text-align: right; font-weight: 800;">{{ getValue('total_value') }}</td>
       </tr>
@@ -230,17 +250,17 @@
 <ng-template #packingListTemplate>
     <div class="parties-grid">
         <div class="party-box">
-          <div class="party-header">Exporter</div>
+          <div class="party-header">EXPORTER / SELLER</div>
           <div class="party-content">
-            <strong>{{ parsedData?.seller_name }}</strong><br>
-            {{ parsedData?.seller_address }}
+            <strong>{{ getValue('seller_name') }}</strong><br>
+            <span [class.waiting-field]="isFieldWaiting('seller_address')">{{ getValue('seller_address') }}</span>
           </div>
         </div>
         <div class="party-box">
-          <div class="party-header">Consignee</div>
+          <div class="party-header">IMPORTER / BUYER</div>
           <div class="party-content">
-            <strong>{{ parsedData?.buyer_name }}</strong><br>
-            {{ parsedData?.buyer_address }}
+            <strong>{{ getValue('buyer_name') }}</strong><br>
+            <span [class.waiting-field]="isFieldWaiting('buyer_address')">{{ getValue('buyer_address') }}</span>
           </div>
         </div>
     </div>
@@ -257,13 +277,13 @@
         <tbody>
           <tr>
             <td>
-              <strong>{{ parsedData?.product_name }}</strong><br>
-              Container No: <span [class.waiting-field]="isFieldWaiting('container_no')">{{ getValue('container_no', '[Container No]') }}</span><br>
-              Seal No: <span [class.waiting-field]="isFieldWaiting('seal_no')">{{ getValue('seal_no', '[Seal No]') }}</span>
+              <strong>{{ getValue('product_name') }}</strong><br>
+              Container No: <span [class.waiting-field]="isFieldWaiting('container_no')" [class.extra-field-highlight]="isExtraField('container_no')">{{ getValue('container_no') }}</span><br>
+              Seal No: <span [class.waiting-field]="isFieldWaiting('seal_no')" [class.extra-field-highlight]="isExtraField('seal_no')">{{ getValue('seal_no') }}</span>
             </td>
-            <td>{{ getValue('number_of_packages') }}</td>
-            <td>{{ getValue('gross_weight_kg') }} KG</td>
-            <td>{{ getValue('net_weight_kg') }} KG</td>
+            <td [class.extra-field-highlight]="isExtraField('number_of_packages')">{{ getValue('number_of_packages') }}</td>
+            <td [class.extra-field-highlight]="isExtraField('gross_weight_kg')">{{ getValue('gross_weight_kg') }} KG</td>
+            <td [class.extra-field-highlight]="isExtraField('net_weight_kg')">{{ getValue('net_weight_kg') }} KG</td>
           </tr>
         </tbody>
     </table>
@@ -283,7 +303,7 @@
 
     <div class="term-row" style="margin-bottom: 2rem;">
         <div class="term-label" style="color: #1e3a8a;">To (Forwarder):</div>
-        <div class="term-value" style="font-weight: 800; font-size: 11pt;" [class.waiting-field]="isFieldWaiting('forwarder_name')">
+        <div class="term-value" style="font-weight: 800; font-size: 11pt;" [class.waiting-field]="isFieldWaiting('forwarder_name')" [class.extra-field-highlight]="isExtraField('forwarder_name')">
             {{ getValue('forwarder_name') }}
         </div>
     </div>
@@ -292,8 +312,8 @@
         <div class="party-box">
           <div class="party-header">Shipper details for BL</div>
           <div class="party-content">
-            <strong>{{ parsedData?.shipper_name }}</strong><br>
-            {{ parsedData?.shipper_address }}
+            <strong>{{ getValue('shipper_name') }}</strong><br>
+            <span [class.waiting-field]="isFieldWaiting('shipper_address')">{{ getValue('shipper_address') }}</span>
           </div>
         </div>
         <div class="party-box">
@@ -308,15 +328,15 @@
         <h4 style="font-size: 9pt; border-bottom: 0.5pt solid #ccc; padding-bottom: 0.3rem;">ROUTING & CARGO</h4>
         <div class="term-row">
             <div class="term-label">Loading Port:</div>
-            <div class="term-value">{{ getValue('port_loading') }}</div>
+            <div class="term-value" [class.extra-field-highlight]="isExtraField('port_loading')">{{ getValue('port_loading') }}</div>
         </div>
         <div class="term-row">
             <div class="term-label">Discharge Port:</div>
-            <div class="term-value">{{ getValue('port_discharge') }}</div>
+            <div class="term-value" [class.extra-field-highlight]="isExtraField('port_discharge')">{{ getValue('port_discharge') }}</div>
         </div>
         <div class="term-row">
             <div class="term-label">Freight Terms:</div>
-            <div class="term-value" [class.waiting-field]="isFieldWaiting('freight_terms')">{{ getValue('freight_terms') }}</div>
+            <div class="term-value" [class.waiting-field]="isFieldWaiting('freight_terms')" [class.extra-field-highlight]="isExtraField('freight_terms')">{{ getValue('freight_terms') }}</div>
         </div>
     </div>
 
@@ -330,79 +350,243 @@
 <!-- TEMPLATE: SALES CONTRACT (SPA)             -->
 <!-- ========================================== -->
 <ng-template #salesContractTemplate>
-  <div style="font-size: 9.5pt; line-height: 1.6; color: #1f2937;">
-    <p style="text-align: justify; margin-bottom: 1.5rem;">
-      This Sales Contract (the "Contract") is entered into on <strong>{{ parsedData?.contract_date || parsedData?.date }}</strong> between 
-      <strong>{{ parsedData?.seller_full_name || parsedData?.seller_name }}</strong>, a company registered under the laws of 
-      <strong>{{ parsedData?.seller_country || 'Exporter Country' }}</strong>, with {{ parsedData?.seller_tax_id_label || 'Tax ID' }}: 
-      <strong>{{ parsedData?.seller_tax_id_value || parsedData?.seller_tax_slot1_value }}</strong>, having its registered address at 
-      <strong>{{ parsedData?.seller_address }}</strong> (hereinafter referred to as "Seller"); AND 
-      <strong>{{ parsedData?.buyer_full_name || parsedData?.buyer_name }}</strong>, a company/entity having its principal place of business in 
-      <strong>{{ parsedData?.buyer_country || 'Buyer Country' }}</strong>, registered at 
-      <strong>{{ parsedData?.buyer_address }}</strong> (hereinafter referred to as "Buyer"). Both parties agree to the following terms and conditions:
-    </p>
+  <div style="display: flex; flex-direction: column; align-items: center; gap: 3rem; width: 100%;">
 
-    <!-- Article 1: Goods -->
-    <h3 style="font-size: 10pt; font-weight: 800; border-bottom: 1px solid #111827; padding-bottom: 2px; margin-top: 1.5rem; text-transform: uppercase;">
-      ARTICLE 1 — GOODS AND SPECIFICATIONS
-    </h3>
-    <p style="margin-bottom: 0.5rem;">The Seller agrees to sell and the Buyer agrees to purchase the following goods:</p>
-    <table class="data-table" style="margin-bottom: 1.5rem;">
-      <thead>
-        <tr>
-          <th>Description</th>
-          <th>Specifications</th>
-          <th>Quantity</th>
-          <th style="text-align: right;">Total Contract Value</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td>
-            <strong>{{ parsedData?.product_name || parsedData?.product_description }}</strong><br>
-            <span style="font-size: 8pt; color: #4b5563;" *ngIf="parsedData?.hs_code">HS Code: {{ parsedData?.hs_code }}</span>
-          </td>
-          <td style="font-size: 8.5pt;">{{ parsedData?.product_specifications || parsedData?.specifications }}</td>
-          <td>{{ parsedData?.quantity }}</td>
-          <td style="text-align: right; font-weight: 800;">{{ parsedData?.total_contract_value }}</td>
-        </tr>
-      </tbody>
-    </table>
+    <!-- PAGE 1 -->
+    <div class="a4-container" [class.watermarked]="isDraft()" style="font-family: 'Times New Roman', Times, serif; font-size: 10.5pt; color: #1e293b; line-height: 1.5; position: relative;">
+      
+      <!-- Letterhead -->
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 2rem; border-bottom: 2px solid #0f172a; padding-bottom: 1rem;">
+        <div style="flex: 1;">
+          <img *ngIf="parsedData?.seller_logo" [src]="'http://localhost:8080/' + parsedData.seller_logo" style="max-height: 55px; margin-bottom: 0.5rem;">
+          <h2 style="margin: 0; font-size: 18pt; font-weight: 800; color: #0f172a; font-family: 'Arial', sans-serif;">{{ getValue('seller_full_name', getValue('seller_name', '[Firm Name]')) | uppercase }}</h2>
+        </div>
+        
+        <div style="flex: 1; text-align: center; display: flex; flex-direction: column; justify-content: center;">
+          <h1 style="margin: 0; font-size: 20pt; font-weight: 800; color: #0f172a; letter-spacing: 1px; font-family: 'Arial', sans-serif;">SALES CONTRACT</h1>
+          <div style="font-size: 9pt; color: #475569; font-family: 'Arial', sans-serif; text-transform: uppercase;">International Commercial Agreement</div>
+        </div>
+        
+        <div style="flex: 1; text-align: right; font-family: 'Arial', sans-serif; font-size: 8.5pt;">
+          <div style="margin-bottom: 4px;"><strong>Contract No:</strong> {{ doc?.doc_number || parsedData?.doc_number || 'PENDING' }}</div>
+          <div style="margin-bottom: 4px;"><strong>Date:</strong> {{ getValue('date') }}</div>
+        </div>
+      </div>
 
-    <!-- Article 2: Payment -->
-    <h3 style="font-size: 10pt; font-weight: 800; border-bottom: 1px solid #111827; padding-bottom: 2px; margin-top: 1.5rem; text-transform: uppercase;">
-      ARTICLE 2 — PRICE AND PAYMENT TERMS
-    </h3>
-    <p style="text-align: justify; margin-bottom: 1.5rem;">
-      {{ parsedData?.payment_clause || 'Payment shall be made in accordance with the agreed payment method between both parties.' }}
-    </p>
+      <!-- Preamble -->
+      <p style="text-align: justify; margin-bottom: 1.5rem;">
+        This Sales Contract (the "Contract") is entered into on <strong>{{ getValue('contract_date') }}</strong> by and between:
+      </p>
 
-    <!-- Article 3: Delivery -->
-    <h3 style="font-size: 10pt; font-weight: 800; border-bottom: 1px solid #111827; padding-bottom: 2px; margin-top: 1.5rem; text-transform: uppercase;">
-      ARTICLE 3 — DELIVERY AND SHIPMENT
-    </h3>
-    <p style="text-align: justify; margin-bottom: 1.5rem;">
-      The Seller shall deliver the goods in accordance with the Incoterm <strong>{{ parsedData?.incoterm | uppercase }}</strong> 
-      at port of loading <strong>{{ parsedData?.port_of_loading }}</strong> to port of discharge <strong>{{ parsedData?.port_of_discharge }}</strong>. 
-      The latest date of shipment shall be no later than <strong>{{ parsedData?.latest_shipment_date || 'TBA' }}</strong>.
-    </p>
+      <!-- Parties Grid -->
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-bottom: 2.5rem;">
+        <!-- Seller Box -->
+        <div style="padding: 1rem; border: 1px solid #cbd5e1; background-color: #f8fafc; border-radius: 4px;">
+          <h3 style="margin: 0 0 0.5rem 0; font-size: 9pt; color: #475569; font-family: 'Arial', sans-serif; text-transform: uppercase; letter-spacing: 0.5px;">THE SELLER</h3>
+          <strong style="font-size: 11pt; color: #0f172a; display: block; margin-bottom: 0.25rem;">{{ getValue('seller_full_name', getValue('seller_name', '[Firm Name]')) }}</strong>
+          <div style="white-space: pre-line; color: #334155; margin-bottom: 0.5rem;">{{ getValue('seller_address', '[Firm Address]') }}</div>
+          <div style="font-weight: bold; color: #0f172a; margin-bottom: 0.5rem;">{{ getValue('seller_country', '[Country]') }}</div>
+          
+          <div *ngIf="parsedData?.seller_tax_id_value" style="font-size: 9pt; color: #475569;">
+            {{ getValue('seller_tax_id_label', 'Tax ID') }}: {{ getValue('seller_tax_id_value') }}
+          </div>
+        </div>
 
-    <!-- Clauses -->
-    <h3 style="font-size: 10pt; font-weight: 800; border-bottom: 1px solid #111827; padding-bottom: 2px; margin-top: 1.5rem; text-transform: uppercase;">
-      ARTICLE 4 — GOVERNING LAW & DISPUTE RESOLUTION
-    </h3>
-    <p style="text-align: justify; margin-bottom: 1rem;">
-      This Contract shall be governed by and construed in accordance with <strong>{{ parsedData?.governing_law }}</strong>. 
-      Any dispute arising out of this contract shall be finally settled by arbitration at <strong>{{ parsedData?.arbitration_institution }}</strong> 
-      in the city of <strong>{{ parsedData?.arbitration_city }}</strong>.
-    </p>
+        <!-- Buyer Box -->
+        <div style="padding: 1rem; border: 1px solid #cbd5e1; background-color: #f8fafc; border-radius: 4px;">
+          <h3 style="margin: 0 0 0.5rem 0; font-size: 9pt; color: #475569; font-family: 'Arial', sans-serif; text-transform: uppercase; letter-spacing: 0.5px;">THE BUYER</h3>
+          <strong style="font-size: 11pt; color: #0f172a; display: block; margin-bottom: 0.25rem;">{{ getValue('buyer_name', '[Buyer Name]') }}</strong>
+          <div style="white-space: pre-line; color: #334155; margin-bottom: 0.5rem;">{{ getValue('buyer_address', '[Buyer Address]') }}</div>
+          <div style="font-weight: bold; color: #0f172a; margin-bottom: 0.5rem;">{{ getValue('buyer_country', '[Country]') }}</div>
+        </div>
+      </div>
 
-    <h3 style="font-size: 10pt; font-weight: 800; border-bottom: 1px solid #111827; padding-bottom: 2px; margin-top: 1.5rem; text-transform: uppercase;">
-      ARTICLE 5 — FORCE MAJEURE
-    </h3>
-    <p style="text-align: justify; margin-bottom: 1.5rem; font-size: 8.5pt; color: #4b5563;">
-      {{ parsedData?.force_majeure_clause }}
-    </p>
+      <p style="text-align: justify; margin-bottom: 2rem; font-style: italic;">
+        WHEREAS the Seller agrees to sell and the Buyer agrees to buy the goods described herein subject to the terms and conditions set out below:
+      </p>
+
+      <!-- ARTICLE 1 -->
+      <div style="margin-bottom: 1.5rem;">
+        <h3 style="font-size: 11pt; font-weight: bold; font-family: 'Arial', sans-serif; border-bottom: 1px solid #94a3b8; padding-bottom: 4px; margin-bottom: 1rem; color: #0f172a;">ARTICLE 1 — GOODS AND SPECIFICATIONS</h3>
+        <table style="width: 100%; border-collapse: collapse; margin-bottom: 1rem; border: 1px solid #cbd5e1; font-family: 'Arial', sans-serif; font-size: 9pt;">
+          <thead>
+            <tr style="background-color: #f1f5f9; color: #0f172a;">
+              <th style="padding: 10px; text-align: left; font-weight: 600; border-bottom: 1px solid #cbd5e1; width: 35%;">Product</th>
+              <th style="padding: 10px; text-align: left; font-weight: 600; border-bottom: 1px solid #cbd5e1;">Quality / Specs</th>
+              <th style="padding: 10px; text-align: center; font-weight: 600; border-bottom: 1px solid #cbd5e1;">Origin</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="padding: 10px; vertical-align: top; border-bottom: 1px solid #e2e8f0;">
+                <strong>{{ getValue('product_name') || getValue('product_description') }}</strong><br>
+                <span style="color: #475569; font-size: 8pt;" *ngIf="parsedData?.hs_code">HS Code: {{ getValue('hs_code') }}</span>
+              </td>
+              <td style="padding: 10px; vertical-align: top; border-bottom: 1px solid #e2e8f0; white-space: pre-wrap;">{{ getValue('technical_specifications', getValue('specifications', getValue('product_specifications', 'As per standard export quality.'))) }}</td>
+              <td style="padding: 10px; text-align: center; vertical-align: top; border-bottom: 1px solid #e2e8f0;">{{ getValue('origin_country') }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <p style="text-align: justify; margin: 0;">
+          <strong>Packaging:</strong> {{ getValue('packaging_details', 'Standard export packaging.') }}
+        </p>
+      </div>
+
+      <!-- ARTICLE 2 -->
+      <div style="margin-bottom: 1.5rem;">
+        <h3 style="font-size: 11pt; font-weight: bold; font-family: 'Arial', sans-serif; border-bottom: 1px solid #94a3b8; padding-bottom: 4px; margin-bottom: 1rem; color: #0f172a;">ARTICLE 2 — QUANTITY AND PRICE</h3>
+        <table style="width: 100%; border-collapse: collapse; margin-bottom: 1rem; border: 1px solid #cbd5e1; font-family: 'Arial', sans-serif; font-size: 9pt;">
+          <thead>
+            <tr style="background-color: #f1f5f9; color: #0f172a;">
+              <th style="padding: 10px; text-align: center; font-weight: 600; border-bottom: 1px solid #cbd5e1;">Quantity</th>
+              <th style="padding: 10px; text-align: right; font-weight: 600; border-bottom: 1px solid #cbd5e1;">Unit Price ({{ getValue('currency', 'USD') }})</th>
+              <th style="padding: 10px; text-align: right; font-weight: 600; border-bottom: 1px solid #cbd5e1;">Total Amount ({{ getValue('currency', 'USD') }})</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="padding: 10px; text-align: center; border-bottom: 1px solid #e2e8f0;">
+                <strong>{{ getValue('quantity_with_unit', getValue('quantity')) }}</strong>
+              </td>
+              <td style="padding: 10px; text-align: right; border-bottom: 1px solid #e2e8f0;">{{ getValue('unit_price') }}</td>
+              <td style="padding: 10px; text-align: right; font-weight: bold; color: #0f172a; border-bottom: 1px solid #e2e8f0;">{{ getValue('total_value', getValue('total_contract_value')) }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <p style="text-align: justify; margin: 0;">
+          The agreed total contract value is exactly <strong>{{ getValue('currency', 'USD') }} {{ getValue('total_value', getValue('total_contract_value')) }}</strong>. Price is on <strong>{{ getValue('incoterm') }} {{ getValue('port_of_loading') }}</strong> basis.
+        </p>
+      </div>
+
+      <!-- Page 1 Footer -->
+      <div style="position: absolute; bottom: 8mm; left: 20mm; right: 20mm; text-align: center; font-family: 'Arial', sans-serif; font-size: 8pt; color: #94a3b8; border-top: 1px solid #cbd5e1; padding-top: 0.5rem;">
+        Page 1 of 3
+      </div>
+    </div> <!-- END PAGE 1 -->
+
+
+    <!-- PAGE 2 -->
+    <div class="a4-container" [class.watermarked]="isDraft()" style="font-family: 'Times New Roman', Times, serif; font-size: 10.5pt; color: #1e293b; line-height: 1.5; position: relative;">
+      
+      <!-- ARTICLE 3 -->
+      <div style="margin-bottom: 1.5rem;">
+        <h3 style="font-size: 11pt; font-weight: bold; font-family: 'Arial', sans-serif; border-bottom: 1px solid #94a3b8; padding-bottom: 4px; margin-bottom: 1rem; color: #0f172a;">ARTICLE 3 — PAYMENT TERMS</h3>
+        <p style="text-align: justify; margin-bottom: 1rem;">
+          Payment shall be made via <strong>{{ getValue('payment_terms', getValue('payment_method', 'Telegraphic Transfer')) }}</strong>. The Buyer agrees to remit funds to the Seller's designated bank account as detailed below:
+        </p>
+        <div style="padding: 1rem; border: 1px solid #e2e8f0; background-color: #f8fafc; font-family: 'Arial', sans-serif; font-size: 9pt;">
+          <table style="width: 100%; border-collapse: collapse;">
+            <tr>
+              <td style="padding: 6px 8px; color: #64748b; width: 140px; font-weight: 500;">Bank Name:</td>
+              <td style="padding: 6px 8px; font-weight: bold; color: #0f172a;">{{ getValue('seller_bank_name', getValue('bank_name')) }}</td>
+            </tr>
+            <tr *ngIf="parsedData?.bank_branch">
+              <td style="padding: 6px 8px; color: #64748b; font-weight: 500;">Branch:</td>
+              <td style="padding: 6px 8px; font-weight: bold; color: #0f172a;">{{ getValue('bank_branch') }}</td>
+            </tr>
+            <tr style="background: #f1f5f9;">
+              <td style="padding: 6px 8px; color: #64748b; font-weight: 500;">Account Number:</td>
+              <td style="padding: 6px 8px; font-weight: bold; color: #0f172a;">{{ getValue('bank_account_no') }}</td>
+            </tr>
+            <tr>
+              <td style="padding: 6px 8px; color: #64748b; font-weight: 500;">SWIFT / BIC:</td>
+              <td style="padding: 6px 8px; font-weight: bold; color: #0f172a;">{{ getValue('bank_swift', getValue('seller_bank_swift')) }}</td>
+            </tr>
+            <tr *ngIf="parsedData?.bank_iban" style="background: #f1f5f9;">
+              <td style="padding: 6px 8px; color: #64748b; font-weight: 500;">IBAN:</td>
+              <td style="padding: 6px 8px; font-weight: bold; color: #0f172a;">{{ getValue('bank_iban') }}</td>
+            </tr>
+          </table>
+        </div>
+      </div>
+
+      <!-- ARTICLE 4 -->
+      <div style="margin-bottom: 1.5rem;">
+        <h3 style="font-size: 11pt; font-weight: bold; font-family: 'Arial', sans-serif; border-bottom: 1px solid #94a3b8; padding-bottom: 4px; margin-bottom: 1rem; color: #0f172a;">ARTICLE 4 — SHIPMENT AND DELIVERY</h3>
+        <ul style="margin: 0; padding-left: 1.5rem;">
+          <li style="margin-bottom: 0.5rem;"><strong>Incoterm:</strong> {{ getValue('incoterm') | uppercase }} (Incoterms 2020)</li>
+          <li style="margin-bottom: 0.5rem;"><strong>Port of Loading:</strong> {{ getValue('port_of_loading') }}</li>
+          <li style="margin-bottom: 0.5rem;"><strong>Port of Destination:</strong> {{ getValue('port_of_destination', getValue('port_of_discharge')) }}</li>
+          <li style="margin-bottom: 0.5rem;"><strong>Estimated Shipment Date:</strong> {{ getValue('latest_shipment_date', getValue('vessel_etd', 'TBA')) }}</li>
+          <li style="margin-bottom: 0.5rem;"><strong>Partial Shipments:</strong> Not Allowed unless agreed in writing.</li>
+          <li style="margin-bottom: 0.5rem;"><strong>Transhipment:</strong> Not Allowed unless agreed in writing.</li>
+        </ul>
+      </div>
+
+      <!-- ARTICLE 5 -->
+      <div style="margin-bottom: 1.5rem;">
+        <h3 style="font-size: 11pt; font-weight: bold; font-family: 'Arial', sans-serif; border-bottom: 1px solid #94a3b8; padding-bottom: 4px; margin-bottom: 1rem; color: #0f172a;">ARTICLE 5 — DOCUMENTS REQUIRED</h3>
+        <p style="text-align: justify; margin-bottom: 0.5rem;">The Seller shall provide the following documents to the Buyer or the Buyer's negotiating bank:</p>
+        <ul style="margin: 0; padding-left: 1.5rem;">
+          <li>Commercial Invoice (3 originals)</li>
+          <li>Full Set of Clean On Board Ocean Bills of Lading (3/3 originals)</li>
+          <li>Packing List (3 originals)</li>
+          <li>Certificate of Origin (1 original)</li>
+        </ul>
+      </div>
+
+      <!-- Page 2 Footer -->
+      <div style="position: absolute; bottom: 8mm; left: 20mm; right: 20mm; text-align: center; font-family: 'Arial', sans-serif; font-size: 8pt; color: #94a3b8; border-top: 1px solid #cbd5e1; padding-top: 0.5rem;">
+        Page 2 of 3
+      </div>
+
+    </div> <!-- END PAGE 2 -->
+
+
+    <!-- PAGE 3 -->
+    <div class="a4-container" [class.watermarked]="isDraft()" style="font-family: 'Times New Roman', Times, serif; font-size: 10.5pt; color: #1e293b; line-height: 1.5; position: relative;">
+
+      <!-- ARTICLE 6 -->
+      <div style="margin-bottom: 1.5rem;">
+        <h3 style="font-size: 11pt; font-weight: bold; font-family: 'Arial', sans-serif; border-bottom: 1px solid #94a3b8; padding-bottom: 4px; margin-bottom: 1rem; color: #0f172a;">ARTICLE 6 — FORCE MAJEURE</h3>
+        <p style="text-align: justify; margin: 0;">
+          Neither party shall be liable for any failure or delay in performing its obligations under this Contract where such failure or delay results from any cause beyond the reasonable control of that party including but not limited to acts of God, war, terrorism, civil unrest, government action, labour disputes, fire, flood, epidemic, or port closures. The affected party shall notify the other party within 7 business days of the occurrence of such event.
+        </p>
+      </div>
+
+      <!-- ARTICLE 7 -->
+      <div style="margin-bottom: 2.5rem;">
+        <h3 style="font-size: 11pt; font-weight: bold; font-family: 'Arial', sans-serif; border-bottom: 1px solid #94a3b8; padding-bottom: 4px; margin-bottom: 1rem; color: #0f172a;">ARTICLE 7 — GOVERNING LAW &amp; DISPUTE RESOLUTION</h3>
+        <p style="text-align: justify; margin: 0;">
+          This Contract shall be governed by and construed in accordance with <strong>{{ getValue('governing_law', 'English Law and the United Nations Convention on Contracts for the International Sale of Goods (CISG)') }}</strong>. Any dispute arising out of this contract shall be finally settled by arbitration at <strong>{{ getValue('arbitration_institution', 'Singapore International Arbitration Centre (SIAC)') }}</strong> in the city of <strong>{{ getValue('arbitration_city', getValue('governing_law_place', 'Singapore')) }}</strong>.
+        </p>
+      </div>
+
+      <!-- Sign-off Block -->
+      <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-top: 5rem; font-family: 'Arial', sans-serif;">
+
+        <!-- Seller Signature -->
+        <div style="width: 250px; text-align: left;">
+          <h4 style="margin: 0 0 1rem 0; font-size: 9pt; color: #475569; text-transform: uppercase;">For and on behalf of SELLER</h4>
+          <div style="height: 80px; position: relative; margin-bottom: 0.5rem;">
+            <img *ngIf="parsedData?.seller_stamp" [src]="'http://localhost:8080/' + parsedData.seller_stamp" style="max-height: 70px; max-width: 120px; object-fit: contain; position: absolute; bottom: 0; left: 0; opacity: 0.8; mix-blend-mode: multiply;">
+            <img *ngIf="parsedData?.seller_signature" [src]="'http://localhost:8080/' + parsedData.seller_signature" style="max-height: 60px; max-width: 150px; object-fit: contain; position: absolute; bottom: 5px; left: 30px; z-index: 10;">
+          </div>
+          <div style="border-top: 1px solid #0f172a; padding-top: 0.5rem;">
+            <strong style="font-size: 9.5pt; color: #0f172a; display: block;">{{ getValue('signatory_name', 'Authorized Signatory') }}</strong>
+            <span style="font-size: 8.5pt; color: #475569;">{{ getValue('seller_full_name', getValue('seller_name')) }}</span>
+          </div>
+        </div>
+
+        <!-- Buyer Signature -->
+        <div style="width: 250px; text-align: left;">
+          <h4 style="margin: 0 0 1rem 0; font-size: 9pt; color: #475569; text-transform: uppercase;">For and on behalf of BUYER</h4>
+          <div style="height: 80px; display: flex; flex-direction: column; justify-content: flex-end; margin-bottom: 0.5rem;">
+            <div style="color: #cbd5e1; font-style: italic; font-size: 8pt; text-align: center; margin-bottom: 10px;">[ Buyer's Stamp &amp; Signature ]</div>
+          </div>
+          <div style="border-top: 1px solid #0f172a; padding-top: 0.5rem;">
+            <strong style="font-size: 9.5pt; color: #0f172a; display: block;">Authorized Signatory</strong>
+            <span style="font-size: 8.5pt; color: #475569;">{{ getValue('buyer_name') }}</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Page 3 Footer -->
+      <div style="position: absolute; bottom: 8mm; left: 20mm; right: 20mm; text-align: center; font-family: 'Arial', sans-serif; font-size: 8pt; color: #94a3b8; border-top: 1px solid #cbd5e1; padding-top: 0.5rem;">
+        Page 3 of 3
+      </div>
+
+    </div> <!-- END PAGE 3 -->
   </div>
 </ng-template>
 
@@ -414,25 +598,36 @@
     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; border-bottom: 1px solid #1e3a8a; padding-bottom: 1rem; margin-bottom: 1rem;">
       <div style="border-right: 1px solid #1e3a8a; padding-right: 1rem;">
         <span style="font-size: 8pt; font-weight: 800; text-transform: uppercase; color: #1e3a8a; display: block; margin-bottom: 4px;">1. Exporter / Seller</span>
-        <strong>{{ parsedData?.seller_name }}</strong><br>
-        {{ parsedData?.seller_address }}
+        <strong>{{ getValue('seller_name') }}</strong><br>
+        <span [class.waiting-field]="isFieldWaiting('seller_address')">{{ getValue('seller_address') }}</span>
       </div>
       <div>
         <span style="font-size: 8pt; font-weight: 800; text-transform: uppercase; color: #1e3a8a; display: block; margin-bottom: 4px;">2. Consignee / Buyer</span>
-        <strong>{{ parsedData?.buyer_name }}</strong><br>
-        {{ parsedData?.buyer_address }}<br>
-        {{ parsedData?.buyer_country }}
+        <strong>{{ getValue('buyer_name') }}</strong><br>
+        <span [class.waiting-field]="isFieldWaiting('buyer_address')">{{ getValue('buyer_address') }}</span><br>
+        <span [class.waiting-field]="isFieldWaiting('buyer_country')">{{ getValue('buyer_country') }}</span>
       </div>
     </div>
 
     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; border-bottom: 1px solid #1e3a8a; padding-bottom: 1rem; margin-bottom: 1rem;">
       <div style="border-right: 1px solid #1e3a8a; padding-right: 1rem;">
         <span style="font-size: 8pt; font-weight: 800; text-transform: uppercase; color: #1e3a8a; display: block; margin-bottom: 4px;">3. Country of Origin</span>
-        <strong>{{ parsedData?.origin_country || 'Exporter Country' | uppercase }}</strong>
+        <strong>{{ getValue('origin_country') | uppercase }}</strong>
       </div>
       <div>
         <span style="font-size: 8pt; font-weight: 800; text-transform: uppercase; color: #1e3a8a; display: block; margin-bottom: 4px;">4. Country of Destination</span>
-        <strong>{{ parsedData?.buyer_country || 'Buyer Country' | uppercase }}</strong>
+        <strong>{{ getValue('buyer_country') | uppercase }}</strong>
+      </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; border-bottom: 1px solid #1e3a8a; padding-bottom: 1rem; margin-bottom: 1rem;">
+      <div style="border-right: 1px solid #1e3a8a; padding-right: 1rem;">
+        <span style="font-size: 8pt; font-weight: 800; text-transform: uppercase; color: #1e3a8a; display: block; margin-bottom: 4px;">5. Invoice Reference</span>
+        <strong [class.extra-field-highlight]="isExtraField('invoice_reference')">{{ getValue('invoice_reference') || 'N/A' }}</strong>
+      </div>
+      <div>
+        <span style="font-size: 8pt; font-weight: 800; text-transform: uppercase; color: #1e3a8a; display: block; margin-bottom: 4px;">6. Gross Weight</span>
+        <strong [class.extra-field-highlight]="isExtraField('gross_weight')">{{ getValue('gross_weight') || 'N/A' }} KG</strong>
       </div>
     </div>
 
@@ -448,15 +643,15 @@
       <tbody>
         <tr>
           <td>
-            Container No: {{ getValue('container_no', 'TBA') }}<br>
-            Seal No: {{ getValue('seal_no', 'TBA') }}
+            Container No: <span [class.waiting-field]="isFieldWaiting('container_no')" [class.extra-field-highlight]="isExtraField('container_no')">{{ getValue('container_no') }}</span><br>
+            Seal No: <span [class.waiting-field]="isFieldWaiting('seal_no')" [class.extra-field-highlight]="isExtraField('seal_no')">{{ getValue('seal_no') }}</span>
           </td>
-          <td>{{ getValue('number_of_packages', 'Standard Packing') }}</td>
+          <td [class.extra-field-highlight]="isExtraField('number_of_packages')">{{ getValue('number_of_packages') }}</td>
           <td>
-            <strong>{{ parsedData?.product_name }}</strong><br>
-            HS Code: {{ parsedData?.hs_code }}
+            <strong>{{ getValue('product_name') }}</strong><br>
+            HS Code: <span [class.waiting-field]="isFieldWaiting('hs_code')">{{ getValue('hs_code') }}</span>
           </td>
-          <td style="text-align: right; font-weight: 800;">{{ parsedData?.quantity_with_unit }}</td>
+          <td style="text-align: right; font-weight: 800;">{{ getValue('quantity_with_unit') }}</td>
         </tr>
       </tbody>
     </table>
@@ -487,30 +682,30 @@
 
     <div style="margin-bottom: 1.5rem; display: flex; justify-content: space-between;">
       <div>
-        <strong>For:</strong> <span style="font-size: 12pt; font-weight: 800; border-bottom: 1px solid #111827;">{{ parsedData?.amount_figures }}</span>
+        <strong>For:</strong> <span style="font-size: 12pt; font-weight: 800; border-bottom: 1px solid #111827;">{{ getValue('amount_figures') }}</span>
       </div>
       <div>
-        <strong>Date:</strong> {{ parsedData?.date }}
+        <strong>Date:</strong> {{ getValue('date') }}
       </div>
     </div>
 
     <p style="text-align: justify; text-indent: 2rem; margin-bottom: 2rem;">
       <strong>{{ getValue('tenor', 'AT SIGHT') | uppercase }}</strong> of this First Bill of Exchange 
       (Second of the same tenor and date being unpaid), pay to the order of 
-      <strong>{{ parsedData?.payable_at_bank }}</strong> the sum of 
-      <strong>{{ parsedData?.amount_words | uppercase }}</strong> for value received, and charge the same to the account of:
+      <strong>{{ getValue('payable_at_bank') }}</strong> the sum of 
+      <strong>{{ getValue('amount_words') | uppercase }}</strong> for value received, and charge the same to the account of:
     </p>
 
     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem;">
       <div>
         <span style="font-size: 8pt; font-weight: 800; color: #6b7280; display: block; text-transform: uppercase; border-bottom: 1px solid #ccc; padding-bottom: 2px; margin-bottom: 5px;">TO (Drawee):</span>
-        <strong>{{ parsedData?.buyer_name }}</strong><br>
-        {{ parsedData?.buyer_address }}<br>
-        {{ parsedData?.buyer_country }}
+        <strong>{{ getValue('buyer_name') }}</strong><br>
+        <span [class.waiting-field]="isFieldWaiting('buyer_address')">{{ getValue('buyer_address') }}</span><br>
+        <span [class.waiting-field]="isFieldWaiting('buyer_country')">{{ getValue('buyer_country') }}</span>
       </div>
       <div style="text-align: right;">
         <span style="font-size: 8pt; font-weight: 800; color: #6b7280; display: block; text-transform: uppercase; border-bottom: 1px solid #ccc; padding-bottom: 2px; margin-bottom: 5px; text-align: right;">DRAWER / SELLER:</span>
-        <strong>{{ parsedData?.drawer_name || parsedData?.seller_name }}</strong>
+        <strong>{{ getValue('drawer_name', getValue('seller_name')) }}</strong>
       </div>
     </div>
   </div>
@@ -522,14 +717,14 @@
 <ng-template #bankCoverLetterTemplate>
   <div style="font-size: 10pt; line-height: 1.6; color: #1f2937;">
     <div style="margin-bottom: 2rem;">
-      <strong>DATE:</strong> {{ parsedData?.date }}<br><br>
+      <strong>DATE:</strong> {{ getValue('date') }}<br><br>
       <strong>TO:</strong><br>
-      <span style="white-space: pre-line; font-weight: 800;">{{ parsedData?.bank_name }}</span><br>
-      {{ parsedData?.bank_address }}
+      <span style="white-space: pre-line; font-weight: 800;">{{ getValue('bank_name') }}</span><br>
+      <span [class.waiting-field]="isFieldWaiting('bank_address')">{{ getValue('bank_address') }}</span>
     </div>
 
     <div style="font-weight: 800; border-bottom: 1px solid #111827; padding-bottom: 4px; margin-bottom: 1.5rem; text-transform: uppercase; font-size: 10.5pt; color: #1e3a8a;">
-      SUBJECT: DOCUMENTS PRESENTATION FOR LC NEGOTIATION / LC NO: {{ parsedData?.lc_number }}
+      SUBJECT: DOCUMENTS PRESENTATION FOR LC NEGOTIATION / LC NO: {{ getValue('lc_number') }}
     </div>
 
     <p style="margin-bottom: 1.5rem; text-align: justify;">
@@ -560,6 +755,511 @@
       Account No: <strong>{{ parsedData?.bank_details?.account_no }}</strong>, 
       SWIFT Code: <strong>{{ parsedData?.bank_details?.swift }}</strong>.
     </p>
+  </div>
+</ng-template>
+
+<!-- ========================================== -->
+<!-- TEMPLATE: SHIPPING BILL DATA SHEET         -->
+<!-- ========================================== -->
+<ng-template #shippingBillDataSheetTemplate>
+  <div style="margin-bottom: 1.5rem; padding: 1rem; border: 1pt solid #f59e0b; background-color: #fef3c7; color: #b45309; font-size: 8.5pt; text-align: center; font-weight: 600;">
+    {{ parsedData?.note || 'NOTICE: This is a data preparation sheet for your licensed CHA to file the official Shipping Bill on the ICEGATE portal. This sheet is NOT the official Shipping Bill. The official Shipping Bill is generated by ICEGATE after customs processing.' }}
+  </div>
+
+  <div style="background-color: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 800; font-size: 9pt; padding: 4px 8px; color: #0f172a; margin-bottom: 0;">
+    EXPORTER DETAILS
+  </div>
+  <table style="width: 100%; border-collapse: collapse; margin-bottom: 1rem; font-size: 8.5pt;">
+    <tr>
+      <td style="border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; color: #64748b; width: 25%;">IEC Code</td>
+      <td style="border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; color: #0f172a; width: 25%;">{{ parsedData?.iec_code || '—' }}</td>
+      <td style="border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; color: #64748b; width: 25%;">AD Code</td>
+      <td style="border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; color: #0f172a; width: 25%;">{{ parsedData?.ad_code || '—' }}</td>
+    </tr>
+    <tr>
+      <td style="border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; color: #64748b;">GSTIN</td>
+      <td style="border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; color: #0f172a;">{{ parsedData?.gstin || '—' }}</td>
+      <td style="border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; color: #64748b;">State / PIN</td>
+      <td style="border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; color: #0f172a;">— / —</td>
+    </tr>
+    <tr>
+      <td style="border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; color: #64748b;">Exporter Name</td>
+      <td colspan="3" style="border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; color: #0f172a;">{{ parsedData?.exporter_name || '—' }}</td>
+    </tr>
+    <tr>
+      <td style="border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; color: #64748b;">Registered Address</td>
+      <td colspan="3" style="border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; color: #0f172a;">{{ parsedData?.exporter_address || '—' }}</td>
+    </tr>
+  </table>
+
+  <div style="background-color: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 800; font-size: 9pt; padding: 4px 8px; color: #0f172a; margin-bottom: 0;">
+    BUYER AND CONSIGNMENT DETAILS
+  </div>
+  <table style="width: 100%; border-collapse: collapse; margin-bottom: 1rem; font-size: 8.5pt;">
+    <tr>
+      <td style="border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; color: #64748b; width: 25%;">Buyer Name</td>
+      <td colspan="3" style="border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; color: #0f172a;">{{ parsedData?.buyer_name || '—' }}</td>
+    </tr>
+    <tr>
+      <td style="border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; color: #64748b; width: 25%;">Buyer Address</td>
+      <td colspan="3" style="border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; color: #0f172a;">{{ parsedData?.buyer_address || '—' }}</td>
+    </tr>
+    <tr>
+      <td style="border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; color: #64748b; width: 25%;">Country of Destination</td>
+      <td style="border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; color: #0f172a; width: 25%;">{{ parsedData?.destination_country || '—' }}</td>
+      <td style="border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; color: #64748b; width: 25%;">Port of Destination</td>
+      <td style="border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; color: #0f172a; width: 25%;">{{ parsedData?.port_of_destination || '—' }}</td>
+    </tr>
+    <tr>
+      <td style="border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; color: #64748b;">Port of Loading</td>
+      <td style="border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; color: #0f172a;">{{ parsedData?.port_of_loading || '—' }}</td>
+      <td style="border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; color: #64748b;">BL Number</td>
+      <td style="border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; color: #0f172a;">{{ parsedData?.bl_number || 'TBC' }}</td>
+    </tr>
+  </table>
+
+  <div style="background-color: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 800; font-size: 9pt; padding: 4px 8px; color: #0f172a; margin-bottom: 0;">
+    GOODS DESCRIPTION & VALUATION
+  </div>
+  <table style="width: 100%; border-collapse: collapse; margin-bottom: 1rem; font-size: 8.5pt;">
+    <tr>
+      <td style="border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; color: #64748b; width: 25%;">Product Name</td>
+      <td colspan="3" style="border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; color: #0f172a;">{{ parsedData?.product_name || '—' }}</td>
+    </tr>
+    <tr>
+      <td style="border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; color: #64748b; width: 25%;">HS Code</td>
+      <td colspan="3" style="border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; color: #0f172a;" [ngStyle]="{'color': (!parsedData?.hs_code || parsedData.hs_code.length < 8) ? '#dc2626' : '#0f172a'}">
+        {{ parsedData?.hs_code || '—' }} 
+        <span *ngIf="!parsedData?.hs_code || parsedData.hs_code.length < 8"> (Note: ICEGATE requires 8-digit HS code. Please verify with your CHA.)</span>
+      </td>
+    </tr>
+    <tr>
+      <td style="border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; color: #64748b; width: 25%;">Quantity</td>
+      <td style="border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; color: #0f172a; width: 25%;">{{ parsedData?.quantity_with_unit || '0' }}</td>
+      <td style="border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; color: #64748b; width: 25%;">Unit FOB Value (INR)</td>
+      <td style="border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; color: #0f172a; width: 25%;">{{ parsedData?.fob_unit_price || '0' }}</td>
+    </tr>
+    <tr>
+      <td style="border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; color: #64748b; width: 25%;">Total FOB Value (INR)</td>
+      <td colspan="3" style="border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; color: #0f172a;">{{ parsedData?.fob_value || '0' }}</td>
+    </tr>
+    <tr>
+      <td style="border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; color: #64748b; width: 25%;">Duty Drawback</td>
+      <td style="border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; color: #0f172a; width: 25%;">{{ parsedData?.duty_drawback_applicable || 'No' }}</td>
+      <td style="border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; color: #64748b; width: 25%;">Drawback Scheme</td>
+      <td style="border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; color: #0f172a; width: 25%;">{{ parsedData?.drawback_scheme || 'N/A' }}</td>
+    </tr>
+  </table>
+
+  <div style="background-color: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 800; font-size: 9pt; padding: 4px 8px; color: #0f172a; margin-bottom: 0;">
+    EXPORT INCENTIVE SCHEME (RoDTEP)
+  </div>
+  <table style="width: 100%; border-collapse: collapse; margin-bottom: 1rem; font-size: 8.5pt;">
+    <tr>
+      <td style="border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; color: #64748b; width: 25%;">RoDTEP Applicable</td>
+      <td style="border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; color: #0f172a; width: 25%;">{{ parsedData?.rodtep_applicable || 'No' }}</td>
+      <td style="border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; color: #64748b; width: 25%;">RoDTEP Rate</td>
+      <td style="border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; color: #0f172a; width: 25%;">{{ parsedData?.rodtep_rate || '0%' }}</td>
+    </tr>
+    <tr>
+      <td style="border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; color: #64748b; width: 25%;">Calculated RoDTEP Amount</td>
+      <td colspan="3" style="border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; color: #0f172a;">{{ parsedData?.rodtep_amount || '0.00 INR' }}</td>
+    </tr>
+  </table>
+
+  <div style="font-size: 9pt; color: #0f172a; margin-top: 1.5rem; font-style: italic;">
+    We hereby declare that the above information is true and correct to the best of our knowledge. We authorise our CHA to file the Shipping Bill on ICEGATE on our behalf based on the above data.
+  </div>
+</ng-template>
+
+<!-- ========================================== -->
+<!-- TEMPLATE: NON-DG DECLARATION               -->
+<!-- ========================================== -->
+<ng-template #nonDgDeclarationTemplate>
+  <div style="font-family: 'Times New Roman', Times, serif; font-size: 11pt; color: #000; line-height: 1.6; padding: 1rem 2rem;">
+    
+    <!-- Letterhead Info -->
+    <div style="margin-bottom: 2rem; border-bottom: 2pt solid #000; padding-bottom: 1rem;">
+      <img *ngIf="parsedData?.seller_logo" [src]="'http://localhost:8080/' + parsedData.seller_logo" style="max-height: 50px; margin-bottom: 0.5rem;"><br *ngIf="parsedData?.seller_logo">
+      <strong style="font-size: 14pt; text-transform: uppercase;">{{ getValue('shipper_name', getValue('exporter_name', '[Firm Name]')) }}</strong><br>
+      <span style="white-space: pre-line;">{{ getValue('shipper_address', getValue('exporter_address', '[Firm Address]')) }}</span>
+    </div>
+
+    <!-- Date & Ref -->
+    <div style="display: flex; justify-content: space-between; margin-bottom: 2rem;">
+      <div>
+        <strong>To:</strong><br>
+        {{ getValue('forwarder_name', getValue('buyer_name', 'To Whom It May Concern')) }}<br>
+        <span style="white-space: pre-line;">{{ getValue('buyer_address', '') }}</span>
+      </div>
+      <div style="text-align: right;">
+        <strong>Date:</strong> {{ parsedData?.date || '[Date]' }}<br>
+        <strong>Ref No:</strong> {{ doc?.doc_number || parsedData?.doc_number || 'PENDING' }}
+      </div>
+    </div>
+
+    <!-- Subject -->
+    <div style="margin-bottom: 2rem; font-weight: bold; text-decoration: underline; text-align: center; font-size: 12pt;">
+      SUBJECT: NON-DANGEROUS GOODS DECLARATION
+    </div>
+
+    <!-- Body text -->
+    <p style="text-align: justify; margin-bottom: 1.5rem;">
+      This is to certify that the articles/substances in the shipment detailed below are fully and accurately described by their proper shipping names. We hereby declare that these goods are NOT classified as dangerous or hazardous under the current editions of the International Maritime Dangerous Goods (IMDG) Code, the IATA Dangerous Goods Regulations (DGR), or the ICAO Technical Instructions.
+    </p>
+
+    <!-- Shipment Details -->
+    <table style="width: 100%; border-collapse: collapse; margin-bottom: 1.5rem; font-size: 10.5pt;">
+      <tbody>
+        <tr>
+          <td style="padding: 6px 0; font-weight: bold; width: 35%; vertical-align: top;">Commodity Description:</td>
+          <td style="padding: 6px 0; border-bottom: 1px dotted #ccc;">{{ getValue('commodity', getValue('product_name')) }}</td>
+        </tr>
+        <tr>
+          <td style="padding: 6px 0; font-weight: bold; vertical-align: top;">HS Code:</td>
+          <td style="padding: 6px 0; border-bottom: 1px dotted #ccc;">{{ getValue('hs_code') }}</td>
+        </tr>
+        <tr>
+          <td style="padding: 6px 0; font-weight: bold; vertical-align: top;">Quantity & Weight:</td>
+          <td style="padding: 6px 0; border-bottom: 1px dotted #ccc;">{{ getValue('number_of_packages', '—') }} Packages, Gross: {{ getValue('gross_weight_kg', getValue('gross_weight', '—')) }} <span *ngIf="getValue('gross_weight_kg') || getValue('gross_weight')">KG</span></td>
+        </tr>
+        <tr>
+          <td style="padding: 6px 0; font-weight: bold; vertical-align: top;">Container / Seal No:</td>
+          <td style="padding: 6px 0; border-bottom: 1px dotted #ccc;">{{ getValue('container_no', 'TBC') }} / {{ getValue('seal_no', 'TBC') }}</td>
+        </tr>
+        <tr>
+          <td style="padding: 6px 0; font-weight: bold; vertical-align: top;">Vessel / Flight No:</td>
+          <td style="padding: 6px 0; border-bottom: 1px dotted #ccc;" [class.extra-field-highlight]="isExtraField('vessel_flight_no')">{{ getValue('vessel_flight_no', 'TBC') }}</td>
+        </tr>
+        <tr>
+          <td style="padding: 6px 0; font-weight: bold; vertical-align: top;">Port of Loading to Discharge:</td>
+          <td style="padding: 6px 0; border-bottom: 1px dotted #ccc;">{{ getValue('port_of_loading') }} to {{ getValue('port_of_discharge', getValue('port_of_destination')) }}</td>
+        </tr>
+        <tr *ngIf="parsedData?.bl_number">
+          <td style="padding: 6px 0; font-weight: bold; vertical-align: top;">BL / AWB Number:</td>
+          <td style="padding: 6px 0; border-bottom: 1px dotted #ccc;">{{ getValue('bl_number') }}</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p style="text-align: justify; margin-bottom: 3rem;">
+      Furthermore, the goods are in proper condition for transportation and are not restricted for sea or air carriage. We accept full responsibility for any consequences, liabilities, or expenses resulting from any misstatement or omission in this declaration and agree to indemnify the carrier against all claims arising from this shipment.
+    </p>
+
+    <!-- Sign-off Block -->
+    <div style="margin-top: 2rem;">
+      <p style="margin-bottom: 0.5rem; font-style: italic;">For and on behalf of,</p>
+      <strong style="font-size: 11pt; display: block; margin-bottom: 1rem;">{{ getValue('shipper_name', getValue('exporter_name', '[Firm Name]')) }}</strong>
+      
+      <div style="height: 70px; margin-bottom: 0.5rem; position: relative;">
+        <img *ngIf="parsedData?.seller_signature" [src]="'http://localhost:8080/' + parsedData.seller_signature" style="max-height: 60px; max-width: 200px; object-fit: contain;">
+      </div>
+      
+      <div style="border-top: 1px solid #000; width: 250px; padding-top: 0.25rem;">
+        <strong style="font-size: 10pt;">Authorized Signatory</strong>
+      </div>
+    </div>
+  </div>
+</ng-template>
+
+<!-- ========================================== -->
+<!-- TEMPLATE: QUOTATION                        -->
+<!-- ========================================== -->
+<ng-template #quotationTemplate>
+  <div style="font-family: 'Arial', sans-serif; font-size: 9.5pt; color: #1e293b; line-height: 1.5; padding: 1rem 0;">
+    
+    <!-- Letterhead -->
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 2rem; border-bottom: 3px solid #1e3a8a; padding-bottom: 1.5rem;">
+      <div style="flex: 1;">
+        <img *ngIf="parsedData?.seller_logo" [src]="'http://localhost:8080/' + parsedData.seller_logo" style="max-height: 50px; margin-bottom: 1rem;">
+        <h2 style="margin: 0; font-size: 16pt; font-weight: 800; color: #0f172a; text-transform: uppercase;">{{ getValue('seller_name', '[Firm Name]') }}</h2>
+        <div style="color: #475569; white-space: pre-line;">{{ getValue('seller_address', '[Firm Address]') }}</div>
+      </div>
+      <div style="text-align: right; flex: 1;">
+        <h1 style="margin: 0 0 1rem 0; font-size: 24pt; font-weight: 900; color: #1e3a8a; letter-spacing: 1px;">QUOTATION</h1>
+        <table style="width: 100%; max-width: 250px; margin-left: auto; font-size: 9pt;">
+          <tr>
+            <td style="text-align: right; padding: 2px 8px; color: #64748b; font-weight: bold;">Quote No:</td>
+            <td style="text-align: right; padding: 2px 0; font-weight: bold; color: #0f172a;">{{ doc?.doc_number || parsedData?.doc_number || 'PENDING' }}</td>
+          </tr>
+          <tr>
+            <td style="text-align: right; padding: 2px 8px; color: #64748b; font-weight: bold;">Date:</td>
+            <td style="text-align: right; padding: 2px 0;">{{ parsedData?.date || '[Date]' }}</td>
+          </tr>
+          <tr>
+            <td style="text-align: right; padding: 2px 8px; color: #64748b; font-weight: bold;">Validity:</td>
+            <td style="text-align: right; padding: 2px 0; font-weight: bold; color: #b91c1c;">{{ getValue('valid_until', '30 Days') }}</td>
+          </tr>
+        </table>
+      </div>
+    </div>
+
+    <!-- Bill To -->
+    <div style="margin-bottom: 2rem; background-color: #f8fafc; padding: 1.5rem; border-left: 4px solid #1e3a8a; border-radius: 4px;">
+      <h3 style="margin: 0 0 0.5rem 0; font-size: 10pt; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px;">Quotation For:</h3>
+      <strong style="font-size: 12pt; color: #0f172a; display: block; margin-bottom: 0.25rem;">{{ getValue('buyer_name', '[Buyer Name]') }}</strong>
+      <div style="white-space: pre-line; color: #334155;">{{ getValue('buyer_address', '[Buyer Address]') }}</div>
+      <div style="margin-top: 0.25rem; font-weight: bold; color: #0f172a;">{{ getValue('buyer_country') }}</div>
+    </div>
+
+    <!-- Context Text -->
+    <div *ngIf="parsedData?.rfq_quantity" style="margin-bottom: 1.5rem; font-style: italic; color: #475569;">
+      Thank you for your inquiry. We are pleased to submit the following quotation for your consideration regarding your request for {{ getValue('rfq_quantity') }} {{ getValue('rfq_unit') }} of {{ getValue('rfq_quality') }}.
+    </div>
+
+    <!-- Product / Pricing Table -->
+    <table style="width: 100%; border-collapse: collapse; margin-bottom: 2rem; border: 1px solid #cbd5e1;">
+      <thead>
+        <tr style="background-color: #1e3a8a; color: white;">
+          <th style="padding: 10px; text-align: left; font-weight: 600; font-size: 9pt; width: 40%;">PRODUCT DESCRIPTION</th>
+          <th style="padding: 10px; text-align: center; font-weight: 600; font-size: 9pt;">HS CODE</th>
+          <th style="padding: 10px; text-align: right; font-weight: 600; font-size: 9pt;">QTY</th>
+          <th style="padding: 10px; text-align: right; font-weight: 600; font-size: 9pt;">UNIT PRICE ({{ getValue('currency', 'USD') }})</th>
+          <th style="padding: 10px; text-align: right; font-weight: 600; font-size: 9pt;">TOTAL ({{ getValue('currency', 'USD') }})</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr style="border-bottom: 1px solid #e2e8f0;">
+          <td style="padding: 12px 10px; vertical-align: top;">
+            <strong style="display: block; font-size: 10.5pt; color: #0f172a; margin-bottom: 4px;">{{ getValue('product_name') }}</strong>
+            <div style="color: #475569; font-size: 8.5pt;">Origin: {{ getValue('origin_country') }}</div>
+            <div style="color: #475569; font-size: 8.5pt;">Quality: {{ getValue('quality_grade') }}</div>
+          </td>
+          <td style="padding: 12px 10px; text-align: center; vertical-align: top;">{{ getValue('hs_code') }}</td>
+          <td style="padding: 12px 10px; text-align: right; vertical-align: top;">{{ getValue('estimated_qty') }} {{ getValue('estimated_qty_unit') }}</td>
+          <td style="padding: 12px 10px; text-align: right; vertical-align: top; font-weight: 500;">{{ getValue('unit_price') }}</td>
+          <td style="padding: 12px 10px; text-align: right; vertical-align: top; font-weight: 600; color: #0f172a;">{{ getValue('total_value') }}</td>
+        </tr>
+      </tbody>
+      <tfoot>
+        <tr>
+          <td colspan="3" style="border: none;"></td>
+          <td style="padding: 12px 10px; text-align: right; font-weight: 800; color: #0f172a; background-color: #f1f5f9; border: 1px solid #cbd5e1;">TOTAL DUE:</td>
+          <td style="padding: 12px 10px; text-align: right; font-weight: 900; font-size: 11pt; color: #1e3a8a; background-color: #f1f5f9; border: 1px solid #cbd5e1;">{{ getValue('currency', 'USD') }} {{ getValue('total_value') }}</td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <!-- Commercial Terms -->
+    <h3 style="font-size: 11pt; font-weight: 800; color: #0f172a; margin-bottom: 1rem; border-bottom: 2px solid #e2e8f0; padding-bottom: 0.5rem;">COMMERCIAL TERMS</h3>
+    
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 2rem;">
+      <div>
+        <table style="width: 100%; border-collapse: collapse; font-size: 9pt;">
+          <tr>
+            <td style="padding: 6px 0; color: #64748b; font-weight: 600; width: 40%; border-bottom: 1px dotted #cbd5e1;">Incoterm:</td>
+            <td style="padding: 6px 0; font-weight: 600; color: #0f172a; border-bottom: 1px dotted #cbd5e1;">{{ getValue('incoterm') }} {{ getValue('port_of_loading') }}</td>
+          </tr>
+          <tr>
+            <td style="padding: 6px 0; color: #64748b; font-weight: 600; border-bottom: 1px dotted #cbd5e1;">Payment Terms:</td>
+            <td style="padding: 6px 0; font-weight: 600; color: #0f172a; border-bottom: 1px dotted #cbd5e1;">{{ getValue('payment_terms') }}</td>
+          </tr>
+          <tr>
+            <td style="padding: 6px 0; color: #64748b; font-weight: 600; border-bottom: 1px dotted #cbd5e1;">Delivery Time:</td>
+            <td style="padding: 6px 0; font-weight: 600; color: #0f172a; border-bottom: 1px dotted #cbd5e1;">{{ getValue('vessel_etd') }}</td>
+          </tr>
+        </table>
+      </div>
+      <div>
+        <strong style="display: block; margin-bottom: 0.5rem; font-size: 9pt; color: #64748b;">Special Conditions / Notes:</strong>
+        <p style="margin: 0; font-size: 8.5pt; color: #475569; text-align: justify; line-height: 1.4;">
+          {{ getValue('special_conditions', '1. Price is basis ' + getValue('incoterm') + ' ' + getValue('port_of_loading') + '. 2. Payment terms as stated above. 3. Quantity tolerance of +/- 5% at seller\'s option. 4. This price is subject to final confirmation upon receipt of your formal purchase order.') }}
+        </p>
+      </div>
+    </div>
+
+    <!-- Sign-off Block -->
+    <div style="margin-top: 3rem; display: flex; justify-content: flex-end;">
+      <div style="width: 250px; text-align: center;">
+        <p style="margin: 0 0 0.5rem 0; font-style: italic; color: #475569; text-align: left;">For and on behalf of,</p>
+        <strong style="font-size: 11pt; display: block; margin-bottom: 0.5rem; color: #0f172a; text-align: left;">{{ getValue('seller_name', '[Firm Name]') }}</strong>
+        
+        <div style="height: 70px; position: relative; margin-bottom: 0.5rem;">
+          <img *ngIf="parsedData?.seller_signature" [src]="'http://localhost:8080/' + parsedData.seller_signature" style="max-height: 60px; max-width: 200px; object-fit: contain; position: absolute; bottom: 0; left: 0;">
+        </div>
+        
+        <div style="border-top: 1px solid #0f172a; padding-top: 0.5rem; text-align: left;">
+          <strong style="font-size: 9pt; color: #0f172a;">Authorized Signatory</strong>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</ng-template>
+
+<!-- ========================================== -->
+<!-- TEMPLATE: PROFORMA INVOICE                 -->
+<!-- ========================================== -->
+<ng-template #proformaInvoiceTemplate>
+  <div style="font-family: 'Arial', sans-serif; font-size: 9.5pt; color: #1e293b; line-height: 1.4; padding: 0.5rem 0;">
+    
+    <!-- Letterhead -->
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.5rem; border-bottom: 3px solid #1e3a8a; padding-bottom: 1rem;">
+      <div style="flex: 1;">
+        <img *ngIf="parsedData?.seller_logo" [src]="'http://localhost:8080/' + parsedData.seller_logo" style="max-height: 50px; margin-bottom: 1rem;">
+        <h2 style="margin: 0; font-size: 16pt; font-weight: 800; color: #0f172a; text-transform: uppercase;">{{ getValue('seller_name', '[Firm Name]') }}</h2>
+        <div style="color: #475569; white-space: pre-line;">{{ getValue('seller_address', '[Firm Address]') }}</div>
+      </div>
+      <div style="text-align: right; flex: 1;">
+        <h1 style="margin: 0 0 1rem 0; font-size: 20pt; font-weight: 900; color: #1e3a8a; letter-spacing: 1px;">PROFORMA INVOICE</h1>
+        <table style="width: 100%; max-width: 250px; margin-left: auto; font-size: 9pt;">
+          <tr>
+            <td style="text-align: right; padding: 2px 8px; color: #64748b; font-weight: bold;">PI No:</td>
+            <td style="text-align: right; padding: 2px 0; font-weight: bold; color: #0f172a;">{{ doc?.doc_number || parsedData?.doc_number || 'PENDING' }}</td>
+          </tr>
+          <tr>
+            <td style="text-align: right; padding: 2px 8px; color: #64748b; font-weight: bold;">Date:</td>
+            <td style="text-align: right; padding: 2px 0;">{{ parsedData?.date || '[Date]' }}</td>
+          </tr>
+          <tr>
+            <td style="text-align: right; padding: 2px 8px; color: #64748b; font-weight: bold;">Validity:</td>
+            <td style="text-align: right; padding: 2px 0; font-weight: bold; color: #b91c1c;">{{ getValue('validity', '30 Days') }}</td>
+          </tr>
+        </table>
+      </div>
+    </div>
+
+    <!-- Parties Grid -->
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem;">
+      <div style="background-color: #f8fafc; padding: 1rem 1.5rem; border-top: 4px solid #1e3a8a; border-radius: 4px;">
+        <h3 style="margin: 0 0 0.75rem 0; font-size: 10pt; color: #1e3a8a; text-transform: uppercase; letter-spacing: 0.5px;">EXPORTER / SELLER</h3>
+        <strong style="font-size: 11pt; color: #0f172a; display: block; margin-bottom: 0.25rem;">{{ getValue('seller_name', '[Firm Name]') }}</strong>
+        <div style="white-space: pre-line; color: #334155; margin-bottom: 0.5rem;">{{ getValue('seller_address', '[Firm Address]') }}</div>
+        
+        <div *ngIf="parsedData?.seller_tax_slot1_label && parsedData?.seller_tax_slot1_value" style="font-size: 8.5pt; color: #475569;">
+          <strong>{{ getValue('seller_tax_slot1_label') }}:</strong> {{ getValue('seller_tax_slot1_value') }}
+        </div>
+        <div *ngIf="parsedData?.seller_tax_slot2_label && parsedData?.seller_tax_slot2_value" style="font-size: 8.5pt; color: #475569;">
+          <strong>{{ getValue('seller_tax_slot2_label') }}:</strong> {{ getValue('seller_tax_slot2_value') }}
+        </div>
+      </div>
+
+      <div style="background-color: #f8fafc; padding: 1rem 1.5rem; border-top: 4px solid #1e3a8a; border-radius: 4px;">
+        <h3 style="margin: 0 0 0.75rem 0; font-size: 10pt; color: #1e3a8a; text-transform: uppercase; letter-spacing: 0.5px;">IMPORTER / BUYER</h3>
+        <strong style="font-size: 11pt; color: #0f172a; display: block; margin-bottom: 0.25rem;">{{ getValue('buyer_name', '[Buyer Name]') }}</strong>
+        <div style="white-space: pre-line; color: #334155; margin-bottom: 0.5rem;">{{ getValue('buyer_address', '[Buyer Address]') }}</div>
+        <div style="font-weight: bold; color: #0f172a;">{{ getValue('buyer_country') }}</div>
+      </div>
+    </div>
+
+    <!-- Product / Pricing Table -->
+    <table style="width: 100%; border-collapse: collapse; margin-bottom: 1.5rem; border: 1px solid #cbd5e1;">
+      <thead>
+        <tr style="background-color: #1e3a8a; color: white;">
+          <th style="padding: 8px 10px; text-align: left; font-weight: 600; font-size: 9pt; width: 40%;">PRODUCT DESCRIPTION</th>
+          <th style="padding: 8px 10px; text-align: center; font-weight: 600; font-size: 9pt;">HS CODE</th>
+          <th style="padding: 8px 10px; text-align: right; font-weight: 600; font-size: 9pt;">QTY</th>
+          <th style="padding: 8px 10px; text-align: right; font-weight: 600; font-size: 9pt;">UNIT PRICE ({{ getValue('currency', 'USD') }})</th>
+          <th style="padding: 8px 10px; text-align: right; font-weight: 600; font-size: 9pt;">TOTAL AMOUNT ({{ getValue('currency', 'USD') }})</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr style="border-bottom: 1px solid #e2e8f0;">
+          <td style="padding: 12px 10px; vertical-align: top;">
+            <strong style="display: block; font-size: 10.5pt; color: #0f172a; margin-bottom: 4px;">{{ getValue('product_name') }}</strong>
+            <div style="color: #475569; font-size: 8.5pt;">Origin: {{ getValue('origin_country') }}</div>
+            <div style="color: #475569; font-size: 8.5pt;" *ngIf="parsedData?.quality_grade">Quality: {{ getValue('quality_grade') }}</div>
+            <div style="color: #475569; font-size: 8.5pt; margin-top: 4px;" *ngIf="parsedData?.technical_specifications">{{ getValue('technical_specifications') }}</div>
+          </td>
+          <td style="padding: 10px; text-align: center; vertical-align: top;">{{ getValue('hs_code') }}</td>
+          <td style="padding: 10px; text-align: right; vertical-align: top;">{{ getValue('quantity_with_unit') }}</td>
+          <td style="padding: 10px; text-align: right; vertical-align: top; font-weight: 500;">{{ getValue('unit_price') }}</td>
+          <td style="padding: 10px; text-align: right; vertical-align: top; font-weight: 600; color: #0f172a;">{{ getValue('total_value') }}</td>
+        </tr>
+      </tbody>
+      <tfoot>
+        <tr>
+          <td colspan="3" style="border: none;"></td>
+          <td style="padding: 10px; text-align: right; font-weight: 800; color: #0f172a; background-color: #f1f5f9; border: 1px solid #cbd5e1;">TOTAL PAYABLE:</td>
+          <td style="padding: 10px; text-align: right; font-weight: 900; font-size: 11pt; color: #1e3a8a; background-color: #f1f5f9; border: 1px solid #cbd5e1;">{{ getValue('currency', 'USD') }} {{ getValue('total_value') }}</td>
+        </tr>
+        <tr *ngIf="parsedData?.total_amount_words">
+          <td colspan="5" style="padding: 8px 10px; text-align: right; font-size: 8pt; color: #475569; font-style: italic;">
+            Amount in words: {{ getValue('total_amount_words') }}
+          </td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <!-- Commercial Terms & Bank Details Grid -->
+    <div style="display: grid; grid-template-columns: 1fr 1.2fr; gap: 1.5rem; margin-bottom: 1.5rem;">
+      
+      <!-- Left: Commercial Terms -->
+      <div>
+        <h3 style="font-size: 10pt; font-weight: 800; color: #0f172a; margin-bottom: 0.75rem; border-bottom: 2px solid #e2e8f0; padding-bottom: 0.25rem;">COMMERCIAL TERMS</h3>
+        <table style="width: 100%; border-collapse: collapse; font-size: 8.5pt;">
+          <tr>
+            <td style="padding: 5px 0; color: #64748b; font-weight: 600; width: 40%; border-bottom: 1px dotted #cbd5e1;">Incoterm:</td>
+            <td style="padding: 5px 0; font-weight: 600; color: #0f172a; border-bottom: 1px dotted #cbd5e1;">{{ getValue('incoterm') }} {{ getValue('port_of_loading') }}</td>
+          </tr>
+          <tr>
+            <td style="padding: 5px 0; color: #64748b; font-weight: 600; border-bottom: 1px dotted #cbd5e1;">Payment Method:</td>
+            <td style="padding: 5px 0; font-weight: 600; color: #0f172a; border-bottom: 1px dotted #cbd5e1;">{{ getValue('payment_method') }}</td>
+          </tr>
+          <tr>
+            <td style="padding: 5px 0; color: #64748b; font-weight: 600; border-bottom: 1px dotted #cbd5e1;">Port of Loading:</td>
+            <td style="padding: 5px 0; font-weight: 600; color: #0f172a; border-bottom: 1px dotted #cbd5e1;">{{ getValue('port_of_loading') }}</td>
+          </tr>
+          <tr>
+            <td style="padding: 5px 0; color: #64748b; font-weight: 600; border-bottom: 1px dotted #cbd5e1;">Port of Discharge:</td>
+            <td style="padding: 5px 0; font-weight: 600; color: #0f172a; border-bottom: 1px dotted #cbd5e1;">{{ getValue('port_of_destination') }}</td>
+          </tr>
+        </table>
+      </div>
+
+      <!-- Right: Bank Details -->
+      <div>
+        <h3 style="font-size: 10pt; font-weight: 800; color: #1e3a8a; margin-bottom: 0.75rem; border-bottom: 2px solid #e2e8f0; padding-bottom: 0.25rem;">PAYMENT INSTRUCTIONS (VIA WIRE TRANSFER)</h3>
+        <div style="background-color: #f8fafc; border: 1px solid #cbd5e1; padding: 0.75rem 1rem; border-radius: 4px;">
+          <table style="width: 100%; border-collapse: collapse; font-size: 8.5pt;">
+            <tr>
+              <td style="padding: 4px 0; color: #64748b; width: 35%;">Bank Name:</td>
+              <td style="padding: 4px 0; font-weight: bold; color: #0f172a;">{{ getValue('bank_name') }}</td>
+            </tr>
+            <tr>
+              <td style="padding: 4px 0; color: #64748b;">Account Number:</td>
+              <td style="padding: 4px 0; font-weight: bold; color: #0f172a;">{{ getValue('bank_account_no') }}</td>
+            </tr>
+            <tr>
+              <td style="padding: 4px 0; color: #64748b;">SWIFT / BIC:</td>
+              <td style="padding: 4px 0; font-weight: bold; color: #0f172a;">{{ getValue('seller_bank_swift') }}</td>
+            </tr>
+            <tr>
+              <td style="padding: 4px 0; color: #64748b;">IBAN:</td>
+              <td style="padding: 4px 0; font-weight: bold; color: #0f172a;">{{ getValue('bank_iban') }}</td>
+            </tr>
+            <tr>
+              <td style="padding: 4px 0; color: #64748b;">Branch Address:</td>
+              <td style="padding: 4px 0; font-weight: bold; color: #0f172a;">{{ getValue('bank_branch') }}</td>
+            </tr>
+          </table>
+        </div>
+      </div>
+      
+    </div>
+
+    <!-- Sign-off Block -->
+    <div style="margin-top: 1rem; display: flex; justify-content: space-between; align-items: flex-end;">
+      
+      <div style="width: 50%; font-size: 8pt; color: #64748b; font-style: italic; line-height: 1.4;">
+        This Proforma Invoice is issued in good faith as an estimate of the transaction. All values are subject to revision until the Final Commercial Invoice is issued post-shipment.
+      </div>
+      
+      <div style="width: 250px; text-align: center;">
+        <p style="margin: 0 0 0.5rem 0; font-style: italic; color: #475569; text-align: left;">For and on behalf of,</p>
+        <strong style="font-size: 11pt; display: block; margin-bottom: 0.5rem; color: #0f172a; text-align: left;">{{ getValue('seller_name', '[Firm Name]') }}</strong>
+        
+        <div style="height: 70px; position: relative; margin-bottom: 0.5rem;">
+          <img *ngIf="parsedData?.seller_stamp" [src]="'http://localhost:8080/' + parsedData.seller_stamp" style="max-height: 60px; max-width: 120px; object-fit: contain; position: absolute; bottom: 0; left: 0; opacity: 0.8; mix-blend-mode: multiply;">
+          <img *ngIf="parsedData?.seller_signature" [src]="'http://localhost:8080/' + parsedData.seller_signature" style="max-height: 50px; max-width: 150px; object-fit: contain; position: absolute; bottom: 0; left: 40px; z-index: 10;">
+        </div>
+        
+        <div style="border-top: 1px solid #0f172a; padding-top: 0.5rem; text-align: left;">
+          <strong style="font-size: 9pt; color: #0f172a;">Authorized Signatory</strong>
+        </div>
+      </div>
+    </div>
+
   </div>
 </ng-template>
 

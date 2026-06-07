@@ -1,7 +1,7 @@
 .share-container {
   min-height: 100vh;
   background: radial-gradient(circle at top right, #0a111a 0%, #050910 100%);
-  color: #fff;
+  color: var(--text-primary);
   padding: 2rem;
   font-family: 'Inter', -apple-system, sans-serif;
 }
@@ -149,7 +149,7 @@
 .step-node.completed .step-circle {
   background: #10b981;
   border-color: #10b981;
-  color: #fff;
+  color: var(--text-primary);
   box-shadow: 0 0 15px rgba(16, 185, 129, 0.4);
 }
 
@@ -160,7 +160,7 @@
 .step-node.current .step-circle {
   background: #0f766e;
   border-color: #10b981;
-  color: #fff;
+  color: var(--text-primary);
   box-shadow: 0 0 15px rgba(20, 184, 166, 0.3);
 }
 
@@ -173,7 +173,7 @@
 
 .step-node.completed .step-label,
 .step-node.current .step-label {
-  color: #fff;
+  color: var(--text-primary);
 }
 
 .step-date {
@@ -240,7 +240,7 @@
 .card-value {
   font-size: 1.25rem;
   font-weight: 800;
-  color: #fff;
+  color: var(--text-primary);
 }
 
 .docs-section {

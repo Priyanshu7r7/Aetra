@@ -59,9 +59,6 @@ func (s *LeadService) CreateLead(lead *models.Lead) error {
 	if lead.ContactName == "" {
 		return errors.New("contact name is required")
 	}
-	if len(lead.Products) == 0 {
-		return errors.New("at least one product interest is required")
-	}
 	if lead.CurrentPlatform == "" {
 		return errors.New("current platform is required")
 	}
@@ -206,8 +203,8 @@ func (s *LeadService) DeleteAllProducts(firmID uint, leadID uint) error {
 }
 
 // UpdateLeadProduct updates an existing product interest.
-func (s *LeadService) UpdateLeadProduct(id uint, name, category, subCategory, destinationPort, specs, incoterm string, stage int) (*models.LeadProduct, error) {
-	if name == "" {
+func (s *LeadService) UpdateLeadProduct(id uint, input models.UpdateProductInput) (*models.LeadProduct, error) {
+	if input.ProductName == "" {
 		return nil, errors.New("product name is required")
 	}
 
@@ -218,14 +215,26 @@ func (s *LeadService) UpdateLeadProduct(id uint, name, category, subCategory, de
 	}
 
 	// Update fields
-	product.ProductName = name
-	product.Category = category
-	product.SubCategory = subCategory
-	product.DestinationPort = destinationPort
-	product.Specifications = specs
-	product.Incoterm = incoterm
-	if stage > 0 {
-		product.PipelineStage = stage
+	product.ProductName = input.ProductName
+	product.Category = input.Category
+	product.SubCategory = input.SubCategory
+	product.DestinationPort = input.DestinationPort
+	product.Specifications = input.Specifications
+	product.Incoterm = input.Incoterm
+	product.OriginCountry = input.OriginCountry
+	product.DestinationCountry = input.DestinationCountry
+	product.LoadingPort = input.LoadingPort
+	product.PackagingType = input.PackagingType
+	product.TargetPrice = input.TargetPrice
+	product.TargetCurrency = input.TargetCurrency
+	product.EstimatedQty = input.EstimatedQty
+	product.EstimatedQtyUnit = input.EstimatedQtyUnit
+	product.ValidityPeriod = input.ValidityPeriod
+	product.PaymentMethod = input.PaymentMethod
+	product.HsCode = input.HsCode
+	
+	if input.PipelineStage > 0 {
+		product.PipelineStage = input.PipelineStage
 	}
 
 	if err := s.repo.UpdateProduct(product); err != nil {
@@ -409,7 +418,7 @@ func (s *LeadService) EmptyRecycleBin(firmID uint) error {
 }
 
 // UpdateLeadDetails modifies basic contact information and role data for a lead.
-func (s *LeadService) UpdateLeadDetails(firmID uint, id uint, name, email, mobileNo, platform, role string) (*models.Lead, error) {
+func (s *LeadService) UpdateLeadDetails(firmID uint, id uint, name, email, mobileNo, platform, role, buyerAddress string) (*models.Lead, error) {
 	lead, err := s.repo.FindByID(firmID, id)
 	if err != nil {
 		return nil, fmt.Errorf("lead with ID %d not found", id)
@@ -420,6 +429,7 @@ func (s *LeadService) UpdateLeadDetails(firmID uint, id uint, name, email, mobil
 	lead.MobileNo = mobileNo
 	lead.CurrentPlatform = platform
 	lead.LeadRole = role
+	lead.BuyerAddress = buyerAddress
 
 	if err := s.repo.Update(lead); err != nil {
 		return nil, fmt.Errorf("failed to update lead: %w", err)

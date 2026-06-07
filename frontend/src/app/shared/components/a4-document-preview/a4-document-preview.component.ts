@@ -45,11 +45,20 @@ export class A4DocumentPreviewComponent implements OnInit {
     return false;
   }
 
-  getValue(key: string, fallback: string = '[To be filled]'): string {
+  getValue(key: string, fallback: string = '[Not provided]'): string {
     if (this.isFieldWaiting(key)) {
       return fallback;
     }
     return this.parsedData[key];
+  }
+
+  isExtraField(key: string): boolean {
+    const extraFields = [
+      'container_no', 'seal_no', 'bl_number', 'vessel_name', 
+      'voyage_no', 'freight_terms', 'port_loading', 'port_discharge',
+      'gross_weight_kg', 'net_weight_kg', 'number_of_packages'
+    ];
+    return extraFields.includes(key);
   }
 
   onPrint() {

@@ -30,12 +30,16 @@ func (s *GeneratedDocService) generateDocNumberFormat(firmID uint, docType, firm
 		"Quotation":            "QT",
 		"ProformaInvoice":      "PI",
 		"SPA":                  "SC",
+		"SalesContract":        "SC",
 		"PackingList":          "PL",
 		"ShippingInstructions": "SI",
 		"CommercialInvoice":    "CI",
 		"CertificateOfOrigin":  "CO",
 		"BillOfExchange":       "BE",
 		"BankCoverLetter":      "BC",
+		"NonDgDeclaration":     "ND",
+		"ShippingBillDataSheet":"SB",
+		"RodtepClaimSheet":     "RD",
 	}
 
 	prefix, ok := prefixes[docType]
@@ -88,6 +92,12 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 		firmProfile = &models.FirmProfile{} // Fallback to avoid nil pointers
 	}
 
+	// 0. Pre-Generation Validation
+	valErrs := ValidateForGeneration(docType, *product, *lead, *firmProfile, extraData)
+	if len(valErrs) > 0 {
+		return nil, models.ValidationErrors{Errors: valErrs}
+	}
+
 	country := firmProfile.FirmCountry
 	if country == "" {
 		country = "XX"
@@ -126,6 +136,8 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 		docTitle = "BILL OF EXCHANGE"
 	case "BankCoverLetter":
 		docTitle = "BANK COVER LETTER"
+	case "NonDgDeclaration":
+		docTitle = "NON-DANGEROUS GOODS DECLARATION"
 	default:
 		docTitle = strings.ToUpper(docType)
 	}
@@ -185,8 +197,16 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 		docData["seller_name"] = firmProfile.CompanyName
 		docData["seller_address"] = firmProfile.CompanyAddress
 		docData["seller_bank_swift"] = firmProfile.BankSWIFT
+		docData["seller_logo"] = firmProfile.CompanyLogoPath
+		docData["seller_signature"] = firmProfile.SignaturePath
+		docData["seller_stamp"] = firmProfile.CompanyStampPath
 		docData["buyer_name"] = lead.ContactName
 		docData["buyer_country"] = product.DestinationCountry
+		{
+			addr := lead.BuyerAddress
+			if addr == "" { addr = getCountryName(product.DestinationCountry) }
+			docData["buyer_address"] = addr
+		}
 		docData["product_name"] = product.ProductName
 		docData["hs_code"] = product.HsCode
 		docData["quantity_with_unit"] = qtyWithUnit
@@ -217,8 +237,16 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 		docData["seller_name"] = firmProfile.CompanyName
 		docData["seller_address"] = firmProfile.CompanyAddress
 		docData["seller_bank_swift"] = firmProfile.BankSWIFT
+		docData["seller_logo"] = firmProfile.CompanyLogoPath
+		docData["seller_signature"] = firmProfile.SignaturePath
+		docData["seller_stamp"] = firmProfile.CompanyStampPath
 		docData["buyer_name"] = lead.ContactName
 		docData["buyer_country"] = product.DestinationCountry
+		{
+			addr := lead.BuyerAddress
+			if addr == "" { addr = getCountryName(product.DestinationCountry) }
+			docData["buyer_address"] = addr
+		}
 		docData["origin_country"] = product.OriginCountry
 		docData["product_name"] = product.ProductName
 		docData["hs_code"] = product.HsCode
@@ -271,6 +299,9 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 		docData["seller_full_name"] = firmProfile.CompanyName
 		docData["seller_address"] = firmProfile.CompanyAddress
 		docData["seller_country"] = getCountryName(firmProfile.FirmCountry)
+		docData["seller_logo"] = firmProfile.CompanyLogoPath
+		docData["seller_signature"] = firmProfile.SignaturePath
+		docData["seller_stamp"] = firmProfile.CompanyStampPath
 		
 		taxLabels := getTaxLabelsByCountry(firmProfile.FirmCountry)
 		if len(taxLabels) > 0 {
@@ -282,8 +313,11 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 		docData["seller_registration"] = firmProfile.TaxId2
 
 		docData["buyer_full_name"] = lead.ContactName
-		// Buyer address fallback: email/mobile
-		buyerAddr := fmt.Sprintf("Email: %s, Mob: %s", lead.Email, lead.MobileNo)
+		// Buyer address: use stored address if available, else fallback to contact info
+		buyerAddr := lead.BuyerAddress
+		if buyerAddr == "" {
+			buyerAddr = fmt.Sprintf("%s, %s", getCountryName(product.DestinationCountry), lead.Email)
+		}
 		docData["buyer_address"] = buyerAddr
 		docData["buyer_country"] = getCountryName(product.DestinationCountry)
 
@@ -334,8 +368,17 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 		docData["inspection_rights_clause"] = "Buyer reserves the right to appoint an independent inspection agency at the port of loading prior to shipment at buyer's cost."
 		docData["special_clauses"] = ""
 
+		// 8. Bank Details from Firm Profile
+		docData["seller_bank_name"] = firmProfile.BankName
+		docData["bank_name"] = firmProfile.BankName
+		docData["bank_branch"] = firmProfile.BankBranch
+		docData["bank_account_no"] = firmProfile.BankAccountNo
+		docData["bank_swift"] = firmProfile.BankSWIFT
+		docData["seller_bank_swift"] = firmProfile.BankSWIFT
+		docData["bank_iban"] = firmProfile.BankIBAN
 
-	case "CommercialInvoice":
+
+	case "CommercialInvoice", "PackingList", "CertificateOfOrigin":
 		fPrice, fQty := product.TargetPrice, product.EstimatedQty
 		
 		totalVal := fPrice * fQty
@@ -352,6 +395,11 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 		docData["seller_bank_swift"] = firmProfile.BankSWIFT
 		docData["buyer_name"] = lead.ContactName
 		docData["buyer_country"] = product.DestinationCountry
+		{
+			addr := lead.BuyerAddress
+			if addr == "" { addr = getCountryName(product.DestinationCountry) }
+			docData["buyer_address"] = addr
+		}
 		docData["product_name"] = product.ProductName
 		docData["hs_code"] = product.HsCode
 		docData["quantity_with_unit"] = qtyWithUnit
@@ -360,6 +408,7 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 		docData["incoterm"] = product.Incoterm
 		docData["port_of_loading"] = product.LoadingPort
 		docData["port_of_destination"] = product.DestinationPort
+		docData["origin_country"] = getCountryName(product.OriginCountry)
 		docData["specifications"] = product.Specifications
 		docData["notes"] = ""
 		docData["bank_name"] = firmProfile.BankName
@@ -388,7 +437,12 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 		docData["firm_bank_name"] = firmProfile.BankName + ", " + firmProfile.BankBranch
 		docData["buyer_name"] = lead.ContactName
 		docData["buyer_country"] = getCountryName(product.DestinationCountry)
-		docData["buyer_address"] = fmt.Sprintf("Email: %s, Mob: %s", lead.Email, lead.MobileNo)
+		// Buyer address: use stored address if available
+		beAddr := lead.BuyerAddress
+		if beAddr == "" {
+			beAddr = fmt.Sprintf("%s — %s", lead.Email, lead.MobileNo)
+		}
+		docData["buyer_address"] = beAddr
 		docData["lc_reference"] = "—"
 		docData["drawer_name"] = firmProfile.CompanyName
 		docData["seller_signature"] = firmProfile.SignaturePath
@@ -456,6 +510,125 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 		docData["seller_signature"] = firmProfile.SignaturePath
 		userMustFill = []string{"forwarder_name", "freight_terms"}
 
+	case "NonDgDeclaration":
+		docData["date"] = todayStr
+		docData["shipper_name"] = firmProfile.CompanyName
+		docData["shipper_address"] = firmProfile.CompanyAddress
+		docData["forwarder_name"] = extraData["forwarder_name"]
+		docData["buyer_name"] = lead.ContactName
+		buyerAddr := lead.BuyerAddress
+		if buyerAddr == "" {
+			buyerAddr = fmt.Sprintf("%s, %s", getCountryName(product.DestinationCountry), lead.Email)
+		}
+		docData["buyer_address"] = buyerAddr
+		docData["commodity"] = product.ProductName
+		docData["hs_code"] = product.HsCode
+		docData["quantity"] = qtyWithUnit
+		docData["port_of_loading"] = product.LoadingPort
+		docData["port_of_discharge"] = product.DestinationPort
+		docData["vessel_flight_no"] = extraData["vessel_flight_no"]
+		docData["container_no"] = extraData["container_no"]
+		docData["declaration_text"] = "We hereby declare that the goods described above are NOT classified as Dangerous Goods under the IMDG Code, ICAO Technical Instructions, or IATA Dangerous Goods Regulations. The goods present no hazard to persons, property, or the environment during transport."
+		docData["seller_signature"] = firmProfile.SignaturePath
+
+	case "ShippingBillDataSheet":
+		// India-specific customs filing data for CHA to file on ICEGATE
+		fobValueINR := product.TargetPrice * product.EstimatedQty
+		// Note: price is in target_currency; if not INR, flag as indicative
+		fobLabel := fmt.Sprintf("%.2f %s (Indicative — convert to INR at prevailing RBI rate)", fobValueINR, product.TargetCurrency)
+		if product.TargetCurrency == "INR" {
+			fobLabel = fmt.Sprintf("INR %.2f", fobValueINR)
+		}
+
+		docData["date"] = todayStr
+		docData["exporter_name"] = firmProfile.CompanyName
+		docData["exporter_address"] = firmProfile.CompanyAddress
+		docData["iec_code"] = firmProfile.IECCode
+		docData["ad_code"] = firmProfile.ADCode
+		docData["gstin"] = firmProfile.GSTIN
+		docData["buyer_name"] = lead.ContactName
+		docData["buyer_country"] = getCountryName(product.DestinationCountry)
+		docData["hs_code"] = product.HsCode
+		docData["product_name"] = product.ProductName
+		docData["quantity_with_unit"] = qtyWithUnit
+		docData["fob_value"] = fobLabel
+		docData["port_of_loading"] = product.LoadingPort
+		docData["port_of_destination"] = product.DestinationPort
+		docData["destination_country"] = getCountryName(product.DestinationCountry)
+		docData["incoterm"] = product.Incoterm
+		docData["drawback_claim"] = "Yes — subject to eligibility"
+		docData["note"] = "This data sheet is for your CHA to file the Shipping Bill on ICEGATE. It is not the official Shipping Bill. Your CHA will generate the official Shipping Bill using this data."
+
+	case "RodtepClaimSheet":
+		// India-specific RoDTEP / Duty Drawback calculation sheet
+		fobValue := product.TargetPrice * product.EstimatedQty
+		fobStr := fmt.Sprintf("%.2f %s", fobValue, product.TargetCurrency)
+
+		rodtepRate := firmProfile.RodtepRate
+		if rodtepRate == "" {
+			rodtepRate = "0.00%"
+		}
+
+		// Parse rate as float for calculation
+		var rateFloat float64
+		fmt.Sscanf(strings.TrimSuffix(rodtepRate, "%"), "%f", &rateFloat)
+		claimableAmt := (fobValue * rateFloat) / 100.0
+		claimStr := fmt.Sprintf("%.2f %s", claimableAmt, product.TargetCurrency)
+
+		docData["date"] = todayStr
+		docData["exporter_name"] = firmProfile.CompanyName
+		docData["iec_code"] = firmProfile.IECCode
+		docData["gstin"] = firmProfile.GSTIN
+		docData["product_name"] = product.ProductName
+		docData["hs_code"] = product.HsCode
+		docData["fob_value"] = fobStr
+		docData["rodtep_rate"] = rodtepRate
+		docData["claimable_amount"] = claimStr
+		docData["shipping_bill_number"] = extraData["shipping_bill_number"]
+		docData["shipping_bill_date"] = extraData["shipping_bill_date"]
+		docData["let_export_order_date"] = extraData["let_export_order_date"]
+		docData["bank_name"] = firmProfile.BankName
+		docData["bank_account_no"] = firmProfile.BankAccountNo
+		docData["bank_swift"] = firmProfile.BankSWIFT
+		userMustFill = []string{"shipping_bill_number", "shipping_bill_date", "let_export_order_date"}
+
+	case "LcComplianceReport":
+		docData["date"] = todayStr
+		docData["seller_name"] = firmProfile.CompanyName
+		docData["buyer_name"] = lead.ContactName
+		docData["product_name"] = product.ProductName
+		docData["hs_code"] = product.HsCode
+		docData["quantity"] = qtyWithUnit
+		docData["payment_method"] = product.PaymentMethod
+		docData["incoterm"] = product.Incoterm
+		docData["port_of_loading"] = product.LoadingPort
+		docData["port_of_destination"] = product.DestinationPort
+		docData["origin_country"] = product.OriginCountry
+		docData["destination_country"] = product.DestinationCountry
+		docData["unit_price"] = fmt.Sprintf("%v %s", product.TargetPrice, product.TargetCurrency)
+		docData["validity_period"] = product.ValidityPeriod
+		docData["packaging"] = product.PackagingType
+		docData["specifications"] = product.Specifications
+
+		// LC Compliance checklist — auto-derived from deal data
+		checklist := []map[string]interface{}{}
+		addCheck := func(item string, ok bool, note string) {
+			checklist = append(checklist, map[string]interface{}{"item": item, "ok": ok, "note": note})
+		}
+		addCheck("Product Name Matches", product.ProductName != "", "Product name is set")
+		addCheck("HS Code Present", product.HsCode != "", "HS Code must match the LC exactly")
+		addCheck("Quantity & Unit Specified", product.EstimatedQty > 0, fmt.Sprintf("%v %s", product.EstimatedQty, product.EstimatedQtyUnit))
+		addCheck("Price & Currency Set", product.TargetPrice > 0, fmt.Sprintf("%v %s", product.TargetPrice, product.TargetCurrency))
+		addCheck("Incoterm Specified", product.Incoterm != "", product.Incoterm)
+		addCheck("Port of Loading Set", product.LoadingPort != "", product.LoadingPort)
+		addCheck("Port of Destination Set", product.DestinationPort != "", product.DestinationPort)
+		addCheck("Payment Method Set", product.PaymentMethod != "", product.PaymentMethod)
+		addCheck("Packaging Specified", product.PackagingType != "", product.PackagingType)
+		addCheck("Specifications Detailed", len(product.Specifications) > 20, "Technical specs help match LC requirements")
+		addCheck("Seller Bank Details", firmProfile.BankSWIFT != "", "SWIFT code required for LC negotiation")
+		addCheck("Seller Address Complete", firmProfile.CompanyAddress != "", "Address must match LC exactly")
+		docData["lc_checklist"] = checklist
+
 	default:
 		// Fallback
 		docData["date"] = todayStr
@@ -465,6 +638,29 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 		docData["user_must_fill"] = userMustFill
 	}
 
+	// 3.5 Inherit operational data from previous documents in the deal
+	existingDocs, err := s.docRepo.FindByProductID(productID)
+	if err == nil {
+		inheritableFields := []string{
+			"container_no", "seal_no", "number_of_packages",
+			"gross_weight_kg", "net_weight_kg", "bl_number",
+			"bl_date", "vessel_name", "actual_ship_date",
+			"gross_weight", "invoice_reference", "freight_terms",
+			"forwarder_name", "vessel_flight_no", "hs_code",
+		}
+		for _, exDoc := range existingDocs {
+			var parsed map[string]interface{}
+			if err := json.Unmarshal([]byte(exDoc.DocData), &parsed); err == nil {
+				for _, f := range inheritableFields {
+					if v, ok := parsed[f].(string); ok && v != "" {
+						if existingVal, exists := docData[f]; !exists || existingVal == "" {
+							docData[f] = v
+						}
+					}
+				}
+			}
+		}
+	}
 
 	// 4. Merge extraData filled by User
 	for k, v := range extraData {
@@ -521,13 +717,20 @@ func (s *GeneratedDocService) DeleteDocument(id uint) error {
 
 // FinalizeDocument marks a document as final.
 func (s *GeneratedDocService) FinalizeDocument(id uint) error {
+	doc, err := s.docRepo.FindByID(id)
+	if err != nil || doc == nil {
+		return fmt.Errorf("document not found")
+	}
+
+	if doc.DocData == "" || doc.DocData == "null" {
+		return fmt.Errorf("document data is missing")
+	}
+
 	if err := s.docRepo.UpdateStatus(id, "final"); err != nil {
 		return err
 	}
-	doc, _ := s.docRepo.FindByID(id)
-	if doc != nil {
-		s.leadService.RecalculateHealth(doc.ProductID)
-	}
+	
+	s.leadService.RecalculateHealth(doc.ProductID)
 	return nil
 }
 
@@ -788,4 +991,143 @@ func getCountryName(code string) string {
 		return name
 	}
 	return code
+}
+
+// ValidateForGeneration checks required fields across models for a specific document type.
+func ValidateForGeneration(docType string, product models.LeadProduct, lead models.Lead, firm models.FirmProfile, extraData map[string]string) []models.ValidationError {
+	var errors []models.ValidationError
+
+	addErr := func(field, curr, fixLoc, msg string) {
+		errors = append(errors, models.ValidationError{
+			FieldName:    field,
+			CurrentValue: curr,
+			FixLocation:  fixLoc,
+			Message:      msg,
+		})
+	}
+
+	// ALL documents
+	if firm.CompanyName == "" {
+		addErr("Company Name", "", "Firm Profile → Company Name", "Cannot be empty")
+	}
+	if firm.CompanyAddress == "" {
+		addErr("Company Address", "", "Firm Profile → Address", "Cannot be empty")
+	}
+	if product.OriginCountry == "" {
+		addErr("Origin Country", "", "Deal → Origin Country", "Cannot be empty")
+	}
+	if product.DestinationCountry == "" {
+		addErr("Destination Country", "", "Deal → Destination Country", "Cannot be empty")
+	}
+
+	// Proforma Invoice rules
+	if docType == "ProformaInvoice" {
+		if product.TargetPrice <= 0 {
+			addErr("Target Price", fmt.Sprintf("%.2f", product.TargetPrice), "Deal → Target Price", "Must be greater than 0")
+		}
+		if product.EstimatedQty <= 0 {
+			addErr("Quantity", fmt.Sprintf("%.2f", product.EstimatedQty), "Deal → Quantity", "Must be greater than 0")
+		}
+		if product.Incoterm == "" {
+			addErr("Incoterm", "", "Deal → Incoterm", "Cannot be empty")
+		}
+		if product.LoadingPort == "" {
+			addErr("Port of Loading", "", "Deal → Port of Loading", "Cannot be empty")
+		}
+		if product.DestinationPort == "" {
+			addErr("Port of Destination", "", "Deal → Port of Destination", "Cannot be empty")
+		}
+		if product.TargetCurrency == "" {
+			addErr("Currency", "", "Deal → Currency", "Cannot be empty")
+		}
+		if firm.BankSWIFT == "" {
+			addErr("Bank SWIFT", "", "Firm Profile → SWIFT Code", "Cannot be empty")
+		}
+		if lead.ContactName == "" {
+			addErr("Contact Name", "", "Lead → Contact Name", "Cannot be empty")
+		}
+	}
+
+	// Commercial Invoice rules
+	if docType == "CommercialInvoice" {
+		if v := extraData["bl_number"]; v == "" {
+			addErr("BL Number", "", "Form Input", "Cannot be empty")
+		}
+		if v := extraData["bl_date"]; v == "" {
+			addErr("BL Date", "", "Form Input", "Must be a valid date")
+		}
+		if v := extraData["vessel_name"]; v == "" {
+			addErr("Vessel Name", "", "Form Input", "Cannot be empty")
+		}
+		if v := extraData["actual_ship_date"]; v == "" {
+			addErr("Actual Ship Date", "", "Form Input", "Must be a valid date")
+		}
+	}
+
+	// Packing List rules
+	if docType == "PackingList" {
+		if product.EstimatedQty <= 0 {
+			addErr("Estimated Quantity", fmt.Sprintf("%.2f", product.EstimatedQty), "Deal → Quantity", "Must be greater than 0")
+		}
+		if product.EstimatedQtyUnit == "" {
+			addErr("Quantity Unit", "", "Deal → Unit", "Cannot be empty")
+		}
+		
+		// extraData checks
+		for _, key := range []string{"container_no", "seal_no"} {
+			if v := extraData[key]; v == "" {
+				addErr(key, "", "Form Input", "Cannot be empty")
+			}
+		}
+		for _, key := range []string{"gross_weight_kg", "net_weight_kg", "number_of_packages"} {
+			if v := extraData[key]; v == "" {
+				addErr(key, "", "Form Input", "Must be a valid number")
+			}
+		}
+	}
+
+	// Shipping Instructions rules
+	if docType == "ShippingInstructions" {
+		if v := extraData["forwarder_name"]; v == "" {
+			addErr("Forwarder Name", "", "Form Input", "Cannot be empty")
+		}
+	}
+
+	// Certificate of Origin rules
+	if docType == "CertificateOfOrigin" {
+		if product.OriginCountry == "" {
+			addErr("Origin Country", "", "Deal → Origin Country", "Cannot be empty")
+		}
+	}
+
+	// Bill of Exchange rules
+	if docType == "BillOfExchange" {
+		if firm.BankName == "" || firm.BankBranch == "" {
+			addErr("Bank Name / Branch", "", "Firm Profile → Bank Details", "Cannot be empty")
+		}
+		if v := extraData["tenor"]; v == "" {
+			addErr("Tenor", "", "Form Input", "Cannot be empty")
+		} else {
+			validTenors := map[string]bool{
+				"At Sight": true,
+				"30 days from BL date": true,
+				"60 days from BL date": true,
+				"90 days from BL date": true,
+			}
+			if !validTenors[v] {
+				addErr("Tenor", v, "Form Input", "Must be a valid tenor option")
+			}
+		}
+	}
+
+	// Bank Cover Letter rules
+	if docType == "BankCoverLetter" {
+		for _, key := range []string{"bank_name", "bank_address", "lc_number"} {
+			if v := extraData[key]; v == "" {
+				addErr(key, "", "Form Input", "Cannot be empty")
+			}
+		}
+	}
+
+	return errors
 }

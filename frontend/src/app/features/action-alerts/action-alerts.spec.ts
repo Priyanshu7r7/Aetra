@@ -1,17 +1,17 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { LeadDetail } from './lead-detail';
+import { ActionAlerts } from './action-alerts';
 
-describe('LeadDetail', () => {
-  let component: LeadDetail;
-  let fixture: ComponentFixture<LeadDetail>;
+describe('ActionAlerts', () => {
+  let component: ActionAlerts;
+  let fixture: ComponentFixture<ActionAlerts>;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [LeadDetail],
+      imports: [ActionAlerts],
     }).compileComponents();
 
-    fixture = TestBed.createComponent(LeadDetail);
+    fixture = TestBed.createComponent(ActionAlerts);
     component = fixture.componentInstance;
     await fixture.whenStable();
   });

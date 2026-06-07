@@ -35,7 +35,7 @@ a { text-decoration: none; }
 
 .lnd-btn-teal {
   background-color: var(--teal);
-  color: #ffffff;
+  color: var(--text-primary);
 }
 
 .lnd-btn-teal:hover {

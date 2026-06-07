@@ -39,7 +39,7 @@
 .help-header h4 {
   margin: 0;
   font-size: 1rem;
-  color: #fff;
+  color: var(--text-primary);
   font-weight: 600;
 }
 
@@ -55,7 +55,7 @@
 }
 
 .close-btn:hover {
-  color: #fff;
+  color: var(--text-primary);
 }
 
 .help-body {
@@ -89,7 +89,7 @@
 .phase-title h3 {
   margin: 0;
   font-size: 1.25rem;
-  color: #fff;
+  color: var(--text-primary);
   line-height: 1.3;
 }
 

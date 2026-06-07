@@ -51,6 +51,27 @@ type LeadProduct struct {
 	DeletedAt   gorm.DeletedAt `gorm:"index" json:"-"`
 }
 
+type UpdateProductInput struct {
+	ProductName        string  `json:"product_name" binding:"required"`
+	Category           string  `json:"category"`
+	SubCategory        string  `json:"sub_category"`
+	PipelineStage      int     `json:"pipeline_stage"`
+	DestinationPort    string  `json:"destination_port"`
+	Specifications     string  `json:"specifications"`
+	Incoterm           string  `json:"incoterm"`
+	OriginCountry      string  `json:"origin_country"`
+	DestinationCountry string  `json:"destination_country"`
+	LoadingPort        string  `json:"loading_port"`
+	PackagingType      string  `json:"packaging_type"`
+	TargetPrice        float64 `json:"target_price"`
+	TargetCurrency     string  `json:"target_currency"`
+	EstimatedQty       float64 `json:"estimated_qty"`
+	EstimatedQtyUnit   string  `json:"estimated_qty_unit"`
+	ValidityPeriod     string  `json:"validity_period"`
+	PaymentMethod      string  `json:"payment_method"`
+	HsCode             string  `json:"hs_code"`
+}
+
 // HealthCriterion represents a single item in the health score breakdown.
 type HealthCriterion struct {
 	Name            string `json:"name"`

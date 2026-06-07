@@ -15,7 +15,7 @@ export class TradeAcademyHubComponent implements OnChanges {
   @Input() isOpen = false;
   @Output() close = new EventEmitter<void>();
 
-  activeTab: 'process' | 'docs' | 'incoterms' = 'process';
+  activeTab: 'process' | 'docs' | 'incoterms' | 'finance' = 'process';
   pipelineStages: PipelineStage[] = PIPELINE_STAGES;
   docCatalog: TradeDocument[] = DOCUMENT_CATALOG;
   selectedDoc: TradeDocument | null = null;
@@ -43,7 +43,7 @@ export class TradeAcademyHubComponent implements OnChanges {
     this.close.emit();
   }
 
-  setTab(tab: 'process' | 'docs' | 'incoterms') {
+  setTab(tab: 'process' | 'docs' | 'incoterms' | 'finance') {
     this.activeTab = tab;
   }
 

@@ -26,6 +26,7 @@ export interface AddDealDraft {
   // Step 2
   origin_country: string;
   destination_country: string;
+  buyer_address: string;
   loading_port: string;
   destination_port: string;
   incoterm: string;
@@ -43,7 +44,7 @@ export interface AddDealDraft {
 export function blankDraft(): AddDealDraft {
   return {
     product_name: '', category: '', sub_category: '', specifications: '', hs_code: '',
-    origin_country: '', destination_country: '', loading_port: '',
+    origin_country: '', destination_country: '', buyer_address: '', loading_port: '',
     destination_port: '', incoterm: '', incoterm_auto: false, packaging_type: '',
     estimated_qty: '', estimated_qty_unit: 'MT',
     target_price: '', target_currency: 'USD',
@@ -252,6 +253,10 @@ export class AddDealWizardComponent implements OnChanges {
       })
     ).subscribe({
       next: (product: any) => {
+        // Save buyer_address back to the lead if provided
+        if (this.draft.buyer_address && this.draft.buyer_address.trim()) {
+          this.api.updateLead(this.leadId, { buyer_address: this.draft.buyer_address.trim() } as any).subscribe();
+        }
         this.created.emit(product);
         this.router.navigate(['/leads', this.leadId, 'deal', product.id]);
       },

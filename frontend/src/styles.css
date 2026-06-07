@@ -29,6 +29,1359 @@
   /* Transitions */
   --tm-fast: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   --tm-medium: 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* Theme Defaults (Dark) */
+  --bg-page: #0F1117;
+  --bg-card: #181C27;
+  --bg-card-hover: #1E2335;
+  --bg-inset: rgba(255,255,255,0.04);
+  --border-default: rgba(255,255,255,0.07);
+  --border-active: rgba(0,200,150,0.35);
+  --text-primary: rgba(255,255,255,0.92);
+  --text-secondary: rgba(255,255,255,0.55);
+  --text-tertiary: rgba(255,255,255,0.30);
+  --input-bg: rgba(255,255,255,0.04);
+  --input-border: rgba(255,255,255,0.10);
+  --input-text: rgba(255,255,255,0.85);
+  --input-placeholder: rgba(255,255,255,0.30);
+  --table-row-hover: rgba(255,255,255,0.02);
+  --table-header-bg: rgba(255,255,255,0.02);
+  --scrollbar-thumb: rgba(255,255,255,0.12);
+  --modal-overlay: rgba(0,0,0,0.65);
+  --shadow-card: 0 2px 12px rgba(0,0,0,0.35);
+  --shadow-modal: 0 20px 60px rgba(0,0,0,0.50);
+  --sidebar-bg: #0A0D14;
+  --sidebar-text: rgba(255,255,255,0.60);
+  --sidebar-text-active: #FFFFFF;
+  --sidebar-item-active-bg: rgba(255,255,255,0.06);
+}
+
+html.theme-light {
+  --bg-page: #EEF0F5;
+  --bg-card: #FFFFFF;
+  --bg-card-hover: #F7F8FB;
+  --bg-inset: rgba(0,0,0,0.04);
+  --border-default: rgba(0,0,0,0.10);
+  --border-active: rgba(0,150,100,0.50);
+  --text-primary: #1A1D23;
+  --text-secondary: #5A6070;
+  --text-tertiary: #9099A8;
+  --input-bg: #FFFFFF;
+  --input-border: rgba(0,0,0,0.15);
+  --input-text: #1A1D23;
+  --input-placeholder: #9099A8;
+  --table-row-hover: rgba(0,0,0,0.025);
+  --table-header-bg: rgba(0,0,0,0.025);
+  --scrollbar-thumb: rgba(0,0,0,0.18);
+  --modal-overlay: rgba(0,0,0,0.50);
+  --shadow-card: 0 1px 4px rgba(0,0,0,0.08), 0 0 0 1px rgba(0,0,0,0.06);
+  --shadow-modal: 0 20px 60px rgba(0,0,0,0.25);
+  --sidebar-bg: #FFFFFF;
+  --sidebar-text: #5A6070;
+  --sidebar-text-active: #1A1D23;
+  --sidebar-item-active-bg: rgba(0,200,150,0.10);
+  --sidebar-border: rgba(0,0,0,0.08);
+}
+
+html.theme-light .workspace-header {
+  background: rgba(240,242,247,0.96);
+  border-bottom-color: rgba(0,0,0,0.08);
+}
+
+html.theme-light .toast-item {
+  background: #FFFFFF;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.12);
+}
+
+html.theme-light .phase-node-future {
+  background: rgba(0,0,0,0.04);
+  border-color: rgba(0,0,0,0.15);
+}
+
+html.theme-light .chart-container {
+  background: #FFFFFF;
+}
+
+html.theme-light ::-webkit-scrollbar-thumb {
+  background: rgba(0,0,0,0.15);
+}
+
+html.theme-light .modal-container {
+  background: #FFFFFF;
+  border-color: rgba(0,0,0,0.10);
+}
+
+html.theme-light input::placeholder,
+html.theme-light textarea::placeholder {
+  color: rgba(0,0,0,0.35);
+}
+
+html.theme-light select option {
+  background: #FFFFFF;
+  color: rgba(0,0,0,0.87);
+}
+
+html.theme-light .sidebar,
+html.theme-light [class*="sidebar"],
+html.theme-light app-main-layout .nav-sidebar,
+html.theme-light .main-nav,
+html.theme-light .side-nav {
+  background: var(--sidebar-bg) !important;
+  border-right: 1px solid var(--sidebar-border) !important;
+}
+
+/* Section group caps labels: CORE PIPELINE, ADMINISTRATION, RESOURCES */
+html.theme-light .nav-label-caps {
+  color: rgba(0,0,0,0.30) !important;
+}
+
+/* Brand name and sub-label in sidebar header */
+html.theme-light .brand-name {
+  color: #1A1D23 !important;
+  -webkit-text-fill-color: #1A1D23 !important;
+}
+
+html.theme-light .brand-sub {
+  color: #9099A8 !important;
+}
+
+html.theme-light .sidebar .brand-name,
+html.theme-light .sidebar .app-name,
+html.theme-light .sidebar .logo-text,
+html.theme-light [class*="sidebar"] .logo-text {
+  color: #1A1D23 !important;
+}
+
+html.theme-light .sidebar .brand-sub,
+html.theme-light .sidebar .enterprise-label,
+html.theme-light [class*="sidebar"] [class*="enterprise"] {
+  color: #9099A8 !important;
+}
+
+html.theme-light .sidebar .nav-section-label,
+html.theme-light .sidebar .section-title,
+html.theme-light [class*="sidebar"] [class*="section"] {
+  color: #9099A8 !important;
+}
+
+html.theme-light .sidebar .nav-item,
+html.theme-light .sidebar .nav-link,
+html.theme-light [class*="sidebar"] [class*="nav-item"],
+html.theme-light [class*="sidebar"] [class*="nav-link"] {
+  color: var(--sidebar-text) !important;
+}
+
+html.theme-light .sidebar .nav-item.active,
+html.theme-light .sidebar .nav-item:hover,
+html.theme-light .sidebar .nav-link.active,
+html.theme-light .sidebar .nav-link:hover,
+html.theme-light [class*="sidebar"] [class*="active"] {
+  background: var(--sidebar-item-active-bg) !important;
+  color: var(--sidebar-text-active) !important;
+}
+
+html.theme-light .sidebar svg,
+html.theme-light .sidebar .nav-icon,
+html.theme-light [class*="sidebar"] svg {
+  color: var(--sidebar-text) !important;
+  stroke: currentColor !important;
+}
+
+html.theme-light .sidebar .nav-item.active svg,
+html.theme-light .sidebar .nav-item.active .nav-icon,
+html.theme-light [class*="sidebar"] [class*="active"] svg {
+  color: #00C896 !important;
+  stroke: #00C896 !important;
+}
+
+html.theme-light .sidebar .user-section,
+html.theme-light .sidebar .user-profile,
+html.theme-light [class*="sidebar"] [class*="user"] {
+  border-top: 1px solid rgba(0,0,0,0.08) !important;
+}
+
+html.theme-light .sidebar .user-name,
+html.theme-light [class*="sidebar"] [class*="user-name"] {
+  color: #1A1D23 !important;
+}
+
+html.theme-light .sidebar .user-role,
+html.theme-light [class*="sidebar"] [class*="user-role"],
+html.theme-light [class*="sidebar"] [class*="firm-owner"] {
+  color: #9099A8 !important;
+}
+
+html.theme-light .sidebar .logout-btn,
+html.theme-light .sidebar [class*="logout"] {
+  color: #9099A8 !important;
+  border-color: rgba(0,0,0,0.10) !important;
+}
+
+html.theme-light .sidebar .logout-btn:hover,
+html.theme-light .sidebar [class*="logout"]:hover {
+  color: #F05454 !important;
+  border-color: rgba(240,84,84,0.3) !important;
+  background: rgba(240,84,84,0.05) !important;
+}
+
+html.theme-light .user-avatar,
+html.theme-light .avatar-circle,
+html.theme-light [class*="avatar"] {
+  background: #00C896 !important;
+  color: #FFFFFF !important;
+}
+
+html.theme-light .kpi-card,
+html.theme-light [class*="kpi-card"],
+html.theme-light .analytics-card,
+html.theme-light [class*="pro-card"],
+html.theme-light [class*="metric-card"] {
+  box-shadow: 0 1px 4px rgba(0,0,0,0.08), 0 0 0 1px rgba(0,0,0,0.07) !important;
+  background: #FFFFFF !important;
+}
+
+html.theme-light .pipeline-card,
+html.theme-light .analytics-section,
+html.theme-light [class*="pipeline-overview"],
+html.theme-light [class*="financial-health"],
+html.theme-light [class*="chart-container"] {
+  box-shadow: 0 1px 4px rgba(0,0,0,0.08), 0 0 0 1px rgba(0,0,0,0.07) !important;
+  background: #FFFFFF !important;
+}
+
+html.theme-light .compliance-card,
+html.theme-light [class*="ebrc"],
+html.theme-light [class*="rodtep"] {
+  box-shadow: 0 1px 4px rgba(0,0,0,0.08), 0 0 0 1px rgba(0,0,0,0.07) !important;
+  background: #FFFFFF !important;
+}
+
+html.theme-light .contacts-table-container,
+html.theme-light [class*="table-container"],
+html.theme-light [class*="contacts-card"] {
+  box-shadow: 0 1px 4px rgba(0,0,0,0.08), 0 0 0 1px rgba(0,0,0,0.07) !important;
+  background: #FFFFFF !important;
+  border-radius: 16px !important;
+  overflow: hidden !important;
+}
+
+html.theme-light .kpi-chip,
+html.theme-light [class*="kpi-chip"],
+html.theme-light .pipeline-kpi,
+html.theme-light [class*="pipeline-stat"],
+html.theme-light .stat-chip {
+  background: #F3F5F9 !important;
+  border: 1px solid rgba(0,0,0,0.10) !important;
+  color: #1A1D23 !important;
+}
+
+html.theme-light .kpi-chip .chip-value,
+html.theme-light [class*="kpi-chip"] .value,
+html.theme-light .stat-chip .stat-value {
+  color: #1A1D23 !important;
+  font-weight: 600 !important;
+}
+
+html.theme-light .kpi-chip .chip-label,
+html.theme-light [class*="kpi-chip"] .label,
+html.theme-light .stat-chip .stat-label {
+  color: #5A6070 !important;
+}
+
+html.theme-light h1,
+html.theme-light h2,
+html.theme-light h3,
+html.theme-light h4,
+html.theme-light h5,
+html.theme-light h6 {
+  color: #1A1D23 !important;
+}
+
+html.theme-light p,
+html.theme-light span:not([class*="badge"]):not([class*="pill"]):not([class*="tag"]):not([class*="chip"]) {
+  color: inherit;
+}
+
+html.theme-light .section-title,
+html.theme-light [class*="section-title"],
+html.theme-light .page-title {
+  color: #1A1D23 !important;
+}
+
+html.theme-light .section-subtitle,
+html.theme-light [class*="section-sub"],
+html.theme-light .helper-text {
+  color: #5A6070 !important;
+}
+
+html.theme-light table td,
+html.theme-light table th,
+html.theme-light .table-cell,
+html.theme-light [class*="table-cell"] {
+  color: #1A1D23 !important;
+  border-bottom-color: rgba(0,0,0,0.06) !important;
+}
+
+html.theme-light table th,
+html.theme-light .table-header,
+html.theme-light [class*="col-header"] {
+  color: #9099A8 !important;
+  background: rgba(0,0,0,0.025) !important;
+}
+
+html.theme-light .contact-name,
+html.theme-light [class*="contact-name"],
+html.theme-light .lead-name {
+  color: #1A1D23 !important;
+  font-weight: 500 !important;
+}
+
+html.theme-light .email-text,
+html.theme-light [class*="email"],
+html.theme-light td:nth-child(2) {
+  color: #5A6070 !important;
+}
+
+html.theme-light .global-search,
+html.theme-light [class*="search-bar"],
+html.theme-light .search-input,
+html.theme-light input[placeholder*="Search"],
+html.theme-light input[placeholder*="search"] {
+  background: #FFFFFF !important;
+  border: 1px solid rgba(0,0,0,0.15) !important;
+  color: #1A1D23 !important;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.06) !important;
+}
+
+html.theme-light .global-search::placeholder,
+html.theme-light .search-input::placeholder,
+html.theme-light input[placeholder*="Search"]::placeholder {
+  color: #9099A8 !important;
+}
+
+html.theme-light .search-icon,
+html.theme-light [class*="search-icon"] {
+  color: #9099A8 !important;
+}
+
+html.theme-light .shortcut-badge,
+html.theme-light [class*="shortcut"],
+html.theme-light .kbd-badge {
+  background: rgba(0,0,0,0.06) !important;
+  border-color: rgba(0,0,0,0.12) !important;
+  color: #9099A8 !important;
+}
+
+html.theme-light .page-header,
+html.theme-light .dashboard-header,
+html.theme-light [class*="management-header"] {
+  background: transparent !important;
+}
+
+html.theme-light .dashboard-title,
+html.theme-light .page-title,
+html.theme-light h1[class*="title"] {
+  color: #1A1D23 !important;
+}
+
+html.theme-light .online-indicator,
+html.theme-light [class*="status-label"],
+html.theme-light [class*="meta-label"] {
+  color: #9099A8 !important;
+}
+
+html.theme-light .header-btn,
+html.theme-light .export-btn,
+html.theme-light .archive-btn,
+html.theme-light button[class*="secondary"] {
+  background: #FFFFFF !important;
+  border: 1px solid rgba(0,0,0,0.15) !important;
+  color: #5A6070 !important;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.06) !important;
+}
+
+html.theme-light .header-btn:hover,
+html.theme-light .export-btn:hover,
+html.theme-light .archive-btn:hover {
+  background: #F3F5F9 !important;
+  border-color: rgba(0,0,0,0.20) !important;
+}
+
+html.theme-light .theme-toggle-row,
+html.theme-light [class*="theme-toggle"] {
+  background: transparent !important;
+  border-top: 1px solid rgba(0,0,0,0.08) !important;
+  padding-top: 8px !important;
+}
+
+html.theme-light .theme-toggle-row:hover,
+html.theme-light [class*="theme-toggle"]:hover {
+  background: rgba(0,0,0,0.03) !important;
+}
+
+html.theme-light .theme-label,
+html.theme-light [class*="theme-label"] {
+  color: #5A6070 !important;
+}
+
+html.theme-light .toggle-track {
+  background: #00C896 !important;
+}
+
+html.theme-light .toggle-knob {
+  background: #FFFFFF !important;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.20) !important;
+}
+
+html.theme-light .india-compliance-title,
+html.theme-light [class*="compliance"] h2,
+html.theme-light [class*="compliance"] h3,
+html.theme-light [class*="compliance-centre"] {
+  color: #1A1D23 !important;
+}
+
+html.theme-light .ebrc-warning,
+html.theme-light [class*="ebrc-warning"],
+html.theme-light [class*="amber-banner"] {
+  background: rgba(246,166,35,0.08) !important;
+  border-color: rgba(246,166,35,0.25) !important;
+}
+
+html.theme-light .ebrc-warning span,
+html.theme-light [class*="ebrc-warning"] span {
+  color: #7A5010 !important;
+}
+
+html.theme-light .rodtep-input,
+html.theme-light [class*="rodtep"] input {
+  background: #FFFFFF !important;
+  border: 1px solid rgba(0,0,0,0.15) !important;
+  color: #1A1D23 !important;
+}
+
+html.theme-light table,
+html.theme-light [class*="data-table"],
+html.theme-light [class*="contacts-table"] {
+  background: #FFFFFF !important;
+}
+
+html.theme-light tr:hover td,
+html.theme-light [class*="table-row"]:hover {
+  background: rgba(0,0,0,0.025) !important;
+}
+
+html.theme-light tr td,
+html.theme-light [class*="table-row"] [class*="table-cell"] {
+  border-bottom: 1px solid rgba(0,0,0,0.05) !important;
+}
+
+html.theme-light .product-pill,
+html.theme-light [class*="product-badge"],
+html.theme-light [class*="product-tag"] {
+  background: rgba(0,0,0,0.05) !important;
+  border: 1px solid rgba(0,0,0,0.10) !important;
+  color: #1A1D23 !important;
+}
+
+html.theme-light .role-badge,
+html.theme-light [class*="role-chip"],
+html.theme-light [class*="role-badge"] {
+  background: rgba(79,172,254,0.10) !important;
+  border-color: rgba(79,172,254,0.25) !important;
+  color: #1565C0 !important;
+}
+
+html.theme-light .platform-badge,
+html.theme-light [class*="platform-chip"],
+html.theme-light [class*="platform-badge"] {
+  background: rgba(0,0,0,0.05) !important;
+  border-color: rgba(0,0,0,0.12) !important;
+  color: #5A6070 !important;
+}
+
+html.theme-light .view-profile-link,
+html.theme-light [class*="view-profile"],
+html.theme-light a[class*="profile"] {
+  color: #00A67E !important;
+}
+
+html.theme-light .edit-btn,
+html.theme-light [class*="edit-icon"] {
+  border-color: rgba(0,0,0,0.12) !important;
+  color: #9099A8 !important;
+}
+
+html.theme-light .checkbox-input,
+html.theme-light input[type="checkbox"] {
+  accent-color: #00C896 !important;
+  border-color: rgba(0,0,0,0.20) !important;
+}
+
+html.theme-light .workspace-sticky-header {
+  background: rgba(240,242,247,0.96) !important;
+  border-bottom: 1px solid rgba(0,0,0,0.08) !important;
+}
+
+html.theme-light .pipeline-stepper-card {
+  background: #FFFFFF !important;
+  border: 1px solid rgba(0,0,0,0.08) !important;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.06) !important;
+}
+
+html.theme-light .phase-node-future {
+  background: rgba(0,0,0,0.04) !important;
+  border-color: rgba(0,0,0,0.18) !important;
+}
+
+html.theme-light .phase-node-future .phase-number {
+  color: rgba(0,0,0,0.30) !important;
+}
+
+html.theme-light .phase-name-future {
+  color: rgba(0,0,0,0.35) !important;
+}
+
+html.theme-light .connecting-line-future {
+  background: rgba(0,0,0,0.08) !important;
+}
+
+html.theme-light .action-card {
+  background: rgba(0,200,150,0.06) !important;
+}
+
+html.theme-light .phase-detail-card {
+  background: #FFFFFF !important;
+  border: 1px solid rgba(0,0,0,0.08) !important;
+}
+
+html.theme-light .phase-description-block {
+  background: rgba(0,0,0,0.025) !important;
+  border-left-color: rgba(79,172,254,0.5) !important;
+}
+
+html.theme-light .phase-description-block p,
+html.theme-light .phase-description-block span {
+  color: #5A6070 !important;
+}
+
+html.theme-light .checklist-item-label {
+  color: #1A1D23 !important;
+}
+
+html.theme-light .checklist-item-label.completed {
+  color: #9099A8 !important;
+}
+
+html.theme-light .document-card {
+  background: rgba(0,0,0,0.025) !important;
+  border-color: rgba(0,0,0,0.10) !important;
+}
+
+html.theme-light .document-card:hover {
+  border-color: rgba(0,200,150,0.35) !important;
+  background: rgba(0,200,150,0.03) !important;
+}
+
+html.theme-light .activity-form-full {
+  background: #F7F8FB !important;
+  border: 1px solid rgba(0,0,0,0.08) !important;
+  border-radius: 10px !important;
+  padding: 16px !important;
+}
+
+html.theme-light .activity-entry {
+  background: rgba(0,0,0,0.025) !important;
+  border-color: rgba(0,0,0,0.08) !important;
+}
+
+html.theme-light .activity-entry:hover {
+  background: rgba(0,0,0,0.04) !important;
+}
+
+html.theme-light .system-activity {
+  background: rgba(79,172,254,0.04) !important;
+  border-left-color: #4FACFE !important;
+}
+
+html.theme-light .accordion-header {
+  background: #FFFFFF !important;
+  border: 1px solid rgba(0,0,0,0.08) !important;
+}
+
+html.theme-light .accordion-header:hover {
+  background: #F7F8FB !important;
+}
+
+html.theme-light .accordion-body {
+  background: #FFFFFF !important;
+  border: 1px solid rgba(0,0,0,0.08) !important;
+  border-top: none !important;
+}
+
+html.theme-light .quick-log-pill {
+  background: rgba(0,0,0,0.04) !important;
+  border: 1px solid rgba(0,0,0,0.12) !important;
+  color: #5A6070 !important;
+}
+
+html.theme-light .quick-log-pill:hover {
+  border-color: rgba(0,200,150,0.40) !important;
+  color: #1A1D23 !important;
+  background: rgba(0,200,150,0.05) !important;
+}
+
+html.theme-light .toast-item {
+  background: #FFFFFF !important;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.12), 0 0 0 1px rgba(0,0,0,0.06) !important;
+}
+
+html.theme-light .toast-message {
+  color: #1A1D23 !important;
+}
+
+html.theme-light .toast-close {
+  color: #9099A8 !important;
+}
+
+/* =============================================
+   LIGHT MODE — DASHBOARD COMPONENT FIXES
+   ============================================= */
+
+/* Finance quick-link pills (Export CSV, View all deals, Add deal costs) */
+html.theme-light .f-pill {
+  background: rgba(0,0,0,0.04) !important;
+  border-color: rgba(0,0,0,0.12) !important;
+  color: #5A6070 !important;
+}
+html.theme-light .f-pill:hover {
+  background: rgba(0,0,0,0.08) !important;
+  color: #1A1D23 !important;
+}
+
+/* KPI chip label (In pipeline, Stuck >7d, etc.) */
+html.theme-light .kpi-chip-label-new {
+  color: rgba(0,0,0,0.45) !important;
+}
+
+/* Chart titles */
+html.theme-light .chart-title-new {
+  color: rgba(0,0,0,0.45) !important;
+}
+
+/* Financial rows */
+html.theme-light .finance-row {
+  border-bottom-color: rgba(0,0,0,0.06) !important;
+}
+html.theme-light .f-label {
+  color: rgba(0,0,0,0.45) !important;
+}
+html.theme-light .finance-note {
+  color: rgba(0,0,0,0.35) !important;
+}
+
+/* Contacts table header row */
+html.theme-light .table-header-row {
+  border-bottom-color: rgba(0,0,0,0.06) !important;
+}
+html.theme-light .table-search {
+  color: rgba(0,0,0,0.35) !important;
+}
+
+/* New contact button — bg-page is light grey in light mode, text becomes invisible */
+html.theme-light .btn-new-contact {
+  color: #FFFFFF !important;
+}
+
+/* Contacts table */
+html.theme-light .contacts-table th {
+  background: rgba(0,0,0,0.025) !important;
+  color: rgba(0,0,0,0.40) !important;
+}
+html.theme-light .contacts-table td {
+  color: #1A1D23 !important;
+  border-bottom-color: rgba(0,0,0,0.05) !important;
+}
+
+/* Product pills in table */
+html.theme-light .product-pill {
+  background: rgba(0,0,0,0.05) !important;
+  color: #5A6070 !important;
+}
+
+/* Platform pills in table */
+html.theme-light .platform-pill {
+  background: rgba(0,0,0,0.04) !important;
+  border-color: rgba(0,0,0,0.10) !important;
+  color: #5A6070 !important;
+}
+
+/* Edit button in actions cell */
+html.theme-light .btn-edit {
+  border-color: rgba(0,0,0,0.12) !important;
+  color: rgba(0,0,0,0.40) !important;
+}
+html.theme-light .btn-edit:hover {
+  border-color: rgba(0,200,150,0.40) !important;
+}
+
+/* Empty state in contacts table */
+html.theme-light .empty-title {
+  color: rgba(0,0,0,0.45) !important;
+}
+html.theme-light .empty-desc {
+  color: rgba(0,0,0,0.30) !important;
+}
+
+/* Attention items */
+html.theme-light .attention-item {
+  background: rgba(0,0,0,0.02) !important;
+  border-color: rgba(0,0,0,0.06) !important;
+}
+html.theme-light .attention-item:hover {
+  background: rgba(0,0,0,0.04) !important;
+  border-color: rgba(0,0,0,0.10) !important;
+}
+html.theme-light .attention-msg {
+  color: rgba(0,0,0,0.35) !important;
+}
+html.theme-light .attention-arrow {
+  color: rgba(0,0,0,0.20) !important;
+}
+html.theme-light .attention-empty-text {
+  color: rgba(0,0,0,0.60) !important;
+}
+
+/* Alert strip chips */
+html.theme-light .alert-chip {
+  color: rgba(0,0,0,0.65) !important;
+}
+
+/* India Compliance section */
+html.theme-light .ic-card-sub {
+  color: rgba(0,0,0,0.40) !important;
+}
+html.theme-light .ic-table th {
+  color: rgba(0,0,0,0.40) !important;
+  border-bottom-color: rgba(0,0,0,0.06) !important;
+}
+html.theme-light .ic-table td {
+  color: rgba(0,0,0,0.70) !important;
+  border-bottom-color: rgba(0,0,0,0.04) !important;
+}
+html.theme-light .ic-empty-sub {
+  color: rgba(0,0,0,0.35) !important;
+}
+html.theme-light .ic-res-label {
+  color: rgba(0,0,0,0.45) !important;
+}
+html.theme-light .ic-ebrc-warning span {
+  color: rgba(0,0,0,0.65) !important;
+}
+html.theme-light .ic-rodtep-input-group input {
+  border-color: rgba(0,0,0,0.12) !important;
+}
+
+html.theme-light .modal-container,
+html.theme-light [class*="modal-card"],
+html.theme-light [class*="modal-body"] {
+  background: #FFFFFF !important;
+  border: 1px solid rgba(0,0,0,0.10) !important;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.20) !important;
+}
+
+html.theme-light .modal-title {
+  color: #1A1D23 !important;
+}
+
+html.theme-light .modal-subtitle {
+  color: #5A6070 !important;
+}
+
+html.theme-light .modal-divider {
+  border-color: rgba(0,0,0,0.08) !important;
+}
+
+html.theme-light .cancel-btn,
+html.theme-light button[class*="cancel"],
+html.theme-light button[class*="secondary"] {
+  background: transparent !important;
+  border: 1px solid rgba(0,0,0,0.15) !important;
+  color: #5A6070 !important;
+}
+
+html.theme-light .cancel-btn:hover {
+  background: #F3F5F9 !important;
+}
+
+/* =============================================
+   LIGHT MODE — ROOT LAYOUT & STRUCTURAL FIXES
+   ============================================= */
+
+/* Root layout wrapper and main content */
+html.theme-light .layout-wrapper {
+  background: var(--bg-page) !important;
+  color: var(--text-primary) !important;
+}
+
+html.theme-light .main-content {
+  background: var(--bg-page) !important;
+}
+
+html.theme-light .content-viewport {
+  background: var(--bg-page) !important;
+}
+
+/* Top nav / search bar strip */
+html.theme-light .top-nav {
+  background: rgba(240,242,247,0.85) !important;
+  border-bottom: 1px solid rgba(0,0,0,0.08) !important;
+  backdrop-filter: blur(20px) !important;
+}
+
+html.theme-light .search-icon {
+  color: rgba(0,0,0,0.35) !important;
+}
+
+html.theme-light .search-shortcut-hint {
+  background: rgba(0,0,0,0.06) !important;
+  border-color: rgba(0,0,0,0.12) !important;
+  color: rgba(0,0,0,0.40) !important;
+}
+
+/* Search results dropdown */
+html.theme-light .search-results-dropdown {
+  background: #FFFFFF !important;
+  border-color: rgba(0,0,0,0.10) !important;
+  box-shadow: 0 20px 50px rgba(0,0,0,0.15) !important;
+}
+
+html.theme-light .search-category-title {
+  color: #9099A8 !important;
+}
+
+html.theme-light .search-result-item {
+  color: #1A1D23 !important;
+}
+
+html.theme-light .search-result-item:hover {
+  background: rgba(0,0,0,0.04) !important;
+}
+
+/* Mobile header */
+html.theme-light .mobile-header {
+  background: #FFFFFF !important;
+  border-bottom-color: rgba(0,0,0,0.08) !important;
+}
+
+/* User avatar inner circle */
+html.theme-light .avatar {
+  background: #F0F2F7 !important;
+  color: #1A1D23 !important;
+}
+
+/* Logout button */
+html.theme-light .action-btn {
+  background: rgba(0,0,0,0.03) !important;
+  border-color: rgba(0,0,0,0.10) !important;
+  color: #5A6070 !important;
+}
+
+/* Firm profile page */
+html.theme-light .firm-profile-page,
+html.theme-light [class*="firm-profile"],
+html.theme-light .profile-container {
+  background: var(--bg-page) !important;
+}
+
+html.theme-light .profile-card,
+html.theme-light .form-section,
+html.theme-light .settings-card,
+html.theme-light [class*="form-card"],
+html.theme-light [class*="section-card"] {
+  background: #FFFFFF !important;
+  border: 1px solid rgba(0,0,0,0.08) !important;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.06) !important;
+}
+
+html.theme-light .glass-table-wrapper .form-section {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+html.theme-light .section-divider,
+html.theme-light [class*="section-divider"],
+html.theme-light hr {
+  border-color: rgba(0,0,0,0.08) !important;
+  background: rgba(0,0,0,0.08) !important;
+}
+
+html.theme-light .form-label,
+html.theme-light label,
+html.theme-light [class*="form-label"],
+html.theme-light [class*="field-label"] {
+  color: #000000 !important;
+  font-weight: 800 !important;
+}
+
+/* Firm Profile specific overrides */
+html.theme-light .form-field input,
+html.theme-light .form-field select,
+html.theme-light .form-field textarea {
+  background: #E5E7EB !important;
+  border: 2px solid #374151 !important;
+  color: #000000 !important;
+  font-weight: 600 !important;
+}
+
+html.theme-light .form-field input:focus,
+html.theme-light .form-field select:focus,
+html.theme-light .form-field textarea:focus {
+  background: #FFFFFF !important;
+  border-color: #6366f1 !important;
+  box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1) !important;
+}
+
+html.theme-light .premium-select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+}
+
+html.theme-light .asset-uploader {
+  background: #F3F4F6 !important;
+  border: 2px solid #6B7280 !important;
+}
+
+html.theme-light .asset-uploader:hover {
+  background: #E5E7EB !important;
+  border: 2px solid #374151 !important;
+}
+
+html.theme-light .asset-info p {
+  color: #1F2937 !important;
+  font-weight: 600 !important;
+}
+
+html.theme-light .asset-preview-container {
+  background: #E5E7EB !important;
+  border: 1px solid #6B7280 !important;
+}
+
+html.theme-light .btn-secondary-glass {
+  background: #E5E7EB !important;
+  border: 1px solid #374151 !important;
+  color: #000000 !important;
+  font-weight: 800 !important;
+}
+
+html.theme-light .btn-secondary-glass:hover {
+  background: rgba(0, 0, 0, 0.08) !important;
+  color: #1A1D23 !important;
+}
+
+html.theme-light .section-indicator {
+  color: #000000 !important;
+  font-size: 0.85rem !important;
+}
+
+/* Restore decorative horizontal lines with a darker blue for light mode */
+html.theme-light .section-indicator::after {
+  display: block !important;
+  background: linear-gradient(90deg, rgba(99, 102, 241, 0.6), transparent) !important;
+}
+
+html.theme-light .k-badge {
+  background: rgba(0, 0, 0, 0.05) !important;
+  border-color: rgba(0, 0, 0, 0.1) !important;
+  color: rgba(0, 0, 0, 0.5) !important;
+}
+
+/* Premium country select dropdown */
+html.theme-light .select-trigger {
+  background: #E5E7EB !important;
+  border: 2px solid #374151 !important;
+}
+
+html.theme-light .select-trigger.active {
+  background: #FFFFFF !important;
+  border-color: #6366f1 !important;
+  box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1) !important;
+}
+
+html.theme-light .trigger-content {
+  color: #000000 !important;
+  font-weight: 600 !important;
+}
+
+html.theme-light .trigger-arrow {
+  color: #000000 !important;
+}
+
+html.theme-light .dropdown-panel {
+  background: rgba(255, 255, 255, 0.95) !important;
+  border-color: rgba(0, 0, 0, 0.1) !important;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1) !important;
+}
+
+html.theme-light .search-box {
+  margin: 0.75rem !important;
+  padding: 0.75rem 1rem !important;
+  background: #F3F4F6 !important;
+  border: 2px solid #D1D5DB !important;
+  border-radius: 12px !important;
+  transition: all 0.2s ease !important;
+}
+
+html.theme-light .search-box:focus-within {
+  background: #FFFFFF !important;
+  border-color: #6366f1 !important;
+  box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1) !important;
+}
+
+/* Reset search input to avoid global .form-field overrides */
+html.theme-light .search-input,
+html.theme-light .search-input:focus {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: #000000 !important;
+  font-weight: 600 !important;
+  padding: 0 !important;
+}
+
+html.theme-light .search-input::placeholder {
+  color: #6B7280 !important;
+  font-weight: 500 !important;
+}
+
+html.theme-light .search-icon {
+  color: rgba(0, 0, 0, 0.3) !important;
+}
+
+html.theme-light .country-option {
+  color: rgba(0, 0, 0, 0.7) !important;
+}
+
+html.theme-light .country-option:hover {
+  background: rgba(0, 0, 0, 0.03) !important;
+  color: #1A1D23 !important;
+}
+
+/* Dashboard specific light mode overrides */
+html.theme-light .super-kpi-card {
+  box-shadow: 0 4px 20px rgba(0,0,0,0.03) !important;
+}
+
+html.theme-light .super-kpi-label,
+html.theme-light .f-label,
+html.theme-light .mini-alert-line,
+html.theme-light .kpi-chip-label-new,
+html.theme-light .chart-title-new {
+  color: #5A6070 !important;
+  font-weight: 600 !important;
+}
+
+html.theme-light .super-kpi-sub,
+html.theme-light .mini-label,
+html.theme-light .finance-note,
+html.theme-light .status-text,
+html.theme-light .status-divider {
+  color: #9099A8 !important;
+}
+
+html.theme-light .finance-row {
+  border-bottom-color: rgba(0, 0, 0, 0.05) !important;
+}
+
+html.theme-light .kpi-chip-new {
+  background: #FFFFFF !important;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.04) !important;
+}
+
+/* Dashboard Header & Search */
+html.theme-light .page-header-right .search-input {
+  background: #F3F4F6 !important;
+  border: 2px solid #D1D5DB !important;
+  border-radius: 12px !important;
+  color: #000000 !important;
+  font-weight: 600 !important;
+  transition: all 0.2s ease !important;
+}
+
+html.theme-light .page-header-right .search-input:focus {
+  background: #FFFFFF !important;
+  border-color: #6366f1 !important;
+  box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1) !important;
+  outline: none !important;
+}
+
+html.theme-light .page-header-right .search-input::placeholder {
+  color: #6B7280 !important;
+  font-weight: 500 !important;
+}
+
+html.theme-light .page-header-right .search-shortcut {
+  background: #E5E7EB !important;
+  color: #4B5563 !important;
+  font-weight: 700 !important;
+  border-radius: 6px !important;
+  padding: 3px 8px !important;
+}
+
+html.theme-light .btn-secondary {
+  background: #FFFFFF !important;
+  border: 1px solid rgba(0, 0, 0, 0.1) !important;
+  color: #5A6070 !important;
+  font-weight: 600 !important;
+  box-shadow: 0 2px 5px rgba(0,0,0,0.02) !important;
+}
+
+html.theme-light .btn-secondary:hover {
+  background: #F3F5F9 !important;
+}
+
+/* Decorative Rings in KPI Cards */
+html.theme-light .super-kpi-dec-ring {
+  border-color: rgba(0, 200, 150, 0.4) !important;
+  border-width: 2px !important;
+}
+html.theme-light .super-kpi-dec-ring.ring-alert {
+  border-color: rgba(240, 84, 84, 0.4) !important;
+  border-width: 2px !important;
+}
+html.theme-light .super-kpi-dec-ring.ring-blue {
+  border-color: rgba(79, 172, 254, 0.5) !important;
+  border-width: 2px !important;
+}
+
+/* Alert Strip Chips */
+html.theme-light .alert-chip {
+  color: #5A6070 !important;
+  font-weight: 600 !important;
+}
+
+html.theme-light .country-option.selected, 
+html.theme-light .country-option.active {
+  background: rgba(0, 0, 0, 0.05) !important;
+  color: #1A1D23 !important;
+}
+
+html.theme-light .option-code {
+  color: rgba(0, 0, 0, 0.4) !important;
+}
+
+html.theme-light .no-results {
+  color: rgba(0, 0, 0, 0.4) !important;
+}
+
+html.theme-light .results-container::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.15) !important;
+}
+
+/* Team access / access control page */
+html.theme-light .access-control-page,
+html.theme-light [class*="team-management"],
+html.theme-light [class*="access-control"] {
+  background: var(--bg-page) !important;
+}
+
+html.theme-light .team-table-card,
+html.theme-light [class*="team-table"],
+html.theme-light .manager-table {
+  background: #FFFFFF !important;
+  border: 1px solid rgba(0,0,0,0.08) !important;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.06) !important;
+}
+
+html.theme-light .empty-state,
+html.theme-light [class*="empty-state"] {
+  background: #FFFFFF !important;
+}
+
+html.theme-light .empty-state p,
+html.theme-light .empty-state span,
+html.theme-light [class*="empty-state"] p {
+  color: #9099A8 !important;
+}
+
+html.theme-light .empty-state h3,
+html.theme-light [class*="empty-state"] h3 {
+  color: #5A6070 !important;
+}
+
+/* Empty state icon */
+html.theme-light .empty-state svg,
+html.theme-light [class*="empty-state"] svg,
+html.theme-light .empty-icon {
+  opacity: 0.3 !important;
+  filter: grayscale(100%) !important;
+}
+
+/* Academy hub modal */
+html.theme-light .academy-modal,
+html.theme-light [class*="academy-hub"],
+html.theme-light [class*="trade-academy"] {
+  background: #FFFFFF !important;
+  color: #1A1D23 !important;
+}
+
+html.theme-light [class*="academy-hub"] h1,
+html.theme-light [class*="academy-hub"] h2,
+html.theme-light [class*="academy-hub"] h3,
+html.theme-light [class*="academy-hub"] h4,
+html.theme-light [class*="academy-hub"] p,
+html.theme-light [class*="trade-academy"] h1,
+html.theme-light [class*="trade-academy"] h2,
+html.theme-light [class*="trade-academy"] h3,
+html.theme-light [class*="trade-academy"] p {
+  color: #1A1D23 !important;
+}
+
+html.theme-light [class*="academy-hub"] .tab-bar,
+html.theme-light [class*="academy"] .tab-bar {
+  background: rgba(0,0,0,0.04) !important;
+  border-color: rgba(0,0,0,0.08) !important;
+}
+
+html.theme-light [class*="academy"] .tab-btn {
+  color: #5A6070 !important;
+}
+
+html.theme-light [class*="academy"] .tab-btn.active {
+  background: #FFFFFF !important;
+  color: #1A1D23 !important;
+}
+
+/* Firm profile image/logo upload areas */
+html.theme-light .logo-upload-zone,
+html.theme-light [class*="upload-zone"],
+html.theme-light [class*="drop-zone"] {
+  background: rgba(0,0,0,0.03) !important;
+  border-color: rgba(0,0,0,0.15) !important;
+}
+
+/* New contact / new deal modal */
+html.theme-light .new-deal-modal,
+html.theme-light [class*="create-modal"],
+html.theme-light [class*="new-contact"],
+html.theme-light [class*="new-deal"] {
+  background: #FFFFFF !important;
+}
+
+html.theme-light .new-deal-modal label,
+html.theme-light [class*="create-modal"] label,
+html.theme-light [class*="new-contact"] label,
+html.theme-light [class*="new-deal"] label {
+  color: #5A6070 !important;
+}
+
+html.theme-light .new-deal-modal h2,
+html.theme-light [class*="create-modal"] h2 {
+  color: #1A1D23 !important;
+}
+
+/* Global nav section labels */
+html.theme-light .nav-section-label {
+  color: #9099A8 !important;
+}
+
+/* Global — any remaining rgba(10,10,15) or similar dark insets */
+html.theme-light [style*="background: #050508"],
+html.theme-light [style*="background: #0a0a0f"],
+html.theme-light [style*="background:#050508"] {
+  background: var(--bg-page) !important;
+}
+
+/* =============================================
+   LIGHT MODE — CRITICAL: GRADIENT TEXT RESET
+   Any element using -webkit-text-fill-color: transparent 
+   (gradient heading trick) becomes invisible on light backgrounds.
+   Reset all such headings to solid dark colour.
+   ============================================= */
+html.theme-light .page-title,
+html.theme-light [class*="page-title"],
+html.theme-light [class*="hero-title"],
+html.theme-light [class*="section-heading"],
+html.theme-light [class*="gradient-text"] {
+  background: none !important;
+  -webkit-background-clip: unset !important;
+  -webkit-text-fill-color: #1A1D23 !important;
+  background-clip: unset !important;
+  color: #1A1D23 !important;
+}
+
+html.theme-light .page-subtitle,
+html.theme-light [class*="page-subtitle"],
+html.theme-light [class*="hero-subtitle"] {
+  color: #5A6070 !important;
+}
+
+/* Glass table wrapper on Firm Profile */
+html.theme-light .glass-table-wrapper {
+  background: #FFFFFF !important;
+  border: 1px solid rgba(0,0,0,0.08) !important;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.06) !important;
+}
+
+html.theme-light .header-bar {
+  border-bottom-color: rgba(0,0,0,0.08) !important;
+}
+
+/* Asset uploaders on Firm Profile */
+html.theme-light .asset-uploader,
+html.theme-light .asset-preview-container {
+  background: rgba(0,0,0,0.03) !important;
+  border-color: rgba(0,0,0,0.10) !important;
+}
+
+/* Global modal card (modal-card-2060) */
+html.theme-light .modal-card-2060 {
+  background: #FFFFFF !important;
+  border-color: rgba(0,0,0,0.10) !important;
+}
+
+html.theme-light .m-footer {
+  background: rgba(0,0,0,0.02) !important;
+  border-top-color: rgba(0,0,0,0.08) !important;
+}
+
+/* Autofill overrides for light mode */
+html.theme-light input:-webkit-autofill,
+html.theme-light input:-webkit-autofill:hover,
+html.theme-light input:-webkit-autofill:focus,
+html.theme-light input:-webkit-autofill:active,
+html.theme-light select:-webkit-autofill,
+html.theme-light select:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 30px #FFFFFF inset !important;
+  -webkit-text-fill-color: #1A1D23 !important;
+  caret-color: #1A1D23 !important;
+}
+
+html.theme-light .input-group-2060 input:-webkit-autofill,
+html.theme-light .input-group-2060 select:-webkit-autofill,
+html.theme-light .input-group-2060 input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 30px #FFFFFF inset !important;
+  -webkit-text-fill-color: #1A1D23 !important;
+}
+
+/* Firm profile form field labels */
+html.theme-light .form-field label {
+  color: #9099A8 !important;
+}
+
+/* Firm profile input borders */
+html.theme-light .form-field input,
+html.theme-light .form-field select,
+html.theme-light .form-field textarea {
+  background: #FFFFFF !important;
+  border-color: rgba(0,0,0,0.12) !important;
+  color: #1A1D23 !important;
+}
+
+/* Glass panel secondary button */
+html.theme-light .btn-secondary-glass {
+  background: rgba(0,0,0,0.04) !important;
+  border-color: rgba(0,0,0,0.12) !important;
+  color: #5A6070 !important;
 }
 
 /* --- Global Reset --- */
@@ -36,8 +1389,8 @@
 
 body {
   font-family: 'Inter', -apple-system, sans-serif;
-  background: var(--bg);
-  color: var(--text-main);
+  background: var(--bg-page) !important;
+  color: var(--text-primary) !important;
   overflow-x: clip;
   -webkit-font-smoothing: antialiased;
 }
@@ -70,7 +1423,7 @@ body {
 }
 
 .cb-custom input:checked ~ .cb-mark {
-  background: var(--accent);
+  background: var(--input-bg);
   border-color: var(--accent);
   box-shadow: 0 0 10px var(--accent-glow);
 }
@@ -114,20 +1467,20 @@ body {
 
 .btn-primary-2060 {
   background: var(--accent);
-  color: #fff;
+  color: var(--text-primary);
 }
 
 .btn-secondary-2060 {
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid var(--glass-border);
-  color: #fff;
+  color: var(--text-primary);
 }
 
 /* --- Global Modal System --- */
 .modal-overlay-2060 {
   position: fixed;
   inset: 0;
-  background: rgba(5, 5, 8, 0.85);
+  background: var(--modal-overlay);
   backdrop-filter: blur(15px);
   z-index: 2000;
   display: flex;
@@ -225,8 +1578,8 @@ body {
   transition: var(--tm-fast);
 }
 
-.checkbox-container-2060:hover input ~ .checkmark { background-color: rgba(255, 255, 255, 0.08); }
-.checkbox-container-2060 input:checked ~ .checkmark { background-color: var(--accent); border-color: var(--accent); box-shadow: 0 0 15px var(--accent-glow); }
+.checkbox-container-2060:hover input ~ .checkmark { background: var(--input-bg); }
+.checkbox-container-2060 input:checked ~ .checkmark { background: var(--input-bg); border-color: var(--accent); box-shadow: 0 0 15px var(--accent-glow); }
 .checkbox-container-2060 .checkmark:after { content: ""; position: absolute; display: none; }
 .checkbox-container-2060 input:checked ~ .checkmark:after { display: block; }
 .checkbox-container-2060 .checkmark:after { left: 7px; top: 3px; width: 5px; height: 10px; border: solid white; border-width: 0 2px 2px 0; transform: rotate(45deg); }
@@ -262,8 +1615,8 @@ body {
   transition: var(--tm-fast);
   border: none;
 }
-.hud-btn.cancel { background: rgba(255, 255, 255, 0.05); color: #fff; }
-.hud-btn.delete { background: var(--danger); color: #fff; }
+.hud-btn.cancel { background: rgba(255, 255, 255, 0.05); color: var(--text-primary); }
+.hud-btn.delete { background: var(--danger); color: var(--text-primary); }
 
 /* ==========================================================================
    GLOBAL RESPONSIVE OVERRIDES
@@ -296,11 +1649,11 @@ input, select, textarea, button {
    GLOBAL FORM ELEMENTS (SELECT & DROPDOWNS)
    ========================================================================== */
 select {
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--input-bg);
   border: 1px solid var(--glass-border);
   border-radius: 8px;
   padding: 0.6rem 1rem;
-  color: var(--text-main);
+  color: var(--input-text);
   outline: none;
   transition: var(--tm-fast);
   cursor: pointer;
@@ -309,12 +1662,12 @@ select {
 select:focus {
   border-color: var(--accent);
   box-shadow: 0 0 10px var(--accent-glow);
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--input-bg);
 }
 
 select option {
-  background-color: var(--bg);
-  color: var(--text-main);
+  background: var(--input-bg);
+  color: var(--input-text);
   padding: 10px;
 }
 
@@ -346,11 +1699,11 @@ select option {
 }
 
 .f-field input, .f-field select, .f-field textarea {
-  background: rgba(255, 255, 255, 0.03) !important;
+  background: var(--input-bg)!important;
   border: 1px solid var(--glass-border) !important;
   border-radius: 12px !important;
   padding: 0.85rem 1.2rem !important;
-  color: #fff !important;
+  color: var(--input-text)!important;
   font-size: 0.9rem !important;
   transition: all 0.2s ease !important;
   width: 100% !important;
@@ -359,11 +1712,11 @@ select option {
 
 .f-field input:focus, .f-field select:focus, .f-field textarea:focus {
   border-color: var(--accent) !important;
-  background: rgba(99, 102, 241, 0.05) !important;
+  background: var(--input-bg)!important;
   outline: none !important;
   box-shadow: 0 0 15px rgba(99, 102, 241, 0.15) !important;
-  color: white !important;
-  -webkit-text-fill-color: white !important;
+  color: var(--input-text)!important;
+  -webkit-text-fill-color: var(--input-text)!important;
 }
 
 /* Fix for Chrome/Webkit Autofill breaking dark theme */
@@ -376,8 +1729,8 @@ select:-webkit-autofill:hover,
 select:-webkit-autofill:focus,
 select:-webkit-autofill:active {
     -webkit-box-shadow: 0 0 0 30px #0a0a0f inset !important;
-    -webkit-text-fill-color: white !important;
-    color: white !important;
+    -webkit-text-fill-color: var(--input-text)!important;
+    color: var(--input-text)!important;
     caret-color: white !important;
     transition: background-color 5000s ease-in-out 0s;
 }
@@ -388,7 +1741,7 @@ select:-webkit-autofill:active {
 .input-group-2060 {
   display: flex;
   align-items: stretch;
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--input-bg);
   border: 1px solid var(--glass-border);
   border-radius: 12px;
   overflow: hidden;
@@ -397,22 +1750,22 @@ select:-webkit-autofill:active {
 
 .input-group-2060:focus-within {
   border-color: var(--accent);
-  background: rgba(99, 102, 241, 0.05);
+  background: var(--input-bg);
   box-shadow: 0 0 15px rgba(99, 102, 241, 0.15);
 }
 
 .input-group-2060 select, .input-group-2060 input {
   border: none !important;
-  background: transparent !important;
+  background: var(--input-bg)!important;
   border-radius: 0 !important;
   box-shadow: none;
 }
 
 .input-group-2060 select:focus, .input-group-2060 input:focus {
   border: none !important;
-  background: transparent !important;
-  color: white !important;
-  -webkit-text-fill-color: white !important;
+  background: var(--input-bg)!important;
+  color: var(--input-text)!important;
+  -webkit-text-fill-color: var(--input-text)!important;
   box-shadow: none;
 }
 
@@ -422,7 +1775,7 @@ select:-webkit-autofill:active {
 .input-group-2060 input:-webkit-autofill:focus,
 .input-group-2060 select:-webkit-autofill:focus {
   -webkit-box-shadow: 0 0 0 30px #0a0a0f inset !important;
-  -webkit-text-fill-color: white !important;
+  -webkit-text-fill-color: var(--input-text)!important;
   caret-color: white !important;
 }
 

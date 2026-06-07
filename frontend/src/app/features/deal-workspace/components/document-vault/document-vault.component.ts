@@ -199,7 +199,8 @@ export class DocumentVaultComponent implements OnInit {
       },
       error: (err) => {
         console.error('Upload failed', err);
-        this.toast.error('Upload failed — file must be PDF, PNG, or JPG under 10MB');
+        const errorMsg = err.error?.error || 'Upload failed — file must be PDF, PNG, or JPG under 10MB';
+        this.toast.error(errorMsg);
       }
     });
   }

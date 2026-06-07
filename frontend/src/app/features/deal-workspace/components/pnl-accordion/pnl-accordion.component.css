@@ -12,8 +12,8 @@
   align-items: center;
   gap: 12px;
   cursor: pointer;
-  background: #181C27;
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: var(--bg-card);
+  border: 1px solid var(--border-default);
   border-radius: 14px;
   user-select: none;
   transition: border-radius 0ms 250ms, background-color 0.2s ease;
@@ -34,7 +34,7 @@
   overflow: hidden;
   transition: max-height 250ms ease;
   background: rgba(255, 255, 255, 0.02);
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  border: 1px solid var(--border-default);
   border-top: none;
   border-radius: 0 0 14px 14px;
 }
@@ -63,7 +63,7 @@
 .accordion-title {
   font-size: 14px;
   font-weight: 500;
-  color: white;
+  color: var(--text-primary);
 }
 
 .header-center {
@@ -87,7 +87,7 @@
 /* Chevron */
 .accordion-chevron {
   font-size: 14px;
-  color: rgba(255, 255, 255, 0.35);
+  color: var(--text-tertiary);
   transition: transform 200ms ease;
   display: flex;
   align-items: center;

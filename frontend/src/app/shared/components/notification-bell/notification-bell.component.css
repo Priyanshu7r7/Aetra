@@ -18,7 +18,7 @@
 }
 
 .bell-btn:hover {
-  color: #fff;
+  color: var(--text-primary);
 }
 
 .bell-btn.has-unread {
@@ -30,7 +30,7 @@
   top: 4px;
   right: 4px;
   background: #ef4444;
-  color: #fff;
+  color: var(--text-primary);
   font-size: 10px;
   font-weight: 800;
   min-width: 16px;
@@ -73,7 +73,7 @@
   font-size: 13px;
   font-weight: 800;
   letter-spacing: 0.05em;
-  color: #fff;
+  color: var(--text-primary);
   text-transform: uppercase;
 }
 
@@ -143,7 +143,7 @@
 .notif-title {
   font-size: 13px;
   font-weight: 600;
-  color: #fff;
+  color: var(--text-primary);
   margin-bottom: 2px;
 }
 

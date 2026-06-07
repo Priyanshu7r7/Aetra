@@ -44,7 +44,7 @@
 .data-table td {
   padding: 1.5rem;
   background: rgba(255, 255, 255, 0.01);
-  color: #fff;
+  color: var(--text-primary);
 }
 
 .data-table tr td:first-child { border-radius: 12px 0 0 12px; }

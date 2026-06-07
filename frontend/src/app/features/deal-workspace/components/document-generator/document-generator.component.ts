@@ -1,4 +1,5 @@
 import { Component, OnInit, OnDestroy, ChangeDetectorRef, NgZone } from '@angular/core';
+import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterModule, Router } from '@angular/router';
@@ -9,6 +10,13 @@ import { LeadProduct } from '../../../../core/models/lead-product.interface';
 import { finalize, takeUntil, filter } from 'rxjs/operators';
 import { Subject } from 'rxjs';
 import { A4DocumentPreviewComponent } from '../../../../shared/components/a4-document-preview/a4-document-preview.component';
+
+export interface ValidationError {
+  field_name: string;
+  current_value: string;
+  fix_location: string;
+  message: string;
+}
 
 @Component({
   selector: 'app-document-generator',
@@ -34,6 +42,7 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
   isGeneratingDoc = false;
   generationForm: any = {};
   requiredFields: any[] = [];
+  validationErrors: ValidationError[] = [];
 
   viewingGenDoc: any = null;
   parsedDocData: any = null;
@@ -41,14 +50,17 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
   pdfError: string = '';
 
   // SMTP tracking
-  isSmtpConfigured = false;
   sendingDocId: number | null = null;
   sendForm = { to: '', cc: '', subject: '', message: '' };
   isSendingDoc = false;
+  emailErrorStatus: number | null = null;
+  emailErrorMessage: string = '';
 
   // Unified Document Studio State
-  currentFilter: 'all' | 'upload' | 'generated' = 'all';
+  selectedPhase: number = 1;
+  currentFilter: 'all' | 'upload' | 'generated' | 'missing' = 'all';
   unifiedDocs: any[] = []; // cached — rebuilt only when data/filter changes
+  confirmRegenerateDocId: number | null = null;
 
   readonly PHASE_DOC_CARDS: { [key: number]: { key: string; name: string; type: 'generated' | 'upload'; docType?: string; required: boolean; indiaOnly?: boolean; details?: string }[] } = {
     1: [
@@ -63,12 +75,16 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
     3: [
       { key: 'inspection_cert', name: 'Inspection Certificate', type: 'upload', required: false, details: 'A report from an independent surveyor. Contains verification of goods quality and quantity before shipment. Used to assure the buyer that the cargo matches the contract.' },
       { key: 'phytosanitary', name: 'Phytosanitary Certificate', type: 'upload', required: false, details: 'An official government certificate. Contains proof that agricultural products are free of pests. Strictly required by importing countries for bio-security.' },
+      { key: 'health_cert', name: 'Health Certificate', type: 'upload', required: false, details: 'An official certificate confirming food products meet health and safety standards. Required for agricultural and food product exports by the importing country\'s authorities.' },
+      { key: 'fumigation_cert', name: 'Fumigation Certificate', type: 'upload', required: false, details: 'Proof that grains, timber, or wood packaging have been treated against pests. Required by most countries for bulk agricultural shipments and wooden packing materials.' },
+      { key: 'coa', name: 'Certificate of Analysis (CoA)', type: 'upload', required: false, details: 'A lab-certified document confirming chemical or physical properties of the goods. Required for chemicals, food ingredients, and pharmaceutical exports.' },
       { key: 'packing_list', name: 'Packing List', type: 'generated', docType: 'PackingList', required: true },
       { key: 'shipping_instructions', name: 'Shipping Instructions', type: 'generated', docType: 'ShippingInstructions', required: true },
     ],
     4: [
-      { key: 'shipping_bill', name: 'Shipping Bill', type: 'upload', required: true, details: 'A customs document. Contains export declaration details. Used by customs to clear goods for export and by the seller to claim export incentives.' },
-      { key: 'eway_bill', name: 'e-Way Bill', type: 'upload', required: false, details: 'A domestic transit document. Contains movement details of goods. Required for transporting goods within the country to the port.' },
+      { key: 'shipping_bill', name: 'Shipping Bill / Export Declaration', type: 'upload', required: true, details: 'A customs document. Contains export declaration details. Used by customs to clear goods for export and by the seller to claim export incentives.' },
+      { key: 'eway_bill', name: 'e-Way Bill', type: 'upload', required: false, indiaOnly: true, details: 'A domestic transit document. Contains movement details of goods. Required for transporting goods within the country to the port.' },
+      { key: 'shipping_bill_data_sheet', name: 'Shipping Bill Data Sheet', type: 'generated', docType: 'ShippingBillDataSheet', required: true, indiaOnly: true, details: 'A data sheet prepared for your Customs House Agent to file the Shipping Bill on ICEGATE. Not the official Shipping Bill — your CHA generates that from this data.' },
     ],
     5: [
       { key: 'bl_draft', name: 'BL Draft', type: 'upload', required: true, details: 'A preliminary version of the Bill of Lading. Contains cargo and party details for review. Important to verify before the final original BL is issued to avoid costly amendment fees.' },
@@ -78,12 +94,15 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
       { key: 'commercial_invoice', name: 'Commercial Invoice', type: 'generated', docType: 'CommercialInvoice', required: true },
       { key: 'coo', name: 'Certificate of Origin', type: 'generated', docType: 'CertificateOfOrigin', required: true },
       { key: 'non_dg_declaration', name: 'Non-DG Declaration', type: 'generated', docType: 'NonDgDeclaration', required: false },
-      { key: 'insurance_cert', name: 'Insurance Certificate', type: 'upload', required: false, details: 'Proof of transit insurance. Contains coverage amount and terms. Required under CIF/CIP incoterms to protect against cargo loss or damage.' },
+      { key: 'insurance_cert', name: 'Insurance Certificate', type: 'upload', required: false, details: 'Proof of transit insurance. Contains coverage amount and terms. Required under CIF/CIP incoterms to protect against cargo loss or damage during transport.' },
+      { key: 'msds', name: 'MSDS / Safety Data Sheet', type: 'upload', required: false, details: 'Material Safety Data Sheet. Required for chemical, hazardous, or industrial goods. Contains safety handling instructions and hazard classifications per GHS standards.' },
+      { key: 'gst_tax_invoice', name: 'GST Tax Invoice', type: 'upload', required: false, indiaOnly: true, details: 'A GST-compliant tax invoice issued for the export consignment. Required for claiming GST refunds and input tax credit under Indian tax regulations.' },
     ],
     7: [
       { key: 'bank_cover_letter', name: 'Bank Cover Letter', type: 'generated', docType: 'BankCoverLetter', required: true },
       { key: 'bill_of_exchange', name: 'Bill of Exchange', type: 'generated', docType: 'BillOfExchange', required: false },
-      { key: 'ebrc', name: 'eBRC', type: 'upload', required: false, details: 'Electronic Bank Realization Certificate. Contains proof that foreign exchange payment was received. Crucial for closing the export cycle with the government and claiming benefits.' },
+      { key: 'rodtep_claim_sheet', name: 'RoDTEP / Drawback Claim Sheet', type: 'generated', docType: 'RodtepClaimSheet', required: false, indiaOnly: true, details: 'A calculation sheet for your RoDTEP or Duty Drawback claim. Generated after the Shipping Bill is filed and payment is received. Used to claim government export incentives.' },
+      { key: 'ebrc', name: 'eBRC', type: 'upload', required: false, indiaOnly: true, details: 'Electronic Bank Realization Certificate. Contains proof that foreign exchange payment was received. Crucial for closing the export cycle with the government and claiming benefits.' },
     ],
   };
 
@@ -93,12 +112,14 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
     { type: 'SalesContract', label: 'Sales Contract (SPA)', icon: '🤝', desc: 'Legally binding agreement', details: 'A formal agreement between the buyer and seller. Contains all negotiated terms, delivery schedules, and payment conditions. Essential for legal protection and dispute resolution in international trade.' },
     { type: 'CommercialInvoice', label: 'Commercial Invoice', icon: '💰', desc: 'Final export invoice', subtitle: 'Sent after shipment. Contains the actual Bill of Lading number and ship date. Used for customs clearance at the destination. Must match the Proforma Invoice in price, quantity, and terms.', details: 'The final accounting document for the transaction. Contains the definitive value of the shipped goods. Used globally by customs authorities to assess duties and taxes.' },
     { type: 'LcComplianceReport', label: 'LC Compliance Report', icon: '📋', desc: 'Letter of Credit checks', details: 'An internal automated audit report. Contains a discrepancy check between your drafted documents and the Letter of Credit requirements. Important for ensuring guaranteed payment from the bank.' },
-    { type: 'NonDgDeclaration', label: 'Non-DG Declaration', icon: '🚫', desc: 'Non-Dangerous Goods statement', details: 'A declaration stating the cargo is safe for transport. Contains shipping details and hazard classifications. Required by airlines and shipping lines to ensure compliance with global safety regulations.' },
+    { type: 'NonDgDeclaration', label: 'Non-DG Declaration', icon: '🚫', desc: 'Non-Dangerous Goods statement', warning: 'Ensure your cargo has been correctly classified under the IMDG Code before issuing this declaration. Incorrect declaration of dangerous goods is a criminal offence in most jurisdictions.', details: 'A declaration stating the cargo is safe for transport. Contains shipping details and hazard classifications. Required by airlines and shipping lines to ensure compliance with global safety regulations (IMDG Code, ICAO, IATA).' },
     { type: 'PackingList', label: 'Packing List', icon: '📦', desc: 'Detailed cargo breakdown', details: 'A detailed inventory of the shipment. Contains weights, dimensions, and box quantities. Crucial for freight forwarders booking cargo space and customs officials during physical inspections.' },
-    { type: 'ShippingInstructions', label: 'Shipping Instructions', icon: '🚢', desc: 'Carrier instructions', warning: 'Send this document to your freight forwarder after generating. Your freight forwarder uses these instructions to request the Bill of Lading from the shipping line on your behalf. Do not send Shipping Instructions directly to the shipping line.', details: 'Detailed instructions provided to the freight forwarder. Contains shipper, consignee, and cargo specifics. Used directly to draft the final Bill of Lading, making accuracy paramount.' },
-    { type: 'CertificateOfOrigin', label: 'Certificate of Origin', icon: '🌍', desc: 'Customs declaration', warning: 'This is a draft Certificate of Origin. Before it is legally valid you must have it certified by the Chamber of Commerce or authorised trade body in your country. Take the printed draft to your local Chamber of Commerce for stamping. Processing typically takes 1 to 3 business days. Some countries also require the CoO to be attested by the destination country\'s embassy — confirm this requirement with your buyer before shipment.', details: 'A document verifying where the goods were manufactured. Contains exporter details and product origins. Extremely important as buyers need this to claim preferential tariff rates under free trade agreements.' },
+    { type: 'ShippingInstructions', label: 'Shipping Instructions', icon: '🚢', desc: 'Carrier instructions', warning: 'Send this document to your freight forwarder ONLY. Do not send to the shipping line directly. Your freight forwarder will arrange the Bill of Lading from the shipping line using these instructions.', details: 'Detailed instructions provided to the freight forwarder. Contains shipper, consignee, and cargo specifics. Used directly to draft the final Bill of Lading, making accuracy paramount.' },
+    { type: 'CertificateOfOrigin', label: 'Certificate of Origin', icon: '🌍', desc: 'Customs declaration', warning: 'After generating, take the printed document to your Chamber of Commerce for official stamping and certification. The document is not legally valid without this stamp. Processing typically takes 1–3 business days.', details: 'A document verifying where the goods were manufactured. Contains exporter details and product origins. Extremely important as buyers need this to claim preferential tariff rates under free trade agreements.' },
     { type: 'BillOfExchange', label: 'Bill of Exchange', icon: '🏦', desc: 'Draft for payment', details: 'A financial instrument demanding payment. Contains the amount due and payment terms. Used primarily in documentary collections to legally compel the buyer to pay before receiving the Bill of Lading.' },
-    { type: 'BankCoverLetter', label: 'Bank Cover Letter', icon: '🏛️', desc: 'LC submission letter', details: 'A formal letter addressed to the negotiating bank. Contains a list of all documents being submitted. Important for establishing a clear paper trail when presenting documents under a Letter of Credit.' }
+    { type: 'BankCoverLetter', label: 'Bank Cover Letter', icon: '🏛️', desc: 'LC submission letter', details: 'A formal letter addressed to the negotiating bank. Contains a list of all documents being submitted. Important for establishing a clear paper trail when presenting documents under a Letter of Credit.' },
+    { type: 'ShippingBillDataSheet', label: 'Shipping Bill Data Sheet', icon: '🗂️', desc: 'ICEGATE filing data (India)', warning: 'This data sheet is for your Customs House Agent (CHA) to file the Shipping Bill on ICEGATE. It is not the Shipping Bill itself — your CHA will generate the official Shipping Bill using this data.', details: 'A structured data sheet for your CHA containing all fields required to file the Shipping Bill on the ICEGATE portal. Specific to Indian export procedure under the Customs Act.' },
+    { type: 'RodtepClaimSheet', label: 'RoDTEP / Drawback Claim Sheet', icon: '💹', desc: 'Export incentive claim (India)', details: 'A calculation sheet for claiming RoDTEP (Remission of Duties and Taxes on Export Products) or Duty Drawback benefits from the Government of India. Generate this after receiving payment and filing the eBRC.' },
   ];
 
   constructor(
@@ -107,15 +128,11 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
     private api: ApiService,
     private cdr: ChangeDetectorRef,
     private zone: NgZone,
-    private toast: ToastService
+    private toast: ToastService,
+    private sanitizer: DomSanitizer
   ) { }
 
   ngOnInit() {
-    this.api.getSystemConfig().pipe(takeUntil(this.destroy$)).subscribe({
-      next: (config) => { this.isSmtpConfigured = config.smtp_configured; },
-      error: () => { this.isSmtpConfigured = false; }
-    });
-
     // Load data when route params are available
     this.route.paramMap.pipe(takeUntil(this.destroy$)).subscribe(params => {
       this.leadId = Number(params.get('id'));
@@ -189,6 +206,7 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
             this.cdr.detectChanges();
             return;
           }
+          this.selectedPhase = this.product.pipeline_stage || 1;
           this.loadGeneratedDocs();
           this.loadFirmProfile();
         });
@@ -256,15 +274,27 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
 
   /** Rebuilds the cached unified docs list. Call whenever firmProfile, product, generatedDocs, or currentFilter changes. */
   rebuildUnifiedDocs() {
+    const firmCountry = this.firmProfile?.firm_country || '';
+    const incoterm = (this.product?.incoterm || '').toUpperCase();
+    const isInsuranceRequired = incoterm.includes('CIF') || incoterm.includes('CIP');
+
     let allDocs: any[] = [];
     Object.keys(this.PHASE_DOC_CARDS).forEach(key => {
       const phaseId = parseInt(key, 10);
       const docsInPhase = this.PHASE_DOC_CARDS[phaseId] || [];
       docsInPhase.forEach(doc => {
-        // Exclude India-only docs if firm is not IN (disabled globally per request)
-        // if (doc.indiaOnly && this.firmProfile?.firm_country !== 'IN') return;
+        // Exclude India-only docs if firm country is not IN
+        if (doc.indiaOnly && firmCountry !== 'IN') return;
 
         let extendedDoc: any = { ...doc, phaseId };
+
+        // Dynamic insurance cert required flag based on incoterm
+        if (doc.key === 'insurance_cert') {
+          extendedDoc.required = isInsuranceRequired;
+          if (isInsuranceRequired) {
+            extendedDoc.details = 'Proof of transit insurance. REQUIRED for your incoterm (' + (this.product?.incoterm || '') + '). Contains coverage amount and terms. Upload your insurance certificate before presenting documents to the bank.';
+          }
+        }
 
         // Merge generated document metadata
         if (doc.type === 'generated') {
@@ -273,26 +303,73 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
             extendedDoc = { ...extendedDoc, ...meta, type: doc.type };
           }
           extendedDoc.statusInfo = this.getDocStatus(doc.docType!);
+          extendedDoc.uiStatus = this.buildUiStatus(doc, extendedDoc.statusInfo.doc);
         } else {
           extendedDoc.vaultDoc = this.getVaultDocStatus(doc.key);
+          extendedDoc.uiStatus = this.buildUiStatus(doc, extendedDoc.vaultDoc);
         }
 
         allDocs.push(extendedDoc);
       });
     });
 
-    if (this.currentFilter === 'upload') {
-      this.unifiedDocs = allDocs.filter(d => d.type === 'upload');
-    } else if (this.currentFilter === 'generated') {
-      this.unifiedDocs = allDocs.filter(d => d.type === 'generated');
-    } else {
-      this.unifiedDocs = allDocs;
-    }
+    this.unifiedDocs = allDocs;
   }
 
-  setFilter(filter: 'all' | 'upload' | 'generated') {
+  setFilter(filter: 'all' | 'upload' | 'generated' | 'missing') {
     this.currentFilter = filter;
-    this.rebuildUnifiedDocs();
+    this.cdr.detectChanges();
+  }
+
+  setPhase(phaseId: number) {
+    this.selectedPhase = phaseId;
+    this.cdr.detectChanges();
+  }
+
+  getFilteredDocsForPhase(): any[] {
+    let phaseDocs = this.unifiedDocs;
+    
+    if (this.currentFilter === 'upload') {
+      phaseDocs = phaseDocs.filter(d => d.type === 'upload');
+    } else if (this.currentFilter === 'generated') {
+      phaseDocs = phaseDocs.filter(d => d.type === 'generated');
+    } else if (this.currentFilter === 'missing') {
+      phaseDocs = phaseDocs.filter(d => d.required && !((d.type === 'generated' && d.statusInfo?.doc) || (d.type === 'upload' && d.vaultDoc)));
+    }
+    
+    return phaseDocs;
+  }
+
+  getPhaseIds(): number[] {
+    return [1, 2, 3, 4, 5, 6, 7];
+  }
+
+  calculatePhaseStatus(phaseId: number): 'green' | 'amber' | 'red' {
+    const docsInPhase = this.unifiedDocs.filter(d => d.phaseId === phaseId);
+    if (docsInPhase.length === 0) return 'red';
+
+    const requiredDocs = docsInPhase.filter(d => d.required);
+    if (requiredDocs.length === 0) {
+       return 'green';
+    }
+
+    let completedRequiredCount = 0;
+    for (const doc of requiredDocs) {
+      if (doc.type === 'generated' && doc.statusInfo?.doc) {
+         completedRequiredCount++;
+      } else if (doc.type === 'upload' && doc.vaultDoc) {
+         completedRequiredCount++;
+      }
+    }
+
+    if (completedRequiredCount === requiredDocs.length) {
+      return 'green';
+    } else if (completedRequiredCount > 0) {
+      return 'amber';
+    } else {
+      const hasAnyDoc = docsInPhase.some(doc => (doc.type === 'generated' && doc.statusInfo?.doc) || (doc.type === 'upload' && doc.vaultDoc));
+      return hasAnyDoc ? 'amber' : 'red';
+    }
   }
 
   getDocStatus(type: string): any {
@@ -302,6 +379,26 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
 
     if (latest.status === 'final') return { status: 'Final', class: 'badge-success', doc: latest };
     return { status: 'Draft', class: 'badge-draft', doc: latest };
+  }
+
+  buildUiStatus(docDef: any, docRecord: any): any {
+    if (!docRecord) {
+      if (docDef.required) return { text: 'Required · Missing', class: 'badge-red-dashed', state: 1 };
+      return { text: 'Optional', class: 'badge-grey-light', state: 1 };
+    }
+
+    if (docDef.type === 'generated') {
+      if (docRecord.status === 'draft') return { text: 'Generated — Draft', class: 'badge-amber', state: 2 };
+      if (docRecord.status === 'final') {
+        if (docRecord.sent_at) return { text: 'Sent', class: 'badge-blue', state: 3 };
+        return { text: 'Generated — Final', class: 'badge-teal', state: 3 };
+      }
+    } else if (docDef.type === 'upload') {
+      if (!docRecord.is_verified) return { text: 'Uploaded', class: 'badge-amber', state: 2 };
+      return { text: 'Verified', class: 'badge-green', state: 3 };
+    }
+    
+    return { text: 'Unknown', class: 'badge-grey-light', state: 1 };
   }
 
   getVaultDocStatus(slotKey: string): any {
@@ -332,6 +429,70 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
         console.error(err);
       }
     });
+  }
+
+  verifyUploadedDoc(docId: number) {
+    this.api.verifyDocument(docId).subscribe({
+      next: () => {
+        this.toast.success('Document marked as verified');
+        this.loadData();
+      },
+      error: (err) => {
+        this.toast.error('Failed to verify document');
+        console.error(err);
+      }
+    });
+  }
+
+  initiateRegenerate(docId: number) {
+    this.confirmRegenerateDocId = docId;
+    this.cdr.detectChanges();
+  }
+
+  cancelRegenerate() {
+    this.confirmRegenerateDocId = null;
+    this.cdr.detectChanges();
+  }
+
+  confirmRegenerate(docType: string) {
+    this.confirmRegenerateDocId = null;
+    this.initiateGeneration(docType);
+  }
+
+  getDocSvg(docDef: any): SafeHtml {
+    const defaultSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>`;
+    const stampSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M12 8v4"></path><path d="M12 16h.01"></path><path d="M7 12h10"></path></svg>`;
+    const bankSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 22 7 12 2"></polygon><rect x="2" y="20" width="20" height="2"></rect><rect x="4" y="9" width="2" height="9"></rect><rect x="10" y="9" width="2" height="9"></rect><rect x="16" y="9" width="2" height="9"></rect></svg>`;
+    const shippingSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 17H2a3 3 0 0 0 3-3V9a7 7 0 0 1 14 0v5a3 3 0 0 0 3 3zm-8.27 4a2 2 0 0 1-3.46 0"></path></svg>`;
+    const healthSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg>`;
+    
+    let svg = defaultSvg;
+    if (docDef.docType === 'CertificateOfOrigin' || docDef.key === 'phytosanitary' || docDef.key === 'fumigation_cert') svg = stampSvg;
+    else if (docDef.docType === 'BillOfExchange' || docDef.docType === 'BankCoverLetter' || docDef.key === 'lc') svg = bankSvg;
+    else if (docDef.key === 'bill_of_lading' || docDef.key === 'bl_draft' || docDef.key === 'shipping_instructions' || docDef.key === 'shipping_bill') svg = shippingSvg;
+    else if (docDef.key === 'health_cert' || docDef.key === 'inspection_cert' || docDef.key === 'coa') svg = healthSvg;
+
+    return this.sanitizer.bypassSecurityTrustHtml(svg);
+  }
+
+  getFixLink(location: string): any[] {
+    if (location.includes('Firm Profile')) {
+      return ['/firm/profile'];
+    }
+    if (location.includes('Deal')) {
+      return ['/firm/lead', this.leadId, 'deal', this.dealId];
+    }
+    if (location.includes('Lead')) {
+      return ['/firm/lead', this.leadId];
+    }
+    return [];
+  }
+
+  getFixLocationName(location: string): string {
+    if (location.includes('Firm Profile')) return 'Firm Profile';
+    if (location.includes('Deal')) return 'Deal Details';
+    if (location.includes('Lead')) return 'Lead Details';
+    return location;
   }
 
   selectDoc(docType: string) {
@@ -390,16 +551,26 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
         break;
       case 'NonDgDeclaration':
         this.requiredFields = [
-          { key: "vessel_flight_no", label: "Vessel/Flight No" },
-          { key: "port_of_loading", label: "Port of Loading" },
-          { key: "port_of_discharge", label: "Port of Discharge" }
+          { key: 'vessel_flight_no', label: 'Vessel / Flight No (if known)' },
+          { key: 'container_no', label: 'Container No (if known)' },
         ];
         break;
       case 'BankCoverLetter':
         this.requiredFields = [
-          { key: "bank_name", label: "Bank Name" },
-          { key: "bank_address", label: "Bank Address" },
-          { key: "lc_number", label: "LC Number" }
+          { key: 'bank_name', label: 'Bank Name' },
+          { key: 'bank_address', label: 'Bank Address' },
+          { key: 'lc_number', label: 'LC Number' }
+        ];
+        break;
+      case 'ShippingBillDataSheet':
+        // All data auto-filled from firm profile + product — no extra fields
+        this.requiredFields = [];
+        break;
+      case 'RodtepClaimSheet':
+        this.requiredFields = [
+          { key: 'shipping_bill_number', label: 'Shipping Bill Number' },
+          { key: 'shipping_bill_date', label: 'Shipping Bill Date' },
+          { key: 'let_export_order_date', label: 'Let Export Order (LEO) Date' },
         ];
         break;
       default:
@@ -415,11 +586,13 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
     this.generatingDocType = null;
     this.requiredFields = [];
     this.generationForm = {};
+    this.validationErrors = [];
   }
 
   confirmGeneration() {
     if (!this.dealId || !this.generatingDocType) return;
     this.isGeneratingDoc = true;
+    this.validationErrors = []; // Reset on new attempt
 
     this.api.generateDocument(this.dealId, this.generatingDocType, this.generationForm).pipe(
       finalize(() => {
@@ -435,7 +608,15 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
         });
       },
       error: (err) => {
-        this.toast.error('Document could not be generated — check your deal data and try again');
+        this.zone.run(() => {
+          if (err.status === 422 && err.error?.errors) {
+            this.validationErrors = err.error.errors;
+            // Removed generic toast to prioritize the visual validation block
+          } else {
+            this.toast.error('Document could not be generated — check your deal data and try again');
+          }
+          this.cdr.detectChanges();
+        });
       }
     });
   }
@@ -455,6 +636,15 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
         this.loadGeneratedDocs();
         const docName = this.DOCUMENT_TYPES.find(d => d.type === this.viewingGenDoc?.doc_type)?.label || 'Document';
         this.toast.success(`${docName} finalised — ready to send.`);
+      },
+      error: (err: any) => {
+        this.zone.run(() => {
+          if (err.status === 400 && err.error?.error) {
+            this.toast.error(err.error.error);
+          } else {
+            this.toast.error('Failed to finalize document.');
+          }
+        });
       }
     });
   }
@@ -522,12 +712,16 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
   cancelSend() {
     this.sendingDocId = null;
     this.sendForm = { to: '', cc: '', subject: '', message: '' };
+    this.emailErrorStatus = null;
+    this.emailErrorMessage = '';
     this.cdr.detectChanges();
   }
 
   sendDocumentEmail() {
     if (!this.sendingDocId) return;
     this.isSendingDoc = true;
+    this.emailErrorStatus = null;
+    this.emailErrorMessage = '';
 
     this.api.sendGeneratedDocument(this.sendingDocId, this.sendForm).pipe(
       finalize(() => {
@@ -543,7 +737,18 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
         this.loadGeneratedDocs();
       },
       error: (err: any) => {
-        this.toast.error('Email not sent — SMTP may not be configured.');
+        this.zone.run(() => {
+          if (err.status === 503) {
+            this.emailErrorStatus = 503;
+            this.emailErrorMessage = err.error?.message || 'Email sending is not configured on this server.';
+          } else if (err.status === 502) {
+            this.emailErrorStatus = 502;
+            this.emailErrorMessage = err.error?.error || 'Failed to send email due to SMTP error.';
+          } else {
+            this.toast.error('Email not sent — an unexpected error occurred.');
+          }
+          this.cdr.detectChanges();
+        });
       }
     });
   }

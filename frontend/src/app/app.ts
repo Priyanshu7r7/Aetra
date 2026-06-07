@@ -4,7 +4,9 @@ import { ConfirmModalComponent } from './shared/components/confirm-modal/confirm
 import { ToastComponent } from './shared/components/toast/toast.component';
 import { AuthService } from './core/services/auth.service';
 import { ShortcutService } from './core/services/shortcut.service';
+import { ThemeService } from './core/services/theme.service';
 import { CommonModule } from '@angular/common';
+import { OnInit } from '@angular/core';
 
 @Component({
   selector: 'app-root',
@@ -13,10 +15,18 @@ import { CommonModule } from '@angular/common';
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
-export class App {
+export class App implements OnInit {
   isDropdownOpen = false;
 
-  constructor(private authService: AuthService, private shortcutService: ShortcutService) {}
+  constructor(
+    private authService: AuthService, 
+    private shortcutService: ShortcutService,
+    private themeService: ThemeService
+  ) {}
+
+  ngOnInit() {
+    this.themeService.init();
+  }
 
   @HostListener('document:keydown', ['$event'])
   handleKeyboardEvent(event: KeyboardEvent) {

@@ -11,7 +11,7 @@
 
 .select-trigger {
   height: var(--select-height);
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--input-bg);
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 14px;
   padding: 0 1.25rem;
@@ -24,13 +24,13 @@
 }
 
 .select-trigger:hover {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.2);
+  background: var(--input-bg);
+  border-color: var(--input-border);
   transform: translateY(-1px);
 }
 
 .select-trigger.active {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--input-bg);
   border-color: var(--accent);
   box-shadow: 0 0 25px rgba(99, 102, 241, 0.15);
 }
@@ -41,7 +41,7 @@
   gap: 0.85rem;
   font-size: 1rem;
   font-weight: 500;
-  color: #fff;
+  color: var(--text-primary);
   flex: 1;
   min-width: 0;
 }
@@ -57,7 +57,7 @@
 
 .select-trigger.active .trigger-arrow {
   transform: rotate(180deg);
-  color: var(--accent);
+  color: var(--input-text);
 }
 
 /* Dropdown Panel */
@@ -92,15 +92,15 @@
 .search-icon { color: rgba(255, 255, 255, 0.3); }
 
 .search-input {
-  background: transparent;
+  background: var(--input-bg);
   border: none;
-  color: #fff;
+  color: var(--input-text);
   font-size: 0.95rem;
   width: 100%;
   outline: none;
 }
 
-.search-input::placeholder { color: rgba(255, 255, 255, 0.2); }
+.search-input::placeholder { color: var(--input-placeholder); }
 
 .results-container {
   max-height: 320px;
@@ -125,13 +125,13 @@
 
 .country-option:hover {
   background: rgba(255, 255, 255, 0.05);
-  color: #fff;
+  color: var(--text-primary);
   padding-left: 1.25rem;
 }
 
 .country-option.selected, .country-option.active {
-  background: rgba(99, 102, 241, 0.1);
-  color: var(--accent);
+  background: var(--input-bg);
+  color: var(--input-text);
   padding-left: 1.25rem;
 }
 

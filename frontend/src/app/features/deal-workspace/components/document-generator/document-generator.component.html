@@ -19,259 +19,237 @@
 
   <main class="page-content">
     
+
     <!-- Filter Segmented Control -->
-    <div class="studio-filters-row">
+    <div class="studio-filters-row" style="margin-top: 1rem;">
       <div class="studio-segmented-control">
-        <button class="filter-tab" [class.active]="currentFilter === 'all'" (click)="setFilter('all')">All Documents</button>
-        <button class="filter-tab" [class.active]="currentFilter === 'generated'" (click)="setFilter('generated')">Generate</button>
-        <button class="filter-tab" [class.active]="currentFilter === 'upload'" (click)="setFilter('upload')">Upload</button>
+        <button class="filter-tab" [class.active]="currentFilter === 'all'" (click)="setFilter('all')">All</button>
+        <button class="filter-tab" [class.active]="currentFilter === 'generated'" (click)="setFilter('generated')">Generated</button>
+        <button class="filter-tab" [class.active]="currentFilter === 'upload'" (click)="setFilter('upload')">Uploaded</button>
+        <button class="filter-tab" [class.active]="currentFilter === 'missing'" (click)="setFilter('missing')">Missing Required</button>
       </div>
     </div>
 
     <div class="vault-grid">
-      <div *ngFor="let docDef of unifiedDocs" class="doc-card">
-        
-        <!-- GENERATED DOCUMENT CARD -->
-        <ng-container *ngIf="docDef.type === 'generated'">
-          <ng-container *ngIf="docDef.statusInfo as statusInfo">
-          
-          <div class="doc-card-header">
-            <div style="display: flex; gap: 0.75rem; align-items: flex-start;">
-              <div class="doc-card-icon">{{ docDef.icon }}</div>
-              <div>
-                <div class="doc-card-title" style="display: flex; align-items: center; gap: 0.5rem;">
-                  {{ docDef.label }}
-                  <div *ngIf="docDef.details" class="info-tooltip-wrapper">
-                    <svg class="info-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
-                    <div class="tooltip-content">
-                      <div class="tooltip-title">About {{ docDef.label }}</div>
-                      <div class="tooltip-body">{{ docDef.details }}</div>
-                    </div>
-                  </div>
-                </div>
-                <div class="doc-card-desc">{{ docDef.desc }}</div>
-                <div *ngIf="docDef.subtitle" style="font-size: 0.7rem; color: var(--text-tertiary); margin-top: 0.4rem; line-height: 1.3;">{{ docDef.subtitle }}</div>
+      <div *ngFor="let docDef of getFilteredDocsForPhase()" class="doc-card new-redesign">
+        <!-- Card Top Row -->
+        <div class="doc-card-top-row">
+          <div class="doc-icon" [innerHTML]="getDocSvg(docDef)"></div>
+          <div class="doc-badge" [ngClass]="docDef.uiStatus?.class">{{ docDef.uiStatus?.text }}</div>
+        </div>
+
+        <!-- Card Title Row -->
+        <div class="doc-card-title-row">
+          <div class="doc-card-title">
+            {{ docDef.label || docDef.name }}
+            <div *ngIf="docDef.details" class="info-tooltip-wrapper">
+              <svg class="info-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+              <div class="tooltip-content">
+                <div class="tooltip-title">About {{ docDef.label || docDef.name }}</div>
+                <div class="tooltip-body">{{ docDef.details }}</div>
               </div>
             </div>
-            <div class="doc-badge" [ngClass]="statusInfo.class">{{ statusInfo.status }}</div>
           </div>
+          <div class="doc-number" *ngIf="docDef.statusInfo?.doc?.doc_number">{{ docDef.statusInfo.doc.doc_number }}</div>
+          <div class="doc-number" *ngIf="docDef.vaultDoc?.doc_number">{{ docDef.vaultDoc.doc_number }}</div>
+        </div>
 
-          <!-- Warning Box -->
-          <div *ngIf="docDef.warning" style="background: rgba(245, 158, 11, 0.1); border-left: 3px solid #f59e0b; padding: 0.75rem; margin-bottom: 1rem; border-radius: 4px; font-size: 0.75rem; color: #fbbf24; line-height: 1.4;">
-            {{ docDef.warning }}
-          </div>
+        <div class="doc-card-desc">{{ docDef.desc || docDef.details }}</div>
 
-          <!-- Pre-Generated State -->
-          <div *ngIf="statusInfo.doc" class="doc-card-content">
-            <div class="doc-number-row" style="margin-bottom: 0.5rem;">
-              <span class="doc-seq-label">SEQUENCE ID:</span>
-              <span class="doc-seq-val">{{ statusInfo.doc.doc_number || 'PENDING' }}</span>
-            </div>
-          </div>
+        <div class="doc-phase-req-row">
+          <span class="pill-phase">Phase {{ docDef.phaseId }}</span>
+          <span class="pill-req" [class.required]="docDef.required">{{ docDef.required ? 'Required' : 'Optional' }}</span>
+        </div>
 
+        <!-- GENERATED DOCUMENT ACTIONS -->
+        <ng-container *ngIf="docDef.type === 'generated'">
           <!-- Inline Generation Form -->
-          <div *ngIf="generatingDocType === docDef.type" class="doc-gen-inline-form">
-            <div class="form-instruction">Additional data required for {{ docDef.label }} generation:</div>
+          <div *ngIf="generatingDocType === docDef.docType" class="doc-gen-inline-form">
+            <!-- Validation Errors -->
+            <div *ngIf="validationErrors.length > 0" class="validation-error-box redesign">
+              <div class="validation-error-title">Missing required information</div>
+              <ol class="validation-error-ol">
+                <li *ngFor="let err of validationErrors; let i = index">
+                  <strong>{{ err.field_name }}</strong> — Add in 
+                  <a [routerLink]="getFixLink(err.fix_location)" class="fix-link">{{ getFixLocationName(err.fix_location) }}</a>
+                </li>
+              </ol>
+            </div>
+            <div class="form-instruction" *ngIf="requiredFields.length > 0">Additional data required:</div>
             <div *ngFor="let field of requiredFields" class="inline-form-group">
               <label>{{ field.label || (field.key.replace('_', ' ') | uppercase) }}</label>
-              <input *ngIf="!field.type || field.type === 'text'" type="text" class="form-input minimal-input" [(ngModel)]="generationForm[field.key]" />
-              <select *ngIf="field.type === 'select'" class="form-input minimal-input" [(ngModel)]="generationForm[field.key]">
+              <input *ngIf="!field.type || field.type === 'text'" type="text" class="form-input compact-input" [(ngModel)]="generationForm[field.key]" />
+              <select *ngIf="field.type === 'select'" class="form-input compact-input" [(ngModel)]="generationForm[field.key]">
                 <option *ngFor="let opt of field.options" [value]="opt">{{ opt }}</option>
               </select>
             </div>
             <div style="display: flex; gap: 0.5rem; margin-top: 1rem;">
-              <button class="btn-elite" style="flex: 1; padding: 0.5rem; font-size: 0.7rem; display:flex; align-items:center; justify-content:center; gap:0.5rem;" (click)="confirmGeneration()" [disabled]="isGeneratingDoc">
+              <button class="btn-elite" style="flex: 1; justify-content: center;" (click)="confirmGeneration()" [disabled]="isGeneratingDoc">
                 <span *ngIf="isGeneratingDoc" class="btn-spinner"></span>
-                {{ isGeneratingDoc ? 'Generating...' : 'Confirm Generation' }}
+                Generate document
               </button>
-              <button class="btn-secondary" style="flex: 0 0 auto; padding: 0.5rem;" (click)="cancelGeneration()">Cancel</button>
+              <button class="btn-secondary" style="flex: 0 0 auto;" (click)="cancelGeneration()">Cancel</button>
             </div>
           </div>
 
-          <!-- Action Area -->
-          <div class="doc-action-row" *ngIf="generatingDocType !== docDef.type">
-            <button class="btn-secondary" *ngIf="statusInfo.doc" (click)="viewGeneratedDoc(statusInfo.doc)">PREVIEW</button>
-            
-            <button class="btn-tactical" 
-                    *ngIf="statusInfo.doc && (statusInfo.status === 'Draft' || statusInfo.status === 'draft')" 
-                    (click)="finalizeDoc(statusInfo.doc.id)"
-                    style="display:flex; align-items:center; gap:0.4rem;">
-              FINALIZE
-            </button>
-
-            <button class="btn-elite" *ngIf="!statusInfo.doc"
-                    (click)="initiateGeneration(docDef.type)"
-                    style="display:flex; align-items:center; gap:0.4rem;">
-              GENERATE
-            </button>
-
-            <button class="btn-elite" *ngIf="statusInfo.doc"
-                    (click)="downloadPDF(statusInfo.doc.id, statusInfo.doc.doc_number)"
-                    [disabled]="downloadingDocId === statusInfo.doc.id"
-                    style="display:flex; align-items:center; gap:0.4rem;">
-              <span *ngIf="downloadingDocId === statusInfo.doc.id" class="btn-spinner"></span>
-              <span>{{ downloadingDocId === statusInfo.doc.id ? 'Preparing...' : 'PDF' }}</span>
-            </button>
-
-            <button class="btn-secondary" style="background: rgba(59, 130, 246, 0.1); color: #60a5fa;" 
-                    *ngIf="statusInfo.doc && lead.email && isSmtpConfigured" 
-                    (click)="openSendPanel(statusInfo.doc)">
-              Send to buyer &rarr;
-            </button>
-          </div>
-
-          <!-- Vertical Status Trail -->
-          <div class="doc-status-trail" *ngIf="statusInfo.doc; else notGenerated">
-            
-            <!-- Sent -->
-            <div class="status-trail-item" *ngIf="statusInfo.doc.sent_at">
-              <div class="status-dot dot-blue"></div>
-              <div class="status-text sent-status-row">
-                <span>Sent to {{ statusInfo.doc.sent_to_email || 'email' }} — {{ statusInfo.doc.sent_at | date:'d MMM y · h:mm a' }}</span>
-                <button class="btn-resend-inline" (click)="openSendPanel(statusInfo.doc)">Resend</button>
-              </div>
-            </div>
-
-            <!-- Finalized -->
-            <div class="status-trail-item" *ngIf="statusInfo.doc.status === 'Final' || statusInfo.doc.status === 'final'">
-              <div class="status-dot dot-teal"></div>
-              <div class="status-text">Finalized — {{ statusInfo.doc.updated_at | date:'d MMM y · h:mm a' }}</div>
-            </div>
-
-            <!-- Generated -->
-            <div class="status-trail-item">
-              <div class="status-dot dot-green"></div>
-              <div class="status-text">Generated — {{ statusInfo.doc.generated_at || statusInfo.doc.created_at | date:'d MMM y · h:mm a' }}</div>
-            </div>
-
-          </div>
-          <ng-template #notGenerated>
-            <div class="doc-status-trail">
-              <div class="status-trail-item tertiary">
-                <div class="status-text">Not yet generated</div>
-              </div>
-            </div>
-          </ng-template>
-
-          <!-- SMTP Fallback Message -->
-          <div *ngIf="statusInfo.doc && isSmtpConfigured === false && !docDef.warning" style="background: rgba(245, 158, 11, 0.05); border-left: 2px solid #f59e0b; padding: 0.5rem; margin-top: 0.5rem; margin-bottom: 0.5rem; border-radius: 4px; font-size: 0.72rem; color: #fbbf24;">
-            Email sending is not configured on this server. Download the PDF and send manually.
-          </div>
-
-          <!-- Inline Send Form -->
-          <div *ngIf="sendingDocId === statusInfo.doc?.id" class="doc-gen-inline-form" style="background: rgba(15, 23, 42, 0.6); margin-top: 0.75rem; border-radius: 8px; border: 1px solid var(--border);">
-            <div class="form-instruction" style="color: #cbd5e1; font-weight: 600; margin-bottom: 1rem;">Send {{ docDef.label }} to Buyer</div>
-            
-            <div class="inline-form-group">
-              <label>TO</label>
-              <input type="email" class="form-input minimal-input" [(ngModel)]="sendForm.to" />
-            </div>
-
-            <div class="inline-form-group">
-              <label>CC (Optional)</label>
-              <input type="text" class="form-input minimal-input" [(ngModel)]="sendForm.cc" placeholder="comma separated emails" />
-            </div>
-
-            <div class="inline-form-group">
-              <label>SUBJECT</label>
-              <input type="text" class="form-input minimal-input" [(ngModel)]="sendForm.subject" />
-            </div>
-
-            <div class="inline-form-group">
-              <label>MESSAGE</label>
-              <textarea class="form-input minimal-input" [(ngModel)]="sendForm.message" rows="6" style="resize: vertical;"></textarea>
-            </div>
-
-            <div style="display: flex; gap: 0.5rem; margin-top: 1rem;">
-              <button class="btn-elite" style="flex: 1; padding: 0.5rem; font-size: 0.75rem; background: var(--success); display:flex; align-items:center; justify-content:center; gap:0.5rem;" (click)="sendDocumentEmail()" [disabled]="isSendingDoc || !sendForm.to">
-                <span *ngIf="isSendingDoc" class="btn-spinner"></span>
-                {{ isSendingDoc ? 'Sending...' : 'Send document' }}
-              </button>
-              <button class="btn-secondary" style="flex: 0 0 auto; padding: 0.5rem;" (click)="cancelSend()">Cancel</button>
-            </div>
-          </div>
-
-          <!-- PDF Error Message -->
-          <div *ngIf="pdfError && statusInfo.doc && downloadingDocId === null" class="pdf-error-msg">
-            {{ pdfError }}
-          </div>
-
-        </ng-container>
-        </ng-container>
-
-        <!-- UPLOAD DOCUMENT CARD -->
-        <ng-container *ngIf="docDef.type === 'upload'">
-          <ng-container *ngIf="docDef.vaultDoc as vaultDoc; else notUploadedVault">
-            <!-- Uploaded State -->
-            <div class="doc-card-header">
-              <div style="display: flex; gap: 0.75rem; align-items: flex-start;">
-                <div class="doc-card-icon" style="background: rgba(99, 102, 241, 0.1); border: 1px solid rgba(99, 102, 241, 0.2);">📁</div>
-                <div>
-                  <div class="doc-card-title" style="display: flex; align-items: center; gap: 0.5rem;">
-                    {{ docDef.name }}
-                    <div *ngIf="docDef.details" class="info-tooltip-wrapper">
-                      <svg class="info-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
-                      <div class="tooltip-content">
-                        <div class="tooltip-title">About {{ docDef.name }}</div>
-                        <div class="tooltip-body">{{ docDef.details }}</div>
-                      </div>
-                    </div>
-                  </div>
-                  <div class="doc-card-desc">Phase {{ docDef.phaseId }} • {{ docDef.required ? 'Required' : 'Optional' }}</div>
-                </div>
-              </div>
-              <div class="doc-badge badge-success">Uploaded</div>
-            </div>
-            
-            <div class="doc-card-content" style="margin-top: auto; padding-top: 1rem;">
-              <div class="doc-number-row">
-                <span class="doc-seq-label">FILE ATTACHED:</span>
-                <span class="doc-seq-val" style="text-transform: none; word-break: break-all;">{{ vaultDoc.doc_number || 'document.pdf' }}</span>
-              </div>
-            </div>
-
-            <div class="doc-action-row" style="margin-top: 1.5rem;">
-              <button class="btn-secondary" (click)="viewUploadedDoc(vaultDoc)">PREVIEW</button>
-              
-              <label class="btn-tactical" style="display:flex; align-items:center; justify-content:center; gap:0.4rem; cursor:pointer; margin:0;">
-                REPLACE FILE
-                <input type="file" style="display:none" (change)="uploadVaultDocument($event, docDef.key, docDef.phaseId)">
-              </label>
+          <!-- State 1: Not Generated -->
+          <ng-container *ngIf="docDef.uiStatus?.state === 1 && generatingDocType !== docDef.docType">
+            <!-- Generate Button -->
+            <div class="doc-action-row">
+              <button class="btn-elite" (click)="initiateGeneration(docDef.docType)">Generate</button>
             </div>
           </ng-container>
 
-          <!-- Not Uploaded State -->
-          <ng-template #notUploadedVault>
-            <div class="doc-card-header">
-              <div style="display: flex; gap: 0.75rem; align-items: flex-start;">
-                <div class="doc-card-icon" style="opacity: 0.5; filter: grayscale(1); background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);">📁</div>
-                <div>
-                  <div class="doc-card-title" style="color: rgba(255,255,255,0.7); display: flex; align-items: center; gap: 0.5rem;">
-                    {{ docDef.name }}
-                    <div *ngIf="docDef.details" class="info-tooltip-wrapper">
-                      <svg class="info-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
-                      <div class="tooltip-content">
-                        <div class="tooltip-title">About {{ docDef.name }}</div>
-                        <div class="tooltip-body">{{ docDef.details }}</div>
-                      </div>
-                    </div>
-                  </div>
-                  <div class="doc-card-desc">Phase {{ docDef.phaseId }} • {{ docDef.required ? 'Required' : 'Optional' }}</div>
-                </div>
-              </div>
-              <div class="doc-badge badge-inactive">Pending</div>
+          <!-- State 2 & 3: Draft or Final -->
+          <ng-container *ngIf="(docDef.uiStatus?.state === 2 || docDef.uiStatus?.state === 3) && generatingDocType !== docDef.docType">
+            <div class="doc-action-row" *ngIf="confirmRegenerateDocId !== docDef.statusInfo?.doc?.id">
+              <button class="btn-secondary" (click)="viewGeneratedDoc(docDef.statusInfo.doc)">Preview</button>
+              <button class="btn-secondary" (click)="downloadPDF(docDef.statusInfo.doc.id, docDef.statusInfo.doc.doc_number)" [disabled]="downloadingDocId === docDef.statusInfo.doc.id">
+                 {{ downloadingDocId === docDef.statusInfo.doc.id ? '...' : 'Download PDF' }}
+              </button>
+
+              <button class="btn-tactical" *ngIf="docDef.uiStatus?.state === 2" (click)="finalizeDoc(docDef.statusInfo.doc.id)">Finalise</button>
+              
+              <button class="btn-secondary btn-blue" *ngIf="docDef.uiStatus?.state === 3" (click)="openSendPanel(docDef.statusInfo.doc)">Send to buyer</button>
+              <button class="btn-secondary" *ngIf="docDef.uiStatus?.state === 2 || docDef.uiStatus?.state === 3" (click)="initiateRegenerate(docDef.statusInfo.doc.id)">Re-generate</button>
             </div>
 
-            <label class="studio-upload-area" [class.req-border]="docDef.required">
-              <input type="file" style="display:none" (change)="uploadVaultDocument($event, docDef.key, docDef.phaseId)">
-              <div class="upload-icon-wrapper">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+            <!-- Confirm Re-generate inline -->
+            <div class="warning-box sm" *ngIf="confirmRegenerateDocId === docDef.statusInfo?.doc?.id" style="margin-top: 1rem;">
+              <div style="font-weight: 600; font-size: 0.8rem; margin-bottom: 0.5rem;">Re-generating will replace the current document. The document number will change. Are you sure?</div>
+              <div style="display: flex; gap: 0.5rem;">
+                <button class="btn-elite btn-danger" style="font-size: 0.7rem; padding: 0.4rem 0.8rem;" (click)="confirmRegenerate(docDef.docType)">Yes, Re-generate</button>
+                <button class="btn-secondary" style="font-size: 0.7rem; padding: 0.4rem 0.8rem;" (click)="cancelRegenerate()">Cancel</button>
               </div>
-              <div class="upload-text">Browse or drop file</div>
-            </label>
-          </ng-template>
+            </div>
+
+            <!-- Vertical Status Trail -->
+            <div class="doc-status-trail" style="margin-top: 1rem;">
+              <!-- Generated -->
+              <div class="status-trail-item">
+                <div class="status-dot dot-teal"></div>
+                <div class="status-text">Generated — {{ docDef.statusInfo.doc.generated_at || docDef.statusInfo.doc.created_at | date:'d MMM y · h:mm a' }}</div>
+              </div>
+
+              <!-- Finalised -->
+              <div class="status-trail-item" *ngIf="docDef.statusInfo.doc.status === 'final' || docDef.statusInfo.doc.status === 'Final'">
+                <div class="status-dot dot-teal"></div>
+                <div class="status-text">Finalised — {{ docDef.statusInfo.doc.updated_at | date:'d MMM y · h:mm a' }}</div>
+              </div>
+
+              <!-- PDF downloaded -->
+              <div class="status-trail-item" *ngIf="docDef.statusInfo.doc.file_path">
+                <div class="status-dot dot-grey"></div>
+                <div class="status-text">PDF generated</div>
+              </div>
+
+              <!-- Sent -->
+              <div class="status-trail-item" *ngIf="docDef.statusInfo.doc.sent_at">
+                <div class="status-dot dot-blue"></div>
+                <div class="status-text">Sent to {{ docDef.statusInfo.doc.sent_to_email || 'buyer' }} — {{ docDef.statusInfo.doc.sent_at | date:'d MMM y · h:mm a' }}</div>
+              </div>
+            </div>
+          </ng-container>
+
+          <!-- Inline Send Form (If state 3 and sendingDocId matches) -->
+           <div *ngIf="sendingDocId === docDef.statusInfo?.doc?.id" class="doc-gen-inline-form" style="margin-top: 1rem;">
+            <!-- Send Form Content -->
+              <div class="form-instruction">Send {{ docDef.label }} to Buyer</div>
+              
+              <!-- Email 503 Error (Amber) -->
+              <div *ngIf="emailErrorStatus === 503" class="warning-box sm" style="display:flex; flex-direction:column; gap:0.5rem; margin-bottom:1rem;">
+                <div style="font-weight:600;">Email not configured on this server.</div>
+                <div>{{ emailErrorMessage }}</div>
+                <button class="btn-secondary" style="align-self:flex-start; margin-top:0.25rem; font-size:0.7rem; padding:0.4rem 0.8rem;" (click)="downloadPDF(docDef.statusInfo.doc.id, docDef.statusInfo.doc.doc_number)">Download PDF</button>
+              </div>
+
+              <!-- Email 502 Error (Red) -->
+              <div *ngIf="emailErrorStatus === 502" class="validation-error-box" style="margin-bottom:1rem; display:flex; flex-direction:column; gap:0.5rem;">
+                <div class="validation-error-header" style="margin-bottom:0;">
+                  <svg class="error-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                  <span>Email could not be sent</span>
+                </div>
+                <div class="err-top" style="margin-bottom:0.25rem;">{{ emailErrorMessage }}</div>
+                <button class="btn-secondary" style="align-self:flex-start; font-size:0.7rem; padding:0.4rem 0.8rem;" (click)="downloadPDF(docDef.statusInfo.doc.id, docDef.statusInfo.doc.doc_number)">Download PDF</button>
+              </div>
+
+              <div class="inline-form-group">
+                <label>TO</label>
+                <input type="email" class="form-input compact-input" [(ngModel)]="sendForm.to" />
+              </div>
+
+              <div class="inline-form-group">
+                <label>CC (Optional)</label>
+                <input type="text" class="form-input compact-input" [(ngModel)]="sendForm.cc" placeholder="comma separated emails" />
+              </div>
+
+              <div class="inline-form-group">
+                <label>SUBJECT</label>
+                <input type="text" class="form-input compact-input" [(ngModel)]="sendForm.subject" />
+              </div>
+
+              <div class="inline-form-group">
+                <label>MESSAGE</label>
+                <textarea class="form-input compact-input" [(ngModel)]="sendForm.message" rows="6" style="resize: vertical;"></textarea>
+              </div>
+
+              <div style="display: flex; gap: 0.5rem; margin-top: 1rem;">
+                <button class="btn-elite" style="flex: 1; background: var(--success); justify-content: center;" (click)="sendDocumentEmail()" [disabled]="isSendingDoc || !sendForm.to">
+                  <span *ngIf="isSendingDoc" class="btn-spinner"></span>
+                  {{ isSendingDoc ? 'Sending...' : 'Send document' }}
+                </button>
+                <button class="btn-secondary" style="flex: 0 0 auto;" (click)="cancelSend()">Cancel</button>
+              </div>
+           </div>
         </ng-container>
 
+        <!-- UPLOAD DOCUMENT ACTIONS -->
+        <ng-container *ngIf="docDef.type === 'upload'">
+          <!-- State 1: Not Uploaded -->
+          <ng-container *ngIf="docDef.uiStatus?.state === 1">
+            <label class="upload-dropzone" [class.req-border]="docDef.required">
+              <input type="file" style="display:none" accept=".pdf,.jpg,.jpeg,.png" (change)="uploadVaultDocument($event, docDef.key, docDef.phaseId)">
+              <div class="upload-icon-wrapper">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+              </div>
+              <div class="upload-text">Drop file here or click to browse</div>
+              <div class="upload-subtext">Max size: 10MB (PDF, JPG, PNG)</div>
+            </label>
+          </ng-container>
+
+          <!-- State 2: Uploaded (Unverified) -->
+          <ng-container *ngIf="docDef.uiStatus?.state === 2">
+            <div class="uploaded-file-row">
+              <span class="file-icon">📄</span>
+              <span class="file-name">{{ docDef.vaultDoc.doc_number || 'document.pdf' }}</span>
+              <span class="file-date">{{ docDef.vaultDoc.created_at | date:'MMM d, y' }}</span>
+            </div>
+            <div class="doc-action-row" style="margin-top: 1rem;">
+              <button class="btn-secondary" (click)="viewUploadedDoc(docDef.vaultDoc)">View</button>
+              <label class="btn-secondary" style="cursor:pointer; margin:0; display:flex; align-items:center; justify-content:center;">
+                Replace
+                <input type="file" style="display:none" accept=".pdf,.jpg,.jpeg,.png" (change)="uploadVaultDocument($event, docDef.key, docDef.phaseId)">
+              </label>
+              <button class="btn-tactical" (click)="verifyUploadedDoc(docDef.vaultDoc.id)">Mark Verified</button>
+            </div>
+          </ng-container>
+
+          <!-- State 3: Verified -->
+          <ng-container *ngIf="docDef.uiStatus?.state === 3">
+            <div class="uploaded-file-row verified-row">
+              <span class="file-icon">📄</span>
+              <span class="file-name">{{ docDef.vaultDoc.doc_number || 'document.pdf' }}</span>
+              <span class="verified-badge">✓ Verified {{ docDef.vaultDoc.updated_at | date:'MMM d' }}</span>
+            </div>
+            <div class="doc-action-row" style="margin-top: 1rem;">
+              <button class="btn-secondary" (click)="viewUploadedDoc(docDef.vaultDoc)">View</button>
+              <label class="link-btn" style="cursor:pointer; font-size: 0.8rem; color: var(--text-tertiary); margin-left: auto;">
+                Replace file
+                <input type="file" style="display:none" accept=".pdf,.jpg,.jpeg,.png" (change)="uploadVaultDocument($event, docDef.key, docDef.phaseId)">
+              </label>
+            </div>
+          </ng-container>
+        </ng-container>
       </div>
     </div>
   </main>
@@ -288,7 +266,7 @@
 <div class="loader-full" *ngIf="!loading && errorMessage">
   <div style="text-align: center; max-width: 400px;">
     <div style="font-size: 2.5rem; margin-bottom: 1rem;">⚠️</div>
-    <p style="color: #f87171; font-size: 1rem; margin-bottom: 1.5rem;">{{ errorMessage }}</p>
+    <p class="error-msg-text">{{ errorMessage }}</p>
     <button class="btn-secondary" (click)="goBack()" style="padding: 0.6rem 1.5rem;">← Back to Deal</button>
   </div>
 </div>

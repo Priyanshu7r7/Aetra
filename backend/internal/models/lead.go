@@ -14,6 +14,7 @@ type Lead struct {
 	ContactName     string            `gorm:"not null" json:"contact_name"`
 	Product         string            `gorm:"column:product;default:''" json:"product"` // Legacy field
 	MobileNo        string            `gorm:"not null" json:"mobile_no"`
+	BuyerAddress    string            `gorm:"size:500" json:"buyer_address"`
 	Email           string            `gorm:"size:255" json:"email"`
 	CurrentPlatform string            `gorm:"not null" json:"current_platform"`
 	Products        []LeadProduct     `gorm:"foreignKey:LeadID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE" json:"products"`

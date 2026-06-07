@@ -227,7 +227,9 @@ export class DocumentVaultPageComponent implements OnInit {
         });
       },
       error: (err) => {
-        this.toast.error('Upload failed — ensure file is under 10MB');
+        console.error('Upload failed', err);
+        const errorMsg = err.error?.error || 'Upload failed — ensure file is under 10MB';
+        this.toast.error(errorMsg);
       }
     });
   }

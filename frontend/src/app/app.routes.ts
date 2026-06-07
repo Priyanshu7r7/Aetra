@@ -27,6 +27,7 @@ export const routes: Routes = [
     children: [
       { path: '', loadComponent: () => import('./features/dashboard/dashboard.component').then(m => m.DashboardComponent) },
       { path: 'profile', loadComponent: () => import('./features/firm-profile/firm-profile.component').then(m => m.FirmProfileComponent) },
+      { path: 'alerts', loadComponent: () => import('./features/action-alerts/action-alerts').then(m => m.ActionAlerts) },
       { path: 'team', loadComponent: () => import('./features/team-management/team-management.component').then(m => m.TeamManagementComponent) },
       { path: 'lead/:id', data: { roles: ['firm_owner', 'individual'] }, loadComponent: () => import('./features/lead-detail/lead-detail.component').then(m => m.LeadDetailComponent) },
       { path: 'lead/:id/deal/:dealId', data: { roles: ['firm_owner', 'individual'] }, loadComponent: () => import('./features/deal-workspace/deal-workspace.component').then(m => m.DealWorkspaceComponent) },

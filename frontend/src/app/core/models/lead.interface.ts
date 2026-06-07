@@ -7,6 +7,7 @@ export interface Lead {
   user_id: number;
   contact_name: string;
   mobile_no: string;
+  buyer_address?: string;
   email: string;
   current_platform: string;
   products: LeadProduct[];

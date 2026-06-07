@@ -1,0 +1,72 @@
+<div class="page-container">
+  <header class="page-header">
+    <div class="header-left">
+      <div class="header-icon">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+          <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+        </svg>
+      </div>
+      <div>
+        <h1>Action Alerts</h1>
+        <p class="subtitle">Deals in your pipeline requiring immediate attention to prevent delays.</p>
+      </div>
+    </div>
+  </header>
+
+  <div class="content-body" *ngIf="!isLoading">
+    <div *ngIf="pendingActions.length === 0" class="empty-state">
+      <div class="empty-icon">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#27C97E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+          <polyline points="22 4 12 14.01 9 11.01"></polyline>
+        </svg>
+      </div>
+      <h3>All clear!</h3>
+      <p>Your pipeline is healthy and no deals currently require immediate action.</p>
+    </div>
+
+    <div *ngIf="pendingActions.length > 0" class="alerts-grid">
+      <div *ngFor="let alert of pendingActions; let i = index" 
+           class="alert-card"
+           [style.animation-delay]="(i * 0.05) + 's'">
+        
+        <div class="card-icon" [ngClass]="alert.action_type === 'stage_stuck' ? 'icon-danger' : 'icon-warning'">
+          <svg *ngIf="alert.action_type === 'stage_stuck'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+            <line x1="16" y1="2" x2="16" y2="6"></line>
+            <line x1="8" y1="2" x2="8" y2="6"></line>
+            <line x1="3" y1="10" x2="21" y2="10"></line>
+            <path d="M10 14h4v4h-4z"></path>
+          </svg>
+          <svg *ngIf="alert.action_type !== 'stage_stuck'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="8" x2="12" y2="12"></line>
+            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+          </svg>
+        </div>
+        
+        <div class="card-content">
+          <div class="card-header">
+            <span class="deal-name">{{ alert.product_name }}</span>
+            <span class="badge" [ngClass]="alert.action_type === 'stage_stuck' ? 'badge-danger' : 'badge-warning'">
+              {{ alert.action_type === 'stage_stuck' ? 'Stage Stuck' : (alert.action_type === 'follow_up_due' ? 'Follow Up' : 'No Activity') }}
+            </span>
+          </div>
+          <div class="deal-issue">{{ alert.message }}</div>
+          <div class="deal-contact">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+              <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+            Contact: {{ alert.lead_name }}
+          </div>
+        </div>
+        
+        <div class="card-action">
+          <button class="resolve-btn" (click)="navigateToDeal(alert.product_id)">Resolve Issue &rarr;</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

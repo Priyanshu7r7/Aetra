@@ -54,7 +54,7 @@
 .vtrash-title {
   font-size: 1.4rem;
   font-weight: 700;
-  color: #fff;
+  color: var(--text-primary);
   margin: 0;
   letter-spacing: -0.02em;
 }
@@ -130,7 +130,7 @@
 
 .btn-restore-all:hover {
   background: #60a5fa;
-  color: #fff;
+  color: var(--text-primary);
   transform: translateY(-1px);
 }
 
@@ -150,7 +150,7 @@
 
 .btn-erase-all:hover {
   background: #ef4444;
-  color: #fff;
+  color: var(--text-primary);
   transform: translateY(-1px);
 }
 
@@ -181,7 +181,7 @@
 }
 
 .vtrash-row:hover {
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--bg-inset);
   transform: scale(1.002);
 }
 
@@ -208,8 +208,8 @@
   font-size: 0.8rem;
 }
 
-.prod-name-main { font-weight: 600; color: #fff; font-size: 1rem; margin-bottom: 2px; }
-.prod-name-sub { font-size: 0.65rem; color: rgba(255, 255, 255, 0.35); text-transform: uppercase; letter-spacing: 0.1em; }
+.prod-name-main { font-weight: 600; color: var(--text-primary); font-size: 1rem; margin-bottom: 2px; }
+.prod-name-sub { font-size: 0.65rem; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.1em; }
 .col-port { font-size: 0.85rem; color: rgba(255, 255, 255, 0.5); }
 
 /* Row Buttons */
@@ -229,7 +229,7 @@
 
 .btn-restore-premium:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.1);
-  color: #fff;
+  color: var(--text-primary);
   border-color: rgba(255, 255, 255, 0.2);
 }
 

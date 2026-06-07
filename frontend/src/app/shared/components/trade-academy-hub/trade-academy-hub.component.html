@@ -39,6 +39,9 @@
       <button (click)="setTab('incoterms')" [class.tab-active]="activeTab === 'incoterms'" class="tab">
         <span class="tab-icon">🚢</span> Incoterms
       </button>
+      <button (click)="setTab('finance')" [class.tab-active]="activeTab === 'finance'" class="tab">
+        <span class="tab-icon">💳</span> Payment & Finance
+      </button>
     </nav>
 
     <!-- ─── CONTENT ─── -->
@@ -86,6 +89,10 @@
                 <span class="tip-badge">💡 MENTOR TIP</span>
                 An SCO is your first filter. Use it to gauge if the buyer's budget matches your production costs before spending effort on detailed quotes.
               </div>
+              <div class="mentor-tip tip-red" style="margin-top: 0.75rem;">
+                <span class="tip-badge" style="background: rgba(239,68,68,0.2); color: var(--red);">🛑 COMMON PITFALL</span>
+                Giving away too much information too early. Never send factory certifications, exact port addresses, or bank details in an SCO.
+              </div>
             </div>
           </div>
 
@@ -115,6 +122,10 @@
                 <span class="tip-badge">⚠️ CRITICAL</span>
                 Never skip the BCL. It's the only way to distinguish a real multi-million dollar buyer from a dreamer or a middle-man with no backing.
               </div>
+              <div class="mentor-tip tip-red" style="margin-top: 0.75rem;">
+                <span class="tip-badge" style="background: rgba(239,68,68,0.2); color: var(--red);">🛑 COMMON PITFALL</span>
+                Accepting a BCL from a small regional bank instead of a Top-50 global bank. Small banks often issue fake comfort letters as favors to local clients.
+              </div>
             </div>
           </div>
 
@@ -143,6 +154,10 @@
                 <span class="tip-badge">💡 MENTOR TIP</span>
                 The ICPO is a high-stakes document. Ensure it includes the buyer's full bank coordinates and signature from the authorized signatory.
               </div>
+              <div class="mentor-tip tip-red" style="margin-top: 0.75rem;">
+                <span class="tip-badge" style="background: rgba(239,68,68,0.2); color: var(--red);">🛑 COMMON PITFALL</span>
+                Failing to verify the signature against the company's corporate registry. If an unauthorized person signs the ICPO, the buyer can walk away without penalty.
+              </div>
             </div>
           </div>
 
@@ -170,6 +185,10 @@
               <div class="mentor-tip tip-cyan">
                 <span class="tip-badge">💼 ADVICE</span>
                 The SPA is your armor. Ensure it has strong clauses on dispute resolution (e.g., ICC in Paris or London) and quality tolerances.
+              </div>
+              <div class="mentor-tip tip-red" style="margin-top: 0.75rem;">
+                <span class="tip-badge" style="background: rgba(239,68,68,0.2); color: var(--red);">🛑 COMMON PITFALL</span>
+                Accepting the buyer's SPA template blindly. Buyers will often insert clauses allowing them to reject the goods based on subjective quality claims at the destination port.
               </div>
             </div>
           </div>
@@ -200,6 +219,10 @@
                 <span class="tip-badge">🛑 STOP</span>
                 Do NOT manufacture or load anything until your bank confirms the payment instrument is 100% active. Verbal promises don't count here.
               </div>
+              <div class="mentor-tip tip-red" style="margin-top: 0.75rem;">
+                <span class="tip-badge" style="background: rgba(239,68,68,0.2); color: var(--red);">🛑 COMMON PITFALL</span>
+                Accepting a "Revocable" L/C or one filled with impossible documentary conditions. Ensure it is Irrevocable and the required documents are easy to obtain.
+              </div>
             </div>
           </div>
 
@@ -228,6 +251,10 @@
                 <span class="tip-badge">💡 MENTOR TIP</span>
                 The SGS report protects YOU from the buyer later claiming the goods were sub-standard. It is your ultimate proof of quality at loading.
               </div>
+              <div class="mentor-tip tip-red" style="margin-top: 0.75rem;">
+                <span class="tip-badge" style="background: rgba(239,68,68,0.2); color: var(--red);">🛑 COMMON PITFALL</span>
+                Allowing the buyer to choose the inspection company or the specific inspector. Always use a neutral, globally recognized firm like SGS or Bureau Veritas.
+              </div>
             </div>
           </div>
 
@@ -253,8 +280,12 @@
                 </div>
               </div>
               <div class="mentor-tip tip-emerald">
-                <span class="tip-badge">💡 MENTOR TIP</span>
-                The B/L is the most valuable document now. It proves the goods are on their way. Only release it once the bank settles the funds.
+                <span class="tip-badge">🏆 SUCCESS</span>
+                Once the B/L is issued and matches the L/C requirements, submit it to your bank. They will release your funds within 3-5 days.
+              </div>
+              <div class="mentor-tip tip-red" style="margin-top: 0.75rem;">
+                <span class="tip-badge" style="background: rgba(239,68,68,0.2); color: var(--red);">🛑 COMMON PITFALL</span>
+                A single typo on the Commercial Invoice (like a missing comma in the company name) can cause a "discrepancy" and delay your L/C payout by weeks. Triple-check everything.
               </div>
             </div>
           </div>
@@ -310,7 +341,10 @@
                     <p class="ex-desc">The buyer's initial inquiry. Details quantity, target price, and destination port.</p>
                   </div>
                 </div>
-                <div class="ex-strategy"><span>🔍 CHECK FOR:</span> Clear specs and target price realism.</div>
+                <div class="ex-strategy">
+                  <div class="strat-tip"><span>🔍 CHECK FOR:</span> Clear specs and target price realism.</div>
+                  <div class="strat-warning"><span>🛑 RED FLAG:</span> Vague specs or "target price: lowest possible" indicates a broker fishing for prices, not a real buyer.</div>
+                </div>
               </div>
               <div class="ex-connector">↔</div>
               <!-- Outbound -->
@@ -323,7 +357,10 @@
                     <p class="ex-desc">Your rough price and terms reply. Non-binding but professional.</p>
                   </div>
                 </div>
-                <div class="ex-strategy"><span>🎯 STRATEGY:</span> Use this to weed out "window shoppers."</div>
+                <div class="ex-strategy">
+                  <div class="strat-tip"><span>🎯 STRATEGY:</span> Use this to weed out "window shoppers."</div>
+                  <div class="strat-warning"><span>🛑 RED FLAG:</span> Never include banking details or exact factory addresses in an SCO. Keep it strictly commercial.</div>
+                </div>
               </div>
             </div>
           </div>
@@ -344,7 +381,10 @@
                     <p class="ex-desc">Letter from the buyer's bank confirming they have the funds to pay you.</p>
                   </div>
                 </div>
-                <div class="ex-strategy"><span>🛑 CRITICAL:</span> No BCL = No deal. Do not move forward without this.</div>
+                <div class="ex-strategy">
+                  <div class="strat-tip"><span>🛑 CRITICAL:</span> No BCL = No deal. Do not move forward without this.</div>
+                  <div class="strat-warning"><span>🛑 RED FLAG:</span> A BCL from a tiny regional bank or a PDF sent via WhatsApp is worthless. It MUST be a SWIFT MT199 bank-to-bank confirmation.</div>
+                </div>
               </div>
               <div class="ex-connector">↔</div>
               <div class="ex-card ex-out" (click)="openDocPreview('FCO')">
@@ -356,7 +396,10 @@
                     <p class="ex-desc">The official, binding offer. Only sent after buyer funds are proven via BCL.</p>
                   </div>
                 </div>
-                <div class="ex-strategy"><span>📌 NOTE:</span> Includes your full company details and banking info.</div>
+                <div class="ex-strategy">
+                  <div class="strat-tip"><span>📌 NOTE:</span> Includes your full company details and banking info.</div>
+                  <div class="strat-warning"><span>🛑 RED FLAG:</span> Sending an FCO before verifying the buyer's BCL means you are giving away your trade secrets for free.</div>
+                </div>
               </div>
             </div>
           </div>
@@ -377,7 +420,10 @@
                     <p class="ex-desc">The binding purchase order. The buyer's signature and seal confirm the order.</p>
                   </div>
                 </div>
-                <div class="ex-strategy"><span>✍️ VALIDATE:</span> Must be signed by the authorized company director.</div>
+                <div class="ex-strategy">
+                  <div class="strat-tip"><span>✍️ VALIDATE:</span> Must be signed by the authorized company director.</div>
+                  <div class="strat-warning"><span>🛑 RED FLAG:</span> If the signature does not perfectly match the buyer's corporate registry documents, the contract is legally void.</div>
+                </div>
               </div>
               <div class="ex-connector">↔</div>
               <div class="ex-card ex-out" (click)="openDocPreview('SPA')">
@@ -389,7 +435,10 @@
                     <p class="ex-desc">The master contract. Covers price, specs, transit laws, and force majeure.</p>
                   </div>
                 </div>
-                <div class="ex-strategy"><span>🛡️ PROTECTION:</span> Defines which country's law applies to disputes.</div>
+                <div class="ex-strategy">
+                  <div class="strat-tip"><span>🛡️ PROTECTION:</span> Defines which country's law applies to disputes.</div>
+                  <div class="strat-warning"><span>🛑 RED FLAG:</span> Vague arbitration clauses. Ensure it strictly states international arbitration (e.g., ICC Paris or London).</div>
+                </div>
               </div>
             </div>
           </div>
@@ -410,7 +459,10 @@
                     <p class="ex-desc">The pre-invoice required by the buyer bank to issue the payment instrument.</p>
                   </div>
                 </div>
-                <div class="ex-strategy"><span>📜 USAGE:</span> This mirrors the SPA terms for the bank's benefit.</div>
+                <div class="ex-strategy">
+                  <div class="strat-tip"><span>📜 USAGE:</span> This mirrors the SPA terms for the bank's benefit.</div>
+                  <div class="strat-warning"><span>🛑 RED FLAG:</span> If the PI bank details do not match the FCO bank details exactly, the buyer's bank will reject it due to KYC/AML rules.</div>
+                </div>
               </div>
               <div class="ex-connector">↔</div>
               <div class="ex-card ex-in" (click)="openDocPreview('LC')">
@@ -422,7 +474,10 @@
                     <p class="ex-desc">The bank's guarantee of payment. Issued once PI and SPA are submitted.</p>
                   </div>
                 </div>
-                <div class="ex-strategy"><span>💰 PAYOUT:</span> This becomes your payment once you ship the goods.</div>
+                <div class="ex-strategy">
+                  <div class="strat-tip"><span>💰 PAYOUT:</span> This becomes your payment once you ship the goods.</div>
+                  <div class="strat-warning"><span>🛑 RED FLAG:</span> "Revocable" Letters of Credit are worthless. The buyer can cancel them at any time. Insist on IRREVOCABLE.</div>
+                </div>
               </div>
             </div>
           </div>
@@ -500,6 +555,10 @@
               <span class="strat-label">💡 MENTOR WISDOM</span>
               FOB is the safest for beginners. You control the local logistics but don't have to worry about ships sinking in the middle of the ocean.
             </div>
+            <div class="inc-disaster">
+              <span class="strat-label">🛑 DISASTER SCENARIO</span>
+              If the loading crane drops the container while lifting it from the dock, <strong>you bear the loss</strong>. Once it crosses the rail of the ship and lands on deck, if the ship then sinks, <strong>the buyer bears the loss</strong>.
+            </div>
           </div>
 
           <!-- CIF: THE HIGH-SERVICE CHOICE -->
@@ -527,6 +586,10 @@
             <div class="inc-strategy">
               <span class="strat-label">💡 MENTOR WISDOM</span>
               Many buyers prefer CIF because you handle the headache of booking the ship. You can often make a small extra profit on the freight margin.
+            </div>
+            <div class="inc-disaster">
+              <span class="strat-label">🛑 DISASTER SCENARIO</span>
+              You pay for the insurance, but the risk transferred at the origin port. If the ship sinks mid-ocean, the buyer must file the insurance claim to get paid, not you. Ensure you buy the exact insurance tier specified in the SPA.
             </div>
           </div>
 
@@ -556,6 +619,10 @@
               <span class="strat-label">💡 MENTOR WISDOM</span>
               Only use EXW if you have no logistics capacity. It's safe, but you lose the chance to ensure the cargo is handled professionally at the port.
             </div>
+            <div class="inc-disaster">
+              <span class="strat-label">🛑 DISASTER SCENARIO</span>
+              The buyer's truck arrives at your factory. While your workers are loading the truck with a forklift, the goods fall and break. Even though it's on your property, <strong>the buyer bears the loss</strong> because risk transferred the moment it left the factory floor.
+            </div>
           </div>
 
           <!-- DDP: THE LUXURY OPTION -->
@@ -581,8 +648,129 @@
             </div>
 
             <div class="inc-strategy">
-              <span class="strat-label">🛑 DANGER</span>
-              Never use DDP unless you have a local agent in the buyer's country. Customs delays can lead to massive demurrage charges that eat your profit.
+              <span class="strat-label">🛑 DANGER ZONE</span>
+              Only attempt DDP if you have a rock-solid customs broker in the buyer's country. If the goods get stuck in customs, you bleed demurrage fees daily.
+            </div>
+            <div class="inc-disaster">
+              <span class="strat-label">🛑 DISASTER SCENARIO</span>
+              The buyer's country suddenly changes its import tax rate on your commodity while the ship is in transit. <strong>You</strong> must pay the new, higher tax out of your own profit margin. The buyer pays nothing extra.
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- ═══════ FINANCE TAB ═══════ -->
+      <section *ngIf="activeTab === 'finance'" class="fade-in">
+        <div class="hero-banner">
+          <div class="hero-glow"></div>
+          <h3 class="hero-title">Trade Finance & Payments</h3>
+          <p class="hero-desc">The backbone of international trade. Learn how multi-million dollar transactions are secured across borders without trust.</p>
+        </div>
+
+        <div class="incoterm-master-grid">
+          
+          <!-- LETTER OF CREDIT -->
+          <div class="inc-card card-cif">
+            <div class="inc-badge badge-blue">GOLD STANDARD • BANK SECURED</div>
+            <div class="inc-head">
+              <h4>Letter of Credit (L/C)</h4>
+              <span>MT700 SWIFT Instrument</span>
+            </div>
+            <p class="inc-primary-desc">A guarantee from the buyer's bank that they will pay you immediately upon presentation of compliant shipping documents (like the Bill of Lading).</p>
+            
+            <div class="inc-blueprint">
+              <div class="bp-segment">
+                <span class="bp-title">RISK PROFILE</span>
+                <span class="bp-value" style="color: var(--emerald);">Lowest Risk for Exporter</span>
+              </div>
+              <div class="mentor-tip tip-cyan" style="margin-top: 1rem; border-radius: 6px;">
+                <span class="tip-badge">💡 MECHANICS</span>
+                The buyer deposits the funds in their bank. The bank freezes those funds and issues the L/C. The buyer CANNOT cancel it without your permission.
+              </div>
+            </div>
+            
+            <div class="inc-strategy">
+              <span class="strat-label">🛑 RED FLAG</span>
+              If the L/C is "Revocable", run away. It must explicitly state "Irrevocable, Non-Transferable" (or Transferable if you are a broker).
+            </div>
+          </div>
+
+          <!-- SBLC -->
+          <div class="inc-card card-fob">
+            <div class="inc-badge">GUARANTEE • ANNUAL CONTRACTS</div>
+            <div class="inc-head">
+              <h4>Standby Letter of Credit (SBLC)</h4>
+              <span>MT760 SWIFT Instrument</span>
+            </div>
+            <p class="inc-primary-desc">Unlike a normal L/C, an SBLC is a "fallback" guarantee. You ship the goods, the buyer pays via normal wire transfer. If they fail to pay, the SBLC pays you.</p>
+            
+            <div class="inc-blueprint">
+              <div class="bp-segment">
+                <span class="bp-title">BEST USE CASE</span>
+                <span class="bp-value">12-Month Rolling Contracts</span>
+              </div>
+              <div class="mentor-tip" style="margin-top: 1rem; border-radius: 6px;">
+                <span class="tip-badge">💡 EFFICIENCY</span>
+                SBLCs are cheaper over time because you only pay the bank fee once for the whole year, rather than paying for a new L/C every single shipment.
+              </div>
+            </div>
+            
+            <div class="inc-strategy">
+              <span class="strat-label">🛑 RED FLAG</span>
+              Never accept an SBLC from a "Private Finance Company". It MUST be issued by a Top-50 global bank (e.g., HSBC, Barclays, Chase).
+            </div>
+          </div>
+
+          <!-- TT -->
+          <div class="inc-card card-exw">
+            <div class="inc-badge badge-dim">HIGH RISK • COMMON FOR SMALL ORDERS</div>
+            <div class="inc-head">
+              <h4>Telegraphic Transfer (T/T)</h4>
+              <span>MT103 SWIFT Wire</span>
+            </div>
+            <p class="inc-primary-desc">A direct cash wire transfer from the buyer's account to yours. Often split as 30% advance before production, 70% before shipping.</p>
+            
+            <div class="inc-blueprint">
+              <div class="bp-segment">
+                <span class="bp-title">RISK PROFILE</span>
+                <span class="bp-value" style="color: var(--amber);">High Risk for Buyer / High Risk for You</span>
+              </div>
+              <div class="mentor-tip tip-amber" style="margin-top: 1rem; border-radius: 6px;">
+                <span class="tip-badge">💡 REALITY</span>
+                Real multi-million dollar commodity buyers will almost NEVER pay 30% cash in advance. T/T is only for small manufacturing orders or long-established partners.
+              </div>
+            </div>
+            
+            <div class="inc-strategy">
+              <span class="strat-label">🛑 RED FLAG</span>
+              If a buyer claims they sent the T/T but your bank doesn't show it after 3 days, their MT103 "receipt" is likely forged. Only trust your own bank.
+            </div>
+          </div>
+
+          <!-- ESCROW -->
+          <div class="inc-card card-ddp">
+            <div class="inc-badge badge-red">NEUTRAL • MODERN ALTERNATIVE</div>
+            <div class="inc-head">
+              <h4>Escrow Services</h4>
+              <span>Third-Party Holding</span>
+            </div>
+            <p class="inc-primary-desc">A licensed third party (like Escrow.com or a law firm) holds the buyer's money. Once SGS inspection is passed at the port, the money is released to you.</p>
+            
+            <div class="inc-blueprint">
+              <div class="bp-segment">
+                <span class="bp-title">FEE STRUCTURE</span>
+                <span class="bp-value" style="color: var(--red);">Usually 0.8% - 1.5%</span>
+              </div>
+              <div class="mentor-tip tip-red" style="margin-top: 1rem; border-radius: 6px;">
+                <span class="tip-badge">💡 USAGE</span>
+                Escrow is faster to set up than an L/C, but heavily relies on the exact wording of the release conditions (e.g., released upon B/L scan vs. upon arrival).
+              </div>
+            </div>
+            
+            <div class="inc-strategy">
+              <span class="strat-label">🛑 RED FLAG</span>
+              Never use an escrow service recommended by the buyer if you can't verify their license. Fake escrow websites are a common scam.
             </div>
           </div>
 

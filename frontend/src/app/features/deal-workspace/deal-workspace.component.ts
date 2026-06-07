@@ -473,8 +473,7 @@ export class DealWorkspaceComponent implements OnInit {
     return this.manualConfirmations.includes(key);
   }
 
-  toggleManualConfirmation(phaseNumber: number, key: string, event: Event) {
-    const isChecked = (event.target as HTMLInputElement).checked;
+  setManualConfirmation(phaseNumber: number, key: string, isChecked: boolean) {
     if (!this.product) return;
 
     if (isChecked) {
@@ -507,9 +506,8 @@ export class DealWorkspaceComponent implements OnInit {
         return [
           {
             key: 'send_quotation',
-            label: 'Send quotation to buyer',
-            isMet: this.generatedDocs.some(d => d.doc_type === 'Quotation' && !!d.sent_at) || 
-                   !!this.product.activities?.some((a: any) => a.summary?.toLowerCase().includes('quotat')),
+            label: 'Generate Quotation',
+            isMet: this.generatedDocs.some(d => d.doc_type === 'Quotation'),
             isRequired: true,
             isManual: false,
             actionType: 'generate_quotation'
@@ -1393,7 +1391,8 @@ Congratulations on completing this export deal via Aetra.`,
         this.zone.run(() => {
           this.isUploadingDoc = false;
           this.cdr.detectChanges();
-          this.toast.error('Upload failed — file must be PDF, PNG, or JPG under 10MB');
+          const errorMsg = err.error?.error || 'Upload failed — file must be PDF, PNG, or JPG under 10MB';
+          this.toast.error(errorMsg);
         });
       }
     });
@@ -1404,10 +1403,19 @@ Congratulations on completing this export deal via Aetra.`,
     const file = event.target.files[0];
     if (!file) return;
 
+    let stage = 1;
+    for (const [phaseKey, cards] of Object.entries(this.PHASE_DOC_CARDS)) {
+      if (cards.some(c => c.key === slotKey)) {
+        stage = parseInt(phaseKey);
+        break;
+      }
+    }
+
     this.isUploadingDoc = true;
     const formData = new FormData();
     formData.append('document', file);
-    formData.append('doc_type', slotKey);
+    formData.append('stage', stage.toString());
+    formData.append('doc_slot', slotKey);
 
     this.api.uploadProductDocument(this.product.id, formData).pipe(
       finalize(() => {
@@ -1433,7 +1441,8 @@ Congratulations on completing this export deal via Aetra.`,
         this.zone.run(() => {
           this.isUploadingDoc = false;
           this.cdr.detectChanges();
-          this.toast.error('Upload failed — file must be PDF, PNG, or JPG under 10MB');
+          const errorMsg = err.error?.error || 'Upload failed — file must be PDF, PNG, or JPG under 10MB';
+          this.toast.error(errorMsg);
         });
       }
     });

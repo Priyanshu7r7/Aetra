@@ -64,7 +64,7 @@
 }
 
 .premium-table tbody tr:hover td {
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--table-row-hover);
 }
 
 .user-identity {
@@ -87,7 +87,7 @@
   box-shadow: 0 0 15px rgba(99, 102, 241, 0.1);
 }
 
-.primary-text { font-weight: 750; color: #fff; font-size: 1rem; }
+.primary-text { font-weight: 750; color: var(--text-primary); font-size: 1rem; }
 .secondary-text { color: var(--text-muted); font-size: 0.9rem; }
 
 .badge-premium {
@@ -131,12 +131,12 @@
 
 .form-grid { display: grid; gap: 1.75rem; }
 .form-field label { display: block; font-size: 0.7rem; font-weight: 900; color: var(--text-dim); margin-bottom: 0.75rem; text-transform: uppercase; letter-spacing: 0.1em; }
-.form-field input { width: 100%; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--glass-border); border-radius: 14px; padding: 1.15rem; color: #fff; font-size: 1rem; transition: 0.3s; }
+.form-field input { width: 100%; background: var(--input-bg); border: 1px solid var(--glass-border); border-radius: 14px; padding: 1.15rem; color: var(--input-text); font-size: 1rem; transition: 0.3s; }
 .form-field input:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 20px rgba(99, 102, 241, 0.1); }
 
 .modal-footer { margin-top: 3rem; display: flex; flex-direction: column; gap: 1rem; }
 
-.btn-accent-glow { background: var(--accent); color: #fff; border: none; padding: 1.15rem; border-radius: 14px; font-weight: 950; cursor: pointer; box-shadow: 0 10px 30px rgba(99, 102, 241, 0.3); transition: 0.3s; letter-spacing: 0.05em; }
+.btn-accent-glow { background: var(--accent); color: var(--text-primary); border: none; padding: 1.15rem; border-radius: 14px; font-weight: 950; cursor: pointer; box-shadow: 0 10px 30px rgba(99, 102, 241, 0.3); transition: 0.3s; letter-spacing: 0.05em; }
 .btn-accent-glow:hover { transform: translateY(-3px); box-shadow: 0 15px 40px rgba(99, 102, 241, 0.5); }
 .btn-secondary-glass { background: transparent; border: 1px solid var(--glass-border); color: var(--text-muted); padding: 1rem; border-radius: 14px; font-weight: 800; cursor: pointer; }
 

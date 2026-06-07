@@ -1,4 +1,5 @@
 import { Component, OnInit, OnDestroy, ChangeDetectorRef, NgZone } from '@angular/core';
+import { Subscription } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
@@ -11,6 +12,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { ShortcutService } from '../../core/services/shortcut.service';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
 import { NotificationBellComponent } from '../../shared/components/notification-bell/notification-bell.component';
+import { ThemeService } from '../../core/services/theme.service';
 import * as echarts from 'echarts';
 
 @Component({
@@ -24,7 +26,6 @@ export class DashboardComponent implements OnInit, OnDestroy {
   leads: Lead[] = [];
 
   newContactName = '';
-  newProduct = '';
   newEmail = '';
   newMobileNo = '';
   newCountryCode = '+91';
@@ -44,6 +45,9 @@ export class DashboardComponent implements OnInit, OnDestroy {
   showRecycleBin = false;
   deletedLeads: Lead[] = [];
   isFetchingDeleted = false;
+
+  // Action Centre state
+  showActionCentre = false;
 
   // Sorting state
   sortKey: keyof Lead | 'entity' = 'entity';
@@ -66,6 +70,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
   // Welcome Bar State
   showWelcomeBar = false;
 
+  private themeSub?: Subscription;
+
   constructor(
     private api: ApiService,
     private http: HttpClient,
@@ -74,7 +80,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
     private confirmService: ConfirmService,
     private shortcutService: ShortcutService,
     public authService: AuthService,
-    private router: Router
+    private router: Router,
+    public themeService: ThemeService
   ) { }
 
   ngOnInit() {
@@ -91,6 +98,13 @@ export class DashboardComponent implements OnInit, OnDestroy {
       if (action === 'CLOSE') {
         this.closeModal();
         this.closeRecycleBin();
+      }
+    });
+
+    this.themeSub = this.themeService.themeChanged$.subscribe(() => {
+      if (this.analytics?.pipeline_distribution) {
+        this.initChart();
+        this.initTrendChart();
       }
     });
   }
@@ -186,7 +200,6 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.isEditMode = false;
     this.editingLeadId = null;
     this.newContactName = '';
-    this.newProduct = '';
     this.newEmail = '';
     this.newMobileNo = '';
     this.newCurrentPlatform = '';
@@ -240,8 +253,6 @@ export class DashboardComponent implements OnInit, OnDestroy {
       this.newMobileNo = lead.mobile_no || '';
     }
 
-    // Set product (using the main field since we don't allow editing products en-masse here yet)
-    this.newProduct = (lead.products && lead.products.length > 0) ? lead.products.map(p => p.product_name).join(', ') : (lead.product || '');
 
     this.showModal = true;
     this.cdr.detectChanges();
@@ -250,16 +261,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   saveLead() {
     if (!this.newContactName) return;
 
-    let productNames = this.newProduct
-      .split(',')
-      .map(p => this.formatTitleCase(p.trim()))
-      .filter(p => p !== '');
-
-    if (productNames.length === 0) {
-      productNames = ["General Inquiry"];
-    }
-
-    const products = productNames.map(name => ({ product_name: name }));
+    const products: any[] = [];
 
     this.isSaving = true;
 
@@ -294,7 +296,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
       this.api.createLead({
         contact_name: this.formatTitleCase(this.newContactName),
         email: this.newEmail.trim().toLowerCase(),
-        product: productNames[0] || '',
+        product: '',
         products: products as any,
         mobile_no: this.newCountryCode + ' ' + this.newMobileNo,
         current_platform: this.formatTitleCase(this.newCurrentPlatform),
@@ -640,6 +642,10 @@ export class DashboardComponent implements OnInit, OnDestroy {
     return count;
   }
 
+  getChartTextColor() {
+    return this.themeService.isDark() ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.40)';
+  }
+
 
 
   initChart() {
@@ -653,6 +659,9 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
     this.chartInstance = echarts.init(el, null, { renderer: 'canvas' });
 
+    const isDark = this.themeService.isDark();
+    const axisLabelColor = this.getChartTextColor();
+
     const option: echarts.EChartsOption = {
       grid: { left: '130px', right: '20px', top: '8px', bottom: '8px', containLabel: false },
       xAxis: { type: 'value', show: false },
@@ -661,13 +670,13 @@ export class DashboardComponent implements OnInit, OnDestroy {
         data: ['Buyer Qualif.', 'Payment', 'Pre-Shipment', 'Export Clear.', 'Shipment', 'Post-Shipment', 'Payment Coll.'],
         axisLine: { show: false },
         axisTick: { show: false },
-        axisLabel: { color: 'rgba(255,255,255,0.5)', fontSize: 11 }
+        axisLabel: { color: axisLabelColor, fontSize: 11 }
       },
       series: [{
         type: 'bar',
         data: counts,
         itemStyle: { color: '#00C896', borderRadius: [0, 4, 4, 0] },
-        label: { show: true, position: 'right', color: 'rgba(255,255,255,0.6)', fontSize: 11, formatter: '{c}' },
+        label: { show: true, position: 'right', color: axisLabelColor, fontSize: 11, formatter: '{c}' },
         barMaxWidth: 24
       }],
       backgroundColor: 'transparent'
@@ -689,20 +698,25 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
     this.trendChartInstance = echarts.init(el, null, { renderer: 'canvas' });
 
+    const isDark = this.themeService.isDark();
+    const axisLabelColor = this.getChartTextColor();
+    const splitLineColor = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)';
+    const ySplitLineColor = isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.06)';
+
     const option: echarts.EChartsOption = {
       grid: { left: '8px', right: '8px', top: '8px', bottom: '24px', containLabel: true },
       xAxis: {
         type: 'category',
         data: months,
-        axisLine: { lineStyle: { color: 'rgba(255,255,255,0.07)' } },
-        axisLabel: { color: 'rgba(255,255,255,0.35)', fontSize: 10 },
+        axisLine: { lineStyle: { color: splitLineColor } },
+        axisLabel: { color: axisLabelColor, fontSize: 10 },
         axisTick: { show: false }
       },
       yAxis: {
         type: 'value',
         minInterval: 1,
-        axisLabel: { color: 'rgba(255,255,255,0.35)', fontSize: 10 },
-        splitLine: { lineStyle: { color: 'rgba(255,255,255,0.04)' } }
+        axisLabel: { color: axisLabelColor, fontSize: 10 },
+        splitLine: { lineStyle: { color: ySplitLineColor } }
       },
       series: [{
         type: 'line',
@@ -713,8 +727,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
         itemStyle: { color: '#00C896' },
         areaStyle: {
           color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-            { offset: 0, color: 'rgba(0,200,150,0.25)' },
-            { offset: 1, color: 'rgba(0,200,150,0.02)' }
+            { offset: 0, color: isDark ? 'rgba(0,200,150,0.25)' : 'rgba(0,200,150,0.15)' },
+            { offset: 1, color: isDark ? 'rgba(0,200,150,0.02)' : 'rgba(0,200,150,0.00)' }
           ])
         }
       }],
@@ -736,6 +750,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy() {
+    this.themeSub?.unsubscribe();
     if (this.resizeHandler) {
       window.removeEventListener('resize', this.resizeHandler);
       this.resizeHandler = null;
@@ -753,8 +768,21 @@ export class DashboardComponent implements OnInit, OnDestroy {
     if (!productId) return;
     const lead = this.leads.find(l => l.products?.some(p => p.id === productId));
     if (lead) {
-      window.location.href = `/#/leads/${lead.id}`;
+      // Determine base route from role
+      const userRole = this.authService.getUserRole();
+      const basePath = userRole === 'individual' ? '/individual/lead' : '/firm/lead';
+      this.router.navigate([basePath, lead.id, 'deal', productId]);
+      this.closeActionCentre();
     }
+  }
+
+  // ── Action Centre ─────────────────────────────────────────────
+  openActionCentre() {
+    this.showActionCentre = true;
+  }
+
+  closeActionCentre() {
+    this.showActionCentre = false;
   }
 
 

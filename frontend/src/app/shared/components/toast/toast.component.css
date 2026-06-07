@@ -10,7 +10,7 @@
 }
 
 .toast {
-  background: #181C27;
+  background: var(--bg-card);
   border-radius: 12px;
   padding: 13px 16px;
   min-width: 280px;
