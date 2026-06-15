@@ -29,6 +29,7 @@ export const routes: Routes = [
       { path: 'profile', loadComponent: () => import('./features/firm-profile/firm-profile.component').then(m => m.FirmProfileComponent) },
       { path: 'alerts', loadComponent: () => import('./features/action-alerts/action-alerts').then(m => m.ActionAlerts) },
       { path: 'team', loadComponent: () => import('./features/team-management/team-management.component').then(m => m.TeamManagementComponent) },
+      { path: 'archive', loadComponent: () => import('./features/archive-bin/archive-bin').then(m => m.ArchiveBinComponent) },
       { path: 'lead/:id', data: { roles: ['firm_owner', 'individual'] }, loadComponent: () => import('./features/lead-detail/lead-detail.component').then(m => m.LeadDetailComponent) },
       { path: 'lead/:id/deal/:dealId', data: { roles: ['firm_owner', 'individual'] }, loadComponent: () => import('./features/deal-workspace/deal-workspace.component').then(m => m.DealWorkspaceComponent) },
       { path: 'lead/:id/deal/:dealId/documents', data: { roles: ['firm_owner', 'individual'] }, loadComponent: () => import('./features/deal-workspace/components/document-generator/document-generator.component').then(m => m.DocumentGeneratorComponent) },

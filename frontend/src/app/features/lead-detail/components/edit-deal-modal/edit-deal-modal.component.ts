@@ -3,11 +3,13 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../../../core/services/api.service';
 import { PremiumCountrySelectComponent } from '../../../../shared/components/premium-country-select/premium-country-select.component';
+import { CustomSelectComponent } from '../../../../shared/components/custom-select/custom-select';
+import { UniversalFormComponent } from '../../../../shared/components/universal-form/universal-form.component';
 
 @Component({
   selector: 'app-edit-deal-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule, PremiumCountrySelectComponent],
+  imports: [CommonModule, FormsModule, PremiumCountrySelectComponent, CustomSelectComponent, UniversalFormComponent],
   templateUrl: './edit-deal-modal.component.html',
   styleUrls: ['./edit-deal-modal.component.css']
 })
@@ -16,9 +18,19 @@ export class EditDealModalComponent implements OnInit {
   @Output() close = new EventEmitter<void>();
   @Output() saved = new EventEmitter<any>();
 
+  onOverlayClick(event: MouseEvent) {
+    if (event.target === event.currentTarget) {
+      this.close.emit();
+    }
+  }
+
   formData: any = {};
   isSubmitting = false;
   submitError = '';
+  
+  productSchema: any = null;
+  categoryData: any = {};
+  isLoadingSchema = false;
 
   readonly INCOTERM_OPTIONS = ['FAS', 'FOB', 'CFR', 'CIF', 'EXW', 'FCA', 'CPT', 'CIP', 'DAP', 'DPU', 'DDP'];
   readonly QTY_UNITS = ['MT', 'KG', 'Liters', 'Barrels', 'Tonnes', 'Units'];
@@ -45,6 +57,55 @@ export class EditDealModalComponent implements OnInit {
     // Convert numbers to avoid input issues
     if (this.formData.target_price === 0) this.formData.target_price = '';
     if (this.formData.estimated_qty === 0) this.formData.estimated_qty = '';
+    
+    // Default selects to empty string if undefined so placeholders show
+    if (!this.formData.target_currency) this.formData.target_currency = '';
+    if (!this.formData.estimated_qty_unit) this.formData.estimated_qty_unit = '';
+    
+    // Load category data and schema if hs code exists
+    if (this.formData.category_data) {
+      this.categoryData = { ...this.formData.category_data };
+    }
+    
+    if (this.formData.hs_code) {
+      this.loadSchema();
+    }
+  }
+
+  loadSchema(): void {
+    const hsCode = this.formData.hs_code;
+    const destination = this.formData.destination_country;
+
+    if (hsCode && hsCode.length >= 4) {
+      this.isLoadingSchema = true;
+      this.api.getProductSchema(hsCode, destination).subscribe({
+        next: (res) => {
+          this.productSchema = res.ui_schema;
+          this.isLoadingSchema = false;
+        },
+        error: (err) => {
+          console.error('Failed to load schema', err);
+          this.productSchema = null;
+          this.isLoadingSchema = false;
+        }
+      });
+    } else {
+      this.productSchema = null;
+    }
+  }
+
+  onHsCodeChange(hsCode: string): void {
+    this.formData.hs_code = hsCode;
+    this.loadSchema();
+  }
+
+  onDestinationChange(country: string): void {
+    this.formData.destination_country = country;
+    this.loadSchema();
+  }
+
+  onCategoryDataChange(data: any): void {
+    this.categoryData = data;
   }
 
   get subCategoryOptions(): string[] {
@@ -69,6 +130,7 @@ export class EditDealModalComponent implements OnInit {
       ...this.formData,
       target_price: Number(this.formData.target_price) || 0,
       estimated_qty: Number(this.formData.estimated_qty) || 0,
+      category_data: this.categoryData
     };
 
     this.api.updateLeadProduct(this.product.id, payload).subscribe({

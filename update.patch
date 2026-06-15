@@ -1,0 +1,189 @@
+--- frontend/src/app/features/deal-workspace/components/document-generator/document-generator.component.ts
++++ frontend/src/app/features/deal-workspace/components/document-generator/document-generator.component.ts
+@@ -194,52 +194,37 @@
+ 
+   loadData() {
+     this.loading = true;
+     this.errorMessage = '';
+ 
+     // Safety timeout — if backend never responds, stop the infinite loader after 15s
+     if (this.loadingTimeout) clearTimeout(this.loadingTimeout);
+     this.loadingTimeout = setTimeout(() => {
+       if (this.loading) {
+         this.loading = false;
+         this.errorMessage = 'Request timed out — please check your connection and try again.';
+         this.cdr.detectChanges();
+       }
+     }, 15000);
+ 
+-    this.api.getLead(this.leadId).pipe(takeUntil(this.destroy$)).subscribe({
+-      next: (lead) => {
+-        this.zone.run(() => {
+-          this.lead = lead;
+-          if (lead.products && Array.isArray(lead.products)) {
+-            this.product = lead.products.find((p: any) => p.id === this.dealId) || null;
+-          } else {
+-            this.product = null;
+-          }
+-          if (!this.product) {
+-            this.loading = false;
+-            this.errorMessage = 'Deal not found — it may have been deleted.';
+-            this.cdr.detectChanges();
+-            return;
+-          }
+-          this.selectedPhase = this.product.pipeline_stage || 1;
+-          this.loadGeneratedDocs();
+-          this.loadFirmProfile();
+-          this.loadReadinessScores();
+-          this.loadAllDeals();
+-        });
+-      },
+-      error: (err) => {
+-        this.zone.run(() => {
+-          console.error('Failed to load lead', err);
+-          this.loading = false;
+-          this.errorMessage = err.status === 404
+-            ? 'Lead not found.'
+-            : 'Failed to load deal data — is the server running?';
+-          this.cdr.detectChanges();
+-        });
+-      }
+-    });
++    forkJoin({
++      lead: this.api.getLead(this.leadId),
++      firmProfile: this.api.getFirmProfile(),
++      docs: this.api.getGeneratedDocs(this.dealId),
++      leads: this.api.getLeads()
++    }).pipe(takeUntil(this.destroy$)).subscribe({
++      next: (results) => {
++        this.lead = results.lead;
++        if (this.lead.products && Array.isArray(this.lead.products)) {
++          this.product = this.lead.products.find((p: any) => p.id === this.dealId) || null;
++        } else {
++          this.product = null;
++        }
++        
++        if (!this.product) {
++          this.loading = false;
++          this.errorMessage = 'Deal not found — it may have been deleted.';
++          this.cdr.detectChanges();
++          return;
++        }
++        this.selectedPhase = this.product.pipeline_stage || 1;
++        
++        this.firmProfile = results.firmProfile;
++        this.generatedDocs = results.docs || [];
++        
++        const deals: any[] = [];
++        results.leads.forEach(l => {
++          if (l.products) {
++            l.products.forEach((p: any) => {
++              if (p.id !== this.dealId) {
++                deals.push({ ...p, lead_contact: l.contact_name });
++              }
++            });
++          }
++        });
++        this.allDeals = deals;
++
++        this.loading = false;
++        if (this.loadingTimeout) {
++          clearTimeout(this.loadingTimeout);
++          this.loadingTimeout = null;
++        }
++        
++        this.rebuildUnifiedDocs();
++        this.loadReadinessScores();
++        this.cdr.detectChanges();
++      },
++      error: (err) => {
++        console.error('Failed to load data', err);
++        this.loading = false;
++        this.errorMessage = 'Failed to load deal data — is the server running?';
++        this.cdr.detectChanges();
++      }
++    });
+   }
+ 
+   loadFirmProfile() {
+-    this.api.getFirmProfile().pipe(takeUntil(this.destroy$)).subscribe({
+-      next: (profile) => {
+-        this.zone.run(() => {
+-          this.firmProfile = profile;
+-          this.rebuildUnifiedDocs();
+-          this.cdr.detectChanges();
+-        });
+-      },
+-      error: (err) => {
+-        console.warn('Could not load firm profile', err);
+-        // Non-fatal — studio still functions without firm profile
+-      }
+-    });
++    // Now handled in loadData via forkJoin
+   }
+ 
+   loadGeneratedDocs() {
+-    if (!this.dealId) {
+-      this.loading = false;
+-      this.rebuildUnifiedDocs();
+-      this.cdr.detectChanges();
+-      return;
+-    }
+-    this.api.getGeneratedDocs(this.dealId).pipe(takeUntil(this.destroy$)).subscribe({
+-      next: (docs) => {
+-        this.zone.run(() => {
+-          this.generatedDocs = docs || [];
+-          this.loading = false;
+-          if (this.loadingTimeout) {
+-            clearTimeout(this.loadingTimeout);
+-            this.loadingTimeout = null;
+-          }
+-          this.rebuildUnifiedDocs();
+-          this.cdr.detectChanges();
+-        });
+-      },
+-      error: (err) => {
+-        this.zone.run(() => {
+-          console.error('Failed to load generated docs', err);
+-          this.loading = false;
+-          this.errorMessage = 'Could not load documents — please refresh.';
+-          this.rebuildUnifiedDocs();
+-          this.cdr.detectChanges();
+-        });
+-      }
+-    });
++    // Also keep this for when we only want to refresh docs
++    this.api.getGeneratedDocs(this.dealId).subscribe({
++      next: (docs) => {
++        this.generatedDocs = docs || [];
++        this.rebuildUnifiedDocs();
++        this.cdr.detectChanges();
++      }
++    });
+   }
+ 
+   /** Rebuilds the cached unified docs list. Call whenever firmProfile, product, generatedDocs, or currentFilter changes. */
+@@ -439,18 +424,7 @@
+   }
+ 
+   loadAllDeals() {
+-    this.api.getLeads().pipe(takeUntil(this.destroy$)).subscribe({
+-      next: (leads) => {
+-        const deals: any[] = [];
+-        leads.forEach(lead => {
+-          if (lead.products) {
+-            lead.products.forEach((p: any) => {
+-              if (p.id !== this.dealId) {
+-                deals.push({ ...p, lead_contact: lead.contact_name });
+-              }
+-            });
+-          }
+-        });
+-        this.allDeals = deals;
+-      },
+-      error: (err) => console.warn('Could not load all deals', err)
+-    });
++    // Handled in loadData
+   }
+ 
+   getScore(docType: string): number {

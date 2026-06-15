@@ -1,6 +1,7 @@
 <!-- Overlay Backdrop -->
-<div class="wizard-overlay" (click)="dismiss()">
-  <div class="wizard-card" (click)="$event.stopPropagation()">
+<div class="wizard-overlay animate-fadein" (click)="onOverlayClick($event)">
+  <!-- Container -->
+  <div class="wizard-card">
 
     <!-- Header -->
     <div class="wizard-header" style="border-bottom: 1px solid rgba(255, 255, 255, 0.05); padding-bottom: 1.5rem; margin-bottom: 0.5rem;">
@@ -10,7 +11,7 @@
         </div>
         <div>
           <h2 style="font-size: 1.4rem; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 0.25rem;">New Deal</h2>
-          <p style="font-size: 0.85rem; color: var(--text-muted); margin: 0;">{{ currentStep === 1 ? 'What are you exporting?' : currentStep === 2 ? 'Where is it going?' : currentStep === 3 ? 'Price & payment' : 'Review & confirm' }}</p>
+          <p style="font-size: 0.85rem; color: var(--text-muted); margin: 0;">{{ currentStep === 1 ? 'What are you exporting?' : currentStep === 2 ? 'Logistics details' : currentStep === 3 ? 'Price & payment' : 'Review & confirm' }}</p>
         </div>
       </div>
       <button class="wizard-close" (click)="dismiss()" title="Close">
@@ -27,7 +28,7 @@
             <span *ngIf="currentStep <= step">{{ step }}</span>
           </div>
           <span class="step-label">
-            {{ step === 1 ? 'What to export' : step === 2 ? 'Where going' : step === 3 ? 'Price & payment' : 'Review' }}
+            {{ step === 1 ? 'What to export' : step === 2 ? 'Logistics' : step === 3 ? 'Price & payment' : 'Review' }}
           </span>
         </div>
         <div *ngIf="i < 3" class="step-connector" [class.done]="currentStep > step"></div>
@@ -60,21 +61,37 @@
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
               Category
             </label>
-            <select [(ngModel)]="draft.category" (change)="onCategoryChange()">
-              <option value="">Select category</option>
-              <option *ngFor="let cat of CATEGORY_OPTIONS" [value]="cat">{{ cat }}</option>
-            </select>
+            <app-custom-select name="category" [(ngModel)]="draft.category" [options]="CATEGORY_OPTIONS" placeholder="Select category" (ngModelChange)="onCategoryChange()"></app-custom-select>
+          </div>
+          <div class="f-field">
+            <label style="display: flex; align-items: center; gap: 0.4rem;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+              Origin Country
+            </label>
+            <app-premium-country-select
+              [(ngModel)]="draft.origin_country"
+              label="Select origin country"
+              placeholder="Search countries..."
+            ></app-premium-country-select>
+          </div>
+          <div class="f-field">
+            <label style="display: flex; align-items: center; gap: 0.4rem;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="3 11 22 2 13 21 11 13 3 11"></polygon></svg>
+              Destination Country
+            </label>
+            <app-premium-country-select
+              [(ngModel)]="draft.destination_country"
+              (ngModelChange)="onDestinationCountryChange($event)"
+              label="Select destination country"
+              placeholder="Search countries..."
+            ></app-premium-country-select>
           </div>
           <div class="f-field">
             <label style="display: flex; align-items: center; gap: 0.4rem;">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
               Sub-Category
             </label>
-            <select [(ngModel)]="draft.sub_category" [disabled]="!draft.category || subCategoryOptions.length === 0">
-              <option value="">{{ draft.category ? 'Select sub-category' : 'Select category first' }}</option>
-              <option *ngFor="let sub of subCategoryOptions" [value]="sub">{{ sub }}</option>
-              <option value="Other">Other</option>
-            </select>
+            <app-custom-select name="sub_category" [(ngModel)]="draft.sub_category" [options]="subCategoryOptions.concat('Other')" [placeholder]="draft.category ? 'Select sub-category' : 'Select category first'" [disabled]="!draft.category || subCategoryOptions.length === 0"></app-custom-select>
           </div>
 
           <div class="f-field full">
@@ -94,38 +111,35 @@
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="21" x2="9" y2="9"></line></svg>
               HS Code <app-help-tooltip fieldKey="hs_code"></app-help-tooltip>
             </label>
-            <input [(ngModel)]="draft.hs_code" placeholder="e.g. 170199" style="font-family: monospace;">
+            <input [ngModel]="draft.hs_code" (ngModelChange)="onHsCodeChange($event)" name="hs_code" placeholder="e.g. 170199" style="font-family: monospace;">
             <p class="field-hint" style="font-size: 0.75rem; color: var(--text-dim); margin-top: 0.4rem;">6-digit international product code — e.g. 170199 for sugar. Your freight forwarder can confirm this.</p>
+          </div>
+
+          <div class="f-field full animate-fadein" *ngIf="isLoadingSchema || productSchema" style="margin-top: 1rem; padding-top: 1.5rem; border-top: 1px solid rgba(255, 255, 255, 0.05);">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem;">
+              <h3 style="font-size: 0.95rem; font-weight: 600; color: var(--text); margin: 0; display: flex; align-items: center; gap: 0.5rem;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color: var(--accent)"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
+                Category Requirements
+              </h3>
+              <span *ngIf="isLoadingSchema" class="spinner-inline"></span>
+            </div>
+            
+            <p *ngIf="!isLoadingSchema" style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 1.25rem; line-height: 1.5;">
+              Based on HS Code {{ draft.hs_code }} <span *ngIf="draft.destination_country">and destination {{ draft.destination_country }}</span>, the following compliance attributes are required.
+            </p>
+
+            <app-universal-form 
+              *ngIf="productSchema && !isLoadingSchema"
+              [schema]="productSchema" 
+              (formChange)="onCategoryDataChange($event)">
+            </app-universal-form>
           </div>
         </div>
       </div>
 
-      <!-- ─── STEP 2: Where is it going ──────────────────────────────── -->
+      <!-- ─── STEP 2: Logistics details ──────────────────────────────── -->
       <div *ngIf="currentStep === 2" class="step-panel animate-fadein">
         <div class="f-grid" style="gap: 1.5rem;">
-          <div class="f-field">
-            <label style="display: flex; align-items: center; gap: 0.4rem;">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
-              Origin Country
-            </label>
-            <app-premium-country-select
-              [(ngModel)]="draft.origin_country"
-              label="Select origin country"
-              placeholder="Search countries..."
-            ></app-premium-country-select>
-          </div>
-          <div class="f-field">
-            <label style="display: flex; align-items: center; gap: 0.4rem;">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="3 11 22 2 13 21 11 13 3 11"></polygon></svg>
-              Destination Country
-            </label>
-            <app-premium-country-select
-              [(ngModel)]="draft.destination_country"
-              label="Select destination country"
-              placeholder="Search countries..."
-            ></app-premium-country-select>
-          </div>
-
           <div class="f-field full">
             <label style="display: flex; align-items: center; gap: 0.4rem;">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
@@ -161,10 +175,7 @@
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
               Incoterm <app-help-tooltip fieldKey="incoterm"></app-help-tooltip>
             </label>
-            <select [(ngModel)]="draft.incoterm">
-              <option value="">Select incoterm</option>
-              <option *ngFor="let ic of INCOTERM_OPTIONS" [value]="ic">{{ ic }}</option>
-            </select>
+            <app-custom-select name="incoterm" [(ngModel)]="draft.incoterm" [options]="INCOTERM_OPTIONS" placeholder="Select incoterm"></app-custom-select>
             <p *ngIf="draft.incoterm_auto && draft.incoterm" class="field-hint-auto" style="font-size: 0.75rem; color: #34d399; margin-top: 0.4rem;">✦ Suggested based on your product category</p>
           </div>
           <div class="f-field">
@@ -192,9 +203,7 @@
             </label>
             <div class="input-group-2060" style="width: 100%;">
               <input [(ngModel)]="draft.estimated_qty" type="number" min="0" placeholder="e.g. 5000" style="flex: 1; font-family: monospace;">
-              <select [(ngModel)]="draft.estimated_qty_unit" style="width: 100px; flex-shrink: 0; border-right: none !important; border-left: 1px solid var(--glass-border) !important;">
-                <option *ngFor="let u of QTY_UNITS" [value]="u">{{ u }}</option>
-              </select>
+              <app-custom-select width="110px" name="estimated_qty_unit" [(ngModel)]="draft.estimated_qty_unit" [options]="QTY_UNITS" placeholder="Unit"></app-custom-select>
             </div>
           </div>
           <div class="f-field">
@@ -203,9 +212,7 @@
               Target Price <app-help-tooltip fieldKey="target_price" align="right"></app-help-tooltip>
             </label>
             <div class="input-group-2060" style="width: 100%;">
-              <select [(ngModel)]="draft.target_currency" style="width: 100px; flex-shrink: 0; padding-right: 0 !important; padding-left: 0.8rem !important;">
-                <option *ngFor="let c of CURRENCIES" [value]="c">{{ c }}</option>
-              </select>
+              <app-custom-select width="140px" name="target_currency" [(ngModel)]="draft.target_currency" [options]="CURRENCIES" placeholder="Currency"></app-custom-select>
               <input [(ngModel)]="draft.target_price" type="number" min="0" placeholder="e.g. 450.00" style="flex: 1; font-family: monospace;">
             </div>
           </div>

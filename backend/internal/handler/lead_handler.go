@@ -173,6 +173,7 @@ func (h *LeadHandler) AddProduct(c *gin.Context) {
 		PackagingType      string `json:"packaging_type"`
 		LoadingPort        string `json:"loading_port"`
 		ValidityPeriod     string `json:"validity_period"`
+		HsCode             string `json:"hs_code"`
 	}
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -196,6 +197,7 @@ func (h *LeadHandler) AddProduct(c *gin.Context) {
 		PackagingType:      input.PackagingType,
 		LoadingPort:        input.LoadingPort,
 		ValidityPeriod:     input.ValidityPeriod,
+		HsCode:             input.HsCode,
 		PipelineStage:      1,
 	}
 
@@ -218,7 +220,7 @@ func (h *LeadHandler) RemoveProduct(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
-	c.Status(http.StatusNoContent)
+	c.JSON(http.StatusOK, gin.H{"message": "Soft deleted successfully"})
 }
 
 // PermanentDeleteProduct handles DELETE /api/leads/products/:id/permanent
@@ -274,7 +276,7 @@ func (h *LeadHandler) RestoreProduct(c *gin.Context) {
 	}
 
 	fmt.Printf("[DEBUG] Restore successful.\n")
-	c.Status(http.StatusNoContent)
+	c.JSON(http.StatusOK, gin.H{"message": "Restored successfully"})
 }
 
 // RestoreAllProducts handles POST /api/leads/:id/products/restore-all
@@ -580,6 +582,19 @@ func (h *LeadHandler) GetDeleted(c *gin.Context) {
 	c.JSON(http.StatusOK, leads)
 }
 
+// GetArchiveItems handles GET /api/archive
+func (h *LeadHandler) GetArchiveItems(c *gin.Context) {
+	items, err := h.service.GetArchiveItems(getTargetFirmID(c))
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	if items == nil {
+		items = []models.ArchiveItem{}
+	}
+	c.JSON(http.StatusOK, items)
+}
+
 // BulkDelete handles POST /api/leads/bulk-delete
 func (h *LeadHandler) BulkDelete(c *gin.Context) {
 	var input struct {
@@ -594,10 +609,25 @@ func (h *LeadHandler) BulkDelete(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
-	c.Status(http.StatusNoContent)
+	c.JSON(http.StatusOK, gin.H{"message": "Soft deleted successfully"})
 }
 
-// Restore handles POST /api/leads/:id/restore
+// Delete handles DELETE /api/leads/:id
+func (h *LeadHandler) Delete(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid lead ID"})
+		return
+	}
+
+	if err := h.service.BulkDeleteLeads(getTargetFirmID(c), []uint{uint(id)}); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "Soft deleted successfully"})
+}
+
+// Restore handles PUT /api/leads/:id/restore
 func (h *LeadHandler) Restore(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
 	if err != nil {
@@ -609,7 +639,7 @@ func (h *LeadHandler) Restore(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
-	c.Status(http.StatusNoContent)
+	c.JSON(http.StatusOK, gin.H{"message": "Restored successfully"})
 }
 
 // PermanentDelete handles DELETE /api/leads/:id/permanent
@@ -654,12 +684,12 @@ func (h *LeadHandler) Update(c *gin.Context) {
 	}
 
 	var input struct {
-		ContactName     string `json:"contact_name" binding:"required"`
-		Email           string `json:"email"`
-		MobileNo        string `json:"mobile_no" binding:"required"`
-		CurrentPlatform string `json:"current_platform"`
-		LeadRole        string `json:"lead_role"`
-		BuyerAddress    string `json:"buyer_address"`
+		ContactName     *string `json:"contact_name"`
+		Email           *string `json:"email"`
+		MobileNo        *string `json:"mobile_no"`
+		CurrentPlatform *string `json:"current_platform"`
+		LeadRole        *string `json:"lead_role"`
+		BuyerAddress    *string `json:"buyer_address"`
 	}
 
 	if err := c.ShouldBindJSON(&input); err != nil {
@@ -1555,5 +1585,65 @@ func (h *LeadHandler) DeleteDealConfirmation(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	c.JSON(http.StatusOK, gin.H{"status": "success"})
+}
+
+// GetDocumentReadiness handles GET /api/leads/products/:id/readiness/:docType
+func (h *LeadHandler) GetDocumentReadiness(c *gin.Context) {
+	productID, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid product id"})
+		return
+	}
+	docType := c.Param("docType")
+
+	var product models.LeadProduct
+	if err := h.service.DB().Preload("LcComplianceRecord").First(&product, productID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "product not found"})
+		return
+	}
+
+	var lead models.Lead
+	if err := h.service.DB().First(&lead, product.LeadID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "lead not found"})
+		return
+	}
+
+	var firm models.FirmProfile
+	firmID := lead.FirmID
+	if firmID == 0 {
+		firmID = getTargetFirmID(c)
+	}
+	if err := h.service.DB().Where("id = ?", firmID).First(&firm).Error; err != nil {
+		if userID, exists := c.Get("user_id"); exists {
+			h.service.DB().Where("user_id = ?", userID).First(&firm)
+		}
+	}
+
+	report := service.GetDocumentReadiness(docType, product, lead, firm)
+
+	c.JSON(http.StatusOK, report)
+}
+
+// CopyShipmentDetails handles POST /api/leads/products/:id/copy-shipment-to/:targetId
+func (h *LeadHandler) CopyShipmentDetails(c *gin.Context) {
+	sourceID, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid source product id"})
+		return
+	}
+	targetID, err := strconv.ParseUint(c.Param("targetId"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid target product id"})
+		return
+	}
+
+	firmID := getTargetFirmID(c)
+
+	if err := h.service.CopyShipmentDetails(firmID, uint(sourceID), uint(targetID)); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
 	c.JSON(http.StatusOK, gin.H{"status": "success"})
 }

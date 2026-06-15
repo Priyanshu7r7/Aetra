@@ -171,6 +171,60 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 	docData["doc_type_display"] = docTitle
 	docData["doc_number"] = docNumber
 	docData["identity_block"] = identityBlock
+
+	// Firm Properties
+	docData["firm_company_name"] = firmProfile.CompanyName
+	docData["firm_company_address"] = firmProfile.CompanyAddress
+	docData["firm_bank_name"] = firmProfile.BankName
+	docData["firm_bank_branch"] = firmProfile.BankBranch
+	docData["firm_bank_account_no"] = firmProfile.BankAccountNo
+	docData["firm_bank_swift"] = firmProfile.BankSWIFT
+	docData["firm_iec_code"] = firmProfile.IECCode
+	docData["firm_tax_id_1"] = firmProfile.TaxId1
+	docData["firm_tax_id_2"] = firmProfile.TaxId2
+	docData["firm_country"] = firmProfile.FirmCountry
+
+	// Visual Assets for PDF Immutability
+	docData["firm_logo_path"] = firmProfile.CompanyLogoPath
+	docData["firm_stamp_path"] = firmProfile.CompanyStampPath
+	docData["firm_signature_path"] = firmProfile.SignaturePath
+
+	docData["vessel_name"] = product.VesselName
+	docData["voyage_number"] = product.VoyageNumber
+	docData["container_number"] = product.ContainerNumber
+	docData["seal_no"] = product.SealNo
+	docData["container_type"] = product.ContainerType
+	docData["bl_awb_number"] = product.BlAwbNumber
+	docData["notify_party_name"] = product.NotifyPartyName
+	docData["notify_party_address"] = product.NotifyPartyAddress
+
+	gw := ""
+	if product.GrossWeight > 0 {
+		gw = fmt.Sprintf("%.3f %s", product.GrossWeight, product.WeightUnit)
+	}
+	docData["gross_weight"] = gw
+
+	nw := ""
+	if product.NetWeight > 0 {
+		nw = fmt.Sprintf("%.3f %s", product.NetWeight, product.WeightUnit)
+	}
+	docData["net_weight"] = nw
+
+	tp := ""
+	if product.TotalPackages > 0 {
+		tp = fmt.Sprintf("%d", product.TotalPackages)
+	}
+	docData["total_packages"] = tp
+
+	docData["package_type"] = product.PackageType
+	docData["shipping_marks"] = product.ShippingMarks
+
+	cbmStr := ""
+	if product.Cbm > 0 {
+		cbmStr = fmt.Sprintf("%.3f", product.Cbm)
+	}
+	docData["cbm"] = cbmStr
+	docData["dimensions_cm"] = product.DimensionsCm
 	
 	// Explicitly assign root level tax identities
 	for i := 1; i <= 3; i++ {
@@ -210,7 +264,17 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 		docData["product_name"] = product.ProductName
 		docData["hs_code"] = product.HsCode
 		docData["quantity_with_unit"] = qtyWithUnit
-		docData["unit_price"] = fmt.Sprintf("%v %s", product.TargetPrice, product.TargetCurrency)
+		
+		docData["unit_price"] = fmt.Sprintf("%.2f", product.TargetPrice)
+		docData["currency"] = product.TargetCurrency
+		docData["total_value"] = fmt.Sprintf("%.2f", product.TargetPrice*product.EstimatedQty)
+		docData["origin_country"] = getCountryName(product.OriginCountry)
+		docData["quality_grade"] = product.RfqQuality
+		docData["estimated_qty"] = fmt.Sprintf("%g", product.EstimatedQty)
+		docData["estimated_qty_unit"] = product.EstimatedQtyUnit
+		docData["payment_terms"] = product.PaymentMethod
+		docData["vessel_etd"] = time.Now().AddDate(0, 0, 30).Format("02 January 2006") // Default Delivery Time
+
 		docData["incoterm"] = product.Incoterm
 		docData["port_of_loading"] = product.LoadingPort
 		docData["port_of_destination"] = product.DestinationPort
@@ -313,6 +377,7 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 		docData["seller_registration"] = firmProfile.TaxId2
 
 		docData["buyer_full_name"] = lead.ContactName
+		docData["buyer_name"] = lead.ContactName
 		// Buyer address: use stored address if available, else fallback to contact info
 		buyerAddr := lead.BuyerAddress
 		if buyerAddr == "" {
@@ -333,6 +398,7 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 		docData["port_of_loading"] = product.LoadingPort
 		docData["port_of_discharge"] = product.DestinationPort
 		docData["packaging"] = product.PackagingType
+		docData["origin_country"] = getCountryName(product.OriginCountry)
 
 		// 5. Article 2: Payment Clause
 		pm := strings.ToUpper(product.PaymentMethod)
@@ -490,7 +556,7 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 		docData["consignee_name"] = lead.ContactName + " / " + getCountryName(product.DestinationCountry)
 		docData["notify_party"] = lead.ContactName + " / " + getCountryName(product.DestinationCountry)
 		
-		docData["commodity"] = product.ProductName
+		docData["product_name"] = product.ProductName
 		docData["hs_code"] = product.HsCode
 		docData["quantity"] = qtyWithUnit
 		docData["packaging"] = product.PackagingType
@@ -500,8 +566,8 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 		docData["incoterm"] = product.Incoterm
 		docData["freight_terms"] = "FREIGHT PREPAID"
 		
-		docData["container_no"] = "TBA"
-		docData["seal_no"] = "TBA"
+		docData["container_no"] = product.ContainerNumber
+		// seal_no is already set in the top-level mappings as product.SealNo
 		docData["special_instructions"] = "PLN: SHIPMENT WITHIN VALIDITY PERIOD. ALL DOCUMENTS TO BE SENT TO BANK FOR NEGOTIATION."
 		
 		blInstructions := fmt.Sprintf("Shipper: %s, Consignee: %s, Notify Party: %s, Description: %s, Freight: PREPAID", 
@@ -629,6 +695,32 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 		addCheck("Seller Address Complete", firmProfile.CompanyAddress != "", "Address must match LC exactly")
 		docData["lc_checklist"] = checklist
 
+		// Inject the completed verification checklist data
+		if product.LcComplianceRecord != nil {
+			docData["lc_compliance_status"] = product.LcComplianceRecord.Status
+			docData["lc_compliance_decision"] = product.LcComplianceRecord.OverallDecision
+			docData["lc_compliance_bank_action"] = product.LcComplianceRecord.BankAction
+			docData["lc_compliance_discrepancies_notes"] = product.LcComplianceRecord.DiscrepanciesNotes
+
+			var ciData, tdData, insData, coData map[string]interface{}
+			if len(product.LcComplianceRecord.CommercialInvoiceData) > 0 {
+				json.Unmarshal(product.LcComplianceRecord.CommercialInvoiceData, &ciData)
+				docData["lc_compliance_ci"] = ciData
+			}
+			if len(product.LcComplianceRecord.TransportDocData) > 0 {
+				json.Unmarshal(product.LcComplianceRecord.TransportDocData, &tdData)
+				docData["lc_compliance_td"] = tdData
+			}
+			if len(product.LcComplianceRecord.InsuranceData) > 0 {
+				json.Unmarshal(product.LcComplianceRecord.InsuranceData, &insData)
+				docData["lc_compliance_ins"] = insData
+			}
+			if len(product.LcComplianceRecord.OriginData) > 0 {
+				json.Unmarshal(product.LcComplianceRecord.OriginData, &coData)
+				docData["lc_compliance_co"] = coData
+			}
+		}
+
 	default:
 		// Fallback
 		docData["date"] = todayStr
@@ -662,9 +754,32 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 		}
 	}
 
-	// 4. Merge extraData filled by User
+	// 4. Merge extraData filled by User (only non-empty values to avoid overwriting product data)
 	for k, v := range extraData {
-		docData[k] = v // overrides empty defaults generated above
+		if v != "" {
+			docData[k] = v
+		}
+	}
+
+	// 4.1 Compute Locked FX Rate
+	var fxRate *float64
+	source := ""
+	if product.TargetCurrency == firmProfile.DefaultCurrency {
+		val := 1.0
+		fxRate = &val
+		source = "same_currency"
+	} else if product.ManualFxRate != nil {
+		fxRate = product.ManualFxRate
+		source = "manual"
+	} else {
+		source = "not_provided"
+	}
+	docData["locked_fx_rate"] = map[string]interface{}{
+		"document_currency":  product.TargetCurrency,
+		"firm_base_currency": firmProfile.DefaultCurrency,
+		"rate":               fxRate,
+		"source":             source,
+		"locked_at":          time.Now().Format(time.RFC3339),
 	}
 
 	// 5. Serialize
@@ -672,21 +787,78 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 	if err != nil {
 		return nil, fmt.Errorf("failed to serialize doc data: %w", err)
 	}
+	jsonStr := string(jsonBytes)
 
-	version := s.docRepo.GetNextVersion(productID, docType)
-
-	doc := &models.GeneratedDocument{
-		ProductID:   productID,
-		DocType:     docType,
-		DocNumber:   docNumber,
-		DocVersion:  version,
-		Status:      "draft",
-		DocData:     string(jsonBytes),
-		GeneratedAt: time.Now(),
+	// Step 1: Find the most recent active document
+	existingDoc, err := s.docRepo.FindMostRecentActive(productID, docType)
+	if err != nil && err.Error() != "record not found" {
+		return nil, err
 	}
 
-	if err := s.docRepo.Create(doc); err != nil {
-		return nil, fmt.Errorf("failed to save generated document: %w", err)
+	var doc *models.GeneratedDocument
+
+	if existingDoc != nil {
+		if existingDoc.Status == "draft" {
+			// Step 2: Overwrite draft in place
+			updates := map[string]interface{}{
+				"doc_data":      jsonStr,
+				"snapshot_data": jsonStr,
+				"generated_at":  time.Now(),
+			}
+			if err := s.docRepo.Updates(existingDoc.ID, updates); err != nil {
+				return nil, err
+			}
+			existingDoc.DocData = jsonStr
+			existingDoc.SnapshotData = jsonStr
+			existingDoc.GeneratedAt = time.Now()
+			doc = existingDoc
+		} else if existingDoc.Status == "finalized" {
+			// Step 3: Transition finalized to superseded
+			now := time.Now()
+			supUpdates := map[string]interface{}{
+				"status":        "superseded",
+				"superseded_at": &now,
+			}
+			if err := s.docRepo.Updates(existingDoc.ID, supUpdates); err != nil {
+				return nil, err
+			}
+
+			// Create new version (Step 4 & 5)
+			newVersion := existingDoc.Version + 1
+			doc = &models.GeneratedDocument{
+				ProductID:    productID,
+				DocType:      docType,
+				DocNumber:    docNumber,
+				Version:      newVersion,
+				Status:       "draft",
+				DocData:      jsonStr,
+				SnapshotData: jsonStr,
+				GeneratedAt:  time.Now(),
+			}
+			if err := s.docRepo.Create(doc); err != nil {
+				return nil, err
+			}
+
+			// Set the superseded document's superseded_by = new document's ID
+			if err := s.docRepo.Updates(existingDoc.ID, map[string]interface{}{"superseded_by": doc.ID}); err != nil {
+				return nil, err
+			}
+		}
+	} else {
+		// First time creation (Step 4 & 5)
+		doc = &models.GeneratedDocument{
+			ProductID:    productID,
+			DocType:      docType,
+			DocNumber:    docNumber,
+			Version:      1,
+			Status:       "draft",
+			DocData:      jsonStr,
+			SnapshotData: jsonStr,
+			GeneratedAt:  time.Now(),
+		}
+		if err := s.docRepo.Create(doc); err != nil {
+			return nil, fmt.Errorf("failed to save generated document: %w", err)
+		}
 	}
 
 	s.leadService.RecalculateHealth(productID)
@@ -701,6 +873,15 @@ func (s *GeneratedDocService) GetDocuments(productID uint) ([]models.GeneratedDo
 // GetDocument returns a single generated document by ID.
 func (s *GeneratedDocService) GetDocument(id uint) (*models.GeneratedDocument, error) {
 	return s.docRepo.FindByID(id)
+}
+
+// GetDocumentVersions returns all versions of a document.
+func (s *GeneratedDocService) GetDocumentVersions(id uint) ([]repository.DocumentVersionDTO, error) {
+	doc, err := s.docRepo.FindByID(id)
+	if err != nil {
+		return nil, fmt.Errorf("document not found: %w", err)
+	}
+	return s.docRepo.FindVersionsByDealAndType(doc.ProductID, doc.DocType)
 }
 
 // DeleteDocument removes a generated document.
@@ -726,7 +907,12 @@ func (s *GeneratedDocService) FinalizeDocument(id uint) error {
 		return fmt.Errorf("document data is missing")
 	}
 
-	if err := s.docRepo.UpdateStatus(id, "final"); err != nil {
+	now := time.Now()
+	updates := map[string]interface{}{
+		"status":       "finalized",
+		"finalized_at": &now,
+	}
+	if err := s.docRepo.Updates(id, updates); err != nil {
 		return err
 	}
 	

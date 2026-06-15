@@ -32,10 +32,15 @@
 
     <div class="vault-grid">
       <div *ngFor="let docDef of getFilteredDocsForPhase()" class="doc-card new-redesign">
-        <!-- Card Top Row -->
         <div class="doc-card-top-row">
           <div class="doc-icon" [innerHTML]="getDocSvg(docDef)"></div>
-          <div class="doc-badge" [ngClass]="docDef.uiStatus?.class">{{ docDef.uiStatus?.text }}</div>
+          <div style="display: flex; gap: 0.75rem; align-items: center; margin-left: auto;">
+            <div class="readiness-badge" *ngIf="docDef.type === 'generated' && readinessScores[docDef.docType]" style="display: flex; align-items: center; gap: 0.3rem; font-size: 0.75rem; color: #64748b; font-weight: 500; background: #f1f5f9; padding: 2px 8px; border-radius: 12px;">
+              <div [style.background-color]="getScoreColor(docDef.docType)" style="width: 8px; height: 8px; border-radius: 50%;"></div>
+              {{ getScore(docDef.docType) }}% ready
+            </div>
+            <div class="doc-badge" [ngClass]="docDef.uiStatus?.class">{{ docDef.uiStatus?.text }}</div>
+          </div>
         </div>
 
         <!-- Card Title Row -->
@@ -50,7 +55,12 @@
               </div>
             </div>
           </div>
-          <div class="doc-number" *ngIf="docDef.statusInfo?.doc?.doc_number">{{ docDef.statusInfo.doc.doc_number }}</div>
+          <div class="doc-number" *ngIf="docDef.statusInfo?.doc?.doc_number" style="display: flex; align-items: center; gap: 0.5rem;">
+            {{ docDef.statusInfo.doc.doc_number }}
+            <span *ngIf="docDef.statusInfo.doc.status === 'draft' || !docDef.statusInfo.doc.status" class="version-pill draft">v{{ docDef.statusInfo.doc.version || 1 }}</span>
+            <span *ngIf="(docDef.statusInfo.doc.status || '').toLowerCase() === 'finalized' || (docDef.statusInfo.doc.status || '').toLowerCase() === 'final'" class="version-pill finalized">v{{ docDef.statusInfo.doc.version || 1 }}</span>
+            <span *ngIf="docDef.statusInfo.doc.status === 'superseded'" class="version-text superseded">v{{ docDef.statusInfo.doc.version || 1 }}</span>
+          </div>
           <div class="doc-number" *ngIf="docDef.vaultDoc?.doc_number">{{ docDef.vaultDoc.doc_number }}</div>
         </div>
 
@@ -96,7 +106,7 @@
           <ng-container *ngIf="docDef.uiStatus?.state === 1 && generatingDocType !== docDef.docType">
             <!-- Generate Button -->
             <div class="doc-action-row">
-              <button class="btn-elite" (click)="initiateGeneration(docDef.docType)">Generate</button>
+              <button class="btn-elite" (click)="initiateGeneration(docDef.docType)">{{ getScore(docDef.docType) < 50 ? 'Generate (incomplete)' : 'Generate' }}</button>
             </div>
           </ng-container>
 
@@ -104,21 +114,31 @@
           <ng-container *ngIf="(docDef.uiStatus?.state === 2 || docDef.uiStatus?.state === 3) && generatingDocType !== docDef.docType">
             <div class="doc-action-row" *ngIf="confirmRegenerateDocId !== docDef.statusInfo?.doc?.id">
               <button class="btn-secondary" (click)="viewGeneratedDoc(docDef.statusInfo.doc)">Preview</button>
-              <button class="btn-secondary" (click)="downloadPDF(docDef.statusInfo.doc.id, docDef.statusInfo.doc.doc_number)" [disabled]="downloadingDocId === docDef.statusInfo.doc.id">
+              <button class="btn-secondary" (click)="downloadPDF(docDef.statusInfo.doc.id, docDef.statusInfo.doc.doc_number, docDef.docType)" [disabled]="downloadingDocId === docDef.statusInfo.doc.id">
                  {{ downloadingDocId === docDef.statusInfo.doc.id ? '...' : 'Download PDF' }}
               </button>
 
               <button class="btn-tactical" *ngIf="docDef.uiStatus?.state === 2" (click)="finalizeDoc(docDef.statusInfo.doc.id)">Finalise</button>
               
               <button class="btn-secondary btn-blue" *ngIf="docDef.uiStatus?.state === 3" (click)="openSendPanel(docDef.statusInfo.doc)">Send to buyer</button>
-              <button class="btn-secondary" *ngIf="docDef.uiStatus?.state === 2 || docDef.uiStatus?.state === 3" (click)="initiateRegenerate(docDef.statusInfo.doc.id)">Re-generate</button>
+              <button class="btn-secondary" *ngIf="docDef.uiStatus?.state === 2 || docDef.uiStatus?.state === 3" (click)="initiateRegenerate(docDef.statusInfo.doc)">
+                {{ (docDef.statusInfo.doc.status || '').toLowerCase() === 'finalized' || (docDef.statusInfo.doc.status || '').toLowerCase() === 'final' ? 'Create new version' : 'Re-generate' }}
+              </button>
+              <button class="btn-secondary" (click)="openCopyModal(docDef.docType)" title="Copy shipment details to another deal">Copy to deal</button>
+            </div>
+            
+            <div style="font-size: 0.7rem; color: #94a3b8; margin-top: 0.5rem; text-align: left; display: flex; align-items: center; justify-content: space-between;">
+              <span>Last generated: {{ docDef.statusInfo.doc.generated_at || docDef.statusInfo.doc.created_at | date:'d MMM yyyy · h:mm a' }}</span>
+              <a href="javascript:void(0)" class="version-history-link" (click)="openVersionHistory(docDef.statusInfo.doc.id, docDef.docType)">Version history</a>
             </div>
 
             <!-- Confirm Re-generate inline -->
             <div class="warning-box sm" *ngIf="confirmRegenerateDocId === docDef.statusInfo?.doc?.id" style="margin-top: 1rem;">
-              <div style="font-weight: 600; font-size: 0.8rem; margin-bottom: 0.5rem;">Re-generating will replace the current document. The document number will change. Are you sure?</div>
+              <div style="font-weight: 600; font-size: 0.8rem; margin-bottom: 0.5rem;">
+                This will archive v{{ docDef.statusInfo.doc.version || 1 }} and create v{{ (docDef.statusInfo.doc.version || 1) + 1 }}. Continue?
+              </div>
               <div style="display: flex; gap: 0.5rem;">
-                <button class="btn-elite btn-danger" style="font-size: 0.7rem; padding: 0.4rem 0.8rem;" (click)="confirmRegenerate(docDef.docType)">Yes, Re-generate</button>
+                <button class="btn-elite btn-danger" style="font-size: 0.7rem; padding: 0.4rem 0.8rem;" (click)="confirmRegenerate(docDef.docType)">Confirm</button>
                 <button class="btn-secondary" style="font-size: 0.7rem; padding: 0.4rem 0.8rem;" (click)="cancelRegenerate()">Cancel</button>
               </div>
             </div>
@@ -132,7 +152,7 @@
               </div>
 
               <!-- Finalised -->
-              <div class="status-trail-item" *ngIf="docDef.statusInfo.doc.status === 'final' || docDef.statusInfo.doc.status === 'Final'">
+              <div class="status-trail-item" *ngIf="(docDef.statusInfo.doc.status || '').toLowerCase() === 'final' || (docDef.statusInfo.doc.status || '').toLowerCase() === 'finalized'">
                 <div class="status-dot dot-teal"></div>
                 <div class="status-text">Finalised — {{ docDef.statusInfo.doc.updated_at | date:'d MMM y · h:mm a' }}</div>
               </div>
@@ -160,7 +180,7 @@
               <div *ngIf="emailErrorStatus === 503" class="warning-box sm" style="display:flex; flex-direction:column; gap:0.5rem; margin-bottom:1rem;">
                 <div style="font-weight:600;">Email not configured on this server.</div>
                 <div>{{ emailErrorMessage }}</div>
-                <button class="btn-secondary" style="align-self:flex-start; margin-top:0.25rem; font-size:0.7rem; padding:0.4rem 0.8rem;" (click)="downloadPDF(docDef.statusInfo.doc.id, docDef.statusInfo.doc.doc_number)">Download PDF</button>
+                <button class="btn-secondary" style="align-self:flex-start; margin-top:0.25rem; font-size:0.7rem; padding:0.4rem 0.8rem;" (click)="downloadPDF(docDef.statusInfo.doc.id, docDef.statusInfo.doc.doc_number, docDef.docType)">Download PDF</button>
               </div>
 
               <!-- Email 502 Error (Red) -->
@@ -170,7 +190,7 @@
                   <span>Email could not be sent</span>
                 </div>
                 <div class="err-top" style="margin-bottom:0.25rem;">{{ emailErrorMessage }}</div>
-                <button class="btn-secondary" style="align-self:flex-start; font-size:0.7rem; padding:0.4rem 0.8rem;" (click)="downloadPDF(docDef.statusInfo.doc.id, docDef.statusInfo.doc.doc_number)">Download PDF</button>
+                <button class="btn-secondary" style="align-self:flex-start; font-size:0.7rem; padding:0.4rem 0.8rem;" (click)="downloadPDF(docDef.statusInfo.doc.id, docDef.statusInfo.doc.doc_number, docDef.docType)">Download PDF</button>
               </div>
 
               <div class="inline-form-group">
@@ -249,6 +269,13 @@
               </label>
             </div>
           </ng-container>
+
+          <!-- Inline LC Compliance (Special) -->
+          <div *ngIf="docDef.key === 'lc' && docDef.uiStatus?.state !== 1" class="lc-utility" style="margin-top: 1.5rem; padding-top: 1rem; border-top: 1px dashed var(--border-color);">
+            <button class="btn-tactical" style="width: 100%; justify-content: center;" (click)="openComplianceModal()">
+              ⚖️ LC COMPLIANCE GATEKEEPER
+            </button>
+          </div>
         </ng-container>
       </div>
     </div>
@@ -272,6 +299,79 @@
 </div>
 
 <div class="loader-full" *ngIf="loading">
-  <div class="spinner-xl"></div>
-  <p>Loading documents (v2)...</p>
+  <app-ship-loader size="lg" message="Loading documents"></app-ship-loader>
 </div>
+
+<!-- Copy to Deal Modal -->
+<div class="modal-overlay" *ngIf="isCopyModalOpen" style="z-index: 1000; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.4); position: fixed; inset: 0;">
+  <div class="modal-content" style="background: white; border-radius: 8px; width: 400px; max-width: 90vw; padding: 1.5rem; box-shadow: 0 10px 25px rgba(0,0,0,0.1);">
+    <h3 style="margin: 0 0 0.5rem 0; font-size: 1.1rem; color: #0f172a;">Copy to new deal</h3>
+    <p style="margin: 0 0 1.5rem 0; font-size: 0.85rem; color: #64748b;">Copy this document's shipment details (vessel, container, BL, notify party, weights) to another deal?</p>
+    
+    <div style="margin-bottom: 1.5rem;">
+      <label style="display: block; font-size: 0.8rem; font-weight: 600; color: #334155; margin-bottom: 0.25rem;">Select Target Deal</label>
+      <select class="form-input" [(ngModel)]="copyTargetDealId" style="width: 100%; border: 1px solid #cbd5e1; border-radius: 4px; padding: 0.5rem;">
+        <option [ngValue]="null" disabled>Choose a deal...</option>
+        <option *ngFor="let deal of allDeals" [ngValue]="deal.id">
+          {{ deal.product_name }} ({{ deal.lead_contact }})
+        </option>
+      </select>
+    </div>
+
+    <div style="display: flex; gap: 0.75rem; justify-content: flex-end;">
+      <button class="btn-secondary" (click)="closeCopyModal()">Cancel</button>
+      <button class="btn-elite" (click)="confirmCopyShipment()" [disabled]="!copyTargetDealId">Copy Details</button>
+    </div>
+  </div>
+</div>
+
+<app-document-readiness-modal
+  *ngIf="isReadinessModalOpen"
+  [docType]="readinessDocType"
+  [docLabel]="readinessDocLabel"
+  [productId]="dealId"
+  [product]="product"
+  [leadId]="leadId"
+  [lead]="lead"
+  [firmProfile]="firmProfile"
+  (close)="isReadinessModalOpen = false; loadReadinessScores()"
+  (proceed)="onReadinessProceed()"
+  (jumpToSection)="onJumpToSection($event)">
+</app-document-readiness-modal>
+
+<!-- Version History Slide-out Panel -->
+<div class="version-history-overlay" *ngIf="isVersionHistoryOpen" (click)="closeVersionHistory()">
+  <div class="version-history-panel" (click)="$event.stopPropagation()">
+    <div class="vh-header">
+      <h3>Version History</h3>
+      <button class="vh-close-btn" (click)="closeVersionHistory()">×</button>
+    </div>
+    
+    <div class="vh-content">
+      <div class="vh-item" *ngFor="let v of documentVersions">
+        <div class="vh-item-header">
+          <div class="vh-version">v{{ v.version }}</div>
+          <div class="vh-status-badge" [ngClass]="v.status">{{ v.status || 'draft' }}</div>
+        </div>
+        <div class="vh-doc-number">{{ v.doc_number }}</div>
+        <div class="vh-dates">
+          <div>Created: {{ v.created_at | date:'d MMM yyyy, h:mm a' }}</div>
+          <div *ngIf="v.finalized_at">Finalised: {{ v.finalized_at | date:'d MMM yyyy, h:mm a' }}</div>
+          <div *ngIf="v.superseded_at">Archived: {{ v.superseded_at | date:'d MMM yyyy, h:mm a' }}</div>
+        </div>
+        <button class="btn-secondary vh-view-btn" (click)="viewVersion(v)">View Document</button>
+      </div>
+      
+      <div *ngIf="documentVersions.length === 0" class="vh-empty">
+        No version history found.
+      </div>
+    </div>
+  </div>
+</div>
+
+<app-compliance-verification-modal
+  *ngIf="isComplianceModalOpen"
+  [productId]="dealId"
+  [vaultDocuments]="cachedAvailableDocs"
+  (close)="closeComplianceModal()">
+</app-compliance-verification-modal>

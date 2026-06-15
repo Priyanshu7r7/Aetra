@@ -1,0 +1,49 @@
+<div class="universal-form-container">
+  <form [formGroup]="form" (ngSubmit)="onSubmit()" *ngIf="schema">
+    <div class="form-grid">
+      <div *ngFor="let field of fields" class="form-group">
+        <label [for]="field.key" class="form-label">{{ field.config.label }}</label>
+
+        <!-- String Input -->
+        <ng-container *ngIf="field.config.type === 'string'">
+          <input type="text" [id]="field.key" [formControlName]="field.key" class="form-control" />
+        </ng-container>
+
+        <!-- Number Input -->
+        <ng-container *ngIf="field.config.type === 'number'">
+          <input type="number" [id]="field.key" [formControlName]="field.key" class="form-control" />
+        </ng-container>
+
+        <!-- Date Input -->
+        <ng-container *ngIf="field.config.type === 'date'">
+          <input type="date" [id]="field.key" [formControlName]="field.key" class="form-control" />
+        </ng-container>
+
+        <!-- Boolean / Checkbox Input -->
+        <ng-container *ngIf="field.config.type === 'boolean'">
+          <input type="checkbox" [id]="field.key" [formControlName]="field.key" class="form-checkbox" />
+        </ng-container>
+
+        <!-- Select Input -->
+        <ng-container *ngIf="field.config.type === 'select'">
+          <select [id]="field.key" [formControlName]="field.key" class="form-select">
+            <option value="" disabled>Select {{ field.config.label }}</option>
+            <option *ngFor="let opt of field.config.options" [value]="opt">{{ opt }}</option>
+          </select>
+        </ng-container>
+
+        <div *ngIf="form.get(field.key)?.invalid && (form.get(field.key)?.dirty || form.get(field.key)?.touched)" class="error-text">
+          This field is required.
+        </div>
+      </div>
+    </div>
+    
+    <div class="form-actions">
+      <button type="submit" class="btn-primary" [disabled]="form.invalid">Save Category Data</button>
+    </div>
+  </form>
+
+  <div *ngIf="!schema" class="empty-state">
+    <p>Loading universal schema...</p>
+  </div>
+</div>

@@ -1485,3 +1485,152 @@
 :host-context(html.theme-light) .err-bot {
   color: #64748b;
 }
+
+/* Versioning Badges */
+.version-pill {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 10px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.version-pill.draft {
+  background: rgba(148, 163, 184, 0.15);
+  color: #94a3b8;
+}
+.version-pill.finalized {
+  background: rgba(16, 185, 129, 0.15);
+  color: #10b981;
+}
+.version-text.superseded {
+  font-size: 10px;
+  color: #64748b;
+  text-decoration: line-through;
+}
+
+.version-history-link {
+  font-size: 0.7rem;
+  color: #6366f1;
+  text-decoration: none;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+.version-history-link:hover {
+  color: #818cf8;
+  text-decoration: underline;
+}
+
+/* Version History Slide-out Panel */
+.version-history-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.4);
+  z-index: 2000;
+  display: flex;
+  justify-content: flex-end;
+}
+.version-history-panel {
+  width: 400px;
+  max-width: 90vw;
+  background: #0f172a;
+  border-left: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: -5px 0 25px rgba(0,0,0,0.3);
+  display: flex;
+  flex-direction: column;
+  animation: slideInRight 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes slideInRight {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+.vh-header {
+  padding: 1.5rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.vh-header h3 {
+  margin: 0;
+  font-size: 1.1rem;
+  color: #fff;
+}
+.vh-close-btn {
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  font-size: 1.5rem;
+  cursor: pointer;
+  line-height: 1;
+}
+.vh-close-btn:hover {
+  color: #fff;
+}
+.vh-content {
+  padding: 1.5rem;
+  overflow-y: auto;
+  flex: 1;
+}
+.vh-item {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 8px;
+  padding: 1rem;
+  margin-bottom: 1rem;
+}
+.vh-item-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+.vh-version {
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: #e2e8f0;
+}
+.vh-status-badge {
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+.vh-status-badge.draft {
+  background: rgba(245, 158, 11, 0.15);
+  color: #fbbf24;
+}
+.vh-status-badge.finalized {
+  background: rgba(16, 185, 129, 0.15);
+  color: #34d399;
+}
+.vh-status-badge.superseded {
+  background: rgba(255, 255, 255, 0.05);
+  color: #94a3b8;
+}
+.vh-doc-number {
+  font-size: 0.8rem;
+  color: #94a3b8;
+  margin-bottom: 0.75rem;
+}
+.vh-dates {
+  font-size: 0.75rem;
+  color: #64748b;
+  margin-bottom: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.vh-view-btn {
+  width: 100%;
+  padding: 0.5rem;
+  font-size: 0.8rem;
+}
+.vh-empty {
+  color: #64748b;
+  text-align: center;
+  padding: 2rem 0;
+  font-size: 0.9rem;
+}

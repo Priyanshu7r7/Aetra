@@ -43,6 +43,8 @@ func main() {
 	complianceService := service.NewComplianceService()
 	searchService := service.NewSearchService(db)
 
+	ruleEngine := service.NewRuleEngineService(db)
+
 	// ── 6. Initialize handlers ─────────────────────────────────
 	authHandler := handler.NewAuthHandler(authService)
 	leadHandler := handler.NewLeadHandler(leadService)
@@ -53,9 +55,11 @@ func main() {
 	complianceHandler := handler.NewComplianceHandler(complianceService)
 	indiaHandler := handler.NewIndiaHandler(db, firmRepo)
 	searchHandler := handler.NewSearchHandler(searchService)
+	lcComplianceHandler := handler.NewLcComplianceHandler(db)
+	schemaHandler := handler.NewSchemaHandler(ruleEngine)
 
 	// ── 7. Setup router ────────────────────────────────────────
-	r := router.Setup(authHandler, leadHandler, scoHandler, firmHandler, genDocHandler, notifHandler, complianceHandler, indiaHandler, searchHandler, cfg.UploadDir, cfg.JWTSecret)
+	r := router.Setup(authHandler, leadHandler, scoHandler, firmHandler, genDocHandler, notifHandler, complianceHandler, indiaHandler, searchHandler, lcComplianceHandler, schemaHandler, cfg.UploadDir, cfg.JWTSecret)
 
 	// ── 7.5 Start background scanner ──────────────────────────
 	scannerService.StartScanner()

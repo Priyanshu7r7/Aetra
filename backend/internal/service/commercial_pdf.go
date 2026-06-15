@@ -9,7 +9,7 @@ import (
 	"github.com/go-pdf/fpdf"
 )
 
-func renderCommercialInvoicePDF(pdf *fpdf.Fpdf, data map[string]interface{}, firm *models.FirmProfile) {
+func renderCommercialInvoicePDF(pdf *AetraPdf, data map[string]interface{}, firm *models.FirmProfile) {
 	// Setup document font and margins
 	pdf.SetFont("Arial", "", 9)
 	pdf.SetMargins(18, 15, 18)
@@ -221,11 +221,16 @@ func renderCommercialInvoicePDF(pdf *fpdf.Fpdf, data map[string]interface{}, fir
 	pdf.SetFont("Arial", "", 8.5)
 	pdf.SetTextColor(15, 23, 42)
 	
-	notifyParty := safeStr(data, "notify_party", "")
-	if notifyParty == "" || notifyParty == buyerName {
-		notifyParty = "Same as Buyer"
+	notifyPartyName := safeStr(data, "notify_party_name", "")
+	notifyPartyAddr := safeStr(data, "notify_party_address", "")
+	if notifyPartyName == "—" || notifyPartyName == buyerName {
+		notifyPartyName = "Same as Buyer"
 	}
-	pdf.MultiCell(colW, 4, notifyParty, "", "L", false)
+	pdf.MultiCell(colW, 4, notifyPartyName, "", "L", false)
+	if notifyPartyAddr != "—" {
+		pdf.SetX(18 + colW + gap)
+		pdf.MultiCell(colW, 4, notifyPartyAddr, "", "L", false)
+	}
 
 	rightY := pdf.GetY()
 	
@@ -234,25 +239,98 @@ func renderCommercialInvoicePDF(pdf *fpdf.Fpdf, data map[string]interface{}, fir
 	
 	pdf.SetY(maxY + 4)
 
-	// -- VOYAGE DETAILS ROW --
-	pdf.SetDrawColor(226, 232, 240)
-	pdf.SetFillColor(248, 250, 252)
-	cellW := 174.0 / 4.0
-	
-	pdf.SetTextColor(100, 116, 139)
-	pdf.SetFont("Arial", "", 7)
-	pdf.CellFormat(cellW, 4, " PORT OF LOADING", "LRT", 0, "L", true, 0, "")
-	pdf.CellFormat(cellW, 4, " PORT OF DISCHARGE", "LRT", 0, "L", true, 0, "")
-	pdf.CellFormat(cellW, 4, " VESSEL NAME", "LRT", 0, "L", true, 0, "")
-	pdf.CellFormat(cellW, 4, " BL DATE", "LRT", 1, "L", true, 0, "")
-
+	// -- SHIPMENT DETAILS BLOCK --
+	pdf.SetFillColor(241, 245, 249)
 	pdf.SetTextColor(15, 23, 42)
+	pdf.SetFont("Arial", "B", 8)
+	pdf.CellFormat(174, 6, " SHIPMENT DETAILS", "", 1, "L", true, 0, "")
+	
+	pdf.Ln(2)
+	
+	// Left column
+	vesselVoyage := safeStr(data, "vessel_name", "") + " / " + safeStr(data, "voyage_number", "")
+	if vesselVoyage == "— / —" { vesselVoyage = "—" }
+	
+	shipLeftW := 104.4
+	pdf.SetX(18)
+	pdf.SetFont("Arial", "", 7.5)
+	pdf.SetTextColor(100, 116, 139)
+	pdf.CellFormat(shipLeftW*0.4, 4, "Vessel / Voyage", "", 0, "L", false, 0, "")
 	pdf.SetFont("Arial", "B", 8.5)
-	pdf.CellFormat(cellW, 5, " "+safeStr(data, "port_of_loading", ""), "LRB", 0, "L", true, 0, "")
-	pdf.CellFormat(cellW, 5, " "+safeStr(data, "port_of_destination", ""), "LRB", 0, "L", true, 0, "")
-	pdf.CellFormat(cellW, 5, " "+vessel, "LRB", 0, "L", true, 0, "")
-	pdf.CellFormat(cellW, 5, " "+safeStr(data, "bl_date", ""), "LRB", 1, "L", true, 0, "")
+	pdf.SetTextColor(15, 23, 42)
+	pdf.CellFormat(shipLeftW*0.6, 4, vesselVoyage, "", 1, "R", false, 0, "")
+	pdf.SetDrawColor(200, 200, 200)
+	pdf.SetDashPattern([]float64{1, 1}, 0)
+	pdf.Line(18, pdf.GetY(), 18+shipLeftW, pdf.GetY())
+	pdf.SetDashPattern([]float64{}, 0)
+	pdf.Ln(1)
 
+	pdf.SetX(18)
+	pdf.SetFont("Arial", "", 7.5)
+	pdf.SetTextColor(100, 116, 139)
+	pdf.CellFormat(shipLeftW*0.4, 4, "Port of Loading", "", 0, "L", false, 0, "")
+	pdf.SetFont("Arial", "B", 8.5)
+	pdf.SetTextColor(15, 23, 42)
+	pdf.CellFormat(shipLeftW*0.6, 4, safeStr(data, "port_of_loading", ""), "", 1, "R", false, 0, "")
+	pdf.SetDrawColor(200, 200, 200)
+	pdf.SetDashPattern([]float64{1, 1}, 0)
+	pdf.Line(18, pdf.GetY(), 18+shipLeftW, pdf.GetY())
+	pdf.SetDashPattern([]float64{}, 0)
+	pdf.Ln(1)
+
+	pdf.SetX(18)
+	pdf.SetFont("Arial", "", 7.5)
+	pdf.SetTextColor(100, 116, 139)
+	pdf.CellFormat(shipLeftW*0.4, 4, "Container No.", "", 0, "L", false, 0, "")
+	pdf.SetFont("Arial", "B", 8.5)
+	pdf.SetTextColor(15, 23, 42)
+	pdf.CellFormat(shipLeftW*0.6, 4, safeStr(data, "container_number", ""), "", 1, "R", false, 0, "")
+	pdf.SetDrawColor(200, 200, 200)
+	pdf.SetDashPattern([]float64{1, 1}, 0)
+	pdf.Line(18, pdf.GetY(), 18+shipLeftW, pdf.GetY())
+	pdf.SetDashPattern([]float64{}, 0)
+	pdf.Ln(1)
+
+	// Right column
+	shipRightW := 69.6
+	pdf.SetY(maxY + 10)
+	pdf.SetX(18+shipLeftW+5)
+	pdf.SetFont("Arial", "", 7.5)
+	pdf.SetTextColor(100, 116, 139)
+	pdf.CellFormat(shipRightW*0.4, 4, "BL / AWB No.", "", 0, "L", false, 0, "")
+	pdf.SetFont("Arial", "B", 8.5)
+	pdf.SetTextColor(15, 23, 42)
+	pdf.CellFormat(shipRightW*0.6, 4, safeStr(data, "bl_awb_number", ""), "", 1, "R", false, 0, "")
+	pdf.SetDrawColor(200, 200, 200)
+	pdf.SetDashPattern([]float64{1, 1}, 0)
+	pdf.Line(18+shipLeftW+5, pdf.GetY(), 18+shipLeftW+5+shipRightW, pdf.GetY())
+	pdf.SetDashPattern([]float64{}, 0)
+	pdf.Ln(1)
+
+	pdf.SetX(18+shipLeftW+5)
+	pdf.SetFont("Arial", "", 7.5)
+	pdf.SetTextColor(100, 116, 139)
+	pdf.CellFormat(shipRightW*0.4, 4, "Port of Discharge", "", 0, "L", false, 0, "")
+	pdf.SetFont("Arial", "B", 8.5)
+	pdf.SetTextColor(15, 23, 42)
+	pdf.CellFormat(shipRightW*0.6, 4, safeStr(data, "port_of_destination", ""), "", 1, "R", false, 0, "")
+	pdf.SetDrawColor(200, 200, 200)
+	pdf.SetDashPattern([]float64{1, 1}, 0)
+	pdf.Line(18+shipLeftW+5, pdf.GetY(), 18+shipLeftW+5+shipRightW, pdf.GetY())
+	pdf.SetDashPattern([]float64{}, 0)
+	pdf.Ln(1)
+
+	pdf.SetX(18+shipLeftW+5)
+	pdf.SetFont("Arial", "", 7.5)
+	pdf.SetTextColor(100, 116, 139)
+	pdf.CellFormat(shipRightW*0.4, 4, "Container Type", "", 0, "L", false, 0, "")
+	pdf.SetFont("Arial", "B", 8.5)
+	pdf.SetTextColor(15, 23, 42)
+	pdf.CellFormat(shipRightW*0.6, 4, safeStr(data, "container_type", ""), "", 1, "R", false, 0, "")
+	pdf.SetDrawColor(200, 200, 200)
+	pdf.SetDashPattern([]float64{1, 1}, 0)
+	pdf.Line(18+shipLeftW+5, pdf.GetY(), 18+shipLeftW+5+shipRightW, pdf.GetY())
+	pdf.SetDashPattern([]float64{}, 0)
 	pdf.Ln(6)
 
 	// -- PRODUCT SPECIFICATIONS SECTION --

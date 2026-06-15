@@ -127,8 +127,8 @@
 
               <!-- Inline LC Compliance (Special) -->
               <div *ngIf="slot.key === 'lc' && getDocMode(slot) !== 'Missing'" class="lc-utility">
-                <button class="btn-util" (click)="toggleLcChecker()">
-                  ⚖️ LC COMPLIANCE CHECKER
+                <button class="btn-util" (click)="openComplianceModal()">
+                  ⚖️ LC COMPLIANCE GATEKEEPER
                 </button>
               </div>
 
@@ -139,71 +139,16 @@
     </div>
   </main>
 
-  <!-- LC Checker Modal/Overlay -->
-  <div class="lc-overlay" *ngIf="isLcCheckerOpen">
-    <div class="lc-modal">
-      <header class="modal-header">
-        <h3>LC Compliance Engine</h3>
-        <button class="close-btn" (click)="toggleLcChecker()">×</button>
-      </header>
-      
-      <div class="modal-body">
-        <div class="form-grid">
-          <div class="form-field">
-            <label>LC Number</label>
-            <input type="text" [(ngModel)]="lcCheckForm.lcNumber" placeholder="e.g. LC-001/2026">
-          </div>
-          <div class="form-field">
-            <label>LC Expiry</label>
-            <input type="date" [(ngModel)]="lcCheckForm.expiryDate">
-          </div>
-          <div class="form-field">
-            <label>LC Amount</label>
-            <input type="number" [(ngModel)]="lcCheckForm.amount">
-          </div>
-          <div class="form-field">
-            <label>Port of Loading</label>
-            <input type="text" [(ngModel)]="lcCheckForm.portOfLoading">
-          </div>
-          <div class="form-field">
-            <label>Port of Discharge</label>
-            <input type="text" [(ngModel)]="lcCheckForm.portOfDischarge">
-          </div>
-          <div class="form-field" style="grid-column: span 2;">
-            <label>Goods Description</label>
-            <textarea [(ngModel)]="lcCheckForm.goodsDescription"></textarea>
-          </div>
-        </div>
-        
-        <button class="btn-run" (click)="runLcCheck()">Run Audit Check</button>
-
-        <!-- Results Table -->
-        <div *ngIf="lcCheckStatus" class="audit-results">
-          <div class="audit-banner" [class]="lcCheckStatus">
-            {{ lcCheckStatus === 'green' ? '✓ All checks passed' : '⚠️ Discrepancies detected' }}
-          </div>
-          <table class="results-table">
-            <thead>
-              <tr>
-                <th>Criteria</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr *ngFor="let res of lcCheckResults">
-                <td>{{ res.name }}</td>
-                <td [class]="res.status">{{ res.msg }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  </div>
+  <app-compliance-verification-modal
+    *ngIf="isComplianceModalOpen"
+    [productId]="dealId"
+    [vaultDocuments]="vaultDocsList"
+    (close)="closeComplianceModal()"
+    (saved)="onComplianceSaved()">
+  </app-compliance-verification-modal>
 
 </div>
 
 <div class="loader-full" *ngIf="loading">
-  <div class="spinner-xl"></div>
-  <p>Synchronizing Secure Vault...</p>
+  <app-ship-loader size="lg" message="Synchronizing Secure Vault"></app-ship-loader>
 </div>

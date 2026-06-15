@@ -1,0 +1,189 @@
+<div class="modal-overlay-2060">
+  <div class="modal-card-2060 premium-modal">
+    
+    <button class="modal-close-btn top-right" (click)="close.emit()">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+    </button>
+    
+    <div class="m-header premium-header">
+       <div class="header-icon-wrapper" [ngClass]="{'ready': report?.readiness_score === 100}">
+         <svg *ngIf="report?.readiness_score < 100" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="12" y1="18" x2="12" y2="12"></line><line x1="9" y1="15" x2="15" y2="15"></line></svg>
+         <svg *ngIf="report?.readiness_score === 100" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+       </div>
+       <div class="header-text-content">
+         <h2 class="modal-title">Document Readiness</h2>
+         <p class="modal-subtitle">Generate high-fidelity {{ docLabel }}</p>
+       </div>
+    </div>
+
+    <div class="m-body premium-form">
+      <!-- Loading State -->
+      <div *ngIf="loading" class="loading-state">
+        <app-ship-loader size="sm" message="Analyzing document cluster"></app-ship-loader>
+      </div>
+
+      <!-- Report State -->
+      <div *ngIf="!loading && report" class="report-content">
+        
+        <!-- Score Graphic 2060 -->
+        <div class="score-container-2060">
+          <svg class="score-ring-2060" viewBox="0 0 120 120">
+            <circle class="ring-bg" cx="60" cy="60" r="54"></circle>
+            <circle class="ring-progress" cx="60" cy="60" r="54" 
+                    [ngClass]="getScoreColorClass()"
+                    [attr.stroke-dasharray]="339.29"
+                    [attr.stroke-dashoffset]="339.29 - (report.readiness_score / 100 * 339.29)">
+            </circle>
+          </svg>
+          <div class="score-text-2060">
+            <span class="score-number">{{ report.readiness_score }}</span>
+            <span class="score-label">SCORE</span>
+          </div>
+        </div>
+
+        <!-- Missing Critical (Blocking) -->
+        <div *ngIf="report.missing_critical?.length > 0" class="missing-section critical">
+          <div class="section-header-2060">
+            <h4>Missing Critical Data</h4>
+            <p>The following fields are absolutely required to generate a legally binding {{ docLabel }}.</p>
+          </div>
+
+          <div class="premium-list">
+            <div class="premium-list-item" *ngFor="let field of report.missing_critical">
+              
+              <div class="item-display" *ngIf="!field.isEditing && !field.saved">
+                <div class="item-info">
+                  <span class="badge-tag">{{ field.section }}</span>
+                  <span class="field-label-2060">{{ field.field_label }}</span>
+                </div>
+                <button class="btn-text-action" (click)="openInlineEditor(field)">
+                  Fill Field
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+                </button>
+              </div>
+
+              <!-- Inline Editor -->
+              <div class="item-editor-2060" *ngIf="field.isEditing">
+                <div class="item-info">
+                  <span class="field-label-2060">{{ field.field_label }}</span>
+                </div>
+                <div class="editor-input-group">
+                  <!-- Normal input for everything EXCEPT standalone currency -->
+                  <input *ngIf="field.field_key !== 'currency'" 
+                         [type]="getFieldType(field.field_key)" 
+                         [(ngModel)]="field.inlineValue" 
+                         [placeholder]="field.is_combined_price ? 'Amount' : 'Enter ' + field.field_label"
+                         class="premium-input"
+                         (keyup.enter)="saveField(field)">
+                  
+                  <!-- Dropdown for combined currency -->
+                  <div class="select-wrapper" *ngIf="field.is_combined_price" style="position: relative; max-width: 110px;">
+                    <select [(ngModel)]="field.currencyValue"
+                            class="premium-input" style="width: 100%; padding-right: 32px; appearance: none; -webkit-appearance: none;">
+                       <option value="" disabled selected>Currency</option>
+                       <option value="USD">USD</option>
+                       <option value="EUR">EUR</option>
+                       <option value="GBP">GBP</option>
+                       <option value="INR">INR</option>
+                       <option value="AED">AED</option>
+                       <option value="SGD">SGD</option>
+                       <option value="AUD">AUD</option>
+                       <option value="JPY">JPY</option>
+                       <option value="CNY">CNY</option>
+                    </select>
+                    <svg style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); pointer-events: none; color: #a1a1aa;" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                  </div>
+
+                  <!-- Dropdown for standalone currency -->
+                  <div class="select-wrapper" *ngIf="field.field_key === 'currency'" style="position: relative; flex: 1;">
+                    <select [(ngModel)]="field.inlineValue"
+                            class="premium-input" style="width: 100%; padding-right: 32px; appearance: none; -webkit-appearance: none;">
+                       <option value="" disabled selected>Select Currency</option>
+                       <option value="USD">USD</option>
+                       <option value="EUR">EUR</option>
+                       <option value="GBP">GBP</option>
+                       <option value="INR">INR</option>
+                       <option value="AED">AED</option>
+                       <option value="SGD">SGD</option>
+                       <option value="AUD">AUD</option>
+                       <option value="JPY">JPY</option>
+                       <option value="CNY">CNY</option>
+                    </select>
+                    <svg style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); pointer-events: none; color: #a1a1aa;" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                  </div>
+                  
+                  <button class="btn-action-small save" (click)="saveField(field)" [disabled]="field.saving">
+                    {{ field.saving ? 'Saving' : 'Confirm' }}
+                  </button>
+                  <button class="btn-action-small cancel" (click)="cancelInlineEditor(field)" [disabled]="field.saving">Cancel</button>
+                </div>
+              </div>
+
+              <!-- Saved State -->
+              <div class="item-display success-state" *ngIf="field.saved">
+                <div class="item-info">
+                  <span class="badge-tag success">{{ field.section }}</span>
+                  <span class="field-label-2060">{{ field.field_label }}</span>
+                </div>
+                <div class="success-indicator">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+
+        <!-- Missing Recommended (Non-blocking) -->
+        <div *ngIf="report.missing_critical?.length === 0 && report.missing_recommended?.length > 0" class="missing-section recommended">
+          <div class="premium-alert-banner warning">
+            <svg class="alert-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+            <div class="alert-content">
+              <strong>Advisory Notice</strong>
+              <p>Some recommended fields are missing. The generated document will output placeholder dashes (—) for these sections.</p>
+            </div>
+          </div>
+
+          <div class="premium-list simple">
+            <div class="premium-list-item" *ngFor="let field of report.missing_recommended">
+              <div class="item-info">
+                <span class="badge-tag advisory">{{ field.section }}</span>
+                <span class="field-label-2060">{{ field.field_label }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Modal Footer -->
+    <div class="premium-footer" *ngIf="!loading && report">
+      <button class="btn-secondary" (click)="close.emit()">Cancel</button>
+
+      <ng-container *ngIf="report.missing_critical?.length > 0">
+        <!-- Disabled Generate button if critical fields missing -->
+        <button class="btn-elite" disabled>
+          Generate Document
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+        </button>
+      </ng-container>
+
+      <ng-container *ngIf="report.missing_critical?.length === 0 && report.missing_recommended?.length > 0">
+        <button class="btn-secondary" style="border-color: var(--aetra-teal); color: var(--aetra-teal);" (click)="handleFillMissing()">Fix Missing</button>
+        <button class="btn-elite" (click)="handleProceed()">
+          Generate Anyway
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+        </button>
+      </ng-container>
+
+      <ng-container *ngIf="report.missing_critical?.length === 0 && report.missing_recommended?.length === 0">
+        <!-- Not normally reached since we skip modal, but just in case -->
+        <button class="btn-elite" (click)="handleProceed()">
+          Generate Document
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+        </button>
+      </ng-container>
+    </div>
+  </div>
+</div>

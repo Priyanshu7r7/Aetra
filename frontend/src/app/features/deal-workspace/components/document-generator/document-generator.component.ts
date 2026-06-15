@@ -8,8 +8,11 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { Lead } from '../../../../core/models/lead.interface';
 import { LeadProduct } from '../../../../core/models/lead-product.interface';
 import { finalize, takeUntil, filter } from 'rxjs/operators';
-import { Subject } from 'rxjs';
+import { Subject, forkJoin } from 'rxjs';
 import { A4DocumentPreviewComponent } from '../../../../shared/components/a4-document-preview/a4-document-preview.component';
+import { DocumentReadinessModalComponent } from '../document-readiness-modal/document-readiness-modal.component';
+import { ShipLoaderComponent } from '../../../../shared/components/ship-loader/ship-loader.component';
+import { ComplianceVerificationModalComponent } from '../compliance-verification-modal/compliance-verification-modal.component';
 
 export interface ValidationError {
   field_name: string;
@@ -21,7 +24,7 @@ export interface ValidationError {
 @Component({
   selector: 'app-document-generator',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, A4DocumentPreviewComponent],
+  imports: [CommonModule, FormsModule, RouterModule, A4DocumentPreviewComponent, DocumentReadinessModalComponent, ShipLoaderComponent, ComplianceVerificationModalComponent],
   templateUrl: './document-generator.component.html',
   styleUrls: ['./document-generator.component.css']
 })
@@ -61,6 +64,23 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
   currentFilter: 'all' | 'upload' | 'generated' | 'missing' = 'all';
   unifiedDocs: any[] = []; // cached — rebuilt only when data/filter changes
   confirmRegenerateDocId: number | null = null;
+
+  isReadinessModalOpen = false;
+  readinessDocType = '';
+  readinessDocLabel = '';
+
+  // Readiness Scores
+  readinessScores: { [docType: string]: any } = {};
+
+  // Copy Modal State
+  allDeals: any[] = [];
+  // Modals & UI States
+  isCopyModalOpen = false;
+  copySourceDocType = '';
+  copyTargetDealId: number | null = null;
+  
+  isComplianceModalOpen = false;
+  cachedAvailableDocs: any[] = [];
 
   readonly PHASE_DOC_CARDS: { [key: number]: { key: string; name: string; type: 'generated' | 'upload'; docType?: string; required: boolean; indiaOnly?: boolean; details?: string }[] } = {
     1: [
@@ -191,83 +211,68 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
       }
     }, 15000);
 
-    this.api.getLead(this.leadId).pipe(takeUntil(this.destroy$)).subscribe({
-      next: (lead) => {
-        this.zone.run(() => {
-          this.lead = lead;
-          if (lead.products && Array.isArray(lead.products)) {
-            this.product = lead.products.find((p: any) => p.id === this.dealId) || null;
-          } else {
-            this.product = null;
-          }
-          if (!this.product) {
-            this.loading = false;
-            this.errorMessage = 'Deal not found — it may have been deleted.';
-            this.cdr.detectChanges();
-            return;
-          }
-          this.selectedPhase = this.product.pipeline_stage || 1;
-          this.loadGeneratedDocs();
-          this.loadFirmProfile();
-        });
-      },
-      error: (err) => {
-        this.zone.run(() => {
-          console.error('Failed to load lead', err);
-          this.loading = false;
-          this.errorMessage = err.status === 404
-            ? 'Lead not found.'
-            : 'Failed to load deal data — is the server running?';
-          this.cdr.detectChanges();
-        });
-      }
-    });
-  }
+    forkJoin({
+      lead: this.api.getLead(this.leadId),
+      firmProfile: this.api.getFirmProfile(),
+      docs: this.api.getGeneratedDocs(this.dealId),
+      leads: this.api.getLeads()
+    }).pipe(takeUntil(this.destroy$)).subscribe({
+      next: (results) => {
+        this.lead = results.lead;
+        if (this.lead.products && Array.isArray(this.lead.products)) {
+          this.product = this.lead.products.find((p: any) => p.id === this.dealId) || null;
+        } else {
+          this.product = null;
+        }
 
-  loadFirmProfile() {
-    this.api.getFirmProfile().pipe(takeUntil(this.destroy$)).subscribe({
-      next: (profile) => {
-        this.zone.run(() => {
-          this.firmProfile = profile;
-          this.rebuildUnifiedDocs();
+        if (!this.product) {
+          this.loading = false;
+          this.errorMessage = 'Deal not found — it may have been deleted.';
           this.cdr.detectChanges();
+          return;
+        }
+        
+        this.selectedPhase = this.product.pipeline_stage || 1;
+        this.firmProfile = results.firmProfile;
+        this.generatedDocs = results.docs || [];
+
+        const deals: any[] = [];
+        results.leads.forEach(l => {
+          if (l.products) {
+            l.products.forEach((p: any) => {
+              if (p.id !== this.dealId) {
+                deals.push({ ...p, lead_contact: l.contact_name });
+              }
+            });
+          }
         });
+        this.allDeals = deals;
+
+        this.loading = false;
+        if (this.loadingTimeout) {
+          clearTimeout(this.loadingTimeout);
+          this.loadingTimeout = null;
+        }
+
+        this.rebuildUnifiedDocs();
+        this.loadReadinessScores();
+        this.cdr.detectChanges();
       },
       error: (err) => {
-        console.warn('Could not load firm profile', err);
-        // Non-fatal — studio still functions without firm profile
+        console.error('Failed to load data', err);
+        this.loading = false;
+        this.errorMessage = 'Failed to load deal data — is the server running?';
+        this.cdr.detectChanges();
       }
     });
   }
 
   loadGeneratedDocs() {
-    if (!this.dealId) {
-      this.loading = false;
-      this.rebuildUnifiedDocs();
-      this.cdr.detectChanges();
-      return;
-    }
-    this.api.getGeneratedDocs(this.dealId).pipe(takeUntil(this.destroy$)).subscribe({
+    this.api.getGeneratedDocs(this.dealId).subscribe({
       next: (docs) => {
-        this.zone.run(() => {
-          this.generatedDocs = docs || [];
-          this.loading = false;
-          if (this.loadingTimeout) {
-            clearTimeout(this.loadingTimeout);
-            this.loadingTimeout = null;
-          }
-          this.rebuildUnifiedDocs();
-          this.cdr.detectChanges();
-        });
-      },
-      error: (err) => {
-        this.zone.run(() => {
-          console.error('Failed to load generated docs', err);
-          this.loading = false;
-          this.errorMessage = 'Could not load documents — please refresh.';
-          this.rebuildUnifiedDocs();
-          this.cdr.detectChanges();
-        });
+        this.generatedDocs = docs || [];
+        this.rebuildUnifiedDocs();
+        this.cdr.detectChanges();
       }
     });
   }
@@ -375,9 +380,10 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
   getDocStatus(type: string): any {
     const docs = this.generatedDocs.filter(d => d.doc_type === type);
     if (!docs.length) return { status: 'Not Started', class: 'badge-inactive', doc: null };
-    const latest = docs.reduce((prev, current) => (prev.doc_version > current.doc_version) ? prev : current);
+    const latest = docs.reduce((prev, current) => (prev.version > current.version) ? prev : current);
 
-    if (latest.status === 'final') return { status: 'Final', class: 'badge-success', doc: latest };
+    const status = (latest.status || '').toLowerCase();
+    if (status === 'final' || status === 'finalized') return { status: 'Final', class: 'badge-success', doc: latest };
     return { status: 'Draft', class: 'badge-draft', doc: latest };
   }
 
@@ -388,8 +394,9 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
     }
 
     if (docDef.type === 'generated') {
-      if (docRecord.status === 'draft') return { text: 'Generated — Draft', class: 'badge-amber', state: 2 };
-      if (docRecord.status === 'final') {
+      const status = (docRecord.status || '').toLowerCase();
+      if (status === 'draft') return { text: 'Generated — Draft', class: 'badge-amber', state: 2 };
+      if (status === 'final' || status === 'finalized') {
         if (docRecord.sent_at) return { text: 'Sent', class: 'badge-blue', state: 3 };
         return { text: 'Generated — Final', class: 'badge-teal', state: 3 };
       }
@@ -401,11 +408,156 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
     return { text: 'Unknown', class: 'badge-grey-light', state: 1 };
   }
 
+  loadReadinessScores() {
+    const docTypes = [
+      'Quotation', 'ProformaInvoice', 'SalesContract', 'LcComplianceReport',
+      'PackingList', 'ShippingInstructions', 'ShippingBillDataSheet',
+      'CommercialInvoice', 'CertificateOfOrigin', 'BankCoverLetter', 'BillOfExchange'
+    ];
+
+    const requests = docTypes.map(docType => this.api.getDocumentReadiness(this.dealId, docType));
+    
+    forkJoin(requests).pipe(takeUntil(this.destroy$)).subscribe({
+      next: (results) => {
+        results.forEach((report, index) => {
+          this.readinessScores[docTypes[index]] = report;
+        });
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.warn('Could not load readiness scores', err);
+      }
+    });
+  }
+
+  loadAllDeals() {
+    this.api.getLeads().pipe(takeUntil(this.destroy$)).subscribe({
+      next: (leads) => {
+        const deals: any[] = [];
+        leads.forEach(lead => {
+          if (lead.products) {
+            lead.products.forEach((p: any) => {
+              if (p.id !== this.dealId) {
+                deals.push({ ...p, lead_contact: lead.contact_name });
+              }
+            });
+          }
+        });
+        this.allDeals = deals;
+      },
+      error: (err) => console.warn('Could not load all deals', err)
+    });
+  }
+
+  getScore(docType: string): number {
+    return this.readinessScores[docType]?.ReadinessScore ?? 0;
+  }
+
+  getScoreColor(docType: string): string {
+    const score = this.getScore(docType);
+    if (score < 50) return '#ef4444'; // red
+    if (score < 80) return '#f59e0b'; // amber
+    return '#10b981'; // green
+  }
+
+  openCopyModal(docType: string) {
+    this.copySourceDocType = docType;
+    this.copyTargetDealId = null;
+    this.isCopyModalOpen = true;
+  }
+
+  closeCopyModal() {
+    this.isCopyModalOpen = false;
+  }
+
+  openComplianceModal() {
+    this.cachedAvailableDocs = this.buildDocsForCompliance();
+    this.isComplianceModalOpen = true;
+  }
+
+  closeComplianceModal() {
+    this.isComplianceModalOpen = false;
+    this.loadData(); // Reload to update any generated docs
+  }
+
+  private buildDocsForCompliance(): any[] {
+    const docs: any[] = [];
+    
+    // Helper to find phaseId from docType or key
+    const findPhaseId = (keyOrType: string): number | string => {
+      for (const phase of Object.keys(this.PHASE_DOC_CARDS)) {
+        const found = this.PHASE_DOC_CARDS[parseInt(phase, 10)].find(d => d.key === keyOrType || d.docType === keyOrType);
+        if (found) return parseInt(phase, 10);
+      }
+      return 'N/A';
+    };
+
+    // Add all manually uploaded documents
+    if (this.product && this.product.documents) {
+      for (const doc of this.product.documents) {
+        let prettyName = 'Uploaded Document';
+        const docSlot = doc.doc_slot;
+        if (docSlot) {
+          Object.values(this.PHASE_DOC_CARDS).forEach(phaseDocs => {
+            const found = phaseDocs.find(d => d.key === docSlot);
+            if (found) prettyName = found.name;
+          });
+        }
+        
+        docs.push({
+          id: doc.id,
+          type: 'upload',
+          name: prettyName,
+          original_filename: doc.file_name || 'Uploaded Document',
+          file_path: doc.file_path,
+          stage: doc.stage || findPhaseId(docSlot || '')
+        });
+      }
+    }
+
+    // Add only finalized generated documents, excluding the compliance report itself
+    if (this.generatedDocs) {
+      for (const doc of this.generatedDocs) {
+        if (doc.status === 'finalized' && doc.doc_type !== 'LcComplianceReport') {
+          const meta = this.DOCUMENT_TYPES.find(d => d.type === doc.doc_type);
+          docs.push({
+            id: doc.id,
+            type: 'generated',
+            name: meta ? meta.label : 'Generated Document',
+            original_filename: doc.doc_number || doc.doc_type || 'Generated Document',
+            file_path: doc.file_path,
+            stage: findPhaseId(doc.doc_type)
+          });
+        }
+      }
+    }
+
+    return docs;
+  }
+
+  confirmCopyShipment() {
+    if (!this.copyTargetDealId) return;
+    this.api.copyShipmentDetails(this.dealId, this.copyTargetDealId).subscribe({
+      next: () => {
+        this.toast.success('Shipment details copied successfully!');
+        this.closeCopyModal();
+      },
+      error: (err) => {
+        this.toast.error('Failed to copy shipment details');
+        console.error(err);
+      }
+    });
+  }
+
   getVaultDocStatus(slotKey: string): any {
     const docs = this.product?.documents?.filter(d => d.doc_slot === slotKey);
     if (!docs || !docs.length) return null;
     const latest = [...docs].sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())[0];
     return latest;
+  }
+
+  get vaultDocsList(): any[] {
+    return this.product?.documents || [];
   }
 
 
@@ -444,19 +596,67 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
     });
   }
 
-  initiateRegenerate(docId: number) {
-    this.confirmRegenerateDocId = docId;
-    this.cdr.detectChanges();
+  isVersionHistoryOpen = false;
+  documentVersions: any[] = [];
+  viewingVersionDocId: number | null = null;
+  regeneratingDocData: any = null;
+
+  initiateRegenerate(doc: any) {
+    try {
+      this.regeneratingDocData = JSON.parse(doc.doc_data);
+    } catch (e) {
+      this.regeneratingDocData = null;
+    }
+
+    if (doc.status === 'draft' || !doc.status) {
+      // Overwrite draft without confirmation
+      this.initiateGeneration(doc.doc_type);
+    } else {
+      // Show confirmation for finalized
+      this.confirmRegenerateDocId = doc.id;
+      this.cdr.detectChanges();
+    }
   }
 
   cancelRegenerate() {
     this.confirmRegenerateDocId = null;
+    this.regeneratingDocData = null;
     this.cdr.detectChanges();
   }
 
   confirmRegenerate(docType: string) {
     this.confirmRegenerateDocId = null;
     this.initiateGeneration(docType);
+  }
+
+  openVersionHistory(docId: number, docType: string) {
+    this.isVersionHistoryOpen = true;
+    this.documentVersions = [];
+    this.viewingVersionDocId = null;
+    this.api.getGeneratedDocumentVersions(docId).subscribe({
+      next: (versions) => {
+        this.documentVersions = versions;
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        this.toast.error('Failed to load version history');
+      }
+    });
+  }
+
+  closeVersionHistory() {
+    this.isVersionHistoryOpen = false;
+    this.viewingVersionDocId = null;
+  }
+
+  viewVersion(versionDoc: any) {
+    this.viewingVersionDocId = versionDoc.id;
+    this.api.getGeneratedDoc(versionDoc.id).subscribe({
+      next: (doc) => {
+        this.viewGeneratedDoc(doc);
+      },
+      error: () => this.toast.error('Failed to load document version')
+    });
   }
 
   getDocSvg(docDef: any): SafeHtml {
@@ -507,6 +707,27 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
   }
 
   initiateGeneration(docType: string) {
+    this.readinessDocType = docType;
+    this.readinessDocLabel = this.DOCUMENT_TYPES.find(d => d.type === docType)?.label || docType;
+    this.isReadinessModalOpen = true;
+  }
+
+  onReadinessProceed() {
+    this.isReadinessModalOpen = false;
+    this.continueGeneration(this.readinessDocType);
+  }
+
+  onJumpToSection(location: string) {
+    if (location.startsWith('/firm-profile')) {
+      this.router.navigate(['/firm/profile']);
+    } else if (location.startsWith('lead-details')) {
+      this.router.navigate(['/firm/lead', this.leadId]);
+    } else {
+      this.router.navigate(['/firm/lead', this.leadId, 'deal', this.dealId]);
+    }
+  }
+
+  continueGeneration(docType: string) {
     this.generatingDocType = docType;
     this.generationForm = {};
 
@@ -517,17 +738,73 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
           { key: "seal_no", label: "Seal No" },
           { key: "gross_weight_kg", label: "Gross Weight KG" },
           { key: "net_weight_kg", label: "Net Weight KG" },
-          { key: "number_of_packages", label: "Number of Packages" }
+          { key: "number_of_packages", label: "Number of Packages" },
+          { key: "package_type", label: "Package Type (Optional)" },
+          { key: "dimensions_cm", label: "Dimensions cm (Optional)" },
+          { key: "cbm", label: "CBM (Optional)" },
+          { key: "shipping_marks", label: "Shipping Marks (Optional)" },
+          { key: "vessel_name", label: "Vessel Name (Optional)" },
+          { key: "bl_awb_number", label: "BL/AWB Number (Optional)" }
         ];
+        
+        const docData = this.regeneratingDocData;
+        const plProd = this.product;
+
+        if (docData) {
+          this.generationForm["container_no"] = docData.container_number ? String(docData.container_number) : (plProd?.container_number ? String(plProd.container_number) : "");
+          this.generationForm["seal_no"] = docData.seal_no ? String(docData.seal_no) : (plProd?.seal_no ? String(plProd.seal_no) : "");
+          this.generationForm["gross_weight_kg"] = docData.gross_weight ? String(parseFloat(docData.gross_weight)) : (plProd?.gross_weight ? String(plProd.gross_weight) : "");
+          this.generationForm["net_weight_kg"] = docData.net_weight ? String(parseFloat(docData.net_weight)) : (plProd?.net_weight ? String(plProd.net_weight) : "");
+          this.generationForm["number_of_packages"] = docData.total_packages ? String(parseInt(docData.total_packages, 10)) : (plProd?.total_packages ? String(plProd.total_packages) : "");
+          this.generationForm["package_type"] = docData.package_type ? String(docData.package_type) : (plProd?.package_type ? String(plProd.package_type) : "");
+          this.generationForm["cbm"] = docData.cbm ? String(parseFloat(docData.cbm)) : (plProd?.cbm ? String(plProd.cbm) : "");
+          this.generationForm["dimensions_cm"] = docData.dimensions_cm ? String(docData.dimensions_cm) : (plProd?.dimensions_cm ? String(plProd.dimensions_cm) : "");
+          this.generationForm["shipping_marks"] = docData.shipping_marks ? String(docData.shipping_marks) : (plProd?.shipping_marks ? String(plProd.shipping_marks) : "");
+          this.generationForm["vessel_name"] = docData.vessel_name ? String(docData.vessel_name) : (plProd?.vessel_name ? String(plProd.vessel_name) : "");
+          this.generationForm["bl_awb_number"] = docData.bl_awb_number ? String(docData.bl_awb_number) : (plProd?.bl_awb_number ? String(plProd.bl_awb_number) : "");
+        } else if (plProd) {
+          if (plProd.container_number) this.generationForm["container_no"] = String(plProd.container_number);
+          if (plProd.seal_no) this.generationForm["seal_no"] = String(plProd.seal_no);
+          if (plProd.gross_weight && plProd.gross_weight > 0) this.generationForm["gross_weight_kg"] = String(plProd.gross_weight);
+          if (plProd.net_weight && plProd.net_weight > 0) this.generationForm["net_weight_kg"] = String(plProd.net_weight);
+          if (plProd.total_packages && plProd.total_packages > 0) this.generationForm["number_of_packages"] = String(plProd.total_packages);
+          if (plProd.package_type) this.generationForm["package_type"] = String(plProd.package_type);
+          if (plProd.cbm && plProd.cbm > 0) this.generationForm["cbm"] = String(plProd.cbm);
+          if (plProd.dimensions_cm) this.generationForm["dimensions_cm"] = String(plProd.dimensions_cm);
+          if (plProd.shipping_marks) this.generationForm["shipping_marks"] = String(plProd.shipping_marks);
+          if (plProd.vessel_name) this.generationForm["vessel_name"] = String(plProd.vessel_name);
+          if (plProd.bl_awb_number) this.generationForm["bl_awb_number"] = String(plProd.bl_awb_number);
+        }
         break;
       case 'ShippingInstructions':
         this.requiredFields = [
           { key: "forwarder_name", label: "FORWARDER NAME" },
           { key: "freight_terms", label: "FREIGHT TERMS", type: "select", options: ["Freight Prepaid", "Freight Collect"] },
+          { key: "product_name", label: "DESCRIPTION OF GOODS" },
           { key: "container_no", label: "CONTAINER NO (OPTIONAL)" },
           { key: "seal_no", label: "SEAL NO (OPTIONAL)" }
         ];
         this.generationForm["freight_terms"] = "Freight Prepaid";
+
+        const siDocData = this.regeneratingDocData;
+        const prod = this.product;
+        
+        if (siDocData) {
+          this.generationForm["container_no"] = (siDocData.container_no && siDocData.container_no !== "TBA") ? String(siDocData.container_no) : (prod?.container_number ? String(prod.container_number) : "");
+          this.generationForm["seal_no"] = (siDocData.seal_no && siDocData.seal_no !== "TBA") ? String(siDocData.seal_no) : (prod?.seal_no ? String(prod.seal_no) : "");
+          
+          if (siDocData.product_name) {
+            this.generationForm["product_name"] = String(siDocData.product_name);
+          } else if (siDocData.commodity) {
+            this.generationForm["product_name"] = String(siDocData.commodity);
+          } else if (prod?.product_name) {
+            this.generationForm["product_name"] = String(prod.product_name);
+          }
+        } else if (prod) {
+          if (prod.container_number) this.generationForm["container_no"] = String(prod.container_number);
+          if (prod.seal_no) this.generationForm["seal_no"] = String(prod.seal_no);
+          if (prod.product_name) this.generationForm["product_name"] = String(prod.product_name);
+        }
         break;
       case 'CommercialInvoice':
         this.requiredFields = [
@@ -579,6 +856,8 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
 
     if (this.requiredFields.length === 0) {
       this.confirmGeneration();
+    } else {
+      this.cdr.detectChanges();
     }
   }
 
@@ -587,12 +866,38 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
     this.requiredFields = [];
     this.generationForm = {};
     this.validationErrors = [];
+    this.regeneratingDocData = null;
   }
 
   confirmGeneration() {
     if (!this.dealId || !this.generatingDocType) return;
     this.isGeneratingDoc = true;
     this.validationErrors = []; // Reset on new attempt
+
+    // IMMEDIATELY persist any shipment data the user typed, BEFORE generation
+    // This ensures data is saved even if generation fails (422, network error, etc.)
+    if (this.product && Object.keys(this.generationForm).length > 0) {
+      const syncPayload = { ...this.product };
+      let needsSync = false;
+
+      if (this.generationForm["container_no"]) { syncPayload.container_number = this.generationForm["container_no"]; needsSync = true; }
+      if (this.generationForm["seal_no"]) { syncPayload.seal_no = this.generationForm["seal_no"]; needsSync = true; }
+      if (this.generationForm["gross_weight_kg"]) { syncPayload.gross_weight = parseFloat(this.generationForm["gross_weight_kg"]); needsSync = true; }
+      if (this.generationForm["net_weight_kg"]) { syncPayload.net_weight = parseFloat(this.generationForm["net_weight_kg"]); needsSync = true; }
+      if (this.generationForm["number_of_packages"]) { syncPayload.total_packages = parseInt(this.generationForm["number_of_packages"], 10); needsSync = true; }
+      if (this.generationForm["package_type"]) { syncPayload.package_type = this.generationForm["package_type"]; needsSync = true; }
+      if (this.generationForm["cbm"]) { syncPayload.cbm = parseFloat(this.generationForm["cbm"]); needsSync = true; }
+      if (this.generationForm["dimensions_cm"]) { syncPayload.dimensions_cm = this.generationForm["dimensions_cm"]; needsSync = true; }
+      if (this.generationForm["shipping_marks"]) { syncPayload.shipping_marks = this.generationForm["shipping_marks"]; needsSync = true; }
+      if (this.generationForm["vessel_name"]) { syncPayload.vessel_name = this.generationForm["vessel_name"]; needsSync = true; }
+      if (this.generationForm["bl_awb_number"]) { syncPayload.bl_awb_number = this.generationForm["bl_awb_number"]; needsSync = true; }
+
+      if (needsSync) {
+        this.api.updateLeadProduct(this.dealId, syncPayload).subscribe({
+          next: () => Object.assign(this.product!, syncPayload)
+        });
+      }
+    }
 
     this.api.generateDocument(this.dealId, this.generatingDocType, this.generationForm).pipe(
       finalize(() => {
@@ -601,17 +906,22 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
     ).subscribe({
       next: (doc) => {
         this.zone.run(() => {
+
           this.cancelGeneration();
           this.loadGeneratedDocs();
           const docName = this.DOCUMENT_TYPES.find(d => d.type === doc.doc_type)?.label || doc.doc_type;
-          this.toast.success(`${docName} generated — review and finalise when ready.`);
+          this.toast.success(`Document generated — click Preview to view.`);
         });
       },
       error: (err) => {
         this.zone.run(() => {
           if (err.status === 422 && err.error?.errors) {
             this.validationErrors = err.error.errors;
-            // Removed generic toast to prioritize the visual validation block
+            this.toast.warning('Please fill in all required fields. Check the top of the form for missing data.');
+            setTimeout(() => {
+              const panel = document.querySelector('.doc-detail-content');
+              if (panel) panel.scrollTop = 0;
+            }, 50);
           } else {
             this.toast.error('Document could not be generated — check your deal data and try again');
           }
@@ -655,7 +965,36 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
     }
   }
 
-  downloadPDF(docId: number, docNumber: string) {
+  async downloadPDF(docId: number, docNumber: string, docType?: string) {
+    // PackingList: use HTML preview → html2pdf (same quality as the on-screen preview)
+    if (docType === 'PackingList') {
+      // Open the preview first (if not already open) so the DOM element exists
+      const doc = this.generatedDocs.find(d => d.id === docId);
+      if (doc) {
+        this.viewGeneratedDoc(doc);
+        // Allow Angular to render the A4 template, then capture it
+        await new Promise(r => setTimeout(r, 600));
+        const element = document.getElementById('printable-a4') as HTMLElement;
+        if (element) {
+          const html2pdf = (await import('html2pdf.js')).default || (await import('html2pdf.js'));
+          const opt = {
+            margin:      [8, 8, 8, 8] as [number, number, number, number],
+            filename:    `${docNumber || 'PackingList'}.pdf`,
+            image:       { type: 'jpeg' as const, quality: 0.98 },
+            html2canvas: { scale: 2, useCORS: true, letterRendering: true },
+            jsPDF:       { unit: 'mm' as const, format: 'a4' as const, orientation: 'portrait' as const },
+            pagebreak:   { mode: ['css', 'legacy'] }
+          };
+          await html2pdf().set(opt).from(element).save();
+          this.toast.success('Packing List PDF downloaded.');
+        } else {
+          this.toast.error('Could not find preview element. Please open Preview first, then download.');
+        }
+      }
+      return;
+    }
+
+    // All other document types: use the backend Go fpdf renderer
     this.downloadingDocId = docId;
     this.pdfError = '';
     this.api.downloadPDF(docId).subscribe({
@@ -680,6 +1019,7 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
       }
     });
   }
+
 
   openSendPanel(doc: any) {
     this.sendingDocId = doc.id;

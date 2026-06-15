@@ -64,6 +64,10 @@ export class ApiService {
     return this.http.put(`${this.apiUrl}/leads/products/${productId}`, productDetails, this.getHeaders());
   }
 
+  copyShipmentDetails(sourceProductId: number, targetProductId: number): Observable<any> {
+    return this.http.post(`${this.apiUrl}/leads/products/${sourceProductId}/copy-shipment-to/${targetProductId}`, {}, this.getHeaders());
+  }
+
   duplicateDeal(productId: number, targetLeadId: number): Observable<LeadProduct> {
     return this.http.post<LeadProduct>(`${this.apiUrl}/leads/products/${productId}/duplicate`, { lead_id: targetLeadId }, this.getHeaders());
   }
@@ -85,7 +89,15 @@ export class ApiService {
   }
 
   restoreLead(id: number): Observable<any> {
-    return this.http.post(`${this.apiUrl}/leads/${id}/restore`, {}, this.getHeaders());
+    return this.http.put(`${this.apiUrl}/leads/${id}/restore`, {}, this.getHeaders());
+  }
+
+  restoreProduct(id: number): Observable<any> {
+    return this.http.put(`${this.apiUrl}/leads/products/${id}/restore`, {}, this.getHeaders());
+  }
+
+  getArchivedItems(): Observable<any[]> {
+    return this.http.get<any[]>(`${this.apiUrl}/archive`, this.getHeaders());
   }
 
   permanentDeleteLead(id: number): Observable<any> {
@@ -178,12 +190,20 @@ export class ApiService {
     return this.http.post(`${this.apiUrl}/leads/products/${productId}/generate/${docType}`, extraData || {}, this.getHeaders());
   }
 
+  getDocumentReadiness(productId: number, docType: string): Observable<any> {
+    return this.http.get<any>(`${this.apiUrl}/leads/products/${productId}/readiness/${docType}`, this.getHeaders());
+  }
+
   getGeneratedDocs(productId: number): Observable<any[]> {
     return this.http.get<any[]>(`${this.apiUrl}/leads/products/${productId}/generated`, this.getHeaders());
   }
 
   getGeneratedDoc(docId: number): Observable<any> {
     return this.http.get(`${this.apiUrl}/leads/products/generated/${docId}`, this.getHeaders());
+  }
+
+  getGeneratedDocumentVersions(docId: number): Observable<any[]> {
+    return this.http.get<any[]>(`${this.apiUrl}/leads/products/generated/${docId}/versions`, this.getHeaders());
   }
 
   deleteGeneratedDoc(docId: number): Observable<any> {
@@ -259,6 +279,22 @@ export class ApiService {
 
   getComplianceRule(originCountry: string, destinationCountry: string): Observable<ComplianceResult> {
     return this.http.get<ComplianceResult>(`${this.apiUrl}/compliance/rules?origin_country=${originCountry}&destination_country=${destinationCountry}`, this.getHeaders());
+  }
+
+  getProductSchema(hsCode: string, destination?: string): Observable<any> {
+    let url = `${this.apiUrl}/products/schema?hs_code=${hsCode}`;
+    if (destination) {
+      url += `&destination=${destination}`;
+    }
+    return this.http.get<any>(url, this.getHeaders());
+  }
+
+  getLcCompliance(productId: number): Observable<any> {
+    return this.http.get<any>(`${this.apiUrl}/leads/products/${productId}/lc-compliance`, this.getHeaders());
+  }
+
+  updateLcCompliance(productId: number, data: any): Observable<any> {
+    return this.http.put(`${this.apiUrl}/leads/products/${productId}/lc-compliance`, data, this.getHeaders());
   }
 
   getProductHealth(id: number): Observable<any> {

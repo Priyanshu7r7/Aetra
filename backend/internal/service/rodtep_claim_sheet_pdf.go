@@ -10,7 +10,7 @@ import (
 	"github.com/go-pdf/fpdf"
 )
 
-func renderRodtepClaimSheetPDF(pdf *fpdf.Fpdf, data map[string]interface{}, firm *models.FirmProfile) {
+func renderRodtepClaimSheetPDF(pdf *AetraPdf, data map[string]interface{}, firm *models.FirmProfile) {
 	// Setup document font and margins
 	pdf.SetFont("Arial", "", 9)
 	pdf.SetMargins(18, 15, 18)

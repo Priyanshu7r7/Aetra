@@ -1,0 +1,313 @@
+<div class="modal-backdrop">
+  <div class="split-modal-container">
+    
+    <!-- Modal Header -->
+    <div class="modal-header">
+      <div class="header-titles">
+        <h2>LC Compliance Gatekeeper</h2>
+        <p>Verify documents against UCP 600 standards before generating the final report.</p>
+      </div>
+      <button class="close-btn" (click)="close.emit()">
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Modal Body: Split Screen -->
+    <div class="split-body" *ngIf="!isLoading">
+      
+      <!-- LEFT PANE: Document Viewer -->
+      <div class="left-pane">
+        <div class="doc-selector-bar">
+          <label><i class="fas fa-eye"></i> Audit Target</label>
+          <div class="selector-wrapper">
+            <i class="fas fa-file-invoice"></i>
+            <select [ngModel]="selectedDoc" (ngModelChange)="selectDocument($event)">
+              <option *ngIf="vaultDocuments.length === 0" [ngValue]="null" disabled selected>No documents uploaded</option>
+              <option *ngFor="let doc of vaultDocuments" [ngValue]="doc">{{ doc.name ? (doc.name + ' — ') : '' }}{{ doc.original_filename }} (Phase {{doc.stage || 'N/A'}})</option>
+            </select>
+          </div>
+        </div>
+        
+        <div class="pdf-viewer-container">
+          <div *ngIf="!selectedDocUrl" class="no-doc-state">
+            <i class="fas fa-file-pdf"></i>
+            <p>Upload a document to the vault to view it here.</p>
+          </div>
+          <iframe *ngIf="selectedDocUrl" [src]="selectedDocUrl" class="pdf-iframe"></iframe>
+        </div>
+      </div>
+
+      <!-- RIGHT PANE: Digital Checklist -->
+      <div class="right-pane">
+        <div class="tabs">
+          <button [class.active]="activeTab === 'commercial'" (click)="activeTab = 'commercial'">Comm. Invoice</button>
+          <button [class.active]="activeTab === 'transport'" (click)="activeTab = 'transport'">Transport Doc</button>
+          <button [class.active]="activeTab === 'insurance'" (click)="activeTab = 'insurance'">Insurance</button>
+          <button [class.active]="activeTab === 'origin'" (click)="activeTab = 'origin'">Cert. of Origin</button>
+          <button [class.active]="activeTab === 'conclusion'" (click)="activeTab = 'conclusion'" class="conclusion-tab">Conclusion</button>
+        </div>
+
+        <div class="tab-content scrollable">
+          
+          <!-- COMMERCIAL INVOICE TAB -->
+          <div *ngIf="activeTab === 'commercial'" class="checklist-section">
+            <h3>UCP 600 Art. 18: Commercial Invoice</h3>
+            
+            <div class="check-item">
+              <label>1. Is it issued by the Beneficiary? (Art 18.a.i)</label>
+              <div class="toggle-group">
+                <button [class.selected]="getField('commercial', 'issued_by_beneficiary').status === 'pass'" (click)="setField('commercial', 'issued_by_beneficiary', 'pass')"><i class="fas fa-check-circle"></i> Pass</button>
+                <button [class.selected]="getField('commercial', 'issued_by_beneficiary').status === 'fail'" (click)="setField('commercial', 'issued_by_beneficiary', 'fail')" class="fail"><i class="fas fa-times-circle"></i> Fail</button>
+                <button [class.selected]="getField('commercial', 'issued_by_beneficiary').status === 'na'" (click)="setField('commercial', 'issued_by_beneficiary', 'na')"><i class="fas fa-minus-circle"></i> N/A</button>
+              </div>
+              <input type="text" placeholder="Examiner notes..." [ngModel]="getField('commercial', 'issued_by_beneficiary').note" (ngModelChange)="setField('commercial', 'issued_by_beneficiary', getField('commercial', 'issued_by_beneficiary').status, $event)">
+            </div>
+
+            <div class="check-item">
+              <label>2. Is it made out to the Applicant? (Art 18.a.ii)</label>
+              <div class="toggle-group">
+                <button [class.selected]="getField('commercial', 'made_to_applicant').status === 'pass'" (click)="setField('commercial', 'made_to_applicant', 'pass')"><i class="fas fa-check-circle"></i> Pass</button>
+                <button [class.selected]="getField('commercial', 'made_to_applicant').status === 'fail'" (click)="setField('commercial', 'made_to_applicant', 'fail')" class="fail"><i class="fas fa-times-circle"></i> Fail</button>
+                <button [class.selected]="getField('commercial', 'made_to_applicant').status === 'na'" (click)="setField('commercial', 'made_to_applicant', 'na')"><i class="fas fa-minus-circle"></i> N/A</button>
+              </div>
+              <input type="text" placeholder="Examiner notes..." [ngModel]="getField('commercial', 'made_to_applicant').note" (ngModelChange)="setField('commercial', 'made_to_applicant', getField('commercial', 'made_to_applicant').status, $event)">
+            </div>
+
+            <div class="check-item system-verified" *ngIf="getField('commercial', 'currency_matches').status === 'pass'">
+              <div class="sys-badge"><i class="fas fa-robot"></i> System Verified</div>
+              <label>3. Does Currency match LC?</label>
+              <p class="sys-note">{{ getField('commercial', 'currency_matches').note }}</p>
+            </div>
+            <div class="check-item" *ngIf="getField('commercial', 'currency_matches').status !== 'pass'">
+               <label>3. Does Currency match LC? (Art 18.a.iii)</label>
+               <div class="toggle-group">
+                 <button [class.selected]="getField('commercial', 'currency_matches').status === 'pass'" (click)="setField('commercial', 'currency_matches', 'pass')"><i class="fas fa-check-circle"></i> Pass</button>
+                 <button [class.selected]="getField('commercial', 'currency_matches').status === 'fail'" (click)="setField('commercial', 'currency_matches', 'fail')" class="fail"><i class="fas fa-times-circle"></i> Fail</button>
+                 <button [class.selected]="getField('commercial', 'currency_matches').status === 'na'" (click)="setField('commercial', 'currency_matches', 'na')"><i class="fas fa-minus-circle"></i> N/A</button>
+               </div>
+            </div>
+
+            <div class="check-item">
+              <label>4. Does the description of goods correspond with the credit?</label>
+              <div class="toggle-group">
+                <button [class.selected]="getField('commercial', 'description_matches').status === 'pass'" (click)="setField('commercial', 'description_matches', 'pass')"><i class="fas fa-check-circle"></i> Pass</button>
+                <button [class.selected]="getField('commercial', 'description_matches').status === 'fail'" (click)="setField('commercial', 'description_matches', 'fail')" class="fail"><i class="fas fa-times-circle"></i> Fail</button>
+                <button [class.selected]="getField('commercial', 'description_matches').status === 'na'" (click)="setField('commercial', 'description_matches', 'na')"><i class="fas fa-minus-circle"></i> N/A</button>
+              </div>
+            </div>
+
+            <div class="check-item">
+              <label>5. Value does not exceed the amount available under the credit?</label>
+              <div class="toggle-group">
+                <button [class.selected]="getField('commercial', 'value_not_exceed').status === 'pass'" (click)="setField('commercial', 'value_not_exceed', 'pass')"><i class="fas fa-check-circle"></i> Pass</button>
+                <button [class.selected]="getField('commercial', 'value_not_exceed').status === 'fail'" (click)="setField('commercial', 'value_not_exceed', 'fail')" class="fail"><i class="fas fa-times-circle"></i> Fail</button>
+                <button [class.selected]="getField('commercial', 'value_not_exceed').status === 'na'" (click)="setField('commercial', 'value_not_exceed', 'na')"><i class="fas fa-minus-circle"></i> N/A</button>
+              </div>
+            </div>
+
+            <div class="check-item">
+              <label>6. No over-shipment / partial shipment rules breached?</label>
+              <div class="toggle-group">
+                <button [class.selected]="getField('commercial', 'no_overshipment').status === 'pass'" (click)="setField('commercial', 'no_overshipment', 'pass')"><i class="fas fa-check-circle"></i> Pass</button>
+                <button [class.selected]="getField('commercial', 'no_overshipment').status === 'fail'" (click)="setField('commercial', 'no_overshipment', 'fail')" class="fail"><i class="fas fa-times-circle"></i> Fail</button>
+                <button [class.selected]="getField('commercial', 'no_overshipment').status === 'na'" (click)="setField('commercial', 'no_overshipment', 'na')"><i class="fas fa-minus-circle"></i> N/A</button>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- TRANSPORT DOC TAB -->
+          <div *ngIf="activeTab === 'transport'" class="checklist-section">
+            <h3>UCP 600 Art. 20: Bill of Lading</h3>
+            
+            <div class="check-item">
+              <label>1. Is it Clean on Board? (Art 27)</label>
+              <div class="toggle-group">
+                <button [class.selected]="getField('transport', 'clean_on_board').status === 'pass'" (click)="setField('transport', 'clean_on_board', 'pass')"><i class="fas fa-check-circle"></i> Pass</button>
+                <button [class.selected]="getField('transport', 'clean_on_board').status === 'fail'" (click)="setField('transport', 'clean_on_board', 'fail')" class="fail"><i class="fas fa-times-circle"></i> Fail</button>
+                <button [class.selected]="getField('transport', 'clean_on_board').status === 'na'" (click)="setField('transport', 'clean_on_board', 'na')"><i class="fas fa-minus-circle"></i> N/A</button>
+              </div>
+            </div>
+
+            <div class="check-item">
+              <label>2. Are Ports of Loading/Discharge correct? (Art 20.a.iii)</label>
+              <div class="toggle-group">
+                <button [class.selected]="getField('transport', 'ports_correct').status === 'pass'" (click)="setField('transport', 'ports_correct', 'pass')"><i class="fas fa-check-circle"></i> Pass</button>
+                <button [class.selected]="getField('transport', 'ports_correct').status === 'fail'" (click)="setField('transport', 'ports_correct', 'fail')" class="fail"><i class="fas fa-times-circle"></i> Fail</button>
+                <button [class.selected]="getField('transport', 'ports_correct').status === 'na'" (click)="setField('transport', 'ports_correct', 'na')"><i class="fas fa-minus-circle"></i> N/A</button>
+              </div>
+            </div>
+            
+            <div class="check-item">
+              <label>3. Is it properly signed by Carrier/Master?</label>
+              <div class="toggle-group">
+                <button [class.selected]="getField('transport', 'signed_properly').status === 'pass'" (click)="setField('transport', 'signed_properly', 'pass')"><i class="fas fa-check-circle"></i> Pass</button>
+                <button [class.selected]="getField('transport', 'signed_properly').status === 'fail'" (click)="setField('transport', 'signed_properly', 'fail')" class="fail"><i class="fas fa-times-circle"></i> Fail</button>
+                <button [class.selected]="getField('transport', 'signed_properly').status === 'na'" (click)="setField('transport', 'signed_properly', 'na')"><i class="fas fa-minus-circle"></i> N/A</button>
+              </div>
+            </div>
+
+            <div class="check-item">
+              <label>4. Indicates goods shipped on board named vessel?</label>
+              <div class="toggle-group">
+                <button [class.selected]="getField('transport', 'shipped_on_board').status === 'pass'" (click)="setField('transport', 'shipped_on_board', 'pass')"><i class="fas fa-check-circle"></i> Pass</button>
+                <button [class.selected]="getField('transport', 'shipped_on_board').status === 'fail'" (click)="setField('transport', 'shipped_on_board', 'fail')" class="fail"><i class="fas fa-times-circle"></i> Fail</button>
+                <button [class.selected]="getField('transport', 'shipped_on_board').status === 'na'" (click)="setField('transport', 'shipped_on_board', 'na')"><i class="fas fa-minus-circle"></i> N/A</button>
+              </div>
+            </div>
+
+            <div class="check-item">
+              <label>5. Consignee and Notify Party exactly as per LC?</label>
+              <div class="toggle-group">
+                <button [class.selected]="getField('transport', 'consignee_correct').status === 'pass'" (click)="setField('transport', 'consignee_correct', 'pass')"><i class="fas fa-check-circle"></i> Pass</button>
+                <button [class.selected]="getField('transport', 'consignee_correct').status === 'fail'" (click)="setField('transport', 'consignee_correct', 'fail')" class="fail"><i class="fas fa-times-circle"></i> Fail</button>
+                <button [class.selected]="getField('transport', 'consignee_correct').status === 'na'" (click)="setField('transport', 'consignee_correct', 'na')"><i class="fas fa-minus-circle"></i> N/A</button>
+              </div>
+            </div>
+
+            <div class="check-item">
+              <label>6. Presented within 21 days of shipment date?</label>
+              <div class="toggle-group">
+                <button [class.selected]="getField('transport', 'presented_within_21_days').status === 'pass'" (click)="setField('transport', 'presented_within_21_days', 'pass')"><i class="fas fa-check-circle"></i> Pass</button>
+                <button [class.selected]="getField('transport', 'presented_within_21_days').status === 'fail'" (click)="setField('transport', 'presented_within_21_days', 'fail')" class="fail"><i class="fas fa-times-circle"></i> Fail</button>
+                <button [class.selected]="getField('transport', 'presented_within_21_days').status === 'na'" (click)="setField('transport', 'presented_within_21_days', 'na')"><i class="fas fa-minus-circle"></i> N/A</button>
+              </div>
+            </div>
+
+            <div class="check-item">
+              <label>7. All originals required by LC have been presented?</label>
+              <div class="toggle-group">
+                <button [class.selected]="getField('transport', 'all_originals_presented').status === 'pass'" (click)="setField('transport', 'all_originals_presented', 'pass')"><i class="fas fa-check-circle"></i> Pass</button>
+                <button [class.selected]="getField('transport', 'all_originals_presented').status === 'fail'" (click)="setField('transport', 'all_originals_presented', 'fail')" class="fail"><i class="fas fa-times-circle"></i> Fail</button>
+                <button [class.selected]="getField('transport', 'all_originals_presented').status === 'na'" (click)="setField('transport', 'all_originals_presented', 'na')"><i class="fas fa-minus-circle"></i> N/A</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- INSURANCE TAB -->
+          <div *ngIf="activeTab === 'insurance'" class="checklist-section">
+            <h3>UCP 600 Art. 28: Insurance</h3>
+
+            <div class="check-item">
+              <label>1. Issued and signed by an insurance company/underwriter?</label>
+              <div class="toggle-group">
+                <button [class.selected]="getField('insurance', 'issued_by_insurance_co').status === 'pass'" (click)="setField('insurance', 'issued_by_insurance_co', 'pass')"><i class="fas fa-check-circle"></i> Pass</button>
+                <button [class.selected]="getField('insurance', 'issued_by_insurance_co').status === 'fail'" (click)="setField('insurance', 'issued_by_insurance_co', 'fail')" class="fail"><i class="fas fa-times-circle"></i> Fail</button>
+                <button [class.selected]="getField('insurance', 'issued_by_insurance_co').status === 'na'" (click)="setField('insurance', 'issued_by_insurance_co', 'na')"><i class="fas fa-minus-circle"></i> N/A</button>
+              </div>
+            </div>
+
+            <div class="check-item">
+              <label>2. Date of issuance is not later than the date of shipment?</label>
+              <div class="toggle-group">
+                <button [class.selected]="getField('insurance', 'date_not_later_than_shipment').status === 'pass'" (click)="setField('insurance', 'date_not_later_than_shipment', 'pass')"><i class="fas fa-check-circle"></i> Pass</button>
+                <button [class.selected]="getField('insurance', 'date_not_later_than_shipment').status === 'fail'" (click)="setField('insurance', 'date_not_later_than_shipment', 'fail')" class="fail"><i class="fas fa-times-circle"></i> Fail</button>
+                <button [class.selected]="getField('insurance', 'date_not_later_than_shipment').status === 'na'" (click)="setField('insurance', 'date_not_later_than_shipment', 'na')"><i class="fas fa-minus-circle"></i> N/A</button>
+              </div>
+            </div>
+
+            <div class="check-item">
+              <label>3. Coverage is at least 110% of CIF/CIP value? (Art 28.f.ii)</label>
+              <div class="toggle-group">
+                <button [class.selected]="getField('insurance', 'coverage_110').status === 'pass'" (click)="setField('insurance', 'coverage_110', 'pass')"><i class="fas fa-check-circle"></i> Pass</button>
+                <button [class.selected]="getField('insurance', 'coverage_110').status === 'fail'" (click)="setField('insurance', 'coverage_110', 'fail')" class="fail"><i class="fas fa-times-circle"></i> Fail</button>
+                <button [class.selected]="getField('insurance', 'coverage_110').status === 'na'" (click)="setField('insurance', 'coverage_110', 'na')"><i class="fas fa-minus-circle"></i> N/A</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- ORIGIN TAB -->
+          <div *ngIf="activeTab === 'origin'" class="checklist-section">
+            <h3>ISBP 821: Certificate of Origin</h3>
+            
+            <div class="check-item">
+              <label>1. Issued by the entity stated in the credit?</label>
+              <div class="toggle-group">
+                <button [class.selected]="getField('origin', 'issued_by_correct_entity').status === 'pass'" (click)="setField('origin', 'issued_by_correct_entity', 'pass')"><i class="fas fa-check-circle"></i> Pass</button>
+                <button [class.selected]="getField('origin', 'issued_by_correct_entity').status === 'fail'" (click)="setField('origin', 'issued_by_correct_entity', 'fail')" class="fail"><i class="fas fa-times-circle"></i> Fail</button>
+                <button [class.selected]="getField('origin', 'issued_by_correct_entity').status === 'na'" (click)="setField('origin', 'issued_by_correct_entity', 'na')"><i class="fas fa-minus-circle"></i> N/A</button>
+              </div>
+            </div>
+
+            <div class="check-item">
+              <label>2. Consignor/Exporter matches the beneficiary?</label>
+              <div class="toggle-group">
+                <button [class.selected]="getField('origin', 'consignor_matches').status === 'pass'" (click)="setField('origin', 'consignor_matches', 'pass')"><i class="fas fa-check-circle"></i> Pass</button>
+                <button [class.selected]="getField('origin', 'consignor_matches').status === 'fail'" (click)="setField('origin', 'consignor_matches', 'fail')" class="fail"><i class="fas fa-times-circle"></i> Fail</button>
+                <button [class.selected]="getField('origin', 'consignor_matches').status === 'na'" (click)="setField('origin', 'consignor_matches', 'na')"><i class="fas fa-minus-circle"></i> N/A</button>
+              </div>
+            </div>
+
+            <div class="check-item">
+              <label>3. Country of origin matches the LC requirement exactly?</label>
+              <div class="toggle-group">
+                <button [class.selected]="getField('origin', 'origin_matches').status === 'pass'" (click)="setField('origin', 'origin_matches', 'pass')"><i class="fas fa-check-circle"></i> Pass</button>
+                <button [class.selected]="getField('origin', 'origin_matches').status === 'fail'" (click)="setField('origin', 'origin_matches', 'fail')" class="fail"><i class="fas fa-times-circle"></i> Fail</button>
+                <button [class.selected]="getField('origin', 'origin_matches').status === 'na'" (click)="setField('origin', 'origin_matches', 'na')"><i class="fas fa-minus-circle"></i> N/A</button>
+              </div>
+            </div>
+
+            <div class="check-item">
+              <label>4. Goods description does not conflict with invoice/LC?</label>
+              <div class="toggle-group">
+                <button [class.selected]="getField('origin', 'description_not_conflict').status === 'pass'" (click)="setField('origin', 'description_not_conflict', 'pass')"><i class="fas fa-check-circle"></i> Pass</button>
+                <button [class.selected]="getField('origin', 'description_not_conflict').status === 'fail'" (click)="setField('origin', 'description_not_conflict', 'fail')" class="fail"><i class="fas fa-times-circle"></i> Fail</button>
+                <button [class.selected]="getField('origin', 'description_not_conflict').status === 'na'" (click)="setField('origin', 'description_not_conflict', 'na')"><i class="fas fa-minus-circle"></i> N/A</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- CONCLUSION TAB -->
+          <div *ngIf="activeTab === 'conclusion'" class="checklist-section conclusion-tab-content">
+            <h3>Final Bank Conclusion</h3>
+            
+            <div class="form-group">
+              <label>Overall Decision</label>
+              <select [(ngModel)]="record.overall_decision" class="decision-select" [class.discrepant]="record.overall_decision === 'DISCREPANT'">
+                <option value="">-- Select Decision --</option>
+                <option value="COMPLIANT">Strictly Compliant</option>
+                <option value="DISCREPANT">Discrepant</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label>Bank Action</label>
+              <select [(ngModel)]="record.bank_action">
+                <option value="">-- Select Action --</option>
+                <option value="processing_payment">Processing Payment / Acceptance</option>
+                <option value="holding_documents">Holding Documents at Presenter's Risk</option>
+                <option value="returning_documents">Returning Documents to Presenter</option>
+                <option value="acting_per_instructions">Acting strictly per applicant's waiver instructions</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label>Discrepancies / Examiner Notes</label>
+              <textarea [(ngModel)]="record.discrepancies_notes" rows="6" placeholder="List any discrepancies found here. This will be printed on the final PDF report."></textarea>
+            </div>
+            
+            <div class="warning-box" *ngIf="record.overall_decision === 'COMPLIANT' && record.discrepancies_notes.length > 0">
+               <i class="fas fa-exclamation-triangle"></i> You marked this as COMPLIANT but added discrepancy notes. Please verify.
+            </div>
+          </div>
+
+        </div>
+
+        <div class="modal-footer">
+          <button class="save-draft-btn" (click)="saveRecord(false)" [disabled]="isSaving">Save Draft</button>
+          <button class="submit-btn" (click)="saveRecord(true)" [disabled]="isSaving || !record.overall_decision">
+             <i class="fas fa-lock"></i> Sign & Lock Verification
+          </button>
+        </div>
+      </div>
+    </div>
+    
+    <div class="loading-state" *ngIf="isLoading">
+      <div class="spinner"></div>
+      <p>Loading compliance records...</p>
+    </div>
+  </div>
+</div>

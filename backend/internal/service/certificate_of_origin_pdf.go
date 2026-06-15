@@ -8,7 +8,7 @@ import (
 	"github.com/go-pdf/fpdf"
 )
 
-func renderCertificateOfOriginPDF(pdf *fpdf.Fpdf, data map[string]interface{}, firm *models.FirmProfile) {
+func renderCertificateOfOriginPDF(pdf *AetraPdf, data map[string]interface{}, firm *models.FirmProfile) {
 	// Setup document font and margins
 	pdf.SetFont("Arial", "", 9)
 	pdf.SetMargins(18, 15, 18)
@@ -141,11 +141,16 @@ func renderCertificateOfOriginPDF(pdf *fpdf.Fpdf, data map[string]interface{}, f
 	pdf.CellFormat(83, 4, "Means of transport and route:", "", 2, "L", false, 0, "")
 	pdf.SetFont("Arial", "B", 8.5)
 	vessel := safeStr(data, "vessel_name", "")
-	route := fmt.Sprintf("Ocean Freight, %s to %s", safeStr(data, "port_of_loading", ""), safeStr(data, "port_of_destination", ""))
-	if vessel != "" {
-		route += fmt.Sprintf(" via %s", vessel)
-	}
+	pol := safeStr(data, "port_of_loading", "")
+	pod := safeStr(data, "port_of_destination", "")
+	
+	route := fmt.Sprintf("Ocean Freight to %s", pod)
 	pdf.MultiCell(83, 4.5, route, "", "L", false)
+	
+	pdf.SetFont("Arial", "", 8)
+	pdf.Ln(1)
+	pdf.SetX(107)
+	pdf.CellFormat(83, 4, fmt.Sprintf("Vessel: %s   Port of Loading: %s", vessel, pol), "", 2, "L", false, 0, "")
 	
 	pdf.SetXY(107, gridY+38)
 	pdf.SetFont("Arial", "", 8)

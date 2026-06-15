@@ -45,18 +45,20 @@ export class A4DocumentPreviewComponent implements OnInit {
     return false;
   }
 
-  getValue(key: string, fallback: string = '[Not provided]'): string {
-    if (this.isFieldWaiting(key)) {
+  getValue(key: string, fallback: string = '—'): string {
+    if (!this.parsedData) return fallback;
+    const val = this.parsedData[key];
+    if (val === undefined || val === null || (typeof val === 'string' && val.trim() === '')) {
       return fallback;
     }
-    return this.parsedData[key];
+    return val;
   }
 
   isExtraField(key: string): boolean {
     const extraFields = [
       'container_no', 'seal_no', 'bl_number', 'vessel_name', 
       'voyage_no', 'freight_terms', 'port_loading', 'port_discharge',
-      'gross_weight_kg', 'net_weight_kg', 'number_of_packages'
+      'gross_weight', 'net_weight', 'total_packages'
     ];
     return extraFields.includes(key);
   }
@@ -65,10 +67,34 @@ export class A4DocumentPreviewComponent implements OnInit {
     window.print();
   }
 
-  onDownload() {
-    if (this.doc) {
-      this.download.emit({ id: this.doc.id, doc_number: this.doc.doc_number });
-    }
+  async onDownload() {
+    if (!this.doc) return;
+    const filename = `${this.doc.doc_number || this.doc.doc_type}.pdf`;
+
+    // Multi-page documents (SPA, Quotation, Proforma) use their own wrapper
+    const multiPageTypes = ['SalesContract', 'SPA', 'Quotation', 'ProformaInvoice'];
+    const elementId = multiPageTypes.includes(this.doc?.doc_type)
+      ? 'printable-multi-page'
+      : 'printable-a4';
+
+    const element = document.getElementById(elementId) as HTMLElement;
+    if (!element) return;
+
+    await this.htmlToPdf(element, filename);
+  }
+
+  /** Shared HTML-to-PDF utility — usable by external callers (e.g. document generator card). */
+  async htmlToPdf(element: HTMLElement, filename: string): Promise<void> {
+    const html2pdf = (await import('html2pdf.js')).default || (await import('html2pdf.js'));
+    const opt = {
+      margin:      [8, 8, 8, 8] as [number, number, number, number],
+      filename,
+      image:       { type: 'jpeg' as const, quality: 0.98 },
+      html2canvas: { scale: 2, useCORS: true, letterRendering: true },
+      jsPDF:       { unit: 'mm' as const, format: 'a4' as const, orientation: 'portrait' as const },
+      pagebreak:   { mode: ['css', 'legacy'] }
+    };
+    await html2pdf().set(opt).from(element).save();
   }
 
   onClose() {

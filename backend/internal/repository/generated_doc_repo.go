@@ -30,6 +30,29 @@ func (r *GeneratedDocRepository) FindByProductID(productID uint) ([]models.Gener
 	return docs, nil
 }
 
+// DocumentVersionDTO represents a lightweight version of a document.
+type DocumentVersionDTO struct {
+	ID           uint       `json:"id"`
+	Version      int        `json:"version"`
+	Status       string     `json:"status"`
+	DocNumber    string     `json:"doc_number"`
+	CreatedAt    time.Time  `json:"created_at"`
+	FinalizedAt  *time.Time `json:"finalized_at"`
+	SupersededAt *time.Time `json:"superseded_at"`
+	SupersededBy *uint      `json:"superseded_by"`
+}
+
+// FindVersionsByDealAndType returns lightweight version history for a deal and doctype.
+func (r *GeneratedDocRepository) FindVersionsByDealAndType(productID uint, docType string) ([]DocumentVersionDTO, error) {
+	var versions []DocumentVersionDTO
+	err := r.db.Model(&models.GeneratedDocument{}).
+		Select("id, version, status, doc_number, created_at, finalized_at, superseded_at, superseded_by").
+		Where("product_id = ? AND doc_type = ?", productID, docType).
+		Order("version DESC").
+		Find(&versions).Error
+	return versions, err
+}
+
 // FindByID returns a single generated document.
 func (r *GeneratedDocRepository) FindByID(id uint) (*models.GeneratedDocument, error) {
 	var doc models.GeneratedDocument
@@ -43,7 +66,17 @@ func (r *GeneratedDocRepository) FindByID(id uint) (*models.GeneratedDocument, e
 func (r *GeneratedDocRepository) FindLatestByType(productID uint, docType string) (*models.GeneratedDocument, error) {
 	var doc models.GeneratedDocument
 	if err := r.db.Where("product_id = ? AND doc_type = ?", productID, docType).
-		Order("doc_version desc").First(&doc).Error; err != nil {
+		Order("version desc").First(&doc).Error; err != nil {
+		return nil, err
+	}
+	return &doc, nil
+}
+
+// FindMostRecentActive returns the latest active (draft or finalized) doc of a given type.
+func (r *GeneratedDocRepository) FindMostRecentActive(productID uint, docType string) (*models.GeneratedDocument, error) {
+	var doc models.GeneratedDocument
+	if err := r.db.Where("product_id = ? AND doc_type = ? AND status IN (?, ?)", productID, docType, "draft", "finalized").
+		Order("version desc").First(&doc).Error; err != nil {
 		return nil, err
 	}
 	return &doc, nil
@@ -54,7 +87,7 @@ func (r *GeneratedDocRepository) GetNextVersion(productID uint, docType string) 
 	var maxVersion int
 	r.db.Model(&models.GeneratedDocument{}).
 		Where("product_id = ? AND doc_type = ?", productID, docType).
-		Select("COALESCE(MAX(doc_version), 0)").Scan(&maxVersion)
+		Select("COALESCE(MAX(version), 0)").Scan(&maxVersion)
 	return maxVersion + 1
 }
 
@@ -63,9 +96,14 @@ func (r *GeneratedDocRepository) Delete(id uint) error {
 	return r.db.Delete(&models.GeneratedDocument{}, id).Error
 }
 
-// UpdateStatus updates the status of a document (draft→final).
+// UpdateStatus updates the status of a document (e.g., draft→finalized).
 func (r *GeneratedDocRepository) UpdateStatus(id uint, status string) error {
 	return r.db.Model(&models.GeneratedDocument{}).Where("id = ?", id).Update("status", status).Error
+}
+
+// Updates applies multiple changes to a document (used for versioning).
+func (r *GeneratedDocRepository) Updates(id uint, data map[string]interface{}) error {
+	return r.db.Model(&models.GeneratedDocument{}).Where("id = ?", id).Updates(data).Error
 }
 
 // UpdateFilePath sets the file_path for a generated document after PDF rendering.

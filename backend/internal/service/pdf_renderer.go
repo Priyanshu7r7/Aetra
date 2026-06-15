@@ -13,16 +13,65 @@ import (
 	"github.com/go-pdf/fpdf"
 )
 
+type AetraPdf struct {
+	*fpdf.Fpdf
+	Status string
+}
+
+func (a *AetraPdf) CellFormat(w, h float64, txtStr, borderStr string, ln int, alignStr string, fill bool, link int, linkStr string) {
+	if a.Status == "draft" && txtStr == "—" {
+		r, g, b := a.GetFillColor()
+		a.SetFillColor(230, 230, 230)
+		a.Fpdf.CellFormat(w, h, txtStr, borderStr, ln, alignStr, true, link, linkStr)
+		a.SetFillColor(int(r), int(g), int(b))
+	} else {
+		a.Fpdf.CellFormat(w, h, txtStr, borderStr, ln, alignStr, fill, link, linkStr)
+	}
+}
+
+func (a *AetraPdf) MultiCell(w, h float64, txtStr, borderStr, alignStr string, fill bool) {
+	if a.Status == "draft" && txtStr == "—" {
+		r, g, b := a.GetFillColor()
+		a.SetFillColor(230, 230, 230)
+		a.Fpdf.MultiCell(w, h, txtStr, borderStr, alignStr, true)
+		a.SetFillColor(int(r), int(g), int(b))
+	} else {
+		a.Fpdf.MultiCell(w, h, txtStr, borderStr, alignStr, fill)
+	}
+}
+
 // RenderDocumentPDF builds an A4 PDF from a GeneratedDocument record and FirmProfile.
-func RenderDocumentPDF(doc *models.GeneratedDocument, firm *models.FirmProfile) ([]byte, error) {
+func RenderDocumentPDF(doc *models.GeneratedDocument, _ *models.FirmProfile) ([]byte, error) {
+	if doc.DeletedAt.Valid {
+		return nil, fmt.Errorf("Cannot render a deleted document.")
+	}
+
 	var data map[string]interface{}
-	if err := json.Unmarshal([]byte(doc.DocData), &data); err != nil {
-		return nil, fmt.Errorf("failed to parse doc_data JSON: %w", err)
+	if err := json.Unmarshal([]byte(doc.SnapshotData), &data); err != nil {
+		return nil, fmt.Errorf("failed to parse snapshot_data JSON: %w", err)
+	}
+
+	// Reconstruct firm profile from immutable snapshot data
+	firm := &models.FirmProfile{
+		CompanyName:      safeStr(data, "firm_company_name", ""),
+		CompanyAddress:   safeStr(data, "firm_company_address", ""),
+		BankName:         safeStr(data, "firm_bank_name", ""),
+		BankBranch:       safeStr(data, "firm_bank_branch", ""),
+		BankAccountNo:    safeStr(data, "firm_bank_account_no", ""),
+		BankSWIFT:        safeStr(data, "firm_bank_swift", ""),
+		IECCode:          safeStr(data, "firm_iec_code", ""),
+		TaxId1:           safeStr(data, "firm_tax_id_1", ""),
+		TaxId2:           safeStr(data, "firm_tax_id_2", ""),
+		FirmCountry:      safeStr(data, "firm_country", ""),
+		CompanyLogoPath:  safeStr(data, "firm_logo_path", ""),
+		CompanyStampPath: safeStr(data, "firm_stamp_path", ""),
+		SignaturePath:    safeStr(data, "firm_signature_path", ""),
 	}
 
 	docTitle := safeStr(data, "doc_type_display", docTypeTitle(doc.DocType))
 
-	pdf := fpdf.New("P", "mm", "A4", "")
+	rawPdf := fpdf.New("P", "mm", "A4", "")
+	pdf := &AetraPdf{Fpdf: rawPdf, Status: doc.Status}
 	pdf.SetAutoPageBreak(true, 25)
 	
 	// Universal Footer (runs on every page break)
@@ -91,7 +140,7 @@ func RenderDocumentPDF(doc *models.GeneratedDocument, firm *models.FirmProfile) 
 
 // ── Universal Layout Components ──────────────────────────────────────────────
 
-func renderUniversalHeader(pdf *fpdf.Fpdf, title, docNo, date string, firm *models.FirmProfile) {
+func renderUniversalHeader(pdf *AetraPdf, title, docNo, date string, firm *models.FirmProfile) {
 	// 3 Column Layout: Logo/Name | Title | Ref Block
 	
 	// Left: Logo or Name
@@ -122,7 +171,7 @@ func renderUniversalHeader(pdf *fpdf.Fpdf, title, docNo, date string, firm *mode
 	pdf.SetY(45)
 }
 
-func renderUniversalBuyerSeller(pdf *fpdf.Fpdf, data map[string]interface{}, firm *models.FirmProfile) {
+func renderUniversalBuyerSeller(pdf *AetraPdf, data map[string]interface{}, firm *models.FirmProfile) {
 	colW := float64(85)
 	
 	// Headers
@@ -172,7 +221,7 @@ func renderUniversalBuyerSeller(pdf *fpdf.Fpdf, data map[string]interface{}, fir
 	pdf.Ln(5)
 }
 
-func renderUniversalProductTable(pdf *fpdf.Fpdf, data map[string]interface{}, docType string) {
+func renderUniversalProductTable(pdf *AetraPdf, data map[string]interface{}, docType string) {
 	// Proportional Widths: Desc (40%), HS (15%), Qty (15%), Price (15%), Total (15%)
 	wDesc, wHs, wQty, wPrc, wTot := 68.0, 25.5, 25.5, 25.5, 25.5
 
@@ -206,7 +255,7 @@ func renderUniversalProductTable(pdf *fpdf.Fpdf, data map[string]interface{}, do
 	pdf.Ln(5)
 }
 
-func setupUniversalFooter(pdf *fpdf.Fpdf, docNumber string, firm *models.FirmProfile) {
+func setupUniversalFooter(pdf *AetraPdf, docNumber string, firm *models.FirmProfile) {
 	pdf.SetFooterFunc(func() {
 		pdf.SetY(-15)
 		pdf.SetDrawColor(180, 180, 180)
@@ -223,7 +272,7 @@ func setupUniversalFooter(pdf *fpdf.Fpdf, docNumber string, firm *models.FirmPro
 
 // ── Specific Document Renderers ──────────────────────────────────────────────
 
-func renderPackingListTable(pdf *fpdf.Fpdf, data map[string]interface{}) {
+func renderPackingListTable(pdf *AetraPdf, data map[string]interface{}) {
 	pdf.SetFillColor(230, 241, 251)
 	pdf.SetFont("Arial", "B", 9)
 	pdf.CellFormat(55, 7, "Description", "1", 0, "L", true, 0, "")
@@ -241,7 +290,7 @@ func renderPackingListTable(pdf *fpdf.Fpdf, data map[string]interface{}) {
 	pdf.Ln(5)
 }
 
-func renderSalesContractClauses(pdf *fpdf.Fpdf, data map[string]interface{}) {
+func renderSalesContractClauses(pdf *AetraPdf, data map[string]interface{}) {
 	clauses := []struct {
 		heading string
 		key     string
@@ -264,7 +313,7 @@ func renderSalesContractClauses(pdf *fpdf.Fpdf, data map[string]interface{}) {
 	}
 }
 
-func renderBillOfExchangeText(pdf *fpdf.Fpdf, data map[string]interface{}) {
+func renderBillOfExchangeText(pdf *AetraPdf, data map[string]interface{}) {
 	pdf.SetFont("Arial", "", 10)
 	text := fmt.Sprintf(
 		"Pay %s of this FIRST of Exchange (Second of same tenor and date being unpaid), PAY TO THE ORDER OF %s THE SUM OF %s (%s) VALUE RECEIVED.\n\nDrawn on: %s\nB/L Reference: %s",
@@ -278,7 +327,7 @@ func renderBillOfExchangeText(pdf *fpdf.Fpdf, data map[string]interface{}) {
 	pdf.MultiCell(170, 6, text, "", "L", false)
 }
 
-func renderBankCoverLetterText(pdf *fpdf.Fpdf, data map[string]interface{}) {
+func renderBankCoverLetterText(pdf *AetraPdf, data map[string]interface{}) {
 	pdf.SetFont("Arial", "B", 10)
 	pdf.Cell(170, 6, "To: "+safeStr(data, "bank_name", "[Bank Name]"))
 	pdf.Ln(7)
@@ -295,7 +344,7 @@ func renderBankCoverLetterText(pdf *fpdf.Fpdf, data map[string]interface{}) {
 	pdf.MultiCell(170, 5, body, "", "L", false)
 }
 
-func renderTermsBlock(docType string, pdf *fpdf.Fpdf, data map[string]interface{}) {
+func renderTermsBlock(docType string, pdf *AetraPdf, data map[string]interface{}) {
 	terms := []struct { label, key string }{
 		{"Incoterm:", "incoterm"},
 		{"Payment Terms:", "payment_method"},
@@ -312,7 +361,7 @@ func renderTermsBlock(docType string, pdf *fpdf.Fpdf, data map[string]interface{
 	}
 }
 
-func renderBankDetails(docType string, pdf *fpdf.Fpdf, firm *models.FirmProfile) {
+func renderBankDetails(docType string, pdf *AetraPdf, firm *models.FirmProfile) {
 	if docType != "ProformaInvoice" && docType != "CommercialInvoice" && docType != "BankCoverLetter" || firm == nil { return }
 	pdf.Ln(5)
 	pdf.SetFont("Arial", "B", 9)
@@ -335,7 +384,7 @@ func renderBankDetails(docType string, pdf *fpdf.Fpdf, firm *models.FirmProfile)
 	}
 }
 
-func renderPaymentSchedule(pdf *fpdf.Fpdf, data map[string]interface{}) {
+func renderPaymentSchedule(pdf *AetraPdf, data map[string]interface{}) {
 	schedule, ok := data["payment_schedule"].([]interface{})
 	if !ok || len(schedule) == 0 { return }
 	pdf.Ln(5)
@@ -354,7 +403,7 @@ func renderPaymentSchedule(pdf *fpdf.Fpdf, data map[string]interface{}) {
 	}
 }
 
-func renderSignatureBlockLastPage(pdf *fpdf.Fpdf, firm *models.FirmProfile, docType string) {
+func renderSignatureBlockLastPage(pdf *AetraPdf, firm *models.FirmProfile, docType string) {
 	y := pdf.GetY()
 	if y > 230 { pdf.AddPage(); y = 20 }
 	
@@ -378,7 +427,7 @@ func renderSignatureBlockLastPage(pdf *fpdf.Fpdf, firm *models.FirmProfile, docT
 	}
 }
 
-func renderDraftWatermark(pdf *fpdf.Fpdf, status string) {
+func renderDraftWatermark(pdf *AetraPdf, status string) {
 	if status == "final" { return }
 	
 	for i := 1; i <= pdf.PageCount(); i++ {
@@ -397,13 +446,21 @@ func renderDraftWatermark(pdf *fpdf.Fpdf, status string) {
 
 // ── Helpers ─────────────────────────────────────────────────────────
 
+func safeVal(v string) string {
+	if strings.TrimSpace(v) == "" {
+		return "—"
+	}
+	return v
+}
+
 func safeStr(data map[string]interface{}, key string, fallback string) string {
+	val := fallback
 	if v, ok := data[key]; ok {
-		if s, ok := v.(string); ok && s != "" {
-			return s
+		if s, ok := v.(string); ok && strings.TrimSpace(s) != "" {
+			val = s
 		}
 	}
-	return fallback
+	return safeVal(val)
 }
 
 func fileExists(path string) bool {
@@ -433,7 +490,7 @@ func docTypeTitle(docType string) string {
 }
 
 // renderLcComplianceReportPDF renders a checklist-based LC Compliance Report.
-func renderLcComplianceReportPDF(pdf *fpdf.Fpdf, data map[string]interface{}, firm *models.FirmProfile) {
+func renderLcComplianceReportPDF(pdf *AetraPdf, data map[string]interface{}, firm *models.FirmProfile) {
 	pdf.SetMargins(18, 15, 18)
 
 	// Header
@@ -524,7 +581,8 @@ func renderLcComplianceReportPDF(pdf *fpdf.Fpdf, data map[string]interface{}, fi
 }
 // RenderDealDiaryPDF builds a chronological deal communication record.
 func RenderDealDiaryPDF(product *models.LeadProduct, lead *models.Lead, firm *models.FirmProfile) ([]byte, error) {
-	pdf := fpdf.New("P", "mm", "A4", "")
+	rawPdf := fpdf.New("P", "mm", "A4", "")
+	pdf := &AetraPdf{Fpdf: rawPdf, Status: "final"}
 	pdf.SetAutoPageBreak(true, 25)
 	pdf.SetMargins(20, 15, 20)
 

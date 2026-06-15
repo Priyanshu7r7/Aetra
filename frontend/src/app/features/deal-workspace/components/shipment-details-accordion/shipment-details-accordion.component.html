@@ -1,0 +1,152 @@
+<div class="workspace-accordion" [class.expanded]="isExpanded">
+  <div class="accordion-header" (click)="toggleExpand.emit()">
+    <div class="header-left">
+      <span class="accordion-icon">🚢</span>
+      <span class="accordion-title">Shipment Details</span>
+    </div>
+    <div class="header-center">
+      <div class="auto-save-indicator" *ngIf="savingStatus !== 'idle'">
+        <span *ngIf="savingStatus === 'saving'" class="spinner"></span>
+        <span *ngIf="savingStatus === 'saved'" class="saved-tick">✓ Saved</span>
+        <span *ngIf="savingStatus === 'error'" class="error-text">Error saving</span>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="accordion-chevron">▾</div>
+    </div>
+  </div>
+
+  <div class="accordion-body">
+    <div class="accordion-inner-content">
+      <p class="accordion-hint">These fields are used on Commercial Invoice, Packing List, Certificate of Origin, and Shipping Instructions. Fill them once shipment is booked.</p>
+      
+      <div class="form-grid">
+        <!-- Row 1 -->
+        <div class="form-group">
+          <label>Vessel Name</label>
+          <input type="text" [(ngModel)]="formModel.vessel_name"  placeholder="e.g. MSC ANNA" class="aetra-input">
+        </div>
+        <div class="form-group">
+          <label>Voyage Number</label>
+          <input type="text" [(ngModel)]="formModel.voyage_number"  placeholder="e.g. V.114N" class="aetra-input">
+        </div>
+
+        <!-- Row 2 -->
+        <div class="form-group">
+          <label>Container Number</label>
+          <input type="text" [(ngModel)]="formModel.container_number"  placeholder="e.g. MSCU1234567" class="aetra-input">
+        </div>
+        <div class="form-group">
+          <label>Seal Number</label>
+          <input type="text" [(ngModel)]="formModel.seal_no"  placeholder="e.g. 8945612" class="aetra-input">
+        </div>
+
+        <!-- Row 3 -->
+        <div class="form-group">
+          <label>Container Type</label>
+          <select [(ngModel)]="formModel.container_type"  class="aetra-input">
+            <option value="20GP">20GP</option>
+            <option value="40GP">40GP</option>
+            <option value="40HC">40HC</option>
+            <option value="LCL">LCL</option>
+            <option value="Air">Air</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>BL / AWB Number</label>
+          <input type="text" [(ngModel)]="formModel.bl_awb_number"  placeholder="e.g. MSCUAB123456" class="aetra-input">
+        </div>
+
+        <!-- Row 4 -->
+        <div class="form-group weight-group">
+          <div class="weight-input">
+            <label>Gross Weight</label>
+            <input type="number" [(ngModel)]="formModel.gross_weight"  class="aetra-input">
+          </div>
+          <div class="weight-unit">
+            <label>&nbsp;</label>
+            <select [(ngModel)]="formModel.weight_unit"  class="aetra-input">
+              <option value="MT">MT</option>
+              <option value="KG">KG</option>
+              <option value="LBS">LBS</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group weight-group">
+          <div class="weight-input">
+            <label>Net Weight</label>
+            <input type="number" [(ngModel)]="formModel.net_weight"  class="aetra-input">
+          </div>
+          <div class="weight-unit" style="visibility: hidden;">
+            <label>&nbsp;</label>
+            <select disabled class="aetra-input"><option>MT</option></select>
+          </div>
+        </div>
+
+        <!-- Row 5 -->
+        <div class="form-group">
+          <label>Total Packages</label>
+          <input type="number" [(ngModel)]="formModel.total_packages"  class="aetra-input">
+        </div>
+        <div class="form-group">
+          <label>Package Type</label>
+          <input type="text" [(ngModel)]="formModel.package_type"  placeholder="e.g. 50kg PP Bags" class="aetra-input">
+        </div>
+
+        <!-- Row 6 -->
+        <div class="form-group full-width">
+          <label>Shipping Marks</label>
+          <textarea [(ngModel)]="formModel.shipping_marks"  rows="3" class="aetra-input"></textarea>
+        </div>
+
+        <!-- Row 7 -->
+        <div class="form-group full-width">
+          <label>Notify Party Name</label>
+          <input type="text" [(ngModel)]="formModel.notify_party_name"  class="aetra-input">
+        </div>
+
+        <!-- Row 8 -->
+        <div class="form-group full-width">
+          <label>Notify Party Address</label>
+          <textarea [(ngModel)]="formModel.notify_party_address"  rows="2" class="aetra-input"></textarea>
+        </div>
+
+        <!-- Row 9 -->
+        <div class="form-group">
+          <label>CBM (optional)</label>
+          <input type="number" [(ngModel)]="formModel.cbm"  class="aetra-input">
+        </div>
+        <div class="form-group">
+          <!-- empty -->
+        </div>
+
+      </div>
+      
+      <!-- Exchange Rate Section -->
+      <div style="margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid rgba(255,255,255,0.05);">
+        <div style="font-size: 0.85rem; font-weight: 600; color: #fff; margin-bottom: 0.25rem;">Exchange rate (optional)</div>
+        <p class="accordion-hint" style="margin-bottom: 1rem;">Lock the exchange rate used in this shipment for financial records. Example: if invoicing in USD but your base currency is INR, enter 83.420000.</p>
+        
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Manual FX Rate</label>
+            <input type="number" [(ngModel)]="formModel.manual_fx_rate"  step="0.000001" placeholder="0.000000" class="aetra-input">
+          </div>
+          <div class="form-group">
+            <label>FX Rate Note</label>
+            <input type="text" [(ngModel)]="formModel.fx_rate_note"  placeholder="e.g. Rate as of June 8, bank rate" class="aetra-input">
+          </div>
+        </div>
+      </div>
+      
+      <!-- Save Button Row -->
+      <div style="margin-top: 1.5rem; display: flex; justify-content: flex-end;">
+        <button class="btn-elite" (click)="onSave()" [disabled]="savingStatus === 'saving'">
+          <span *ngIf="savingStatus === 'saving'" class="btn-spinner"></span>
+          {{ savingStatus === 'saving' ? 'Saving...' : 'Save Shipment Details' }}
+        </button>
+      </div>
+
+    </div>
+  </div>
+</div>

@@ -1,5 +1,5 @@
-<div class="modal-overlay-2060 backdrop-blur animate-fadein" (click)="close.emit()">
-  <div class="modal-card-2060 glass-morph shadow-glow" style="max-width: 800px; width: 90%; max-height: 90vh; display: flex; flex-direction: column;" (click)="$event.stopPropagation()">
+<div class="modal-overlay-2060 backdrop-blur animate-fadein" (click)="onOverlayClick($event)">
+  <div class="modal-card-2060 glass-morph shadow-glow" style="max-width: 800px; width: 90%; max-height: 90vh; display: flex; flex-direction: column;">
     
     <!-- Header -->
     <div class="m-header" style="flex-shrink: 0; padding: 1.5rem 2rem; border-bottom: 1px solid rgba(255, 255, 255, 0.05); display: flex; align-items: center; justify-content: space-between;">
@@ -36,22 +36,40 @@
           </div>
           <div class="form-group">
             <label>HS Code</label>
-            <input type="text" class="input-premium" name="hs_code" [(ngModel)]="formData.hs_code" placeholder="e.g. 1006.30">
+            <input type="text" class="input-premium" name="hs_code" [ngModel]="formData.hs_code" (ngModelChange)="onHsCodeChange($event)" placeholder="e.g. 1006.30">
+          </div>
+          
+          <!-- Godmode dynamic fields -->
+          <div class="form-group full-width animate-fadein" *ngIf="isLoadingSchema || productSchema" style="background: rgba(99, 102, 241, 0.03); border: 1px solid rgba(99, 102, 241, 0.1); border-radius: 12px; padding: 1.25rem;">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem;">
+              <h4 style="font-size: 0.9rem; font-weight: 600; color: #818cf8; margin: 0; display: flex; align-items: center; gap: 0.5rem;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
+                Category Requirements
+              </h4>
+              <span *ngIf="isLoadingSchema" class="spinner-inline" style="border-top-color: #818cf8;"></span>
+            </div>
+            <p *ngIf="!isLoadingSchema" style="font-size: 0.75rem; color: #94a3b8; margin-bottom: 1rem; line-height: 1.5;">
+              These fields are dynamically required based on the HS Code ({{ formData.hs_code }}) <span *ngIf="formData.destination_country">and destination {{ formData.destination_country }}</span>.
+            </p>
+            <app-universal-form 
+              *ngIf="productSchema && !isLoadingSchema"
+              [schema]="productSchema"
+              [initialData]="formData.category_data"
+              (formChange)="onCategoryDataChange($event)">
+            </app-universal-form>
           </div>
           
           <div class="form-group">
             <label>Category</label>
-            <select class="input-premium" name="category" [(ngModel)]="formData.category" (change)="onCategoryChange()">
-              <option value="" disabled>Select Category</option>
-              <option *ngFor="let cat of CATEGORY_OPTIONS" [value]="cat">{{ cat }}</option>
-            </select>
+            <app-custom-select name="category" [(ngModel)]="formData.category" [options]="CATEGORY_OPTIONS" placeholder="Select Category" (ngModelChange)="onCategoryChange()"></app-custom-select>
+          </div>
+          <div class="form-group">
+            <label>Origin Country</label>
+            <app-premium-country-select name="origin_country" [(ngModel)]="formData.origin_country"></app-premium-country-select>
           </div>
           <div class="form-group">
             <label>Sub-Category</label>
-            <select class="input-premium" name="sub_category" [(ngModel)]="formData.sub_category" [disabled]="!formData.category">
-              <option value="" disabled>Select Sub-Category</option>
-              <option *ngFor="let sub of subCategoryOptions" [value]="sub">{{ sub }}</option>
-            </select>
+            <app-custom-select name="sub_category" [(ngModel)]="formData.sub_category" [options]="subCategoryOptions" placeholder="Select Sub-Category" [disabled]="!formData.category"></app-custom-select>
           </div>
           <div class="form-group full-width">
             <label>Specifications</label>
@@ -63,12 +81,12 @@
         <h3 class="section-title mt-2">Logistics & Shipping</h3>
         <div class="form-grid">
           <div class="form-group">
-            <label>Origin Country</label>
-            <app-premium-country-select name="origin_country" [(ngModel)]="formData.origin_country"></app-premium-country-select>
-          </div>
-          <div class="form-group">
             <label>Destination Country</label>
-            <app-premium-country-select name="destination_country" [(ngModel)]="formData.destination_country"></app-premium-country-select>
+            <app-premium-country-select 
+              name="destination_country" 
+              [ngModel]="formData.destination_country"
+              (ngModelChange)="onDestinationChange($event)">
+            </app-premium-country-select>
           </div>
           <div class="form-group">
             <label>Port of Loading</label>
@@ -80,10 +98,7 @@
           </div>
           <div class="form-group">
             <label>Incoterm</label>
-            <select class="input-premium" name="incoterm" [(ngModel)]="formData.incoterm">
-              <option value="" disabled>Select Incoterm</option>
-              <option *ngFor="let term of INCOTERM_OPTIONS" [value]="term">{{ term }}</option>
-            </select>
+            <app-custom-select name="incoterm" [(ngModel)]="formData.incoterm" [options]="INCOTERM_OPTIONS" placeholder="Select Incoterm"></app-custom-select>
           </div>
           <div class="form-group">
             <label>Packaging Type</label>
@@ -98,26 +113,19 @@
             <label>Target Price</label>
             <div class="input-with-currency">
               <input type="number" class="input-premium" name="target_price" [(ngModel)]="formData.target_price" min="0" step="0.01" placeholder="0.00">
-              <select class="currency-select" name="target_currency" [(ngModel)]="formData.target_currency">
-                <option *ngFor="let curr of CURRENCIES" [value]="curr">{{ curr }}</option>
-              </select>
+              <app-custom-select width="140px" name="target_currency" [(ngModel)]="formData.target_currency" [options]="CURRENCIES" placeholder="Currency"></app-custom-select>
             </div>
           </div>
           <div class="form-group">
             <label>Estimated Quantity</label>
             <div class="input-with-unit">
               <input type="number" class="input-premium" name="estimated_qty" [(ngModel)]="formData.estimated_qty" min="0" placeholder="0">
-              <select class="unit-select" name="estimated_qty_unit" [(ngModel)]="formData.estimated_qty_unit">
-                <option *ngFor="let unit of QTY_UNITS" [value]="unit">{{ unit }}</option>
-              </select>
+              <app-custom-select width="140px" name="estimated_qty_unit" [(ngModel)]="formData.estimated_qty_unit" [options]="QTY_UNITS" placeholder="Unit"></app-custom-select>
             </div>
           </div>
           <div class="form-group">
             <label>Payment Method</label>
-            <select class="input-premium" name="payment_method" [(ngModel)]="formData.payment_method">
-              <option value="" disabled>Select Method</option>
-              <option *ngFor="let method of PAYMENT_METHODS" [value]="method">{{ method }}</option>
-            </select>
+            <app-custom-select name="payment_method" [(ngModel)]="formData.payment_method" [options]="PAYMENT_METHODS" placeholder="Select Method"></app-custom-select>
           </div>
           <div class="form-group">
             <label>Validity Period</label>

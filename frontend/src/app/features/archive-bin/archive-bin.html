@@ -1,0 +1,50 @@
+<div class="archive-container">
+  <div class="archive-header">
+    <h1>Archive Bin</h1>
+    <p>Items here have been soft-deleted and can be restored at any time. Generated documents are not shown here; check the version history panel for document recovery.</p>
+  </div>
+
+  <div *ngIf="isLoading" class="loading-state">
+    <div class="spinner"></div>
+    Loading archive...
+  </div>
+
+  <div *ngIf="error" class="error-state">
+    {{ error }}
+  </div>
+
+  <div *ngIf="!isLoading && !error && items.length === 0" class="empty-state">
+    <div class="empty-icon">📭</div>
+    <h3>Archive is empty</h3>
+    <p>No deleted leads or deals found.</p>
+  </div>
+
+  <div *ngIf="!isLoading && items.length > 0" class="archive-table-container">
+    <table class="archive-table">
+      <thead>
+        <tr>
+          <th>Entity Type</th>
+          <th>Name</th>
+          <th>Date Deleted</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let item of items">
+          <td>
+            <span class="entity-badge" [ngClass]="{'lead-badge': item.type === 'Lead', 'deal-badge': item.type === 'Deal'}">
+              {{ item.type }}
+            </span>
+          </td>
+          <td class="item-name">{{ item.name }}</td>
+          <td class="item-date">{{ item.deleted_at | date:'medium' }}</td>
+          <td>
+            <button class="restore-btn" (click)="restoreItem(item)">
+              <span class="icon">↺</span> Restore
+            </button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>

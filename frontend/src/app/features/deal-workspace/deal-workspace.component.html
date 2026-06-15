@@ -600,9 +600,17 @@
   <!-- SECTION 6 — THE ACTIVITY LOG -->
   <app-activity-log #activityLog [product]="product" (activityAdded)="refreshProductStory(product)"></app-activity-log>
 
-  <!-- SECTION 7: THE THREE BOTTOM ACCORDIONS -->
+  <!-- SECTION 7: THE BOTTOM ACCORDIONS -->
   <div class="bottom-accordions-group">
     
+    <app-shipment-details-accordion
+      [isExpanded]="isShipmentExpanded"
+      [product]="product"
+      [savingStatus]="shipmentSavingStatus"
+      (toggleExpand)="isShipmentExpanded = !isShipmentExpanded"
+      (shipmentChange)="onShipmentChange($event)">
+    </app-shipment-details-accordion>
+
     <app-pnl-accordion
       [isExpanded]="isPnlExpanded"
       [product]="product"

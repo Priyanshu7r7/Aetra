@@ -121,7 +121,7 @@ func (r *LeadRepository) UpdateProduct(product *models.LeadProduct) error {
 // FindProductByID returns a single product by its ID.
 func (r *LeadRepository) FindProductByID(id uint) (*models.LeadProduct, error) {
 	var product models.LeadProduct
-	err := r.db.Preload("Documents").Preload("Activities").Preload("StageHistory").Preload("Costs").First(&product, id).Error
+	err := r.db.Preload("Documents").Preload("Activities").Preload("StageHistory").Preload("Costs").Preload("LcComplianceRecord").First(&product, id).Error
 	if err != nil {
 		return nil, err
 	}
@@ -400,4 +400,44 @@ func (r *LeadRepository) DeleteAllProducts(firmID uint, leadID uint) error {
 
 		return nil
 	})
+}
+
+// GetArchiveItems returns all soft-deleted leads and deals for a firm.
+func (r *LeadRepository) GetArchiveItems(firmID uint) ([]models.ArchiveItem, error) {
+	var items []models.ArchiveItem
+
+	// 1. Get soft-deleted leads
+	var leads []models.Lead
+	if err := r.db.Unscoped().Where("firm_id = ? AND deleted_at IS NOT NULL", firmID).Find(&leads).Error; err != nil {
+		return nil, err
+	}
+	for _, l := range leads {
+		items = append(items, models.ArchiveItem{
+			ID:        l.ID,
+			Type:      "Lead",
+			Name:      l.ContactName,
+			DeletedAt: l.DeletedAt.Time,
+		})
+	}
+
+	// 2. Get soft-deleted products
+	var products []models.LeadProduct
+	if err := r.db.Unscoped().
+		Joins("JOIN leads ON leads.id = lead_products.lead_id").
+		Where("leads.firm_id = ? AND lead_products.deleted_at IS NOT NULL", firmID).
+		Find(&products).Error; err != nil {
+		return nil, err
+	}
+	for _, p := range products {
+		leadID := p.LeadID
+		items = append(items, models.ArchiveItem{
+			ID:        p.ID,
+			Type:      "Deal",
+			Name:      p.ProductName,
+			ParentID:  &leadID,
+			DeletedAt: p.DeletedAt.Time,
+		})
+	}
+
+	return items, nil
 }

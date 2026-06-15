@@ -89,6 +89,24 @@ func (h *GeneratedDocHandler) GetOne(c *gin.Context) {
 	c.JSON(http.StatusOK, doc)
 }
 
+// GetVersions returns all versions of a document.
+// GET /api/leads/products/generated/:docId/versions
+func (h *GeneratedDocHandler) GetVersions(c *gin.Context) {
+	var docID uint
+	if _, err := fmt.Sscanf(c.Param("docId"), "%d", &docID); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid document id"})
+		return
+	}
+
+	versions, err := h.docService.GetDocumentVersions(docID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, versions)
+}
+
 // Delete removes a generated document.
 // DELETE /api/leads/products/generated/:docId
 func (h *GeneratedDocHandler) Delete(c *gin.Context) {

@@ -24,11 +24,12 @@ import { PnlAccordionComponent } from './components/pnl-accordion/pnl-accordion.
 import { ComplianceAccordionComponent } from './components/compliance-accordion/compliance-accordion.component';
 import { DealNotesAccordionComponent } from './components/deal-notes-accordion/deal-notes-accordion.component';
 import { ActivityLogComponent } from './components/activity-log/activity-log.component';
+import { ShipmentDetailsAccordionComponent } from './components/shipment-details-accordion/shipment-details-accordion.component';
 
 @Component({
   selector: 'app-deal-workspace',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, CommandPaletteComponent, ContextualHelpDrawerComponent, DealHeaderComponent, PnlAccordionComponent, ComplianceAccordionComponent, DealNotesAccordionComponent, ActivityLogComponent],
+  imports: [CommonModule, FormsModule, RouterModule, CommandPaletteComponent, ContextualHelpDrawerComponent, DealHeaderComponent, PnlAccordionComponent, ComplianceAccordionComponent, DealNotesAccordionComponent, ActivityLogComponent, ShipmentDetailsAccordionComponent],
   templateUrl: './deal-workspace.component.html',
   styleUrls: ['./deal-workspace.css']
 })
@@ -216,6 +217,8 @@ export class DealWorkspaceComponent implements OnInit {
   isPnlExpanded = false;
   isComplianceExpanded = false;
   isNotesExpanded = false;
+  isShipmentExpanded = false;
+  shipmentSavingStatus: 'idle' | 'saving' | 'saved' | 'error' = 'idle';
 
   // Document/Generation UI
   generatedDocs: any[] = [];
@@ -1310,6 +1313,38 @@ Congratulations on completing this export deal via Aetra.`,
       this.dealNotesSavingStatus = 'saving';
       this.notesSubject.next(val);
     }
+  }
+
+  onShipmentChange(details: Partial<LeadProduct>) {
+    if (!this.product) return;
+    this.shipmentSavingStatus = 'saving';
+    
+    // Merge details with existing product to satisfy backend validation
+    const payload = { ...this.product, ...details };
+
+    this.api.updateLeadProduct(this.product.id, payload).subscribe({
+      next: (res) => {
+        Object.assign(this.product!, details);
+        this.shipmentSavingStatus = 'saved';
+        this.cdr.detectChanges();
+        setTimeout(() => {
+          if (this.shipmentSavingStatus === 'saved') {
+            this.shipmentSavingStatus = 'idle';
+            this.cdr.detectChanges();
+          }
+        }, 2000);
+      },
+      error: (err) => {
+        console.error('Failed to save shipment details:', err);
+        this.shipmentSavingStatus = 'error';
+        this.cdr.detectChanges();
+        this.toast.error('Failed to save shipment details');
+        setTimeout(() => {
+          this.shipmentSavingStatus = 'idle';
+          this.cdr.detectChanges();
+        }, 3000);
+      }
+    });
   }
 
   saveDealNotes(notes: string) {

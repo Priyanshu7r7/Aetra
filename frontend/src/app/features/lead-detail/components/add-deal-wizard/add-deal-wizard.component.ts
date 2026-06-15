@@ -11,7 +11,9 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { PremiumCountrySelectComponent } from '../../../../shared/components/premium-country-select/premium-country-select.component';
+import { CustomSelectComponent } from '../../../../shared/components/custom-select/custom-select';
 import { HelpTooltipComponent } from '../../../../shared/components/help-tooltip/help-tooltip.component';
+import { UniversalFormComponent } from '../../../../shared/components/universal-form/universal-form.component';
 import { ApiService } from '../../../../core/services/api.service';
 import { finalize } from 'rxjs/operators';
 
@@ -63,7 +65,7 @@ const INCOTERM_SUGGESTIONS: Record<string, string> = {
 @Component({
   selector: 'app-add-deal-wizard',
   standalone: true,
-  imports: [CommonModule, FormsModule, PremiumCountrySelectComponent, HelpTooltipComponent],
+  imports: [CommonModule, FormsModule, PremiumCountrySelectComponent, CustomSelectComponent, HelpTooltipComponent, UniversalFormComponent],
   templateUrl: './add-deal-wizard.component.html',
   styleUrls: ['./add-deal-wizard.css'],
 })
@@ -81,6 +83,10 @@ export class AddDealWizardComponent implements OnChanges {
   step3Error = '';
   submitError = '';
   isSubmitting = false;
+
+  productSchema: any = null;
+  categoryData: any = {};
+  isLoadingSchema = false;
 
   readonly INCOTERM_OPTIONS = ['FAS','FOB','CFR','CIF','EXW','FCA','CPT','CIP','DAP','DPU','DDP'];
   readonly QTY_UNITS = ['MT', 'KG', 'Liters', 'Barrels', 'Tonnes', 'Units'];
@@ -137,6 +143,50 @@ export class AddDealWizardComponent implements OnChanges {
       this.draft.incoterm_auto = true;
     } else {
       this.draft.incoterm_auto = false;
+    }
+  }
+
+  onHsCodeChange(hsCode: string): void {
+    this.draft.hs_code = hsCode;
+    this.loadSchema();
+  }
+
+  onDestinationCountryChange(country: string): void {
+    this.draft.destination_country = country;
+    this.loadSchema();
+  }
+
+  loadSchema(): void {
+    const hsCode = this.draft.hs_code;
+    const destination = this.draft.destination_country;
+    
+    if (hsCode && hsCode.length >= 4) {
+      this.isLoadingSchema = true;
+      this.api.getProductSchema(hsCode, destination).subscribe({
+        next: (res) => {
+          this.productSchema = res.ui_schema;
+          this.isLoadingSchema = false;
+          this.cdr.detectChanges();
+        },
+        error: (err) => {
+          console.error('Failed to load schema', err);
+          this.productSchema = null;
+          this.isLoadingSchema = false;
+          this.cdr.detectChanges();
+        }
+      });
+    } else {
+      this.productSchema = null;
+    }
+  }
+
+  onCategoryDataChange(data: any): void {
+    this.categoryData = data;
+  }
+
+  onOverlayClick(event: MouseEvent): void {
+    if (event.target === event.currentTarget) {
+      this.close.emit();
     }
   }
 
@@ -238,6 +288,7 @@ export class AddDealWizardComponent implements OnChanges {
       destination_port:    this.draft.destination_port,
       incoterm:            this.draft.incoterm,
       packaging_type:      this.draft.packaging_type,
+      category_data:       this.categoryData,
       estimated_qty:       this.draft.estimated_qty === '' ? 0 : this.draft.estimated_qty,
       estimated_qty_unit:  this.draft.estimated_qty_unit,
       target_price:        this.draft.target_price === '' ? 0 : this.draft.target_price,

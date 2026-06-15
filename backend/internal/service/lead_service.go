@@ -233,6 +233,30 @@ func (s *LeadService) UpdateLeadProduct(id uint, input models.UpdateProductInput
 	product.PaymentMethod = input.PaymentMethod
 	product.HsCode = input.HsCode
 	
+	if input.CategoryData != nil {
+		product.CategoryData = input.CategoryData
+	}
+
+	// Shipment Fields
+	product.VesselName = input.VesselName
+	product.VoyageNumber = input.VoyageNumber
+	product.ContainerNumber = input.ContainerNumber
+	product.SealNo = input.SealNo
+	product.BlAwbNumber = input.BlAwbNumber
+	product.NotifyPartyName = input.NotifyPartyName
+	product.NotifyPartyAddress = input.NotifyPartyAddress
+	product.GrossWeight = input.GrossWeight
+	product.NetWeight = input.NetWeight
+	product.WeightUnit = input.WeightUnit
+	product.TotalPackages = input.TotalPackages
+	product.PackageType = input.PackageType
+	product.ShippingMarks = input.ShippingMarks
+	product.Cbm = input.Cbm
+	product.DimensionsCm = input.DimensionsCm
+	product.ContainerType = input.ContainerType
+	product.ManualFxRate = input.ManualFxRate
+	product.FxRateNote = input.FxRateNote
+	
 	if input.PipelineStage > 0 {
 		product.PipelineStage = input.PipelineStage
 	}
@@ -353,6 +377,53 @@ func (s *LeadService) GetProductDocuments(productID uint) ([]models.ProductDocum
 	return s.repo.FindDocumentsByProductID(productID)
 }
 
+// CopyShipmentDetails copies shipment fields from one product to another.
+func (s *LeadService) CopyShipmentDetails(firmID, sourceProductID, targetProductID uint) error {
+	source, err := s.repo.FindProductByID(sourceProductID)
+	if err != nil {
+		return fmt.Errorf("source product not found: %w", err)
+	}
+
+	target, err := s.repo.FindProductByID(targetProductID)
+	if err != nil {
+		return fmt.Errorf("target product not found: %w", err)
+	}
+
+	// Verify both products belong to the firm
+	sourceLead, err := s.repo.FindByID(firmID, source.LeadID)
+	if err != nil || sourceLead.FirmID != firmID {
+		return errors.New("unauthorized source product")
+	}
+
+	targetLead, err := s.repo.FindByID(firmID, target.LeadID)
+	if err != nil || targetLead.FirmID != firmID {
+		return errors.New("unauthorized target product")
+	}
+
+	// Copy shipment fields
+	target.VesselName = source.VesselName
+	target.VoyageNumber = source.VoyageNumber
+	target.ContainerNumber = source.ContainerNumber
+	target.ContainerType = source.ContainerType
+	target.BlAwbNumber = source.BlAwbNumber
+	target.NotifyPartyName = source.NotifyPartyName
+	target.NotifyPartyAddress = source.NotifyPartyAddress
+	target.GrossWeight = source.GrossWeight
+	target.NetWeight = source.NetWeight
+	target.WeightUnit = source.WeightUnit
+	target.TotalPackages = source.TotalPackages
+	target.PackageType = source.PackageType
+	target.ShippingMarks = source.ShippingMarks
+	target.Cbm = source.Cbm
+
+	if err := s.repo.UpdateProduct(target); err != nil {
+		return fmt.Errorf("failed to update target product: %w", err)
+	}
+
+	s.RecalculateHealth(targetProductID)
+	return nil
+}
+
 // DeleteProductDocument removes a document from the database and the file system.
 func (s *LeadService) DeleteProductDocument(productID uint, stage int) error {
 	doc, err := s.repo.FindDocumentByStage(productID, stage)
@@ -402,6 +473,11 @@ func (s *LeadService) BulkDeleteLeads(firmID uint, ids []uint) error {
 	return s.repo.DeleteBulk(firmID, ids)
 }
 
+// GetArchiveItems returns all soft-deleted leads and deals for a firm.
+func (s *LeadService) GetArchiveItems(firmID uint) ([]models.ArchiveItem, error) {
+	return s.repo.GetArchiveItems(firmID)
+}
+
 // RestoreLead restores a soft-deleted lead.
 func (s *LeadService) RestoreLead(firmID uint, id uint) error {
 	return s.repo.Restore(firmID, id)
@@ -418,18 +494,18 @@ func (s *LeadService) EmptyRecycleBin(firmID uint) error {
 }
 
 // UpdateLeadDetails modifies basic contact information and role data for a lead.
-func (s *LeadService) UpdateLeadDetails(firmID uint, id uint, name, email, mobileNo, platform, role, buyerAddress string) (*models.Lead, error) {
+func (s *LeadService) UpdateLeadDetails(firmID uint, id uint, name, email, mobileNo, platform, role, buyerAddress *string) (*models.Lead, error) {
 	lead, err := s.repo.FindByID(firmID, id)
 	if err != nil {
 		return nil, fmt.Errorf("lead with ID %d not found", id)
 	}
 
-	lead.ContactName = name
-	lead.Email = email
-	lead.MobileNo = mobileNo
-	lead.CurrentPlatform = platform
-	lead.LeadRole = role
-	lead.BuyerAddress = buyerAddress
+	if name != nil { lead.ContactName = *name }
+	if email != nil { lead.Email = *email }
+	if mobileNo != nil { lead.MobileNo = *mobileNo }
+	if platform != nil { lead.CurrentPlatform = *platform }
+	if role != nil { lead.LeadRole = *role }
+	if buyerAddress != nil { lead.BuyerAddress = *buyerAddress }
 
 	if err := s.repo.Update(lead); err != nil {
 		return nil, fmt.Errorf("failed to update lead: %w", err)
@@ -495,12 +571,12 @@ func (s *LeadService) CalculateDealHealth(dealID uint) (int, []models.HealthCrit
 	addCriterion := func(name string, met bool, action string) {
 		score := 0
 		if met {
-			score = 10
+			score = 9
 		}
 		breakdown = append(breakdown, models.HealthCriterion{
 			Name:           name,
 			PointsEarned:   score,
-			PointsPossible: 10,
+			PointsPossible: 9,
 			ActionIfNotMet: action,
 			Met:            met,
 		})
@@ -606,7 +682,7 @@ func (s *LeadService) CalculateDealHealth(dealID uint) (int, []models.HealthCrit
 		"Verify at least one document — upload and click verify in the Document Vault.",
 	)
 
-	// 10. Costs entered (10 pts)
+	// 10. Costs entered (9 pts)
 	costsEntered := product.Costs.ID != 0 && product.Costs.CostOfGoods > 0
 	addCriterion(
 		"P&L Costs",
@@ -614,6 +690,28 @@ func (s *LeadService) CalculateDealHealth(dealID uint) (int, []models.HealthCrit
 		"Enter deal costs in the P&L section to track your real profit margin.",
 	)
 
+	// 11. Shipment Details (9 pts)
+	shipmentCount := 0
+	if product.VesselName != "" { shipmentCount++ }
+	if product.ContainerNumber != "" { shipmentCount++ }
+	if product.BlAwbNumber != "" { shipmentCount++ }
+	if product.NotifyPartyName != "" { shipmentCount++ }
+	if product.GrossWeight > 0 { shipmentCount++ }
+	if product.NetWeight > 0 { shipmentCount++ }
+	
+	addCriterion(
+		"Shipment Details filled",
+		shipmentCount >= 4,
+		"Vessel, container, notify party details",
+	)
+
+	// Scale 99 to exactly 100
+	if totalScore > 0 {
+		importMath := true
+		_ = importMath // Just in case, will import math at top
+		// 99 * 100 / 99 = 100
+		totalScore = int(float64(totalScore) * 100.0 / 99.0 + 0.5)
+	}
 	if totalScore > 100 {
 		totalScore = 100
 	}

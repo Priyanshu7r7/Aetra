@@ -9,7 +9,7 @@ import (
 	"github.com/go-pdf/fpdf"
 )
 
-func renderNonDgDeclarationPDF(pdf *fpdf.Fpdf, data map[string]interface{}, firm *models.FirmProfile) {
+func renderNonDgDeclarationPDF(pdf *AetraPdf, data map[string]interface{}, firm *models.FirmProfile) {
 	// Setup document font and margins
 	pdf.SetFont("Times", "", 11)
 	pdf.SetMargins(25, 25, 25)

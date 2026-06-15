@@ -12,16 +12,20 @@ type GeneratedDocument struct {
 	ID          uint           `gorm:"primaryKey" json:"id"`
 	ProductID   uint           `gorm:"not null;index" json:"product_id"`
 	DocType     string         `gorm:"not null" json:"doc_type"` // PI, SPA, PackingList, CommercialInvoice, CoO, ShippingInstructions, BillOfExchange, etc.
-	DocNumber   string         `gorm:"size:255" json:"doc_number"` // Formatted sequence like PI-IN-AETR-2026-0001
-	DocVersion  int            `gorm:"default:1" json:"doc_version"`
-	Status      string         `gorm:"default:draft" json:"status"` // draft, final, amended
-	FilePath    string         `json:"file_path"`                   // Path to generated PDF if applicable
-	DocData     string         `gorm:"type:text" json:"doc_data"`   // JSON blob of the document content for rendering
-	GeneratedAt time.Time      `json:"generated_at"`
-	SentAt      *time.Time     `json:"sent_at"`
-	SentToEmail string         `json:"sent_to_email"`
-	LeadID      uint           `gorm:"-" json:"lead_id,omitempty"`
-	CreatedAt   time.Time      `json:"created_at"`
-	UpdatedAt   time.Time      `json:"updated_at"`
+	DocNumber    string         `gorm:"size:255" json:"doc_number"` // Formatted sequence like PI-IN-AETR-2026-0001
+	Version      int            `gorm:"column:version;default:1" json:"version"`
+	Status       string         `gorm:"default:draft" json:"status"` // draft, finalized, superseded, void
+	SnapshotData string         `gorm:"type:jsonb;default:'{}'" json:"snapshot_data"`
+	SupersededBy *uint          `json:"superseded_by"`
+	FinalizedAt  *time.Time     `json:"finalized_at"`
+	SupersededAt *time.Time     `json:"superseded_at"`
+	FilePath     string         `json:"file_path"`                   // Path to generated PDF if applicable
+	DocData      string         `gorm:"type:text" json:"doc_data"`   // JSON blob of the document content for rendering
+	GeneratedAt  time.Time      `json:"generated_at"`
+	SentAt       *time.Time     `json:"sent_at"`
+	SentToEmail  string         `json:"sent_to_email"`
+	LeadID       uint           `gorm:"-" json:"lead_id,omitempty"`
+	CreatedAt    time.Time      `json:"created_at"`
+	UpdatedAt    time.Time      `json:"updated_at"`
 	DeletedAt   gorm.DeletedAt `gorm:"index" json:"-"`
 }

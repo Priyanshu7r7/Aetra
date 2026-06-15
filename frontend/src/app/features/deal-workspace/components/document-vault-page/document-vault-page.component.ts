@@ -8,6 +8,8 @@ import { ProductDocument } from '../../../../core/models/product-document.interf
 import { Lead } from '../../../../core/models/lead.interface';
 import { LeadProduct } from '../../../../core/models/lead-product.interface';
 import { finalize } from 'rxjs/operators';
+import { ShipLoaderComponent } from '../../../../shared/components/ship-loader/ship-loader.component';
+import { ComplianceVerificationModalComponent } from '../compliance-verification-modal/compliance-verification-modal.component';
 
 export interface VaultSlot {
   key: string;
@@ -27,7 +29,7 @@ export interface Phase {
 @Component({
   selector: 'app-document-vault-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule],
+  imports: [CommonModule, FormsModule, RouterModule, ShipLoaderComponent, ComplianceVerificationModalComponent],
   templateUrl: './document-vault-page.component.html',
   styleUrls: ['./document-vault-page.component.css']
 })
@@ -44,24 +46,8 @@ export class DocumentVaultPageComponent implements OnInit {
   isVerifying: { [key: string]: boolean } = {};
   isDownloadingBulk = false;
 
-  // LC Checker
-  isLcCheckerOpen = false;
-  lcCurrencies = ['USD', 'EUR', 'GBP', 'AED', 'INR', 'CNY', 'AUD', 'CAD', 'SGD', 'JPY', 'CHF', 'ZAR', 'BRL', 'NGN', 'KES', 'MYR', 'THB', 'IDR', 'PKR', 'BDT'];
-  lcCheckForm = {
-    lcNumber: '',
-    expiryDate: '',
-    amount: null as number | null,
-    currency: 'USD',
-    portOfLoading: '',
-    portOfDischarge: '',
-    consigneeName: '',
-    goodsDescription: '',
-    latestShipmentDate: ''
-  };
-  lcCheckResults: any[] = [];
-  lcCheckStatus: 'green' | 'amber' | 'red' | null = null;
-  lcCriticalCount = 0;
-  lcWarningCount = 0;
+  isComplianceModalOpen = false;
+  vaultDocsList: any[] = [];
 
   phases: Phase[] = [
     {
@@ -171,6 +157,7 @@ export class DocumentVaultPageComponent implements OnInit {
     ).subscribe({
       next: (res) => {
         this.vaultDocs = res || {};
+        this.vaultDocsList = Object.values(this.vaultDocs);
       },
       error: (err) => console.error('Failed to load vault', err)
     });
@@ -305,61 +292,16 @@ export class DocumentVaultPageComponent implements OnInit {
     return phase.slots.some(s => this.isSlotVisible(s));
   }
 
-  toggleLcChecker() {
-    this.isLcCheckerOpen = !this.isLcCheckerOpen;
-    if (this.isLcCheckerOpen && this.product?.target_currency) {
-      if (this.lcCurrencies.includes(this.product.target_currency)) {
-        this.lcCheckForm.currency = this.product.target_currency;
-      }
-    }
+  openComplianceModal() {
+    this.isComplianceModalOpen = true;
   }
 
-  runLcCheck() {
-    this.lcCheckResults = [];
-    this.lcCriticalCount = 0;
-    this.lcWarningCount = 0;
-
-    const dealPol = this.product?.loading_port || '';
-    const lcPol = this.lcCheckForm.portOfLoading || '';
-    if (dealPol.trim().toLowerCase() === lcPol.trim().toLowerCase() && dealPol) {
-      this.lcCheckResults.push({ name: 'Port of Loading', yourValue: dealPol, lcValue: lcPol, status: 'green', msg: 'Matches' });
-    } else {
-      this.lcCriticalCount++;
-      this.lcCheckResults.push({ name: 'Port of Loading', yourValue: dealPol, lcValue: lcPol, status: 'red', msg: 'Mismatch' });
-    }
-
-    const dealPod = this.product?.destination_port || '';
-    const lcPod = this.lcCheckForm.portOfDischarge || '';
-    if (dealPod.trim().toLowerCase() === lcPod.trim().toLowerCase() && dealPod) {
-      this.lcCheckResults.push({ name: 'Port of Discharge', yourValue: dealPod, lcValue: lcPod, status: 'green', msg: 'Matches' });
-    } else {
-      this.lcCriticalCount++;
-      this.lcCheckResults.push({ name: 'Port of Discharge', yourValue: dealPod, lcValue: lcPod, status: 'red', msg: 'Mismatch' });
-    }
-
-    if (this.lcCriticalCount > 0) this.lcCheckStatus = 'red';
-    else if (this.lcWarningCount > 0) this.lcCheckStatus = 'amber';
-    else this.lcCheckStatus = 'green';
-
-    this.saveLcComplianceReport();
+  closeComplianceModal() {
+    this.isComplianceModalOpen = false;
   }
 
-  saveLcComplianceReport() {
-    const reportObj = { generatedAt: new Date().toISOString(), lcData: this.lcCheckForm, results: this.lcCheckResults };
-    const blob = new Blob([JSON.stringify(reportObj, null, 2)], { type: 'application/json' });
-    const file = new File([blob], `LC_Report_${this.lcCheckForm.lcNumber || 'Unknown'}.json`, { type: 'application/json' });
-
-    const formData = new FormData();
-    formData.append('document', file);
-    formData.append('stage', '2');
-    formData.append('doc_slot', 'lc_compliance_report');
-
-    this.api.uploadProductDocument(this.dealId, formData).subscribe({
-      next: (doc) => {
-        this.vaultDocs['lc_compliance_report'] = doc;
-        this.toast.success('Report saved to Vault');
-      }
-    });
+  onComplianceSaved() {
+    // Optionally refresh data if needed
   }
 
   goBack() {

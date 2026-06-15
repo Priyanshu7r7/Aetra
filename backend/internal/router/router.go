@@ -11,7 +11,7 @@ import (
 )
 
 // Setup creates and configures the Gin router with all routes.
-func Setup(authHandler *handler.AuthHandler, leadHandler *handler.LeadHandler, scoHandler *handler.SCOHandler, firmHandler *handler.FirmHandler, genDocHandler *handler.GeneratedDocHandler, notifHandler *handler.NotificationHandler, complianceHandler *handler.ComplianceHandler, indiaHandler *handler.IndiaHandler, searchHandler *handler.SearchHandler, uploadDir string, jwtSecret string) *gin.Engine {
+func Setup(authHandler *handler.AuthHandler, leadHandler *handler.LeadHandler, scoHandler *handler.SCOHandler, firmHandler *handler.FirmHandler, genDocHandler *handler.GeneratedDocHandler, notifHandler *handler.NotificationHandler, complianceHandler *handler.ComplianceHandler, indiaHandler *handler.IndiaHandler, searchHandler *handler.SearchHandler, lcComplianceHandler *handler.LcComplianceHandler, schemaHandler *handler.SchemaHandler, uploadDir string, jwtSecret string) *gin.Engine {
 	r := gin.Default()
 
 	configHandler := handler.NewConfigHandler()
@@ -64,13 +64,17 @@ func Setup(authHandler *handler.AuthHandler, leadHandler *handler.LeadHandler, s
 			protected.DELETE("/users/:id", middleware.RequireRole("super_admin"), authHandler.DeleteUser)
 			protected.PUT("/users/:id", middleware.RequireRole("super_admin"), authHandler.UpdateUser)
 
+			// Archive Bin
+			protected.GET("/archive", leadHandler.GetArchiveItems)
+
 			// Lead routes (accessible by firm_owner, manager, employee)
 			protected.GET("/leads", leadHandler.GetAll)
 			protected.POST("/leads", leadHandler.Create)
 			protected.GET("/leads/deleted", leadHandler.GetDeleted)
 			protected.POST("/leads/bulk-delete", leadHandler.BulkDelete)
 			protected.POST("/leads/restore-all", leadHandler.RestoreDeleted)
-			protected.POST("/leads/:id/restore", leadHandler.Restore)
+			protected.PUT("/leads/:id/restore", leadHandler.Restore)
+			protected.DELETE("/leads/:id", leadHandler.Delete)
 			protected.DELETE("/leads/:id/permanent", leadHandler.PermanentDelete)
 			protected.DELETE("/leads/deleted", leadHandler.EmptyDeleted)
 			protected.GET("/leads/:id", leadHandler.GetByID)
@@ -82,7 +86,7 @@ func Setup(authHandler *handler.AuthHandler, leadHandler *handler.LeadHandler, s
 			protected.GET("/leads/:id/products/deleted", leadHandler.GetDeletedProductsByLead)
 			protected.POST("/leads/:id/products/restore-all", leadHandler.RestoreAllProducts)
 			protected.DELETE("/leads/:id/products/deleted", leadHandler.EmptyDeletedProductsByLead)
-			protected.POST("/leads/products/:id/restore", leadHandler.RestoreProduct)
+			protected.PUT("/leads/products/:id/restore", leadHandler.RestoreProduct)
 			protected.PUT("/leads/products/:id", leadHandler.UpdateProduct)
 			protected.PATCH("/leads/products/:id/stage", leadHandler.UpdateProductStage)
 			protected.PATCH("/leads/products/:id/notes", leadHandler.UpdateProductNotes)
@@ -102,12 +106,15 @@ func Setup(authHandler *handler.AuthHandler, leadHandler *handler.LeadHandler, s
 			protected.PUT("/leads/products/:id/costs", leadHandler.UpsertDealCosts)
 			protected.POST("/leads/products/:id/duplicate", leadHandler.DuplicateProduct)
 			protected.POST("/leads/products/:id/share-token", leadHandler.GenerateShareToken)
+			protected.GET("/leads/products/:id/readiness/:docType", leadHandler.GetDocumentReadiness)
+			protected.POST("/leads/products/:id/copy-shipment-to/:targetId", leadHandler.CopyShipmentDetails)
 			
 			// Confirmations
 			protected.GET("/leads/products/:id/confirmations", leadHandler.GetDealConfirmations)
 			protected.POST("/leads/products/:id/confirmations", leadHandler.SaveDealConfirmation)
 			protected.DELETE("/leads/products/:id/confirmations/:key", leadHandler.DeleteDealConfirmation)
 			protected.GET("/search", searchHandler.Search)
+			protected.GET("/products/schema", schemaHandler.GetProductSchema)
 
 			// SCO routes
 			protected.POST("/leads/:id/sco", scoHandler.Upload)
@@ -123,6 +130,7 @@ func Setup(authHandler *handler.AuthHandler, leadHandler *handler.LeadHandler, s
 			protected.POST("/leads/products/:id/generate/:docType", genDocHandler.Generate)
 			protected.GET("/leads/products/:id/generated", genDocHandler.List)
 			protected.GET("/leads/products/generated/:docId", genDocHandler.GetOne)
+			protected.GET("/leads/products/generated/:docId/versions", genDocHandler.GetVersions)
 			protected.DELETE("/leads/products/generated/:docId", genDocHandler.Delete)
 			protected.PATCH("/leads/products/generated/:docId/finalize", genDocHandler.Finalize)
 			protected.GET("/leads/products/generated/:docId/pdf", genDocHandler.DownloadPDF)
@@ -144,6 +152,8 @@ func Setup(authHandler *handler.AuthHandler, leadHandler *handler.LeadHandler, s
 
 			// Compliance routes
 			protected.GET("/compliance/rules", complianceHandler.GetRules)
+			protected.GET("/leads/products/:id/lc-compliance", lcComplianceHandler.GetLcCompliance)
+			protected.PUT("/leads/products/:id/lc-compliance", lcComplianceHandler.UpdateLcCompliance)
 
 			// India Compliance routes (403 for non-IN firms — enforced in handler)
 			protected.POST("/india/products/:id/mark-payment", indiaHandler.MarkPaymentReceived)

@@ -8,7 +8,7 @@ import (
 	"github.com/go-pdf/fpdf"
 )
 
-func renderShippingInstructionsPDF(pdf *fpdf.Fpdf, data map[string]interface{}, firm *models.FirmProfile) {
+func renderShippingInstructionsPDF(pdf *AetraPdf, data map[string]interface{}, firm *models.FirmProfile) {
 	// Setup document font and margins
 	pdf.SetFont("Arial", "", 9)
 	pdf.SetMargins(18, 15, 18)
@@ -154,8 +154,9 @@ func renderShippingInstructionsPDF(pdf *fpdf.Fpdf, data map[string]interface{}, 
 	// Right Content (Notify Party)
 	pdf.SetXY(18 + colW*2, contentStartY+1)
 	
-	notifyParty := safeStr(data, "notify_party", "")
-	if notifyParty == "" || notifyParty == buyerName {
+	notifyPartyName := safeStr(data, "notify_party_name", "")
+	notifyPartyAddr := safeStr(data, "notify_party_address", "")
+	if notifyPartyName == "—" || notifyPartyName == buyerName {
 		pdf.SetFont("Arial", "B", 10)
 		pdf.MultiCell(colW-2, 4.5, buyerName, "", "L", false)
 		pdf.SetX(18 + colW*2)
@@ -171,7 +172,12 @@ func renderShippingInstructionsPDF(pdf *fpdf.Fpdf, data map[string]interface{}, 
 		}
 	} else {
 		pdf.SetFont("Arial", "B", 10)
-		pdf.MultiCell(colW-2, 4.5, notifyParty, "", "L", false)
+		pdf.MultiCell(colW-2, 4.5, notifyPartyName, "", "L", false)
+		if notifyPartyAddr != "—" {
+			pdf.SetX(18 + colW*2)
+			pdf.SetFont("Arial", "", 8.5)
+			pdf.MultiCell(colW-2, 4, notifyPartyAddr, "", "L", false)
+		}
 	}
 
 	rightY := pdf.GetY()

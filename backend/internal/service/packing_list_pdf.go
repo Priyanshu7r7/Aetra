@@ -8,7 +8,7 @@ import (
 	"github.com/go-pdf/fpdf"
 )
 
-func renderPackingListPDF(pdf *fpdf.Fpdf, data map[string]interface{}, firm *models.FirmProfile) {
+func renderPackingListPDF(pdf *AetraPdf, data map[string]interface{}, firm *models.FirmProfile) {
 	// Setup document font and margins
 	pdf.SetFont("Arial", "", 9)
 	pdf.SetMargins(18, 15, 18)
@@ -209,7 +209,7 @@ func renderPackingListPDF(pdf *fpdf.Fpdf, data map[string]interface{}, firm *mod
 
 	pdf.SetTextColor(15, 23, 42)
 	pdf.SetFont("Arial", "B", 8.5)
-	blNumber := safeStr(data, "bl_number", "")
+	blNumber := safeStr(data, "bl_awb_number", "")
 	if blNumber == "" { blNumber = "To be updated" }
 	vessel := safeStr(data, "vessel_name", "")
 	if vessel == "" { vessel = "TBC" }
@@ -333,18 +333,15 @@ func renderPackingListPDF(pdf *fpdf.Fpdf, data map[string]interface{}, firm *mod
 	pdf.SetTextColor(255, 255, 255)
 	pdf.SetFont("Arial", "B", 8)
 	
-	// Total width 174
-	// 12%, 28%, 9%, 10%, 10%, 10%, 10%, 11%
-	w1, w2, w3, w4, w5, w6, w7, w8 := 20.88, 48.72, 15.66, 17.4, 17.4, 17.4, 17.4, 19.14
+	w1, w2, w3, w4, w5, w6, w7 := 54.0, 20.0, 20.0, 20.0, 20.0, 20.0, 20.0
 	
-	pdf.CellFormat(w1, 6, " Mark / Package No.", "1", 0, "C", true, 0, "")
-	pdf.CellFormat(w2, 6, " Description of Goods", "1", 0, "L", true, 0, "")
-	pdf.CellFormat(w3, 6, " HS Code", "1", 0, "C", true, 0, "")
-	pdf.CellFormat(w4, 6, " No. Packages", "1", 0, "C", true, 0, "")
-	pdf.CellFormat(w5, 6, " Package Type", "1", 0, "C", true, 0, "")
-	pdf.CellFormat(w6, 6, " Gross Wt (KG)", "1", 0, "R", true, 0, "")
-	pdf.CellFormat(w7, 6, " Net Wt (KG)", "1", 0, "R", true, 0, "")
-	pdf.CellFormat(w8, 6, " Dimensions(CM)", "1", 1, "R", true, 0, "")
+	pdf.CellFormat(w1, 6, " Description", "1", 0, "L", true, 0, "")
+	pdf.CellFormat(w2, 6, " Package Type", "1", 0, "C", true, 0, "")
+	pdf.CellFormat(w3, 6, " No. Packages", "1", 0, "C", true, 0, "")
+	pdf.CellFormat(w4, 6, " Gross Weight", "1", 0, "R", true, 0, "")
+	pdf.CellFormat(w5, 6, " Net Weight", "1", 0, "R", true, 0, "")
+	pdf.CellFormat(w6, 6, " Dimensions", "1", 0, "R", true, 0, "")
+	pdf.CellFormat(w7, 6, " CBM", "1", 1, "R", true, 0, "")
 
 	// Data Row
 	pdf.SetFillColor(255, 255, 255)
@@ -365,50 +362,66 @@ func renderPackingListPDF(pdf *fpdf.Fpdf, data map[string]interface{}, firm *mod
 	
 	y := pdf.GetY()
 	
-	packages := safeStr(data, "number_of_packages", "")
-	if packages == "" { packages = "1" }
-	
-	pdf.CellFormat(w1, rowH, " 1 of "+packages, "1", 0, "C", true, 0, "")
+	packages := safeStr(data, "total_packages", "")
 	
 	// Draw description manually
-	pdf.SetXY(18+w1, y+1)
-	pdf.CellFormat(w2, 4, " "+desc, "", 2, "L", false, 0, "")
+	pdf.SetXY(18, y+1)
+	pdf.CellFormat(w1, 4, " "+desc, "", 2, "L", false, 0, "")
 	if grade != "" {
 		pdf.SetFont("Arial", "I", 8)
 		pdf.SetTextColor(100, 116, 139)
-		pdf.CellFormat(w2, 4, " "+grade, "", 2, "L", false, 0, "")
+		pdf.CellFormat(w1, 4, " "+grade, "", 2, "L", false, 0, "")
 	}
 	if specsSnippet != "" {
 		pdf.SetFont("Arial", "", 7.5)
 		pdf.SetTextColor(100, 116, 139)
-		pdf.CellFormat(w2, 4, " Specifications: "+specsSnippet, "", 0, "L", false, 0, "")
+		pdf.CellFormat(w1, 4, " Specifications: "+specsSnippet, "", 0, "L", false, 0, "")
 	}
 	
 	// Draw rest
-	pdf.SetXY(18+w1+w2, y)
+	pdf.SetXY(18+w1, y)
 	pdf.SetTextColor(15, 23, 42)
 	pdf.SetFont("Arial", "", 9)
-	pdf.CellFormat(w3, rowH, " "+safeStr(data, "hs_code", ""), "1", 0, "C", false, 0, "")
-	pdf.CellFormat(w4, rowH, " "+packages, "1", 0, "C", false, 0, "")
-	pdf.CellFormat(w5, rowH, " "+packagingType, "1", 0, "C", false, 0, "")
-	pdf.CellFormat(w6, rowH, safeStr(data, "gross_weight_kg", "")+" ", "1", 0, "R", false, 0, "")
-	pdf.CellFormat(w7, rowH, safeStr(data, "net_weight_kg", "")+" ", "1", 0, "R", false, 0, "")
+	pdf.CellFormat(w2, rowH, " "+safeStr(data, "package_type", ""), "1", 0, "C", false, 0, "")
+	pdf.CellFormat(w3, rowH, " "+packages, "1", 0, "C", false, 0, "")
+	pdf.CellFormat(w4, rowH, safeStr(data, "gross_weight", "")+" ", "1", 0, "R", false, 0, "")
+	pdf.CellFormat(w5, rowH, safeStr(data, "net_weight", "")+" ", "1", 0, "R", false, 0, "")
+	
 	dim := safeStr(data, "dimensions_cm", "")
-	if dim == "" { dim = "N/A" }
-	pdf.CellFormat(w8, rowH, dim+" ", "1", 1, "R", false, 0, "")
+	if dim == "" || dim == "—" { dim = "—" }
+	pdf.CellFormat(w6, rowH, dim+" ", "1", 0, "R", false, 0, "")
+	pdf.CellFormat(w7, rowH, safeStr(data, "cbm", "")+" ", "1", 1, "R", false, 0, "")
 
 	// -- SUMMARY TOTALS ROW --
 	pdf.SetFillColor(15, 23, 42)
 	pdf.SetTextColor(255, 255, 255)
 	pdf.SetFont("Arial", "B", 8)
 	
-	cbm := safeStr(data, "total_cbm", "")
-	if cbm == "" { cbm = "N/A" }
+	cbm := safeStr(data, "cbm", "")
 	
-	summaryTxt := fmt.Sprintf("TOTAL PACKAGES: %s  |  TOTAL GROSS WEIGHT: %s KG  |  TOTAL NET WEIGHT: %s KG  |  TOTAL CBM: %s",
-		packages, safeStr(data, "gross_weight_kg", ""), safeStr(data, "net_weight_kg", ""), cbm)
+	summaryTxt := fmt.Sprintf("TOTAL PACKAGES: %s  |  TOTAL GROSS WEIGHT: %s  |  TOTAL NET WEIGHT: %s",
+		safeStr(data, "total_packages", ""), safeStr(data, "gross_weight", ""), safeStr(data, "net_weight", ""))
+	
+	if cbm != "—" {
+		summaryTxt += fmt.Sprintf("  |  TOTAL CBM: %s", cbm)
+	}
 		
 	pdf.CellFormat(174, 7, "  "+summaryTxt, "1", 1, "C", true, 0, "")
+
+	pdf.Ln(6)
+
+	// -- SHIPPING MARKS & NUMBERS --
+	pdf.SetTextColor(15, 23, 42)
+	pdf.SetFont("Arial", "B", 8)
+	pdf.CellFormat(174, 5, " SHIPPING MARKS & NUMBERS", "", 1, "L", false, 0, "")
+	
+	pdf.SetFillColor(255, 255, 255)
+	pdf.SetDrawColor(226, 232, 240)
+	pdf.SetFont("Arial", "", 9)
+	shippingMarks := safeStr(data, "shipping_marks", "")
+	if shippingMarks == "—" { shippingMarks = "As per cartons" }
+	pdf.SetX(18)
+	pdf.MultiCell(174, 6, shippingMarks, "1", "L", true)
 
 	pdf.Ln(4)
 

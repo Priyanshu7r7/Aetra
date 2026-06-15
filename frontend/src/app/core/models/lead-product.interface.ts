@@ -24,6 +24,8 @@ export interface LeadProduct {
   target_currency?: string;
   destination_country?: string;
   origin_country?: string;
+  hs_code?: string;
+  category_data?: any;
   packaging_type?: string;
   loading_port?: string;
   validity_period?: string;
@@ -32,6 +34,25 @@ export interface LeadProduct {
   activities?: DealActivity[];
   stage_history?: StageHistory[];
   health_score?: number;
+  // Shipment Details
+  vessel_name?: string;
+  voyage_number?: string;
+  container_number?: string;
+  seal_no?: string;
+  bl_awb_number?: string;
+  notify_party_name?: string;
+  notify_party_address?: string;
+  gross_weight?: number;
+  net_weight?: number;
+  weight_unit?: string;
+  total_packages?: number;
+  package_type?: string;
+  shipping_marks?: string;
+  cbm?: number;
+  dimensions_cm?: string;
+  container_type?: string;
+  manual_fx_rate?: number;
+  fx_rate_note?: string;
   // India compliance
   payment_received_at?: string | null;
   ebrc_filed?: boolean;

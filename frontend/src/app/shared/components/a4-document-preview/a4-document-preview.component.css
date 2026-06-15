@@ -95,7 +95,9 @@
   overflow-y: auto;
   padding: 3rem 1rem;
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  gap: 2rem;
   background: #111827;
 }
 
@@ -112,6 +114,12 @@
   font-size: 10pt;
   line-height: 1.4;
   box-sizing: border-box;
+  page-break-after: always;
+  page-break-inside: avoid;
+}
+
+.a4-container:last-child {
+  page-break-after: auto;
 }
 
 /* Watermark */
@@ -337,6 +345,12 @@
     margin: 0 !important;
     border: none !important;
     padding: 15mm !important;
+    page-break-after: always !important;
+    page-break-inside: avoid !important;
+  }
+  
+  .a4-container:last-child {
+    page-break-after: auto !important;
   }
 
   .draft-watermark {
@@ -344,4 +358,10 @@
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
+}
+
+.field-empty {
+  background: rgba(255, 200, 0, 0.15);
+  border-radius: 2px;
+  padding: 0 2px;
 }

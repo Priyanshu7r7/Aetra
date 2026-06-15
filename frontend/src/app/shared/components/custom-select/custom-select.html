@@ -1,0 +1,23 @@
+<div class="custom-select-container" [style.width]="width" [class.disabled]="disabled">
+  <div class="select-trigger" (click)="toggleDropdown()" [class.open]="isOpen">
+    <span class="selected-text" [class.placeholder]="!value">{{ value || placeholder }}</span>
+    <div class="chevron">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="6 9 12 15 18 9"></polyline>
+      </svg>
+    </div>
+  </div>
+
+  <div class="dropdown-menu" *ngIf="isOpen">
+    <div class="dropdown-content custom-scrollbar">
+      <div *ngIf="options.length === 0" class="no-options">No options available</div>
+      <div 
+        class="dropdown-item" 
+        *ngFor="let opt of options" 
+        [class.selected]="opt === value"
+        (click)="selectOption(opt, $event)">
+        {{ opt }}
+      </div>
+    </div>
+  </div>
+</div>
