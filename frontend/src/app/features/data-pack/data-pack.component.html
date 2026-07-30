@@ -1,0 +1,148 @@
+<div class="pack-container">
+  
+  <!-- Header Strip -->
+  <header class="pack-header">
+    <div class="header-inner">
+      <div class="logo">AETRA</div>
+      <div class="firm-tag" *ngIf="pack">{{ pack.company_name }}</div>
+    </div>
+  </header>
+
+  <main class="pack-main" *ngIf="!loading && !error && pack">
+    
+    <!-- Title Section -->
+    <div class="title-section">
+      <div class="badge">SHIPMENT DATA PACK</div>
+      <h1>{{ pack.product_name }}</h1>
+      <div class="route-line">
+        <span class="port">{{ pack.loading_port || pack.origin_country }}</span>
+        <span class="arrow">→</span>
+        <span class="port">{{ pack.destination_port || pack.destination_country }}</span>
+      </div>
+    </div>
+
+    <!-- Quick Actions Bar -->
+    <div class="actions-bar">
+      <button class="action-btn excel-btn" (click)="downloadExcel()" [disabled]="downloadingExcel">
+        <span class="icon">📊</span>
+        <span>{{ downloadingExcel ? 'Generating...' : 'Download Excel' }}</span>
+      </button>
+      <button class="action-btn json-btn" (click)="copyJson()">
+        <span class="icon">📋</span>
+        <span>Copy as JSON</span>
+      </button>
+      <button class="action-btn wa-btn" (click)="openWhatsAppSummary()">
+        <span class="icon">📱</span>
+        <span>WhatsApp Summary</span>
+      </button>
+    </div>
+
+    <!-- Data Categories Grid -->
+    <div class="categories-grid">
+      
+      <!-- 1. Shipper -->
+      <div class="category-card">
+        <h3>1. Shipper (Exporter)</h3>
+        <div class="field-row"><span class="label">Name:</span> <span class="val">{{ pack.company_name }}</span></div>
+        <div class="field-row"><span class="label">Address:</span> <span class="val">{{ pack.company_address }}</span></div>
+        <div class="field-row"><span class="label">IEC:</span> <span class="val">{{ pack.iec_code }}</span></div>
+        <div class="field-row"><span class="label">GSTIN:</span> <span class="val">{{ pack.gstin }}</span></div>
+        <div class="field-row"><span class="label">AD Code:</span> <span class="val">{{ pack.ad_code }}</span></div>
+        <div class="field-row"><span class="label">Bank:</span> <span class="val">{{ pack.bank_name }}</span></div>
+        <div class="field-row"><span class="label">A/C No:</span> <span class="val redact">{{ pack.bank_account_no }}</span></div>
+        <div class="field-row"><span class="label">SWIFT:</span> <span class="val">{{ pack.bank_swift }}</span></div>
+      </div>
+
+      <!-- 2. Consignee -->
+      <div class="category-card">
+        <h3>2. Consignee (Buyer)</h3>
+        <div class="field-row"><span class="label">Name:</span> <span class="val">{{ pack.buyer_name }}</span></div>
+        <div class="field-row"><span class="label">Address:</span> <span class="val">{{ pack.buyer_address }}</span></div>
+        <div class="field-row"><span class="label">Email:</span> <span class="val">{{ pack.buyer_email }}</span></div>
+        <div class="field-row"><span class="label">Phone:</span> <span class="val">{{ pack.buyer_phone }}</span></div>
+      </div>
+
+      <!-- 3. Commercial -->
+      <div class="category-card">
+        <h3>3. Commercial Terms</h3>
+        <div class="field-row"><span class="label">HS Code:</span> <span class="val">{{ pack.hs_code }}</span></div>
+        <div class="field-row"><span class="label">Quantity:</span> <span class="val">{{ pack.quantity }} {{ pack.quantity_unit }}</span></div>
+        <div class="field-row"><span class="label">Unit Price:</span> <span class="val">{{ pack.unit_price }} {{ pack.currency }}</span></div>
+        <div class="field-row"><span class="label">Incoterm:</span> <span class="val">{{ pack.incoterm }}</span></div>
+        <div class="field-row"><span class="label">Payment:</span> <span class="val">{{ pack.payment_method }}</span></div>
+        <div class="field-row"><span class="label">Packaging:</span> <span class="val">{{ pack.packaging_type }}</span></div>
+      </div>
+
+      <!-- 4 & 5. Route & Shipment -->
+      <div class="category-card">
+        <h3>4. Route & Vessel</h3>
+        <div class="field-row"><span class="label">Vessel:</span> <span class="val">{{ pack.vessel_name }}</span></div>
+        <div class="field-row"><span class="label">Voyage:</span> <span class="val">{{ pack.voyage_number }}</span></div>
+        <div class="field-row"><span class="label">BL/AWB:</span> <span class="val">{{ pack.bl_awb_number }}</span></div>
+        <div class="field-row"><span class="label">Container:</span> <span class="val">{{ pack.container_number }} ({{ pack.container_type }})</span></div>
+        <div class="field-row"><span class="label">Seal No:</span> <span class="val">{{ pack.seal_no }}</span></div>
+      </div>
+
+      <!-- 6. Cargo Specs -->
+      <div class="category-card">
+        <h3>5. Cargo Specifications</h3>
+        <div class="field-row"><span class="label">Gross Wt:</span> <span class="val">{{ pack.gross_weight }} {{ pack.weight_unit }}</span></div>
+        <div class="field-row"><span class="label">Net Wt:</span> <span class="val">{{ pack.net_weight }} {{ pack.weight_unit }}</span></div>
+        <div class="field-row"><span class="label">Volume:</span> <span class="val">{{ pack.cbm }} CBM</span></div>
+        <div class="field-row"><span class="label">Packages:</span> <span class="val">{{ pack.total_packages }} {{ pack.package_type }}</span></div>
+        <div class="field-row"><span class="label">Marks:</span> <span class="val">{{ pack.shipping_marks }}</span></div>
+      </div>
+
+      <!-- 7. Notify Party -->
+      <div class="category-card">
+        <h3>6. Notify Party</h3>
+        <div class="field-row"><span class="label">Name:</span> <span class="val">{{ pack.notify_party_name }}</span></div>
+        <div class="field-row"><span class="label">Address:</span> <span class="val">{{ pack.notify_party_address }}</span></div>
+        <div class="field-row"><span class="label">LC Bank:</span> <span class="val">{{ pack.notify_party_bank }}</span></div>
+      </div>
+    </div>
+
+    <!-- Documents Section -->
+    <div class="docs-section">
+      <h3>7. Finalized Documents</h3>
+      <div class="docs-grid" *ngIf="pack.finalized_documents?.length > 0; else noDocs">
+        <div class="doc-item" *ngFor="let doc of pack.finalized_documents" (click)="downloadPdf(doc)">
+          <div class="doc-icon">📄</div>
+          <div class="doc-meta">
+            <span class="doc-name">{{ doc.doc_type }}</span>
+            <span class="doc-ref">{{ doc.doc_number }}</span>
+          </div>
+          <div class="doc-dl">↓</div>
+        </div>
+      </div>
+      <ng-template #noDocs>
+        <div class="no-docs">No finalized documents available yet.</div>
+      </ng-template>
+    </div>
+  </main>
+
+  <div class="loading-state" *ngIf="loading">
+    <div class="spinner"></div>
+    <p>Loading Data Pack...</p>
+  </div>
+
+  <div class="error-state" *ngIf="error && !loading">
+    <div class="icon">⚠️</div>
+    <h2>{{ error }}</h2>
+  </div>
+
+  <!-- Trojan Horse Footer -->
+  <footer class="pack-footer">
+    <div class="footer-inner">
+      <div class="brand">Powered by <strong>Aetra</strong> — Global Trade Management</div>
+      <div class="cta">
+        <span>Are you a Freight Forwarder?</span>
+        <a href="https://aetra.net" target="_blank" class="cta-btn">Start your free trial →</a>
+      </div>
+      <div class="trust-badges">
+        <span>✅ Sanctions Screened</span>
+        <span>✅ Compliance Verified</span>
+      </div>
+    </div>
+  </footer>
+</div>

@@ -10,6 +10,7 @@
   <div class="topnav-center">
     <a class="topnav-link" [class.active]="activeTab === 'dashboard'" href="#" (click)="setActiveTab('dashboard', $event)">Dashboard</a>
     <a class="topnav-link" [class.active]="activeTab === 'registry'" href="#" (click)="setActiveTab('registry', $event)">Firm Registry</a>
+    <a class="topnav-link" [class.active]="activeTab === 'compliance'" href="#" (click)="setActiveTab('compliance', $event)">Global Compliance</a>
     <a class="topnav-link" [class.active]="activeTab === 'health'" href="#" (click)="setActiveTab('health', $event)">Platform Health</a>
     <a class="topnav-link" [class.active]="activeTab === 'audit'" href="#" (click)="setActiveTab('audit', $event)">Audit Logs</a>
   </div>
@@ -237,6 +238,101 @@
     </div>
     <h3>Firm Registry</h3>
     <p>Detailed firm registry and compliance tracking coming soon.</p>
+  </div>
+</div>
+
+<!-- ── Global Compliance Dashboard ── -->
+<div class="container animate-fadedown" *ngIf="activeTab === 'compliance'">
+  <div class="dashboard-header">
+    <div class="header-content">
+      <div class="title-section">
+        <h1 class="premium-title">Global Trade Compliance Engine</h1>
+        <div class="status-chip" style="background: rgba(255,193,7,0.1); color: #ffc107; border: 1px solid rgba(255,193,7,0.3);">
+          <span class="pulse-dot" style="background: #ffc107;"></span>
+          {{ pendingUpdates.length }} Pending AI Updates
+        </div>
+      </div>
+      <p class="subtitle">Review AI-generated regulatory changes before they are deployed to the live system.</p>
+    </div>
+    <div class="header-actions">
+      <button class="btn btn-primary" (click)="triggerScraper()">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0"/><path d="M12 8v4l3 3"/></svg>
+        Run Scraper Now
+      </button>
+      <button class="btn btn-refresh" (click)="fetchPendingUpdates()">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+        Refresh List
+      </button>
+    </div>
+  </div>
+
+  <div class="explorer-card glass-morphism">
+    <div class="table-container">
+      <table class="premium-table">
+        <thead>
+          <tr>
+            <th>Trade Lane</th>
+            <th>Source</th>
+            <th>Proposed Changes</th>
+            <th>Date Detected</th>
+            <th class="text-right">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let update of pendingUpdates" class="table-row">
+            <td>
+              <div class="firm-identity">
+                <div class="avatar-premium" style="background: #2563eb;">{{ update.DestinationCountry }}</div>
+                <div class="identity-info">
+                  <span class="primary-name">Chapter {{ update.HSCodePrefix }}</span>
+                  <span class="secondary-id">{{ parseJSON(update.ProposedRuleJSON).category_name || 'AI Ruleset' }}</span>
+                </div>
+              </div>
+            </td>
+            <td>
+              <span class="badge-premium" style="background: rgba(147,51,234,0.1); color: #c084fc; border: 1px solid rgba(147,51,234,0.3);">
+                <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+                {{ update.Source }}
+              </span>
+            </td>
+            <td>
+              <div class="email-identity" style="font-size: 13px; max-width: 300px; white-space: normal; color: #94a3b8;">
+                {{ parseJSON(update.ProposedRuleJSON).advisory_notes?.[0] || 'No notes' | slice:0:50 }}...
+              </div>
+            </td>
+            <td>
+              <div class="date-identity">
+                {{ formatDate(update.created_at) || 'Just now' }}
+              </div>
+            </td>
+            <td class="text-right">
+              <button class="btn btn-primary" style="padding: 6px 12px; font-size: 13px;" (click)="approveUpdate(update.ID || update.id)">
+                Approve to Live DB
+              </button>
+            </td>
+          </tr>
+          <tr *ngIf="!loadingUpdates && pendingUpdates.length === 0">
+            <td colspan="5">
+              <div class="empty-state">
+                <div class="empty-icon">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                </div>
+                <h3>All Caught Up!</h3>
+                <p>No new compliance updates detected. Your ruleset is 100% up to date.</p>
+              </div>
+            </td>
+          </tr>
+          <tr *ngIf="loadingUpdates">
+            <td colspan="5">
+              <div class="loading-state">
+                <div class="premium-spinner"></div>
+                <p>Querying AI Compliance Engine...</p>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   </div>
 </div>
 

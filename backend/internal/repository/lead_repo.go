@@ -41,9 +41,9 @@ func (r *LeadRepository) FindByID(firmID uint, id uint) (*models.Lead, error) {
 // FindByContactInfo checks if a lead already exists in the same firm with the same email or mobile number.
 func (r *LeadRepository) FindByContactInfo(firmID uint, email string, mobileNo string) (*models.Lead, error) {
 	var lead models.Lead
-	
+
 	query := r.db.Where("firm_id = ?", firmID)
-	
+
 	if email != "" && mobileNo != "" {
 		query = query.Where("email = ? OR mobile_no = ?", email, mobileNo)
 	} else if email != "" {
@@ -53,7 +53,7 @@ func (r *LeadRepository) FindByContactInfo(firmID uint, email string, mobileNo s
 	} else {
 		return nil, gorm.ErrRecordNotFound
 	}
-	
+
 	err := query.First(&lead).Error
 	if err != nil {
 		return nil, err

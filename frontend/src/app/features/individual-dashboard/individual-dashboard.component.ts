@@ -10,11 +10,12 @@ import { finalize, timeout } from 'rxjs/operators';
 import { ConfirmService } from '../../shared/components/confirm-modal/confirm.service';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationBellComponent } from '../../shared/components/notification-bell/notification-bell.component';
+import { ComplianceDotComponent } from '../../shared/components/compliance-dot/compliance-dot.component';
 
 @Component({
   selector: 'app-individual-dashboard',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, CountrySelectComponent, NotificationBellComponent],
+  imports: [CommonModule, FormsModule, RouterModule, CountrySelectComponent, NotificationBellComponent, ComplianceDotComponent],
   templateUrl: './individual-dashboard.component.html',
   styleUrls: ['../dashboard/dashboard.css'] // Reusing common dashboard styles
 })

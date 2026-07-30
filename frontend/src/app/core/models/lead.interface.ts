@@ -17,6 +17,9 @@ export interface Lead {
   scam_reason?: string;
   remarks?: string;
   lead_notes?: string;
+  sanctions_status?: string;
+  sanctions_score?: number;
+  sanctions_screened_at?: string;
   platform_history: PlatformHistory[];
   scos: SCO[];
 }

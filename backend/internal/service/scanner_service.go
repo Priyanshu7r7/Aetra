@@ -50,7 +50,7 @@ func (s *ScannerService) RunScan() {
 
 	for _, deal := range deals {
 		// Get lead info for user_id and firm_id
-		
+
 		var leadRec models.Lead
 		if err := db.Unscoped().First(&leadRec, deal.LeadID).Error; err != nil {
 			continue
@@ -60,6 +60,11 @@ func (s *ScannerService) RunScan() {
 		s.checkPhaseStuck(&deal, &leadRec)
 		s.checkDocExpiry(&deal, &leadRec)
 	}
+
+	// PHASE 9: Trigger continuous background compliance rescreening
+	// We execute this synchronously within the cron so that it logs correctly.
+	// The function itself uses a goroutine worker pool internally.
+	RunMidFlightRescan(s.leadService, s.leadService.osClient)
 
 	log.Println("[Scanner] Deal scan completed.")
 }
@@ -106,7 +111,7 @@ func (s *ScannerService) checkPhaseStuck(deal *models.LeadProduct, lead *models.
 		daysCount := int(time.Since(lastMove).Hours() / 24)
 		title := "Deal not advancing: " + deal.ProductName
 		message := fmt.Sprintf("This deal has been at phase %d for %d days. Deals that stall at this stage often lose buyer confidence.", deal.PipelineStage, daysCount)
-		
+
 		notif := &models.Notification{
 			UserID:        lead.UserID,
 			FirmID:        lead.FirmID,
@@ -116,7 +121,7 @@ func (s *ScannerService) checkPhaseStuck(deal *models.LeadProduct, lead *models.
 			Message:       message,
 			DealProductID: &deal.ID,
 		}
-		
+
 		// CreateNotification handles duplicate window (7 days)
 		err := s.notifService.CreateNotification(notif, 7*24*time.Hour)
 		if err == nil {

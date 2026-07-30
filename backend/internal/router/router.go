@@ -11,7 +11,7 @@ import (
 )
 
 // Setup creates and configures the Gin router with all routes.
-func Setup(authHandler *handler.AuthHandler, leadHandler *handler.LeadHandler, scoHandler *handler.SCOHandler, firmHandler *handler.FirmHandler, genDocHandler *handler.GeneratedDocHandler, notifHandler *handler.NotificationHandler, complianceHandler *handler.ComplianceHandler, indiaHandler *handler.IndiaHandler, searchHandler *handler.SearchHandler, lcComplianceHandler *handler.LcComplianceHandler, schemaHandler *handler.SchemaHandler, uploadDir string, jwtSecret string) *gin.Engine {
+func Setup(authHandler *handler.AuthHandler, leadHandler *handler.LeadHandler, scoHandler *handler.SCOHandler, firmHandler *handler.FirmHandler, genDocHandler *handler.GeneratedDocHandler, notifHandler *handler.NotificationHandler, complianceHandler *handler.ComplianceHandler, globalComplianceHandler *handler.GlobalComplianceHandler, searchHandler *handler.SearchHandler, lcComplianceHandler *handler.LcComplianceHandler, schemaHandler *handler.SchemaHandler, uploadDir string, jwtSecret string) *gin.Engine {
 	r := gin.Default()
 
 	configHandler := handler.NewConfigHandler()
@@ -156,9 +156,9 @@ func Setup(authHandler *handler.AuthHandler, leadHandler *handler.LeadHandler, s
 			protected.PUT("/leads/products/:id/lc-compliance", lcComplianceHandler.UpdateLcCompliance)
 
 			// India Compliance routes (403 for non-IN firms — enforced in handler)
-			protected.POST("/india/products/:id/mark-payment", indiaHandler.MarkPaymentReceived)
-			protected.POST("/india/products/:id/mark-ebrc", indiaHandler.MarkEbrcFiled)
-			protected.GET("/india/compliance", indiaHandler.GetIndiaCompliance)
+			protected.POST("/compliance/products/:id/mark-payment", globalComplianceHandler.MarkPaymentReceived)
+			protected.PUT("/compliance/products/:id/export-declaration-status", globalComplianceHandler.UpdateExportDeclarationStatus)
+			protected.GET("/compliance/export-declarations", globalComplianceHandler.GetExportDeclarations)
 		}
 	}
 

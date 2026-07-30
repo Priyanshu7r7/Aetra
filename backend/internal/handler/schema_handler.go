@@ -32,9 +32,9 @@ func (h *SchemaHandler) GetProductSchema(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"hs_code":           hsCode,
-		"destination":       destination,
-		"ui_schema":         uiSchema,
+		"hs_code":            hsCode,
+		"destination":        destination,
+		"ui_schema":          uiSchema,
 		"required_documents": requiredDocs,
 	})
 }

@@ -1,6 +1,8 @@
 package models
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"time"
 
 	"gorm.io/gorm"
@@ -9,6 +11,7 @@ import (
 // Lead represents a tracked contact/company and their product interest.
 type Lead struct {
 	ID              uint              `gorm:"primaryKey" json:"id"`
+	PublicID        string            `gorm:"uniqueIndex;type:varchar(32)" json:"public_id"`
 	FirmID          uint              `gorm:"not null;default:0;index" json:"firm_id"`
 	UserID          uint              `gorm:"not null" json:"user_id"`
 	ContactName     string            `gorm:"not null" json:"contact_name"`
@@ -25,7 +28,27 @@ type Lead struct {
 	LeadNotes       string            `json:"lead_notes"`
 	PlatformHistory []PlatformHistory `gorm:"foreignKey:LeadID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE" json:"platform_history"`
 	SCOs            []SCO             `gorm:"foreignKey:LeadID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE" json:"scos"`
+	
+	// Compliance Fields
+	SanctionsStatus    string         `gorm:"default:'UNSCREENED'" json:"sanctions_status"`
+	SanctionsScore     *float64       `json:"sanctions_score"`
+	SanctionsScreenedAt *time.Time    `json:"sanctions_screened_at"`
+	MonitoringElevated bool           `gorm:"default:false" json:"monitoring_elevated"`
+	MonitoringElevatedSince *time.Time `json:"monitoring_elevated_since,omitempty"`
+	
 	CreatedAt       time.Time         `json:"created_at"`
 	UpdatedAt       time.Time         `json:"updated_at"`
 	DeletedAt       gorm.DeletedAt    `gorm:"index" json:"-"`
+}
+
+// BeforeCreate is a GORM hook that runs before a record is created.
+func (l *Lead) BeforeCreate(tx *gorm.DB) error {
+	if l.PublicID == "" {
+		bytes := make([]byte, 12) // 24 hex characters
+		if _, err := rand.Read(bytes); err != nil {
+			return err
+		}
+		l.PublicID = "lead_" + hex.EncodeToString(bytes)
+	}
+	return nil
 }

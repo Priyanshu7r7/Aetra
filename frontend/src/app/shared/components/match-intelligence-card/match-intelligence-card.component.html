@@ -1,0 +1,90 @@
+<div class="intel-card" *ngIf="screeningLog">
+  
+  <!-- SECTION A: Result Header -->
+  <div class="intel-header" [ngClass]="{'match-bg': isMatch, 'possible-bg': isPossible}">
+    <div class="intel-badge" [ngClass]="{'match-badge': isMatch, 'possible-badge': isPossible}">
+      {{ isMatch ? 'CONFIRMED MATCH' : 'POSSIBLE MATCH' }}
+    </div>
+    <h2 class="intel-entity">{{ screeningLog.entity_name }}</h2>
+    <div class="intel-meta">
+      Screened on {{ screeningLog.screened_at | date:'mediumDate' }} at {{ screeningLog.screened_at | date:'shortTime' }}
+    </div>
+  </div>
+
+  <div class="intel-body">
+    
+    <!-- SECTION B: What triggered this flag -->
+    <div class="intel-section">
+      <h3 class="intel-subheading">What triggered this flag</h3>
+      <p class="intel-text">
+        Your {{ entityTypeLabel }} <strong>'{{ screeningLog.entity_name }}'</strong> 
+        was matched against <strong>'{{ screeningLog.matched_caption }}'</strong> 
+        with a <strong>{{ similarityScore }}%</strong> similarity score.
+        <br><br>
+        This entity appears on: <strong>{{ formattedDatasets }}</strong>.
+      </p>
+      <p class="intel-text trigger-alias" *ngIf="screeningLog.triggered_alias">
+        The match was triggered by the name variation: <strong>'{{ screeningLog.triggered_alias }}'</strong>
+      </p>
+    </div>
+
+    <!-- SECTION C: Sanctions programs -->
+    <div class="intel-section" *ngIf="mappedPrograms.length > 0">
+      <h3 class="intel-subheading">Sanctions programs</h3>
+      <div class="programs-container">
+        <span class="program-pill" *ngFor="let program of mappedPrograms">
+          <span class="program-code">{{ program.code }}</span>
+          <span class="program-label">{{ program.label }}</span>
+        </span>
+      </div>
+    </div>
+
+    <!-- SECTION D: Why this might be a false match -->
+    <div class="intel-section">
+      <h3 class="intel-subheading">Why this might be a false match</h3>
+      <p class="intel-text">
+        If <strong>'{{ screeningLog.entity_name }}'</strong> is a different company or person from 
+        <strong>'{{ screeningLog.matched_caption }}'</strong>, this is likely a false positive.
+        <br><br>
+        Common causes: similar company names across different countries, transliteration variations, or common surname matches.
+      </p>
+      <p class="intel-text countries-list" *ngIf="formattedCountries">
+        The matched entity is associated with: <strong>{{ formattedCountries }}</strong>
+      </p>
+    </div>
+
+    <!-- SECTION E: What you should do -->
+    <div class="intel-section instruction-panel" [ngClass]="{'match-panel': isMatch, 'possible-panel': isPossible}">
+      <h3 class="intel-subheading">What you should do</h3>
+      
+      <div *ngIf="isPossible" class="instruction-list">
+        <ol>
+          <li>Ask your buyer for their official company registration certificate.</li>
+          <li>Confirm their country of incorporation and business activities.</li>
+          <li>If they are clearly a different company, click "Dismiss — False Positive" below and briefly explain why.</li>
+          <li>If you are unsure, consult a trade compliance professional.</li>
+        </ol>
+      </div>
+
+      <div *ngIf="isMatch" class="instruction-critical">
+        This is a strong match. Do <strong>NOT</strong> proceed with this deal without a formal compliance review. 
+        A compliance officer must verify this is a false positive and provide documentation before documents can be generated.
+      </div>
+    </div>
+
+  </div>
+
+  <!-- SECTION F: Action buttons -->
+  <div class="intel-footer">
+    <button class="btn btn-cancel" (click)="cancel()">Cancel</button>
+    
+    <button *ngIf="isPossible" class="btn btn-dismiss" (click)="requestOverride()">
+      Dismiss — False Positive
+    </button>
+    
+    <button *ngIf="isMatch" class="btn btn-escalate" (click)="requestOverride()">
+      Request Compliance Review
+    </button>
+  </div>
+
+</div>

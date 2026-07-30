@@ -80,7 +80,12 @@
         </thead>
         <tbody>
           <tr *ngFor="let lead of leads">
-            <td style="font-weight: 700;">{{ lead.contact_name }}</td>
+            <td>
+              <div style="display: flex; align-items: center; gap: 0.5rem; font-weight: 700;">
+                <app-compliance-dot [status]="lead.sanctions_status || 'UNSCREENED'" size="sm"></app-compliance-dot>
+                <span>{{ lead.contact_name }}</span>
+              </div>
+            </td>
             <td style="color: var(--text-secondary); font-family: monospace;">{{ lead.email || '—' }}</td>
             <td>
               <span *ngFor="let p of lead.products; let last = last">{{ p.product_name }}{{ !last ? ', ' : '' }}</span>

@@ -1,0 +1,69 @@
+<div class="com-modal">
+  <div class="com-header" [ngClass]="{'com-header-match': isMatch, 'com-header-possible': !isMatch}">
+    <h2 class="com-title">Compliance Review — {{ entityTypeLabel | titlecase }}</h2>
+  </div>
+
+  <div class="com-body">
+    <!-- Info block: Read-only summary -->
+    <div class="com-summary-block">
+      <div class="com-summary-row">
+        <span class="com-summary-label">Entity:</span>
+        <span class="com-summary-value">{{ screeningLog.entity_name }}</span>
+      </div>
+      <div class="com-summary-row">
+        <span class="com-summary-label">Matched with:</span>
+        <span class="com-summary-value">{{ screeningLog.matched_caption }}</span>
+      </div>
+      <div class="com-summary-row">
+        <span class="com-summary-label">Score:</span>
+        <span class="com-summary-value">{{ similarityScore }}%</span>
+      </div>
+      <div class="com-summary-row">
+        <span class="com-summary-label">Result tier:</span>
+        <span class="com-summary-value com-result-tier" [ngClass]="{'tier-match': isMatch, 'tier-possible': !isMatch}">
+          {{ screeningLog.result }}
+        </span>
+      </div>
+    </div>
+
+    <!-- Dropdown: My decision -->
+    <div class="com-form-group">
+      <label class="com-label">My decision <span class="com-required">*</span></label>
+      <select class="com-select" [(ngModel)]="decision" [disabled]="isSubmitting">
+        <option value="" disabled selected>Select a decision...</option>
+        <option value="FALSE_POSITIVE">This is a false positive — different company or person</option>
+        <option value="CONFIRMED_MATCH">I confirm this is a match — deal should remain blocked</option>
+      </select>
+    </div>
+
+    <!-- Textarea: Reason -->
+    <div class="com-form-group">
+      <label class="com-label">Reason <span class="com-required">*</span></label>
+      <textarea class="com-textarea" [(ngModel)]="reason" [disabled]="isSubmitting"
+                [placeholder]="reasonPlaceholder"></textarea>
+      <div class="com-char-counter" [ngClass]="{'com-char-error': currentChars > 0 && currentChars < minChars, 'com-char-success': currentChars >= minChars}">
+        {{ currentChars }} / {{ minChars }} chars minimum
+      </div>
+    </div>
+
+    <!-- Input: Reference document (Only if MATCH) -->
+    <div class="com-form-group" *ngIf="isMatch">
+      <label class="com-label">Reference document / evidence <span class="com-required">*</span></label>
+      <input type="text" class="com-input" [(ngModel)]="referenceDocument" [disabled]="isSubmitting"
+             placeholder="e.g. Company registration #UAE-2024-001234, Certificate of Incorporation attached to this deal">
+    </div>
+
+    <!-- Error message inline -->
+    <div class="com-error-alert" *ngIf="errorMessage">
+      {{ errorMessage }}
+    </div>
+  </div>
+
+  <div class="com-footer">
+    <button class="com-btn com-btn-cancel" (click)="cancel()" [disabled]="isSubmitting">Cancel</button>
+    <button class="com-btn com-btn-submit" (click)="submitOverride()" [disabled]="!isFormValid || isSubmitting">
+      <span *ngIf="!isSubmitting">Submit Review</span>
+      <span *ngIf="isSubmitting">Submitting...</span>
+    </button>
+  </div>
+</div>

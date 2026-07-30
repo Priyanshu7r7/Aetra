@@ -73,10 +73,10 @@ func RenderDocumentPDF(doc *models.GeneratedDocument, _ *models.FirmProfile) ([]
 	rawPdf := fpdf.New("P", "mm", "A4", "")
 	pdf := &AetraPdf{Fpdf: rawPdf, Status: doc.Status}
 	pdf.SetAutoPageBreak(true, 25)
-	
+
 	// Universal Footer (runs on every page break)
 	setupUniversalFooter(pdf, doc.DocNumber, firm)
-	
+
 	pdf.AddPage()
 	if doc.DocType == "ProformaInvoice" || doc.DocType == "CommercialInvoice" || doc.DocType == "PackingList" || doc.DocType == "ShippingInstructions" || doc.DocType == "CertificateOfOrigin" || doc.DocType == "BillOfExchange" || doc.DocType == "BankCoverLetter" || doc.DocType == "Quotation" || doc.DocType == "SalesContract" || doc.DocType == "NonDgDeclaration" || doc.DocType == "ShippingBillDataSheet" || doc.DocType == "RodtepClaimSheet" || doc.DocType == "LcComplianceReport" {
 		pdf.SetMargins(18, 15, 18)
@@ -142,7 +142,7 @@ func RenderDocumentPDF(doc *models.GeneratedDocument, _ *models.FirmProfile) ([]
 
 func renderUniversalHeader(pdf *AetraPdf, title, docNo, date string, firm *models.FirmProfile) {
 	// 3 Column Layout: Logo/Name | Title | Ref Block
-	
+
 	// Left: Logo or Name
 	if firm != nil && fileExists(firm.CompanyLogoPath) {
 		pdf.ImageOptions(firm.CompanyLogoPath, 20, 15, 35, 0, false, fpdf.ImageOptions{ReadDpi: false}, 0, "")
@@ -161,8 +161,8 @@ func renderUniversalHeader(pdf *AetraPdf, title, docNo, date string, firm *model
 	pdf.SetXY(140, 15)
 	pdf.SetFont("Arial", "B", 8)
 	pdf.SetFillColor(245, 245, 242)
-	pdf.CellFormat(50, 6, "Doc No: " + docNo, "1", 2, "L", true, 0, "")
-	pdf.CellFormat(50, 6, "Date: " + date, "1", 2, "L", true, 0, "")
+	pdf.CellFormat(50, 6, "Doc No: "+docNo, "1", 2, "L", true, 0, "")
+	pdf.CellFormat(50, 6, "Date: "+date, "1", 2, "L", true, 0, "")
 	pdf.CellFormat(50, 6, fmt.Sprintf("Page: %d", pdf.PageNo()), "1", 0, "L", true, 0, "")
 
 	// Separator
@@ -173,7 +173,7 @@ func renderUniversalHeader(pdf *AetraPdf, title, docNo, date string, firm *model
 
 func renderUniversalBuyerSeller(pdf *AetraPdf, data map[string]interface{}, firm *models.FirmProfile) {
 	colW := float64(85)
-	
+
 	// Headers
 	pdf.SetFillColor(230, 241, 251)
 	pdf.SetFont("Arial", "B", 9)
@@ -182,11 +182,15 @@ func renderUniversalBuyerSeller(pdf *AetraPdf, data map[string]interface{}, firm
 
 	// Content Setup
 	sellerName := safeStr(data, "seller_name", "")
-	if sellerName == "" && firm != nil { sellerName = firm.CompanyName }
-	
+	if sellerName == "" && firm != nil {
+		sellerName = firm.CompanyName
+	}
+
 	sellerAddr := safeStr(data, "seller_address", "")
-	if sellerAddr == "" && firm != nil { sellerAddr = firm.CompanyAddress }
-	
+	if sellerAddr == "" && firm != nil {
+		sellerAddr = firm.CompanyAddress
+	}
+
 	buyerName := safeStr(data, "buyer_name", "—")
 	buyerAddr := safeStr(data, "buyer_country", "—")
 
@@ -197,12 +201,14 @@ func renderUniversalBuyerSeller(pdf *AetraPdf, data map[string]interface{}, firm
 			sellerTax = "IEC: " + firm.IECCode
 		} else {
 			vals := getTaxValuesByCountry(firm)
-			if len(vals) > 0 { sellerTax = "Tax ID: " + vals[0] }
+			if len(vals) > 0 {
+				sellerTax = "Tax ID: " + vals[0]
+			}
 		}
 	}
 
 	pdf.SetFillColor(255, 255, 255)
-	
+
 	// Row 1: Names
 	pdf.SetFont("Arial", "B", 9)
 	pdf.CellFormat(colW, 6, sellerName, "LRT", 0, "L", false, 0, "")
@@ -217,7 +223,7 @@ func renderUniversalBuyerSeller(pdf *AetraPdf, data map[string]interface{}, firm
 	pdf.SetFont("Arial", "I", 8)
 	pdf.CellFormat(colW, 6, sellerTax, "LRB", 0, "L", false, 0, "")
 	pdf.CellFormat(colW, 6, "", "LRB", 1, "L", false, 0, "")
-	
+
 	pdf.Ln(5)
 }
 
@@ -246,7 +252,7 @@ func renderUniversalProductTable(pdf *AetraPdf, data map[string]interface{}, doc
 		pdf.SetFillColor(255, 255, 255)
 		pdf.CellFormat(wDesc+wHs+wQty+wPrc, 7, "TOTAL SHIPMENT VALUE", "1", 0, "R", false, 0, "")
 		pdf.CellFormat(wTot, 7, safeStr(data, "total_value", "—"), "1", 1, "C", false, 0, "")
-		
+
 		if words := safeStr(data, "total_amount_words", ""); words != "" {
 			pdf.SetFont("Arial", "BI", 9)
 			pdf.MultiCell(170, 7, words, "", "L", false)
@@ -261,10 +267,10 @@ func setupUniversalFooter(pdf *AetraPdf, docNumber string, firm *models.FirmProf
 		pdf.SetDrawColor(180, 180, 180)
 		pdf.Line(20, pdf.GetY(), 190, pdf.GetY())
 		pdf.Ln(2)
-		
+
 		pdf.SetFont("Arial", "", 8)
 		pdf.SetTextColor(150, 150, 150)
-		pdf.CellFormat(85, 4, "Doc No: " + docNumber, "", 0, "L", false, 0, "")
+		pdf.CellFormat(85, 4, "Doc No: "+docNumber, "", 0, "L", false, 0, "")
 		pdf.CellFormat(85, 4, fmt.Sprintf("Page %d", pdf.PageNo()), "", 0, "R", false, 0, "")
 		pdf.SetTextColor(0, 0, 0)
 	})
@@ -303,7 +309,9 @@ func renderSalesContractClauses(pdf *AetraPdf, data map[string]interface{}) {
 
 	for _, c := range clauses {
 		text := safeStr(data, c.key, "")
-		if text == "" { continue }
+		if text == "" {
+			continue
+		}
 		pdf.SetFont("Arial", "B", 9)
 		pdf.Cell(170, 5, c.heading+":")
 		pdf.Ln(5)
@@ -345,7 +353,7 @@ func renderBankCoverLetterText(pdf *AetraPdf, data map[string]interface{}) {
 }
 
 func renderTermsBlock(docType string, pdf *AetraPdf, data map[string]interface{}) {
-	terms := []struct { label, key string }{
+	terms := []struct{ label, key string }{
 		{"Incoterm:", "incoterm"},
 		{"Payment Terms:", "payment_method"},
 		{"Port of Loading:", "port_of_loading"},
@@ -362,20 +370,24 @@ func renderTermsBlock(docType string, pdf *AetraPdf, data map[string]interface{}
 }
 
 func renderBankDetails(docType string, pdf *AetraPdf, firm *models.FirmProfile) {
-	if docType != "ProformaInvoice" && docType != "CommercialInvoice" && docType != "BankCoverLetter" || firm == nil { return }
+	if docType != "ProformaInvoice" && docType != "CommercialInvoice" && docType != "BankCoverLetter" || firm == nil {
+		return
+	}
 	pdf.Ln(5)
 	pdf.SetFont("Arial", "B", 9)
 	pdf.Cell(170, 6, "BANKING DETAILS")
 	pdf.Ln(7)
 
-	rows := []struct { label, value string }{
+	rows := []struct{ label, value string }{
 		{"Bank Name:", firm.BankName},
 		{"Branch:", firm.BankBranch},
 		{"Account No:", firm.BankAccountNo},
 		{"SWIFT/BIC:", firm.BankSWIFT},
 	}
 	for _, r := range rows {
-		if r.value == "" { continue }
+		if r.value == "" {
+			continue
+		}
 		pdf.SetFont("Arial", "B", 9)
 		pdf.Cell(30, 5, r.label)
 		pdf.SetFont("Arial", "", 9)
@@ -386,7 +398,9 @@ func renderBankDetails(docType string, pdf *AetraPdf, firm *models.FirmProfile) 
 
 func renderPaymentSchedule(pdf *AetraPdf, data map[string]interface{}) {
 	schedule, ok := data["payment_schedule"].([]interface{})
-	if !ok || len(schedule) == 0 { return }
+	if !ok || len(schedule) == 0 {
+		return
+	}
 	pdf.Ln(5)
 	pdf.SetFont("Arial", "B", 9)
 	pdf.Cell(170, 7, "PAYMENT SCHEDULE")
@@ -405,8 +419,11 @@ func renderPaymentSchedule(pdf *AetraPdf, data map[string]interface{}) {
 
 func renderSignatureBlockLastPage(pdf *AetraPdf, firm *models.FirmProfile, docType string) {
 	y := pdf.GetY()
-	if y > 230 { pdf.AddPage(); y = 20 }
-	
+	if y > 230 {
+		pdf.AddPage()
+		y = 20
+	}
+
 	pdf.SetXY(20, y+10)
 	if firm != nil && fileExists(firm.SignaturePath) {
 		pdf.ImageOptions(firm.SignaturePath, 20, pdf.GetY(), 40, 0, false, fpdf.ImageOptions{ReadDpi: false}, 0, "")
@@ -420,7 +437,7 @@ func renderSignatureBlockLastPage(pdf *AetraPdf, firm *models.FirmProfile, docTy
 	pdf.SetXY(20, pdf.GetY()+21)
 	pdf.SetFont("Arial", "", 9)
 	pdf.Cell(60, 4, "Authorised Signatory")
-	
+
 	if firm != nil {
 		pdf.SetXY(20, pdf.GetY()+4)
 		pdf.Cell(60, 4, firm.CompanyName)
@@ -428,8 +445,10 @@ func renderSignatureBlockLastPage(pdf *AetraPdf, firm *models.FirmProfile, docTy
 }
 
 func renderDraftWatermark(pdf *AetraPdf, status string) {
-	if status == "final" { return }
-	
+	if status == "final" {
+		return
+	}
+
 	for i := 1; i <= pdf.PageCount(); i++ {
 		pdf.SetPage(i)
 		pdf.SetAlpha(0.08, "Normal")
@@ -464,28 +483,32 @@ func safeStr(data map[string]interface{}, key string, fallback string) string {
 }
 
 func fileExists(path string) bool {
-	if path == "" { return false }
+	if path == "" {
+		return false
+	}
 	_, err := os.Stat(path)
 	return err == nil
 }
 
 func docTypeTitle(docType string) string {
 	titles := map[string]string{
-		"Quotation":            "QUOTATION",
-		"ProformaInvoice":      "PROFORMA INVOICE",
-		"SalesContract":        "SALES CONTRACT",
-		"PackingList":          "PACKING LIST",
-		"ShippingInstructions": "SHIPPING INSTRUCTIONS",
-		"CommercialInvoice":    "COMMERCIAL INVOICE",
-		"CertificateOfOrigin":  "CERTIFICATE OF ORIGIN",
-		"BillOfExchange":       "BILL OF EXCHANGE",
-		"BankCoverLetter":      "BANK COVER LETTER",
-		"NonDgDeclaration":     "NON-DANGEROUS GOODS DECLARATION",
-		"ShippingBillDataSheet":"SHIPPING BILL DATA SHEET",
-		"RodtepClaimSheet":     "RoDTEP CLAIM SHEET",
-		"LcComplianceReport":   "LC COMPLIANCE REPORT",
+		"Quotation":             "QUOTATION",
+		"ProformaInvoice":       "PROFORMA INVOICE",
+		"SalesContract":         "SALES CONTRACT",
+		"PackingList":           "PACKING LIST",
+		"ShippingInstructions":  "SHIPPING INSTRUCTIONS",
+		"CommercialInvoice":     "COMMERCIAL INVOICE",
+		"CertificateOfOrigin":   "CERTIFICATE OF ORIGIN",
+		"BillOfExchange":        "BILL OF EXCHANGE",
+		"BankCoverLetter":       "BANK COVER LETTER",
+		"NonDgDeclaration":      "NON-DANGEROUS GOODS DECLARATION",
+		"ShippingBillDataSheet": "SHIPPING BILL DATA SHEET",
+		"RodtepClaimSheet":      "RoDTEP CLAIM SHEET",
+		"LcComplianceReport":    "LC COMPLIANCE REPORT",
 	}
-	if t, ok := titles[docType]; ok { return t }
+	if t, ok := titles[docType]; ok {
+		return t
+	}
 	return strings.ToUpper(docType)
 }
 
@@ -579,6 +602,7 @@ func renderLcComplianceReportPDF(pdf *AetraPdf, data map[string]interface{}, fir
 	pdf.MultiCell(170, 4.5, "IMPORTANT: This is an automated pre-check based on your deal data. Always cross-reference against the actual Letter of Credit terms received from the buyer's bank. Discrepancies not listed here may still exist. Contact your trade finance officer if in doubt.", "", "L", false)
 	pdf.SetTextColor(0, 0, 0)
 }
+
 // RenderDealDiaryPDF builds a chronological deal communication record.
 func RenderDealDiaryPDF(product *models.LeadProduct, lead *models.Lead, firm *models.FirmProfile) ([]byte, error) {
 	rawPdf := fpdf.New("P", "mm", "A4", "")
@@ -594,11 +618,13 @@ func RenderDealDiaryPDF(product *models.LeadProduct, lead *models.Lead, firm *mo
 		pdf.Line(20, pdf.GetY(), 190, pdf.GetY())
 		pdf.Ln(2)
 		today := time.Now().Format("02 Jan 2006")
-		
+
 		taxLabel1 := "Tax ID"
-		if firm.FirmCountry == "IN" { taxLabel1 = "PAN" }
-		
-		footerText := fmt.Sprintf("Chronological communication record for the above deal. Generated by Aetra on %s. Firm: %s — %s: %s.", 
+		if firm.FirmCountry == "IN" {
+			taxLabel1 = "PAN"
+		}
+
+		footerText := fmt.Sprintf("Chronological communication record for the above deal. Generated by Aetra on %s. Firm: %s — %s: %s.",
 			today, firm.CompanyName, taxLabel1, firm.TaxId1)
 		pdf.CellFormat(140, 4, footerText, "", 0, "L", false, 0, "")
 		pdf.CellFormat(30, 4, fmt.Sprintf("Page %d", pdf.PageNo()), "", 0, "R", false, 0, "")
@@ -622,7 +648,7 @@ func RenderDealDiaryPDF(product *models.LeadProduct, lead *models.Lead, firm *mo
 		{"Buyer Name:", lead.ContactName},
 		{"Prepared by:", firm.CompanyName},
 	}
-	
+
 	// Date range
 	if len(product.Activities) > 0 {
 		earliest := product.Activities[len(product.Activities)-1].OccurredAt
@@ -648,16 +674,16 @@ func RenderDealDiaryPDF(product *models.LeadProduct, lead *models.Lead, firm *mo
 	// product.Activities is usually Descending (newest first) in our code
 	for i := len(product.Activities) - 1; i >= 0; i-- {
 		act := product.Activities[i]
-		
+
 		t := act.CreatedAt
 		if act.OccurredAt != nil {
 			t = *act.OccurredAt
 		}
-		
+
 		pdf.SetFont("Arial", "B", 10)
 		dateStr := t.Format("02 Jan 2006 · 3:04 PM")
 		platformStr := fmt.Sprintf("[%s]", act.Platform)
-		
+
 		pdf.Cell(55, 6, dateStr)
 		pdf.SetTextColor(59, 130, 246) // Blue for platform
 		pdf.Cell(115, 6, platformStr)
@@ -666,26 +692,26 @@ func RenderDealDiaryPDF(product *models.LeadProduct, lead *models.Lead, firm *mo
 
 		pdf.SetFont("Arial", "", 10)
 		pdf.MultiCell(170, 5, act.Summary, "", "L", false)
-		
+
 		if act.Remarks != "" {
 			pdf.SetFont("Arial", "I", 9)
 			pdf.SetTextColor(100, 100, 100)
 			pdf.MultiCell(170, 4, act.Remarks, "", "L", false)
 			pdf.SetTextColor(0, 0, 0)
 		}
-		
+
 		if act.NextAction != "" {
 			pdf.SetFont("Arial", "BI", 9)
 			pdf.Cell(25, 6, "Next action:")
 			pdf.SetFont("Arial", "I", 9)
 			pdf.MultiCell(145, 6, act.NextAction, "", "L", false)
 		}
-		
+
 		pdf.Ln(4)
 		pdf.SetDrawColor(230, 230, 230)
 		pdf.Line(20, pdf.GetY(), 190, pdf.GetY())
 		pdf.Ln(6)
-		
+
 		if pdf.GetY() > 250 {
 			pdf.AddPage()
 		}

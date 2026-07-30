@@ -16,7 +16,10 @@
            <span class="dot"></span> {{ lead.status === 'potential' ? 'Pending' : lead.status }}
          </div>
       </div>
-      <h1 class="glow-text lead-name">{{ lead.contact_name }}</h1>
+      <div style="display: flex; align-items: center; gap: 0.75rem;">
+        <app-compliance-dot [status]="lead.sanctions_status || 'UNSCREENED'" size="md"></app-compliance-dot>
+        <h1 class="glow-text lead-name" style="margin: 0;">{{ lead.contact_name }}</h1>
+      </div>
       
       <!-- Tech Ribbon -->
       <div class="tech-ribbon">
@@ -166,7 +169,10 @@
               </td>
               <td class="col-product">
                 <div class="product-info">
-                  <span class="product-name">{{ p.product_name }}</span>
+                  <div style="display: flex; align-items: center; gap: 0.5rem;">
+                    <app-compliance-dot [status]="p.overall_compliance_status || 'UNSCREENED'" size="sm"></app-compliance-dot>
+                    <span class="product-name">{{ p.product_name }}</span>
+                  </div>
                   <span class="product-tag">{{ p.category || 'Commodity' }}</span>
                 </div>
               </td>

@@ -12,38 +12,20 @@ import (
 	"gorm.io/gorm"
 )
 
-// IndiaHandler handles all India-specific compliance endpoints.
-// Every method in this handler starts with a firm_country check and returns
-// HTTP 403 if the firm is not an Indian exporter — making the entire feature
-// invisible and inaccessible to non-IN firms.
-type IndiaHandler struct {
+// GlobalComplianceHandler handles all global compliance and export declaration endpoints.
+type GlobalComplianceHandler struct {
 	db       *gorm.DB
 	firmRepo *repository.FirmRepository
 }
 
-func NewIndiaHandler(db *gorm.DB, firmRepo *repository.FirmRepository) *IndiaHandler {
-	return &IndiaHandler{db: db, firmRepo: firmRepo}
-}
-
-// requireINFirm checks firm_country and returns false (after writing 403) if not "IN".
-func (h *IndiaHandler) requireINFirm(c *gin.Context) bool {
-	userID, _ := c.Get("user_id")
-	profile, err := h.firmRepo.FindByUserID(userID.(uint))
-	if err != nil || profile == nil || profile.FirmCountry != "IN" {
-		c.JSON(http.StatusForbidden, gin.H{"error": "this feature is not available for your region"})
-		return false
-	}
-	return true
+func NewGlobalComplianceHandler(db *gorm.DB, firmRepo *repository.FirmRepository) *GlobalComplianceHandler {
+	return &GlobalComplianceHandler{db: db, firmRepo: firmRepo}
 }
 
 // MarkPaymentReceived sets payment_received_at to now, advances deal to stage 8,
-// and creates a system activity log. Only accessible to IN firms.
-// POST /api/india/products/:id/mark-payment
-func (h *IndiaHandler) MarkPaymentReceived(c *gin.Context) {
-	if !h.requireINFirm(c) {
-		return
-	}
-
+// and creates a system activity log. Accessible to all firms globally.
+// POST /api/compliance/products/:id/mark-payment
+func (h *GlobalComplianceHandler) MarkPaymentReceived(c *gin.Context) {
 	productID, err := strconv.ParseUint(c.Param("id"), 10, 32)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid product id"})
@@ -86,28 +68,36 @@ func (h *IndiaHandler) MarkPaymentReceived(c *gin.Context) {
 	})
 }
 
-// MarkEbrcFiled sets ebrc_filed = true and ebrc_filed_at = today for a deal.
-// Only accessible to IN firms.
-// POST /api/india/products/:id/mark-ebrc
-func (h *IndiaHandler) MarkEbrcFiled(c *gin.Context) {
-	if !h.requireINFirm(c) {
-		return
-	}
-
+// UpdateExportDeclarationStatus updates the export_declaration_status.
+// PUT /api/compliance/products/:id/export-declaration-status
+func (h *GlobalComplianceHandler) UpdateExportDeclarationStatus(c *gin.Context) {
 	productID, err := strconv.ParseUint(c.Param("id"), 10, 32)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid product id"})
 		return
 	}
 
+	var input struct {
+		Status string `json:"status" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
 	now := time.Now()
+	updates := map[string]interface{}{
+		"export_declaration_status": input.Status,
+	}
+
+	if input.Status == "CLEARED" {
+		updates["export_declaration_filed"] = true
+		updates["export_declaration_filed_at"] = now
+	}
 
 	result := h.db.Model(&models.LeadProduct{}).
 		Where("id = ?", uint(productID)).
-		Updates(map[string]interface{}{
-			"ebrc_filed":    true,
-			"ebrc_filed_at": now,
-		})
+		Updates(updates)
 	if result.Error != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": result.Error.Error()})
 		return
@@ -117,11 +107,10 @@ func (h *IndiaHandler) MarkEbrcFiled(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"ebrc_filed": true, "ebrc_filed_at": now.Format(time.RFC3339)})
+	c.JSON(http.StatusOK, gin.H{"export_declaration_status": input.Status, "export_declaration_filed_at": now.Format(time.RFC3339)})
 }
 
-// getTargetFirmID mirrors the logic in lead_handler to resolve firm_id from JWT context.
-func getIndiaFirmID(c *gin.Context) uint {
+func getGlobalFirmID(c *gin.Context) uint {
 	if firmID, exists := c.Get("firm_id"); exists {
 		if val, ok := firmID.(uint); ok {
 			return val
@@ -135,60 +124,55 @@ func getIndiaFirmID(c *gin.Context) uint {
 	return 0
 }
 
-// isValidIEC checks if an IEC code matches the specific 10-character pattern.
-func isValidIEC(iec string) bool {
-    if len(iec) != 10 {
-        return false
-    }
-    for i := 0; i < 5; i++ {
-        if iec[i] < 'A' || iec[i] > 'Z' {
-            return false
-        }
-    }
-    for i := 5; i < 9; i++ {
-        if iec[i] < '0' || iec[i] > '9' {
-            return false
-        }
-    }
-    if iec[9] < 'A' || iec[9] > 'Z' {
-        return false
-    }
-    return true
+func getDocumentName(countryCode string) string {
+	switch countryCode {
+	case "IN":
+		return "eBRC"
+	case "US":
+		return "EEI (Electronic Export Information)"
+	case "GB":
+		return "C88 Export Declaration"
+	case "CN":
+		return "Verification Form of Export Proceeds"
+	case "AU":
+		return "EDN (Export Declaration Number)"
+	default:
+		return "Export Declaration"
+	}
 }
 
-// GetIndiaCompliance returns data for the India Compliance Centre dashboard.
-// Returns: pending eBRC filings (payment_received_at not null, ebrc_filed = false).
-// Only accessible to IN firms.
-// GET /api/india/compliance
-func (h *IndiaHandler) GetIndiaCompliance(c *gin.Context) {
-	if !h.requireINFirm(c) {
-		return
-	}
-
+// GetExportDeclarations returns data for the Global Compliance Centre dashboard.
+// Returns: pending filings (payment_received_at not null, export_declaration_status = 'PENDING').
+// GET /api/compliance/export-declarations
+func (h *GlobalComplianceHandler) GetExportDeclarations(c *gin.Context) {
 	userID, _ := c.Get("user_id")
 	profile, _ := h.firmRepo.FindByUserID(userID.(uint))
-	firmID := getIndiaFirmID(c)
+	firmID := getGlobalFirmID(c)
 
-	// Query: closed deals for this firm requiring eBRC
-	type PendingEbrcRow struct {
+	documentName := getDocumentName(profile.FirmCountry)
+
+	type PendingDeclarationRow struct {
 		ProductID         uint       `json:"product_id"`
 		ProductName       string     `json:"product_name"`
 		BuyerName         string     `json:"buyer_name"`
 		PaymentReceivedAt *time.Time `json:"payment_received_at"`
 		TargetPrice       string     `json:"target_price"`
+		TotalValue        string     `json:"total_value"`
 		TargetCurrency    string     `json:"target_currency"`
 		PipelineStage     int        `json:"-"`
 		DaysSincePayment  int        `json:"days_since_payment"`
+		ExportDeclarationStatus string `json:"export_declaration_status"`
 	}
 
-	var pending []PendingEbrcRow
+	var pending []PendingDeclarationRow
 	h.db.Raw(`
 		SELECT lp.id AS product_id, lp.product_name, l.contact_name AS buyer_name,
-		       lp.payment_received_at, lp.target_price, lp.target_currency, lp.pipeline_stage
+		       lp.payment_received_at, lp.target_price, lp.target_currency, lp.pipeline_stage, lp.export_declaration_status,
+		       CAST((COALESCE(lp.target_price, 0) * COALESCE(NULLIF(lp.estimated_qty, 0), 1)) AS TEXT) AS total_value
 		FROM lead_products lp
 		JOIN leads l ON l.id = lp.lead_id
 		WHERE l.firm_id = ?
-		  AND lp.ebrc_filed = FALSE
+		  AND lp.export_declaration_status = 'PENDING'
 		  AND (lp.payment_received_at IS NOT NULL OR lp.pipeline_stage >= 8)
 		  AND lp.deleted_at IS NULL
 		  AND l.deleted_at IS NULL
@@ -196,6 +180,13 @@ func (h *IndiaHandler) GetIndiaCompliance(c *gin.Context) {
 	`, firmID).Scan(&pending)
 
 	now := time.Now()
+	
+	deadlineDays := profile.ExportDeclarationDaysLimit
+	if deadlineDays <= 0 {
+		deadlineDays = 30
+	}
+
+	var overdue []PendingDeclarationRow
 	for i := range pending {
 		if pending[i].PaymentReceivedAt != nil {
 			pending[i].DaysSincePayment = int(now.Sub(*pending[i].PaymentReceivedAt).Hours() / 24)
@@ -210,17 +201,16 @@ func (h *IndiaHandler) GetIndiaCompliance(c *gin.Context) {
 		} else {
 			pending[i].DaysSincePayment = -1
 		}
-	}
 
-	iecCodeStr := profile.IECCode
-	if iecCodeStr == "" && profile.TaxId1 != "" {
-		iecCodeStr = profile.TaxId1
+		// Only include it if it's strictly overdue
+		if pending[i].DaysSincePayment > deadlineDays {
+			overdue = append(overdue, pending[i])
+		}
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"pending_ebrc": pending,
-		"iec_code":     iecCodeStr,
-		"iec_valid":    isValidIEC(iecCodeStr),
-		"rodtep_rate":  profile.RodtepRate,
+		"pending_declarations": overdue,
+		"document_name":        documentName,
+		"deadline_days":        deadlineDays,
 	})
 }

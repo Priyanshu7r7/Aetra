@@ -41,7 +41,9 @@ export class ShipmentDetailsAccordionComponent implements OnInit {
       cbm: this.product?.cbm,
       container_type: this.product?.container_type || '20GP',
       manual_fx_rate: this.product?.manual_fx_rate,
-      fx_rate_note: this.product?.fx_rate_note || ''
+      fx_rate_note: this.product?.fx_rate_note || '',
+      bank_name: this.product?.bank_name || '',
+      dimensions_cm: this.product?.dimensions_cm || ''
     };
 
     // Default state: expanded if any field is filled

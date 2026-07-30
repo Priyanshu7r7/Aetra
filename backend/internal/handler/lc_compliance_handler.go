@@ -51,7 +51,7 @@ func (h *LcComplianceHandler) GetLcCompliance(c *gin.Context) {
 				InsuranceData:         []byte(`{}`),
 				OriginData:            []byte(`{}`),
 			}
-			
+
 			// Auto-fill some SAP-like checks
 			// Example: Currency matches?
 			ciData := map[string]interface{}{}

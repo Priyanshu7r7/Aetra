@@ -128,6 +128,7 @@ func (h *AuthHandler) GetAllPlatformTenants(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, users)
 }
+
 // DeleteUser removes a user account (super_admin only or cascading deletions).
 func (h *AuthHandler) DeleteUser(c *gin.Context) {
 	idStr := c.Param("id")

@@ -82,6 +82,7 @@ func (r *UserRepository) FindByFirmID(firmID uint) ([]models.User, error) {
 	}
 	return users, nil
 }
+
 // PurgeFirmData performs a hard delete of a user and all their associated data across the platform.
 func (r *UserRepository) PurgeFirmData(id uint) error {
 	return r.db.Transaction(func(tx *gorm.DB) error {
@@ -89,22 +90,22 @@ func (r *UserRepository) PurgeFirmData(id uint) error {
 		if err := tx.Unscoped().Where("firm_id = ? OR user_id = ?", id, id).Delete(&models.Lead{}).Error; err != nil {
 			return err
 		}
-		
+
 		// 2. Delete the FirmProfile
 		if err := tx.Unscoped().Where("user_id = ?", id).Delete(&models.FirmProfile{}).Error; err != nil {
 			return err
 		}
-		
+
 		// 3. Delete any sub-users created by this user
 		if err := tx.Unscoped().Where("created_by_id = ?", id).Delete(&models.User{}).Error; err != nil {
 			return err
 		}
-		
+
 		// 4. Delete the User themselves
 		if err := tx.Unscoped().Delete(&models.User{}, id).Error; err != nil {
 			return err
 		}
-		
+
 		return nil
 	})
 }

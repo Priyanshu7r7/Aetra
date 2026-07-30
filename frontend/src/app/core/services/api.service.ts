@@ -133,11 +133,19 @@ export class ApiService {
   }
 
   getVaultDocuments(productId: number): Observable<any> {
-    return this.http.get(`${this.apiUrl}/leads/products/${productId}/documents/vault`, this.getHeaders());
+    return this.http.get<any>(`${this.apiUrl}/leads/products/${productId}/documents/vault`, this.getHeaders());
+  }
+
+  getProductComplianceRules(productId: number): Observable<any> {
+    return this.http.get<any>(`${this.apiUrl}/leads/products/${productId}/compliance-rules`, this.getHeaders());
   }
 
   verifyDocument(docId: number): Observable<any> {
     return this.http.post(`${this.apiUrl}/leads/documents/${docId}/verify`, {}, this.getHeaders());
+  }
+
+  verifyDocumentAI(docId: number): Observable<any> {
+    return this.http.post(`${this.apiUrl}/leads/documents/${docId}/verify-ai`, {}, this.getHeaders());
   }
 
   bulkDownloadDocuments(productId: number): Observable<Blob> {
@@ -265,8 +273,28 @@ export class ApiService {
     return this.http.post<{token: string}>(`${this.apiUrl}/leads/products/${productId}/share-token`, {}, this.getHeaders());
   }
 
+  generateDataPackToken(productId: number): Observable<{token: string}> {
+    return this.http.post<{token: string}>(`${this.apiUrl}/leads/products/${productId}/data-pack-token`, {}, this.getHeaders());
+  }
+
   getSharedDeal(token: string): Observable<any> {
     return this.http.get<any>(`${this.apiUrl}/share/${token}`);
+  }
+
+  getDataPack(token: string): Observable<any> {
+    return this.http.get<any>(`${this.apiUrl}/public/datapack/${token}`);
+  }
+
+  getDealComplianceStatus(dealId: number): Observable<any> {
+    return this.http.get<any>(`${this.apiUrl}/compliance/deal/${dealId}/status`, this.getHeaders());
+  }
+
+  runManualScreening(dealId: number): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}/compliance/deal/${dealId}/screen/manual`, {}, this.getHeaders());
+  }
+
+  createComplianceOverride(payload: any): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}/compliance/override`, payload, this.getHeaders());
   }
 
   updateLeadNotes(leadId: number, notes: string): Observable<any> {
@@ -323,19 +351,36 @@ export class ApiService {
 
   // ── India Compliance (IN firms only — backend enforces 403 for others) ───
   markPaymentReceived(productId: number): Observable<any> {
-    return this.http.post(`${this.apiUrl}/india/products/${productId}/mark-payment`, {}, this.getHeaders());
+    return this.http.post(`${this.apiUrl}/compliance/products/${productId}/mark-payment`, {}, this.getHeaders());
   }
 
-  markEbrcFiled(productId: number): Observable<any> {
-    return this.http.post(`${this.apiUrl}/india/products/${productId}/mark-ebrc`, {}, this.getHeaders());
+  updateExportDeclarationStatus(productId: number, status: string): Observable<any> {
+    return this.http.put(`${this.apiUrl}/compliance/products/${productId}/export-declaration-status`, { status }, this.getHeaders());
   }
 
-  getIndiaCompliance(): Observable<any> {
-    return this.http.get<any>(`${this.apiUrl}/india/compliance`, this.getHeaders());
+  getExportDeclarations(): Observable<any> {
+    return this.http.get<any>(`${this.apiUrl}/compliance/export-declarations`, this.getHeaders());
   }
 
   // ── System Configuration ───
   getSystemConfig(): Observable<any> {
     return this.http.get<any>(`${this.apiUrl}/system/config`, this.getHeaders());
+  }
+
+  // ── Global Compliance Admin ───
+  getPendingComplianceUpdates(): Observable<any[]> {
+    return this.http.get<any[]>(`${this.apiUrl}/admin/compliance/pending`, this.getHeaders());
+  }
+
+  approveComplianceUpdate(id: number): Observable<any> {
+    return this.http.post(`${this.apiUrl}/admin/compliance/approve/${id}`, {}, this.getHeaders());
+  }
+
+  triggerScraper(): Observable<any> {
+    return this.http.post(`${this.apiUrl}/admin/scraper/run`, {}, this.getHeaders());
+  }
+
+  generateBaselines(): Observable<any> {
+    return this.http.post(`${this.apiUrl}/admin/baselines/generate`, {}, this.getHeaders());
   }
 }

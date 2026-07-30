@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strings"
 
 	"exim-backend/internal/models"
 	"exim-backend/internal/service"
@@ -42,6 +43,21 @@ func (h *GeneratedDocHandler) Generate(c *gin.Context) {
 
 	doc, err := h.docService.GenerateDocument(userID.(uint), productID, docType, extraData)
 	if err != nil {
+		if strings.HasPrefix(err.Error(), "COMPLIANCE_BLOCK:") {
+			parts := strings.Split(err.Error(), ":")
+			entityType := "UNKNOWN"
+			if len(parts) >= 2 {
+				entityType = parts[1]
+			}
+			c.JSON(http.StatusForbidden, gin.H{
+				"error":      "compliance_blocked",
+				"blocked_by": entityType,
+				"result":     "MATCH",
+				"message":    fmt.Sprintf("This document cannot be generated because %s has a confirmed sanctions match. A compliance override is required before generating Commercial Invoices or shipping documents.", entityType),
+			})
+			return
+		}
+
 		if valErrs, ok := err.(models.ValidationErrors); ok {
 			c.JSON(http.StatusUnprocessableEntity, valErrs)
 			return

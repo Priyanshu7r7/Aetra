@@ -7,8 +7,8 @@ import { ApiService } from '../../../../core/services/api.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { Lead } from '../../../../core/models/lead.interface';
 import { LeadProduct } from '../../../../core/models/lead-product.interface';
-import { finalize, takeUntil, filter } from 'rxjs/operators';
-import { Subject, forkJoin } from 'rxjs';
+import { finalize, takeUntil, filter, catchError } from 'rxjs/operators';
+import { Subject, forkJoin, of } from 'rxjs';
 import { A4DocumentPreviewComponent } from '../../../../shared/components/a4-document-preview/a4-document-preview.component';
 import { DocumentReadinessModalComponent } from '../document-readiness-modal/document-readiness-modal.component';
 import { ShipLoaderComponent } from '../../../../shared/components/ship-loader/ship-loader.component';
@@ -40,12 +40,16 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
   errorMessage = '';
   private loadingTimeout: any = null;
   generatedDocs: any[] = [];
+  complianceStatus: any = null;
 
   generatingDocType: string | null = null;
   isGeneratingDoc = false;
   generationForm: any = {};
   requiredFields: any[] = [];
   validationErrors: ValidationError[] = [];
+
+  confirmingComplianceDocType: string | null = null;
+  backendComplianceError: string | null = null;
 
   viewingGenDoc: any = null;
   parsedDocData: any = null;
@@ -152,6 +156,8 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
     private sanitizer: DomSanitizer
   ) { }
 
+  complianceRules: any = null;
+
   ngOnInit() {
     // Load data when route params are available
     this.route.paramMap.pipe(takeUntil(this.destroy$)).subscribe(params => {
@@ -215,7 +221,9 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
       lead: this.api.getLead(this.leadId),
       firmProfile: this.api.getFirmProfile(),
       docs: this.api.getGeneratedDocs(this.dealId),
-      leads: this.api.getLeads()
+      leads: this.api.getLeads(),
+      complianceRules: this.api.getProductComplianceRules(this.dealId).pipe(catchError(() => of({ required_documents: [], mandatory_banking_forms: [] }))),
+      complianceStatus: this.api.getDealComplianceStatus(this.dealId).pipe(catchError(() => of(null)))
     }).pipe(takeUntil(this.destroy$)).subscribe({
       next: (results) => {
         this.lead = results.lead;
@@ -235,6 +243,8 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
         this.selectedPhase = this.product.pipeline_stage || 1;
         this.firmProfile = results.firmProfile;
         this.generatedDocs = results.docs || [];
+        this.complianceRules = results.complianceRules;
+        this.complianceStatus = results.complianceStatus;
 
         const deals: any[] = [];
         results.leads.forEach(l => {
@@ -298,6 +308,34 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
           extendedDoc.required = isInsuranceRequired;
           if (isInsuranceRequired) {
             extendedDoc.details = 'Proof of transit insurance. REQUIRED for your incoterm (' + (this.product?.incoterm || '') + '). Contains coverage amount and terms. Upload your insurance certificate before presenting documents to the bank.';
+          }
+        }
+
+        // Apply AI Compliance Rules
+        if (this.complianceRules) {
+          const reqDocs = this.complianceRules.required_documents || [];
+          const bankDocs = this.complianceRules.mandatory_banking_forms || [];
+          
+          // Match keys ignoring case and special chars
+          const docKey = doc.key.toLowerCase().replace(/_/g, '');
+          const inReq = reqDocs.some((d: string) => d.toLowerCase().replace(/_/g, '').includes(docKey) || docKey.includes(d.toLowerCase().replace(/_/g, '')));
+          const inBank = bankDocs.some((d: string) => d.toLowerCase().replace(/_/g, '').includes(docKey) || docKey.includes(d.toLowerCase().replace(/_/g, '')));
+          
+          if (inReq || inBank) {
+            extendedDoc.required = true;
+          }
+          
+          // Dynamic hide logic (e.g. Phytosanitary doesn't apply to live animals, Veterinary doesn't apply to grains)
+          if (this.product?.hs_code) {
+             const chapter = this.product.hs_code.substring(0, 2);
+             // Example: Hide Phytosanitary if it's Live Animals (Chapter 01-05)
+             if ((doc.key === 'phytosanitary' || doc.key === 'fumigation_cert') && parseInt(chapter) <= 5) {
+               return; // Hide
+             }
+             // Hide Veterinary if it's Grains/Plants (Chapter 06-14)
+             if (doc.key === 'veterinary_cert' && parseInt(chapter) >= 6 && parseInt(chapter) <= 14) {
+               return; // Hide
+             }
           }
         }
 
@@ -584,13 +622,14 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
   }
 
   verifyUploadedDoc(docId: number) {
-    this.api.verifyDocument(docId).subscribe({
-      next: () => {
-        this.toast.success('Document marked as verified');
+    this.toast.success('AI OCR Verification in progress...');
+    this.api.verifyDocumentAI(docId).subscribe({
+      next: (res) => {
+        this.toast.success('Document verified by AI successfully');
         this.loadData();
       },
       error: (err) => {
-        this.toast.error('Failed to verify document');
+        this.toast.error('AI Verification failed');
         console.error(err);
       }
     });
@@ -813,12 +852,19 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
           { key: "vessel_name", label: "Vessel Name" },
           { key: "actual_ship_date", label: "Actual Ship Date" }
         ];
+        if (this.product) {
+          if (this.product.bl_awb_number) this.generationForm["bl_number"] = String(this.product.bl_awb_number);
+          if (this.product.vessel_name) this.generationForm["vessel_name"] = String(this.product.vessel_name);
+        }
         break;
       case 'CertificateOfOrigin':
         this.requiredFields = [
           { key: "gross_weight", label: "Gross Weight" },
           { key: "invoice_reference", label: "Invoice Reference" }
         ];
+        if (this.product) {
+          if (this.product.gross_weight) this.generationForm["gross_weight"] = String(this.product.gross_weight);
+        }
         break;
       case 'BillOfExchange':
         this.requiredFields = [
@@ -831,6 +877,10 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
           { key: 'vessel_flight_no', label: 'Vessel / Flight No (if known)' },
           { key: 'container_no', label: 'Container No (if known)' },
         ];
+        if (this.product) {
+          if (this.product.voyage_number) this.generationForm["vessel_flight_no"] = String(this.product.voyage_number);
+          if (this.product.container_number) this.generationForm["container_no"] = String(this.product.container_number);
+        }
         break;
       case 'BankCoverLetter':
         this.requiredFields = [
@@ -838,6 +888,10 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
           { key: 'bank_address', label: 'Bank Address' },
           { key: 'lc_number', label: 'LC Number' }
         ];
+        if (this.firmProfile) {
+          if (this.firmProfile.bank_name) this.generationForm["bank_name"] = String(this.firmProfile.bank_name);
+          if (this.firmProfile.bank_branch) this.generationForm["bank_address"] = String(this.firmProfile.bank_branch);
+        }
         break;
       case 'ShippingBillDataSheet':
         // All data auto-filled from firm profile + product — no extra fields
@@ -867,10 +921,43 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
     this.generationForm = {};
     this.validationErrors = [];
     this.regeneratingDocData = null;
+    this.confirmingComplianceDocType = null;
+    this.backendComplianceError = null;
   }
 
-  confirmGeneration() {
+  isGatedDoc(docType: string): boolean {
+    return ['CommercialInvoice', 'ShippingInstructions', 'BillOfExchange', 'BankCoverLetter'].includes(docType);
+  }
+
+  getMatchEntityTypes(): string {
+    if (!this.complianceStatus?.entities) return 'Entity';
+    const matches = Object.values(this.complianceStatus.entities).filter((e: any) => e.status === 'MATCH' && !e.overridden);
+    if (matches.length === 0) return 'Entity';
+    return (matches[0] as any).entity_type.toLowerCase().replace('_', ' ');
+  }
+
+  goToWorkspace() {
+    this.router.navigate(['/firm/lead', this.leadId, 'deal', this.dealId]).then(() => {
+      window.scrollTo(0, 0);
+    });
+  }
+
+  confirmGeneration(overrideComplianceCheck = false) {
     if (!this.dealId || !this.generatingDocType) return;
+
+    if (!overrideComplianceCheck && this.isGatedDoc(this.generatingDocType)) {
+      if (this.complianceStatus?.overall_status === 'MATCH' && this.complianceStatus?.has_unresolved_match) {
+        return; // Blocked entirely via UI
+      }
+      if (this.complianceStatus?.overall_status === 'POSSIBLE') {
+        this.confirmingComplianceDocType = this.generatingDocType;
+        return; // Stop generation until confirmed
+      }
+    }
+
+    this.confirmingComplianceDocType = null;
+    this.backendComplianceError = null;
+
     this.isGeneratingDoc = true;
     this.validationErrors = []; // Reset on new attempt
 
@@ -899,6 +986,15 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
       }
     }
 
+    // Map 'Custom' select values to their respective custom text inputs
+    this.requiredFields.forEach(field => {
+      if (field.type === 'select' && this.generationForm[field.key] === 'Custom') {
+        if (this.generationForm[field.key + '_custom']) {
+          this.generationForm[field.key] = this.generationForm[field.key + '_custom'];
+        }
+      }
+    });
+
     this.api.generateDocument(this.dealId, this.generatingDocType, this.generationForm).pipe(
       finalize(() => {
         this.zone.run(() => { this.isGeneratingDoc = false; this.cdr.detectChanges(); });
@@ -915,7 +1011,10 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
       },
       error: (err) => {
         this.zone.run(() => {
-          if (err.status === 422 && err.error?.errors) {
+          if (err.status === 403 && err.error?.error === 'compliance_blocked') {
+            this.backendComplianceError = this.generatingDocType;
+            this.toast.error('Cannot generate — this deal is blocked due to sanctions compliance.');
+          } else if (err.status === 422 && err.error?.errors) {
             this.validationErrors = err.error.errors;
             this.toast.warning('Please fill in all required fields. Check the top of the form for missing data.');
             setTimeout(() => {

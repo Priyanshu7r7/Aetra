@@ -25,11 +25,14 @@ import { ComplianceAccordionComponent } from './components/compliance-accordion/
 import { DealNotesAccordionComponent } from './components/deal-notes-accordion/deal-notes-accordion.component';
 import { ActivityLogComponent } from './components/activity-log/activity-log.component';
 import { ShipmentDetailsAccordionComponent } from './components/shipment-details-accordion/shipment-details-accordion.component';
+import { MatchIntelligenceCardComponent } from '../../shared/components/match-intelligence-card/match-intelligence-card.component';
+import { ComplianceOverrideModalComponent } from '../../shared/components/compliance-override-modal/compliance-override-modal.component';
+import { SanctionsScreeningLog } from '../../core/models/sanctions-screening-log.interface';
 
 @Component({
   selector: 'app-deal-workspace',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, CommandPaletteComponent, ContextualHelpDrawerComponent, DealHeaderComponent, PnlAccordionComponent, ComplianceAccordionComponent, DealNotesAccordionComponent, ActivityLogComponent, ShipmentDetailsAccordionComponent],
+  imports: [CommonModule, FormsModule, RouterModule, CommandPaletteComponent, ContextualHelpDrawerComponent, DealHeaderComponent, PnlAccordionComponent, ComplianceAccordionComponent, DealNotesAccordionComponent, ActivityLogComponent, ShipmentDetailsAccordionComponent, MatchIntelligenceCardComponent, ComplianceOverrideModalComponent],
   templateUrl: './deal-workspace.component.html',
   styleUrls: ['./deal-workspace.css']
 })
@@ -178,6 +181,13 @@ export class DealWorkspaceComponent implements OnInit {
   isFetchingCompliance: boolean = false;
   showComplianceCheck: boolean = false;
 
+  complianceStatus: any = null;
+  showMatchIntelligenceModal = false;
+  selectedScreeningLog: SanctionsScreeningLog | null = null;
+
+  showOverrideModal = false;
+  overrideLog: SanctionsScreeningLog | null = null;
+
   // P&L Engine
   dealCosts: DealCosts | null = null;
   editingCosts = false;
@@ -205,6 +215,8 @@ export class DealWorkspaceComponent implements OnInit {
   isGeneratingToken = false;
   showInviteModal = false;
   showShareTokenModal = false;
+  dataPackUrl = '';
+  showDataPackModal = false;
 
 
 
@@ -229,6 +241,68 @@ export class DealWorkspaceComponent implements OnInit {
   // ── Guided Tour (First Run) ──
   showGuidedTour = false;
   tourStep = 1;
+
+  loadComplianceStatus() {
+    if (!this.product) return;
+    this.api.getDealComplianceStatus(this.product.id).subscribe({
+      next: (status) => {
+        this.zone.run(() => {
+          this.complianceStatus = status;
+        });
+      },
+      error: (e) => console.error('Could not load compliance status', e)
+    });
+  }
+
+  getPossibleEntities(): any[] {
+    if (!this.complianceStatus?.entities) return [];
+    return Object.values(this.complianceStatus.entities).filter((e: any) => e.status === 'POSSIBLE' && !e.overridden);
+  }
+
+  getMatchedEntities(): any[] {
+    if (!this.complianceStatus?.entities) return [];
+    return Object.values(this.complianceStatus.entities).filter((e: any) => e.status === 'MATCH' && !e.overridden);
+  }
+
+  openMatchIntelligenceForFirstPossible() {
+    const possible = this.getPossibleEntities();
+    if (possible.length > 0) {
+      this.selectedScreeningLog = possible[0] as SanctionsScreeningLog;
+      this.showMatchIntelligenceModal = true;
+    }
+  }
+
+  requestOverride() {
+    const matched = this.getMatchedEntities();
+    if (matched.length > 0) {
+      this.overrideLog = matched[0] as SanctionsScreeningLog;
+      this.showOverrideModal = true;
+    }
+  }
+
+  closeOverrideModal() {
+    this.showOverrideModal = false;
+    this.overrideLog = null;
+  }
+
+  onOverrideSubmitted() {
+    this.closeOverrideModal();
+    // Reload compliance status to reflect the override
+    this.loadComplianceStatus();
+    // Re-fetch the product health and workspace details to refresh overall status
+    this.fetchWorkspaceDetails();
+  }
+
+  closeMatchIntelligenceModal() {
+    this.showMatchIntelligenceModal = false;
+    this.selectedScreeningLog = null;
+  }
+
+  onOverrideRequested(log: SanctionsScreeningLog) {
+    this.closeMatchIntelligenceModal();
+    this.overrideLog = log;
+    this.showOverrideModal = true;
+  }
 
   // ── "What To Do Now" Action Card ──
   getActionCardState(): any {
@@ -717,12 +791,12 @@ export class DealWorkspaceComponent implements OnInit {
           },
           {
             key: 'ebrc_filed',
-            label: 'eBRC filed with DGFT',
-            isMet: !!this.product.ebrc_filed,
+            label: 'Export Declaration Filed',
+            isMet: !!this.product.export_declaration_filed,
             isRequired: true,
             isManual: false,
-            isHidden: !isIndia,
-            actionType: 'mark_ebrc_filed'
+            isHidden: false,
+            actionType: 'mark_export_declaration_filed'
           }
         ];
       }
@@ -873,6 +947,34 @@ export class DealWorkspaceComponent implements OnInit {
   copyShareUrl() {
     navigator.clipboard.writeText(this.shareUrl).then(() => {
       this.toast.success('Link copied to clipboard');
+    });
+  }
+
+  generateDataPackLink() {
+    if (!this.product) return;
+    
+    this.showDataPackModal = true;
+    this.dataPackUrl = '';
+    this.isGeneratingToken = true;
+    this.cdr.detectChanges();
+
+    this.api.generateDataPackToken(this.product.id).subscribe({
+      next: (res) => {
+        const baseUrl = window.location.origin;
+        this.dataPackUrl = `${baseUrl}/pack/${res.token}`;
+        this.isGeneratingToken = false;
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.error('Failed to generate data pack token:', err);
+        this.isGeneratingToken = false;
+      }
+    });
+  }
+
+  copyDataPackUrl() {
+    navigator.clipboard.writeText(this.dataPackUrl).then(() => {
+      this.toast.success('Data Pack link copied');
     });
   }
 
@@ -1094,6 +1196,7 @@ export class DealWorkspaceComponent implements OnInit {
                 this.loadDealCosts();
                 this.loadGeneratedDocs();
                 this.loadDealConfirmations(); // NEW
+                this.loadComplianceStatus();
               } else {
                 this.errorMessage = 'Deal Workspace could not be loaded. Contract might have been deleted.';
               }
@@ -1652,6 +1755,20 @@ Congratulations on completing this export deal via Aetra.`,
     }
   }
 
+  runManualScreening() {
+    if (!this.dealId) return;
+    this.api.runManualScreening(this.dealId).subscribe({
+      next: () => {
+        this.toast.success('Sanctions screening complete');
+        this.loadComplianceStatus();
+        this.fetchHealth();
+      },
+      error: () => {
+        this.toast.error('Failed to run manual sanctions screening');
+      }
+    });
+  }
+
   // ── Compliance Rules Actions ───────────────────────────────
   fetchComplianceRule() {
     if (!this.product || !this.product.origin_country || !this.product.destination_country) {
@@ -1994,15 +2111,15 @@ Congratulations on completing this export deal via Aetra.`,
     });
   }
 
-  markEbrcFiled() {
+  markExportDeclarationFiled() {
     if (!this.product) return;
-    this.api.markEbrcFiled(this.product.id).subscribe({
+    this.api.updateExportDeclarationStatus(this.product.id, 'SUBMITTED_TO_BANK').subscribe({
       next: () => {
-        if (this.product) this.product.ebrc_filed = true;
-        this.toast.success('eBRC marked as filed');
+        if (this.product) this.product.export_declaration_filed = true;
+        this.toast.success('Declaration marked as filed');
         this.cdr.detectChanges();
       },
-      error: () => this.toast.error('Failed to mark eBRC filed')
+      error: () => this.toast.error('Failed to mark declaration filed')
     });
   }
 

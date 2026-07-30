@@ -15,11 +15,12 @@ import { ProductTrashModalComponent } from './components/product-trash-modal/pro
 import { AddDealWizardComponent, AddDealDraft, blankDraft } from './components/add-deal-wizard/add-deal-wizard.component';
 import { EditDealModalComponent } from './components/edit-deal-modal/edit-deal-modal.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
+import { ComplianceDotComponent } from '../../shared/components/compliance-dot/compliance-dot.component';
 
 @Component({
   selector: 'app-lead-detail',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, ProductTrashModalComponent, AddDealWizardComponent, EditDealModalComponent, EmptyStateComponent],
+  imports: [CommonModule, FormsModule, RouterModule, ProductTrashModalComponent, AddDealWizardComponent, EditDealModalComponent, EmptyStateComponent, ComplianceDotComponent],
   templateUrl: './lead-detail.component.html',
   styleUrls: ['./lead-detail.component.css']
 })
@@ -234,7 +235,7 @@ export class LeadDetailComponent implements OnInit {
   ) {}
 
   goBack() {
-    this.location.back();
+    this.router.navigate(['/dashboard']);
   }
 
   ngOnInit() {

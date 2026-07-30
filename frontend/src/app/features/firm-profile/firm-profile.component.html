@@ -74,6 +74,25 @@
       </div>
     </section>
 
+    <!-- Section: Dashboard SLAs -->
+    <section class="form-section" style="margin-top: 5rem;">
+      <h3 class="section-indicator">Dashboard SLAs & Alerts</h3>
+      <div class="form-grid">
+        <div class="form-field">
+          <label>Stalled Deal Threshold (Days)</label>
+          <input type="number" [(ngModel)]="firmProfile.stuck_days_limit" placeholder="E.g. 14">
+        </div>
+        <div class="form-field">
+          <label>Idle Deal Threshold (Days)</label>
+          <input type="number" [(ngModel)]="firmProfile.idle_days_limit" placeholder="E.g. 5">
+        </div>
+        <div class="form-field">
+          <label>Compliance Filing Deadline (Days)</label>
+          <input type="number" [(ngModel)]="firmProfile.export_declaration_days_limit" placeholder="E.g. 30">
+        </div>
+      </div>
+    </section>
+
     <!-- Section: Assets -->
     <section class="form-section" style="margin-top: 5rem;">
       <h3 class="section-indicator">Company assets for documents</h3>

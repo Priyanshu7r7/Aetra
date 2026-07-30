@@ -15,7 +15,7 @@ func NewConfigHandler() *ConfigHandler {
 
 func (h *ConfigHandler) GetSystemConfig(c *gin.Context) {
 	smtpConfigured := os.Getenv("SMTP_HOST") != ""
-	
+
 	c.JSON(http.StatusOK, gin.H{
 		"smtp_configured": smtpConfigured,
 	})

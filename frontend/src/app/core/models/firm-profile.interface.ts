@@ -21,9 +21,12 @@ export interface FirmProfile {
   eori_number: string;
   ein_number: string;
   abn_number: string;
-  trn_number: string;
-  generic_tax_id: string;
-  generic_trade_license: string;
+  tax_id_3?: string;
+  generic_tax_id?: string;
+  generic_trade_license?: string;
+  stuck_days_limit?: number;
+  idle_days_limit?: number;
+  
   company_logo_path?: string;
   company_stamp_path?: string;
   signature_path?: string;

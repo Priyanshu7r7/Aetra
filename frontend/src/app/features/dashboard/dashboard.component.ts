@@ -12,13 +12,14 @@ import { AuthService } from '../../core/services/auth.service';
 import { ShortcutService } from '../../core/services/shortcut.service';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
 import { NotificationBellComponent } from '../../shared/components/notification-bell/notification-bell.component';
+import { ComplianceDotComponent } from '../../shared/components/compliance-dot/compliance-dot.component';
 import { ThemeService } from '../../core/services/theme.service';
 import * as echarts from 'echarts';
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, NotificationBellComponent],
+  imports: [CommonModule, FormsModule, RouterModule, NotificationBellComponent, ComplianceDotComponent],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.css'
 })
@@ -48,6 +49,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   // Action Centre state
   showActionCentre = false;
+  showComplianceModal = false;
+  resolvingDealId: number | null = null;
 
   // Sorting state
   sortKey: keyof Lead | 'entity' = 'entity';
@@ -89,7 +92,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.fetchLeads();
     this.fetchDeletedLeads();
     this.fetchAnalytics();
-    this.fetchFirmProfileAndIndia();
+    this.fetchFirmProfileAndCompliance();
 
     this.shortcutService.shortcuts$.subscribe(action => {
       if (action === 'NEW_CONTACT') {
@@ -786,20 +789,14 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
 
-  // ── India Compliance Centre ────────────────────────────────────
-  // The entire block below is only rendered in the template when
-  // firmProfile?.firm_country === 'IN'. This function also
-  // only calls getIndiaCompliance when the firm is IN, so no
-  // network traffic is generated for non-Indian firms.
+  // ── Global Compliance Centre ────────────────────────────────────
 
-  fetchFirmProfileAndIndia() {
+  fetchFirmProfileAndCompliance() {
     this.api.getFirmProfile().subscribe({
       next: (profile: any) => {
         this.zone.run(() => {
           this.firmProfile = profile;
-          if (profile?.firm_country === 'IN') {
-            this.fetchIndiaCompliance();
-          }
+          this.fetchGlobalCompliance();
           this.cdr.detectChanges();
         });
       },
@@ -807,12 +804,12 @@ export class DashboardComponent implements OnInit, OnDestroy {
     });
   }
 
-  fetchIndiaCompliance() {
+  fetchGlobalCompliance() {
     this.indiaLoading = true;
-    this.api.getIndiaCompliance().subscribe({
+    this.api.getExportDeclarations().subscribe({
       next: (data: any) => {
         this.zone.run(() => {
-          this.indiaCompliance = data;
+          this.indiaCompliance = data; // Keep variable name for now, template binding will still work
           this.indiaLoading = false;
           this.cdr.detectChanges();
         });
@@ -821,18 +818,36 @@ export class DashboardComponent implements OnInit, OnDestroy {
     });
   }
 
-  markEbrcFiled(productId: number) {
-    this.api.markEbrcFiled(productId).subscribe({
+  openComplianceModal() {
+    this.showComplianceModal = true;
+  }
+
+  closeComplianceModal() {
+    this.showComplianceModal = false;
+  }
+
+  resolveCompliance(productId: number) {
+    this.resolvingDealId = productId;
+    this.api.updateExportDeclarationStatus(productId, 'SUBMITTED_TO_BANK').subscribe({
       next: () => {
         this.zone.run(() => {
-          // Remove row immediately
-          this.indiaCompliance.pending_ebrc = this.indiaCompliance.pending_ebrc.filter(
+          this.indiaCompliance.pending_declarations = this.indiaCompliance.pending_declarations.filter(
             (r: any) => r.product_id !== productId
           );
+          
+          this.resolvingDealId = null;
+          
+          if (this.indiaCompliance.pending_declarations.length === 0) {
+            this.closeComplianceModal();
+          }
+          
           this.cdr.detectChanges();
         });
       },
-      error: (err) => console.error('eBRC filing failed', err)
+      error: () => {
+        this.resolvingDealId = null;
+        alert('Failed to update declaration status.');
+      }
     });
   }
 

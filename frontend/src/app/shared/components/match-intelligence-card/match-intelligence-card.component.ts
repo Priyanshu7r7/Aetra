@@ -1,0 +1,79 @@
+import { Component, Input, Output, EventEmitter } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { SanctionsScreeningLog } from '../../../core/models/sanctions-screening-log.interface';
+
+@Component({
+  selector: 'app-match-intelligence-card',
+  standalone: true,
+  imports: [CommonModule],
+  templateUrl: './match-intelligence-card.component.html',
+  styleUrls: ['./match-intelligence-card.component.scss']
+})
+export class MatchIntelligenceCardComponent {
+  @Input() screeningLog!: SanctionsScreeningLog;
+  @Output() overrideRequested = new EventEmitter<SanctionsScreeningLog>();
+  @Output() cancelRequested = new EventEmitter<void>();
+
+  private datasetMapping: { [key: string]: string } = {
+    'us_ofac_sdn': 'US OFAC Specially Designated Nationals (SDN) List',
+    'eu_fsf': 'European Union Financial Sanctions',
+    'un_sc_sanctions': 'United Nations Security Council Sanctions'
+  };
+
+  private programMapping: { [key: string]: string } = {
+    'UKRAINE-EO14024': 'Russia / Ukraine War Sanctions (2022)',
+    'RUSSIA-EO14024': 'Russia Sanctions',
+    'IRAN': 'Iran Sanctions',
+    'SDGT': 'Global Terrorism Sanctions',
+    'SDN': 'Specially Designated Nationals',
+    'DPRK': 'North Korea Sanctions',
+    'CUBA': 'Cuba Sanctions'
+  };
+
+  get similarityScore(): number {
+    return this.screeningLog?.score ? Math.round(this.screeningLog.score * 100) : 0;
+  }
+
+  get formattedDatasets(): string {
+    if (!this.screeningLog?.matched_datasets || this.screeningLog.matched_datasets.length === 0) {
+      return 'Unknown Dataset';
+    }
+    return this.screeningLog.matched_datasets.map((d: string) => this.datasetMapping[d] || d).join(', ');
+  }
+
+  get mappedPrograms(): { code: string, label: string }[] {
+    if (!this.screeningLog?.matched_programs) return [];
+    return this.screeningLog.matched_programs.map((p: string) => ({
+      code: p,
+      label: this.programMapping[p] || p
+    }));
+  }
+
+  get formattedCountries(): string {
+    if (!this.screeningLog?.matched_countries || this.screeningLog.matched_countries.length === 0) {
+      return '';
+    }
+    return this.screeningLog.matched_countries.join(', ');
+  }
+
+  get isMatch(): boolean {
+    return this.screeningLog?.result === 'MATCH';
+  }
+
+  get isPossible(): boolean {
+    return this.screeningLog?.result === 'POSSIBLE';
+  }
+
+  get entityTypeLabel(): string {
+    if (!this.screeningLog?.entity_type) return 'entity';
+    return this.screeningLog.entity_type.toLowerCase().replace('_', ' ');
+  }
+
+  requestOverride() {
+    this.overrideRequested.emit(this.screeningLog);
+  }
+
+  cancel() {
+    this.cancelRequested.emit();
+  }
+}

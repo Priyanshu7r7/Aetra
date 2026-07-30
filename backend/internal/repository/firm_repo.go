@@ -19,7 +19,7 @@ func NewFirmRepository(db *gorm.DB) *FirmRepository {
 // Uses GORM's "ON CONFLICT DO UPDATE" for atomic upsert on user_id.
 func (r *FirmRepository) Upsert(profile *models.FirmProfile) error {
 	return r.db.Clauses(clause.OnConflict{
-		Columns:   []clause.Column{{Name: "user_id"}},
+		Columns: []clause.Column{{Name: "user_id"}},
 		DoUpdates: clause.AssignmentColumns([]string{
 			"company_name", "company_address", "iec_code", "gstin", "ad_code",
 			"bank_name", "bank_branch", "bank_account_no", "bank_swift", "bank_iban",
@@ -45,6 +45,7 @@ func (r *FirmRepository) FindByUserID(userID uint) (*models.FirmProfile, error) 
 func (r *FirmRepository) UpdateFilePath(userID uint, column string, path string) error {
 	return r.db.Model(&models.FirmProfile{}).Where("user_id = ?", userID).Update(column, path).Error
 }
+
 // FindByID returns the firm profile for a given profile ID.
 func (r *FirmRepository) FindByID(id uint) (*models.FirmProfile, error) {
 	var profile models.FirmProfile

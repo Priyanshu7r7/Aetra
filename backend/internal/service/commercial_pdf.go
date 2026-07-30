@@ -43,14 +43,14 @@ func renderCommercialInvoicePDF(pdf *AetraPdf, data map[string]interface{}, firm
 	pdf.SetFont("Arial", "B", 10)
 	pdf.SetTextColor(255, 255, 255)
 	pdf.CellFormat(52, 4, docNo, "", 2, "R", false, 0, "")
-	
+
 	pdf.SetFont("Arial", "", 7)
 	pdf.SetTextColor(200, 200, 200)
 	pdf.CellFormat(52, 3, "DATE", "", 2, "R", false, 0, "")
 	pdf.SetFont("Arial", "", 9)
 	pdf.SetTextColor(255, 255, 255)
 	pdf.CellFormat(52, 4, safeStr(data, "date", "—"), "", 2, "R", false, 0, "")
-	
+
 	pdf.SetFont("Arial", "", 7)
 	pdf.SetTextColor(200, 200, 200)
 	pdf.CellFormat(52, 3, "PAGE", "", 2, "R", false, 0, "")
@@ -61,13 +61,13 @@ func renderCommercialInvoicePDF(pdf *AetraPdf, data map[string]interface{}, firm
 	// -- TEAL ACCENT LINE --
 	pdf.SetFillColor(20, 184, 166) // Teal
 	pdf.Rect(0, 22, 210, 0.7, "F") // ~2pt height
-	
+
 	pdf.SetY(26)
 
 	// -- IMPORTANT REFERENCE BLOCK (UCP 600) --
 	pdf.SetFillColor(255, 250, 220) // Very light yellow rgba(255,250,220,0.6) mapped to RGB
 	pdf.SetDrawColor(226, 232, 240)
-	
+
 	pdf.SetTextColor(15, 23, 42)
 	pdf.SetFont("Arial", "", 8.5)
 
@@ -78,13 +78,13 @@ func renderCommercialInvoicePDF(pdf *AetraPdf, data map[string]interface{}, firm
 
 	boxWidth := 174.0
 	pdf.CellFormat(boxWidth, 12, "", "1", 0, "", true, 0, "") // Draw background and border
-	pdf.SetXY(18, 26) // reset position to draw text
+	pdf.SetXY(18, 26)                                         // reset position to draw text
 
 	// Row 1
 	pdf.SetFont("Arial", "", 8)
 	pdf.CellFormat(boxWidth/2, 6, " LC Reference Number (if applicable): ", "", 0, "L", false, 0, "")
 	pdf.CellFormat(boxWidth/2, 6, " BL Number: ", "", 1, "L", false, 0, "")
-	
+
 	pdf.SetXY(18, 26) // reset X for values
 	pdf.SetFont("Arial", "B", 8.5)
 	pdf.CellFormat(boxWidth/2, 6, lcNumber, "", 0, "R", false, 0, "")
@@ -95,7 +95,7 @@ func renderCommercialInvoicePDF(pdf *AetraPdf, data map[string]interface{}, firm
 	pdf.SetFont("Arial", "", 8)
 	pdf.CellFormat(boxWidth/2, 6, " Vessel / Flight: ", "", 0, "L", false, 0, "")
 	pdf.CellFormat(boxWidth/2, 6, " Actual Ship Date: ", "", 1, "L", false, 0, "")
-	
+
 	pdf.SetXY(18, 32)
 	pdf.SetFont("Arial", "B", 8.5)
 	pdf.CellFormat(boxWidth/2, 6, vessel, "", 0, "R", false, 0, "")
@@ -120,9 +120,9 @@ func renderCommercialInvoicePDF(pdf *AetraPdf, data map[string]interface{}, firm
 	// -- PARTIES TABLE --
 	colW := 84.5
 	gap := 5.0
-	
+
 	startY := pdf.GetY()
-	
+
 	// Headings
 	pdf.SetFillColor(248, 250, 252)
 	pdf.SetTextColor(15, 23, 42)
@@ -136,21 +136,25 @@ func renderCommercialInvoicePDF(pdf *AetraPdf, data map[string]interface{}, firm
 	pdf.SetFont("Arial", "B", 10)
 	pdf.SetTextColor(15, 23, 42)
 	sellerName := safeStr(data, "seller_name", "")
-	if sellerName == "" && firm != nil { sellerName = firm.CompanyName }
+	if sellerName == "" && firm != nil {
+		sellerName = firm.CompanyName
+	}
 	pdf.MultiCell(colW, 4.5, sellerName, "", "L", false)
-	
+
 	pdf.SetFont("Arial", "", 8.5)
 	sellerAddr := safeStr(data, "seller_address", "")
-	if sellerAddr == "" && firm != nil { sellerAddr = firm.CompanyAddress }
+	if sellerAddr == "" && firm != nil {
+		sellerAddr = firm.CompanyAddress
+	}
 	pdf.MultiCell(colW, 4, sellerAddr, "", "L", false)
-	
+
 	pdf.Ln(1)
 	sellerTaxLabel := safeStr(data, "seller_tax_slot1_label", "")
 	sellerTaxVal := safeStr(data, "seller_tax_slot1_value", "")
 	if sellerTaxLabel != "" && sellerTaxVal != "" {
 		pdf.MultiCell(colW, 4, fmt.Sprintf("%s: %s", sellerTaxLabel, sellerTaxVal), "", "L", false)
 	}
-	
+
 	gstin := safeStr(data, "seller_tax_slot2_value", "")
 	if safeStr(data, "seller_tax_slot2_label", "") == "GSTIN" && gstin != "" {
 		pdf.MultiCell(colW, 4, fmt.Sprintf("GSTIN: %s", gstin), "", "L", false)
@@ -158,28 +162,34 @@ func renderCommercialInvoicePDF(pdf *AetraPdf, data map[string]interface{}, firm
 
 	pdf.Ln(1)
 	bankName := safeStr(data, "seller_bank_name", "")
-	if bankName == "" && firm != nil { bankName = firm.BankName }
+	if bankName == "" && firm != nil {
+		bankName = firm.BankName
+	}
 	if bankName != "" {
 		pdf.MultiCell(colW, 4, bankName, "", "L", false)
 	}
 	swift := safeStr(data, "seller_bank_swift", "")
-	if swift == "" && firm != nil { swift = firm.BankSWIFT }
+	if swift == "" && firm != nil {
+		swift = firm.BankSWIFT
+	}
 	if swift != "" {
 		pdf.SetFont("Arial", "B", 8.5)
-		pdf.MultiCell(colW, 4, "SWIFT: " + swift, "", "L", false)
+		pdf.MultiCell(colW, 4, "SWIFT: "+swift, "", "L", false)
 		pdf.SetFont("Arial", "", 8.5)
 	}
 	acc := safeStr(data, "seller_bank_account", "")
-	if acc == "" && firm != nil { acc = firm.BankAccountNo }
+	if acc == "" && firm != nil {
+		acc = firm.BankAccountNo
+	}
 	if acc != "" {
-		pdf.MultiCell(colW, 4, "A/C: " + acc, "", "L", false)
+		pdf.MultiCell(colW, 4, "A/C: "+acc, "", "L", false)
 	}
 
 	leftY := pdf.GetY()
 
 	// Right Content (Buyer)
 	buyerName := safeStr(data, "buyer_name", "")
-	pdf.SetXY(18 + colW + gap, startY + 6)
+	pdf.SetXY(18+colW+gap, startY+6)
 	pdf.SetFont("Arial", "B", 10)
 	pdf.MultiCell(colW, 4.5, buyerName, "", "L", false)
 	pdf.SetX(18 + colW + gap)
@@ -188,14 +198,14 @@ func renderCommercialInvoicePDF(pdf *AetraPdf, data map[string]interface{}, firm
 	pdf.SetX(18 + colW + gap)
 	pdf.SetFont("Arial", "B", 8.5)
 	pdf.MultiCell(colW, 4, safeStr(data, "buyer_country", ""), "", "L", false)
-	
+
 	email := safeStr(data, "buyer_email", "")
 	if email != "" {
 		pdf.SetX(18 + colW + gap)
 		pdf.SetFont("Arial", "", 8.5)
 		pdf.MultiCell(colW, 4, email, "", "L", false)
 	}
-	
+
 	// CONSIGNEE AND NOTIFY PARTY
 	pdf.Ln(2)
 	pdf.SetX(18 + colW + gap)
@@ -205,13 +215,13 @@ func renderCommercialInvoicePDF(pdf *AetraPdf, data map[string]interface{}, firm
 	pdf.SetX(18 + colW + gap)
 	pdf.SetFont("Arial", "", 8.5)
 	pdf.SetTextColor(15, 23, 42)
-	
+
 	consignee := safeStr(data, "consignee_name", "")
 	if consignee == "" || consignee == buyerName {
 		consignee = "Same as Buyer"
 	}
 	pdf.MultiCell(colW, 4, consignee, "", "L", false)
-	
+
 	pdf.Ln(1)
 	pdf.SetX(18 + colW + gap)
 	pdf.SetFont("Arial", "B", 7)
@@ -220,7 +230,7 @@ func renderCommercialInvoicePDF(pdf *AetraPdf, data map[string]interface{}, firm
 	pdf.SetX(18 + colW + gap)
 	pdf.SetFont("Arial", "", 8.5)
 	pdf.SetTextColor(15, 23, 42)
-	
+
 	notifyPartyName := safeStr(data, "notify_party_name", "")
 	notifyPartyAddr := safeStr(data, "notify_party_address", "")
 	if notifyPartyName == "—" || notifyPartyName == buyerName {
@@ -233,10 +243,12 @@ func renderCommercialInvoicePDF(pdf *AetraPdf, data map[string]interface{}, firm
 	}
 
 	rightY := pdf.GetY()
-	
+
 	maxY := leftY
-	if rightY > maxY { maxY = rightY }
-	
+	if rightY > maxY {
+		maxY = rightY
+	}
+
 	pdf.SetY(maxY + 4)
 
 	// -- SHIPMENT DETAILS BLOCK --
@@ -244,13 +256,15 @@ func renderCommercialInvoicePDF(pdf *AetraPdf, data map[string]interface{}, firm
 	pdf.SetTextColor(15, 23, 42)
 	pdf.SetFont("Arial", "B", 8)
 	pdf.CellFormat(174, 6, " SHIPMENT DETAILS", "", 1, "L", true, 0, "")
-	
+
 	pdf.Ln(2)
-	
+
 	// Left column
 	vesselVoyage := safeStr(data, "vessel_name", "") + " / " + safeStr(data, "voyage_number", "")
-	if vesselVoyage == "— / —" { vesselVoyage = "—" }
-	
+	if vesselVoyage == "— / —" {
+		vesselVoyage = "—"
+	}
+
 	shipLeftW := 104.4
 	pdf.SetX(18)
 	pdf.SetFont("Arial", "", 7.5)
@@ -294,7 +308,7 @@ func renderCommercialInvoicePDF(pdf *AetraPdf, data map[string]interface{}, firm
 	// Right column
 	shipRightW := 69.6
 	pdf.SetY(maxY + 10)
-	pdf.SetX(18+shipLeftW+5)
+	pdf.SetX(18 + shipLeftW + 5)
 	pdf.SetFont("Arial", "", 7.5)
 	pdf.SetTextColor(100, 116, 139)
 	pdf.CellFormat(shipRightW*0.4, 4, "BL / AWB No.", "", 0, "L", false, 0, "")
@@ -307,7 +321,7 @@ func renderCommercialInvoicePDF(pdf *AetraPdf, data map[string]interface{}, firm
 	pdf.SetDashPattern([]float64{}, 0)
 	pdf.Ln(1)
 
-	pdf.SetX(18+shipLeftW+5)
+	pdf.SetX(18 + shipLeftW + 5)
 	pdf.SetFont("Arial", "", 7.5)
 	pdf.SetTextColor(100, 116, 139)
 	pdf.CellFormat(shipRightW*0.4, 4, "Port of Discharge", "", 0, "L", false, 0, "")
@@ -320,7 +334,7 @@ func renderCommercialInvoicePDF(pdf *AetraPdf, data map[string]interface{}, firm
 	pdf.SetDashPattern([]float64{}, 0)
 	pdf.Ln(1)
 
-	pdf.SetX(18+shipLeftW+5)
+	pdf.SetX(18 + shipLeftW + 5)
 	pdf.SetFont("Arial", "", 7.5)
 	pdf.SetTextColor(100, 116, 139)
 	pdf.CellFormat(shipRightW*0.4, 4, "Container Type", "", 0, "L", false, 0, "")
@@ -338,11 +352,11 @@ func renderCommercialInvoicePDF(pdf *AetraPdf, data map[string]interface{}, firm
 	pdf.SetTextColor(15, 23, 42)
 	pdf.SetFont("Arial", "B", 8)
 	pdf.CellFormat(174, 6, " PRODUCT DETAILS & SPECIFICATIONS", "", 1, "L", true, 0, "")
-	
+
 	pdf.Ln(2)
-	
+
 	specStartY := pdf.GetY()
-	
+
 	// Left column (60%)
 	leftW := 104.4
 	renderSpecRow := func(label, value string, x, w float64) {
@@ -350,11 +364,11 @@ func renderCommercialInvoicePDF(pdf *AetraPdf, data map[string]interface{}, firm
 		pdf.SetFont("Arial", "", 7.5)
 		pdf.SetTextColor(100, 116, 139)
 		pdf.CellFormat(w*0.4, 4, label, "", 0, "L", false, 0, "")
-		
+
 		pdf.SetFont("Arial", "B", 8.5)
 		pdf.SetTextColor(15, 23, 42)
 		pdf.CellFormat(w*0.6, 4, value, "", 1, "R", false, 0, "")
-		
+
 		// Dotted line
 		pdf.SetDrawColor(200, 200, 200)
 		pdf.SetDashPattern([]float64{1, 1}, 0)
@@ -370,41 +384,45 @@ func renderCommercialInvoicePDF(pdf *AetraPdf, data map[string]interface{}, firm
 	renderSpecRow("Packaging Type", packagingType, 18, leftW)
 	originCountry := safeStr(data, "origin_country", "")
 	renderSpecRow("Country of Origin", originCountry, 18, leftW)
-	
+
 	leftSpecY := pdf.GetY()
 
 	// Right column (40%)
 	rightW := 69.6
 	pdf.SetY(specStartY)
 	renderSpecRow("Grade/Quality", safeStr(data, "quality_grade", ""), 18+leftW+5, rightW-5)
-	
-	pdf.SetX(18+leftW+5)
+
+	pdf.SetX(18 + leftW + 5)
 	pdf.SetFont("Arial", "", 7.5)
 	pdf.SetTextColor(100, 116, 139)
 	pdf.CellFormat(rightW-5, 4, "Technical Specifications", "", 1, "L", false, 0, "")
-	pdf.SetX(18+leftW+5)
+	pdf.SetX(18 + leftW + 5)
 	pdf.SetFont("Arial", "B", 8.5)
 	pdf.SetTextColor(15, 23, 42)
 	pdf.MultiCell(rightW-5, 4, safeStr(data, "technical_specifications", ""), "", "L", false)
 	pdf.Ln(1)
-	
+
 	marksAndNumbers := safeStr(data, "marks_and_numbers", "")
-	if marksAndNumbers == "" { marksAndNumbers = "As per packing list" }
-	
-	pdf.SetX(18+leftW+5)
+	if marksAndNumbers == "" {
+		marksAndNumbers = "As per packing list"
+	}
+
+	pdf.SetX(18 + leftW + 5)
 	pdf.SetFont("Arial", "", 7.5)
 	pdf.SetTextColor(100, 116, 139)
 	pdf.CellFormat(rightW-5, 4, "Marks and Numbers", "", 1, "L", false, 0, "")
-	pdf.SetX(18+leftW+5)
+	pdf.SetX(18 + leftW + 5)
 	pdf.SetFont("Arial", "B", 8.5)
 	pdf.SetTextColor(15, 23, 42)
 	pdf.MultiCell(rightW-5, 4, marksAndNumbers, "", "L", false)
-	
+
 	rightSpecY := pdf.GetY()
-	
+
 	maxSpecY := leftSpecY
-	if rightSpecY > maxSpecY { maxSpecY = rightSpecY }
-	
+	if rightSpecY > maxSpecY {
+		maxSpecY = rightSpecY
+	}
+
 	pdf.SetY(maxSpecY + 2)
 	pdf.SetDrawColor(226, 232, 240)
 	pdf.Line(18, pdf.GetY(), 192, pdf.GetY())
@@ -415,9 +433,9 @@ func renderCommercialInvoicePDF(pdf *AetraPdf, data map[string]interface{}, firm
 	pdf.SetFillColor(15, 23, 42)
 	pdf.SetTextColor(255, 255, 255)
 	pdf.SetFont("Arial", "B", 8)
-	
+
 	w1, w2, w3, w4, w5, w6, w7 := 8.7, 60.9, 17.4, 20.88, 13.92, 26.1, 26.1
-	
+
 	pdf.CellFormat(w1, 6, " #", "1", 0, "C", true, 0, "")
 	pdf.CellFormat(w2, 6, " Description", "1", 0, "L", true, 0, "")
 	pdf.CellFormat(w3, 6, " HS Code", "1", 0, "C", true, 0, "")
@@ -431,17 +449,19 @@ func renderCommercialInvoicePDF(pdf *AetraPdf, data map[string]interface{}, firm
 	pdf.SetFillColor(255, 255, 255)
 	pdf.SetTextColor(15, 23, 42)
 	pdf.SetFont("Arial", "B", 9)
-	
+
 	desc := safeStr(data, "product_name", "")
 	grade := safeStr(data, "quality_grade", "")
-	
+
 	rowH := 6.0
-	if grade != "" { rowH = 10.0 }
-	
+	if grade != "" {
+		rowH = 10.0
+	}
+
 	y := pdf.GetY()
-	
+
 	pdf.CellFormat(w1, rowH, " 1", "1", 0, "C", true, 0, "")
-	
+
 	// Draw description manually
 	pdf.SetXY(18+w1, y+1)
 	pdf.CellFormat(w2, 4, " "+desc, "", 2, "L", false, 0, "")
@@ -450,7 +470,7 @@ func renderCommercialInvoicePDF(pdf *AetraPdf, data map[string]interface{}, firm
 		pdf.SetTextColor(100, 116, 139)
 		pdf.CellFormat(w2, 4, " "+grade, "", 0, "L", false, 0, "")
 	}
-	
+
 	// Draw rest
 	pdf.SetXY(18+w1+w2, y)
 	pdf.SetTextColor(15, 23, 42)
@@ -464,11 +484,11 @@ func renderCommercialInvoicePDF(pdf *AetraPdf, data map[string]interface{}, firm
 	// Totals
 	pdf.SetFillColor(241, 245, 249)
 	pdf.SetFont("Arial", "", 8.5)
-	
+
 	// Subtotal
 	pdf.CellFormat(w1+w2+w3+w4+w5+w6, 6, "Subtotal: ", "1", 0, "R", true, 0, "")
 	pdf.CellFormat(w7, 6, safeStr(data, "total_value", "")+" ", "1", 1, "R", true, 0, "")
-	
+
 	// Freight
 	incoterm := safeStr(data, "incoterm", "")
 	freightTxt := "As per separate freight invoice"
@@ -493,16 +513,18 @@ func renderCommercialInvoicePDF(pdf *AetraPdf, data map[string]interface{}, firm
 	}
 	pdf.CellFormat(w1+w2+w3+w4+w5+w6, 6, "Insurance: ", "1", 0, "R", true, 0, "")
 	pdf.CellFormat(w7, 6, insTxt+" ", "1", 1, "R", true, 0, "")
-	
+
 	// Grand Total
 	pdf.SetFillColor(15, 23, 42)
 	pdf.SetTextColor(255, 255, 255)
 	pdf.SetFont("Arial", "B", 10)
-	
+
 	grandTotalTxt := fmt.Sprintf("TOTAL %s %s", curr, safeStr(data, "total_value", ""))
 	words := safeStr(data, "total_amount_words", "")
-	if words != "" { words = fmt.Sprintf("SAY %s %s ONLY", curr, strings.ToUpper(words)) }
-	
+	if words != "" {
+		words = fmt.Sprintf("SAY %s %s ONLY", curr, strings.ToUpper(words))
+	}
+
 	pdf.CellFormat(w1+w2+w3+w4, 7, " "+grandTotalTxt, "1", 0, "L", true, 0, "")
 	pdf.SetFont("Arial", "I", 8)
 	pdf.CellFormat(w5+w6+w7, 7, words+" ", "1", 1, "R", true, 0, "")
@@ -513,17 +535,19 @@ func renderCommercialInvoicePDF(pdf *AetraPdf, data map[string]interface{}, firm
 	pdf.CellFormat(w1+w2+w3+w4+w5+w6, 5, "Total Gross Weight: ", "", 0, "R", false, 0, "")
 	pdf.SetFont("Arial", "", 8)
 	pdf.CellFormat(w7, 5, safeStr(data, "gross_weight_kg", "")+" kg ", "", 1, "R", false, 0, "")
-	
+
 	pdf.SetFont("Arial", "B", 8)
 	pdf.CellFormat(w1+w2+w3+w4+w5+w6, 5, "Total Net Weight: ", "", 0, "R", false, 0, "")
 	pdf.SetFont("Arial", "", 8)
 	pdf.CellFormat(w7, 5, safeStr(data, "net_weight_kg", "")+" kg ", "", 1, "R", false, 0, "")
-	
+
 	pdf.SetFont("Arial", "B", 8)
 	pdf.CellFormat(w1+w2+w3+w4+w5+w6, 5, "Total Packages: ", "", 0, "R", false, 0, "")
 	pdf.SetFont("Arial", "", 8)
 	packages := safeStr(data, "number_of_packages", "")
-	if packages != "" { packages += " " + packagingType }
+	if packages != "" {
+		packages += " " + packagingType
+	}
 	pdf.CellFormat(w7, 5, packages+" ", "", 1, "R", false, 0, "")
 
 	pdf.Ln(6)
@@ -533,10 +557,12 @@ func renderCommercialInvoicePDF(pdf *AetraPdf, data map[string]interface{}, firm
 	pdf.SetDrawColor(226, 232, 240) // thin border
 	pdf.SetFont("Arial", "", 8)
 	pdf.SetTextColor(15, 23, 42)
-	
-	if originCountry == "" { originCountry = "the respective" }
+
+	if originCountry == "" {
+		originCountry = "the respective"
+	}
 	declText := fmt.Sprintf("We hereby certify that this invoice is true and correct and that the contents and values declared are in accordance with the actual transaction. The goods described herein are of %s origin. This invoice is issued in accordance with the terms of the sale contract and Letter of Credit (where applicable) and complies with UCP 600 requirements for documentary credit presentation.", originCountry)
-	
+
 	pdf.SetX(18)
 	pdf.MultiCell(174, 4.5, declText, "1", "L", true)
 
@@ -544,7 +570,7 @@ func renderCommercialInvoicePDF(pdf *AetraPdf, data map[string]interface{}, firm
 
 	// -- SIGNATURE BLOCK --
 	sigY := pdf.GetY()
-	
+
 	// Left (Authorised Signatory)
 	pdf.SetDrawColor(150, 150, 150)
 	pdf.Line(18, sigY, 78, sigY)
@@ -552,12 +578,12 @@ func renderCommercialInvoicePDF(pdf *AetraPdf, data map[string]interface{}, firm
 	pdf.SetFont("Arial", "", 7.5)
 	pdf.SetTextColor(100, 116, 139)
 	pdf.CellFormat(60, 4, "Authorised Signatory", "", 1, "L", false, 0, "")
-	
+
 	pdf.SetX(18)
 	pdf.SetFont("Arial", "B", 9)
 	pdf.SetTextColor(15, 23, 42)
 	pdf.CellFormat(60, 4, safeStr(data, "signatory_name", ""), "", 1, "L", false, 0, "")
-	
+
 	pdf.SetX(18)
 	pdf.SetFont("Arial", "", 8.5)
 	pdf.CellFormat(60, 4, sellerName, "", 1, "L", false, 0, "")
@@ -576,12 +602,12 @@ func renderCommercialInvoicePDF(pdf *AetraPdf, data map[string]interface{}, firm
 	pdf.SetFont("Arial", "", 7.5)
 	pdf.SetTextColor(100, 116, 139)
 	pdf.CellFormat(60, 4, "For and on behalf of", "", 1, "R", false, 0, "")
-	
+
 	pdf.SetX(132)
 	pdf.SetFont("Arial", "B", 9)
 	pdf.SetTextColor(15, 23, 42)
 	pdf.CellFormat(60, 4, sellerName, "", 1, "R", false, 0, "")
-	
+
 	pdf.SetX(132)
 	pdf.SetFont("Arial", "", 8.5)
 	pdf.CellFormat(60, 4, "Date: "+safeStr(data, "date", ""), "", 1, "R", false, 0, "")

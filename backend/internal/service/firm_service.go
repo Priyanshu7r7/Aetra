@@ -54,7 +54,7 @@ func (s *FirmService) SaveUploadedFile(userID uint, fileType string, reader io.R
 	} else {
 		filename = fmt.Sprintf("%s_%d%s", fileType, time.Now().Unix(), ext)
 	}
-	
+
 	fullPath := filepath.Join(dir, filename)
 	fmt.Printf("DEBUG: Saving file to: %s\n", fullPath)
 

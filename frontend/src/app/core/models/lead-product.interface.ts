@@ -12,6 +12,7 @@ export interface LeadProduct {
   pipeline_stage?: number;
   pipeline_mode?: string;
   payment_method?: string;
+  bank_name?: string;
   destination_port?: string;
   specifications?: string;
   incoterm?: string;
@@ -34,6 +35,7 @@ export interface LeadProduct {
   activities?: DealActivity[];
   stage_history?: StageHistory[];
   health_score?: number;
+  overall_compliance_status?: string;
   // Shipment Details
   vessel_name?: string;
   voyage_number?: string;
@@ -55,7 +57,9 @@ export interface LeadProduct {
   fx_rate_note?: string;
   // India compliance
   payment_received_at?: string | null;
-  ebrc_filed?: boolean;
-  ebrc_filed_at?: string | null;
+  export_declaration_filed?: boolean;
+  export_declaration_filed_at?: string | null;
+  share_token?: string;
+  data_pack_token?: string;
   created_at?: string;
 }

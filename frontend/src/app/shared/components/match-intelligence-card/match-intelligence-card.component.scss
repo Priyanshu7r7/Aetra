@@ -1,0 +1,236 @@
+.intel-card {
+  background-color: var(--bg-card, #1e293b);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+  color: var(--text-primary, #f8fafc);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  flex-direction: column;
+}
+
+.intel-header {
+  padding: 1.5rem;
+  text-align: center;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+
+  &.match-bg {
+    background: linear-gradient(135deg, rgba(239, 68, 68, 0.15) 0%, rgba(220, 38, 38, 0.05) 100%);
+  }
+
+  &.possible-bg {
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.15) 0%, rgba(217, 119, 6, 0.05) 100%);
+  }
+}
+
+.intel-badge {
+  display: inline-block;
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  margin-bottom: 0.75rem;
+
+  &.match-badge {
+    background-color: rgba(239, 68, 68, 0.2);
+    color: #fca5a5;
+    border: 1px solid rgba(239, 68, 68, 0.5);
+  }
+
+  &.possible-badge {
+    background-color: rgba(245, 158, 11, 0.2);
+    color: #fcd34d;
+    border: 1px solid rgba(245, 158, 11, 0.5);
+  }
+}
+
+.intel-entity {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin: 0 0 0.25rem 0;
+  color: #fff;
+}
+
+.intel-meta {
+  font-size: 0.8rem;
+  color: #94a3b8;
+}
+
+.intel-body {
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.intel-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.intel-subheading {
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #94a3b8;
+  margin: 0;
+  font-weight: 600;
+}
+
+.intel-text {
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: #cbd5e1;
+  margin: 0;
+
+  strong {
+    color: #fff;
+    font-weight: 600;
+  }
+}
+
+.trigger-alias {
+  margin-top: 0.5rem;
+  padding-left: 1rem;
+  border-left: 2px solid #475569;
+  font-style: italic;
+  color: #94a3b8;
+}
+
+.countries-list {
+  margin-top: 0.5rem;
+  color: #cbd5e1;
+}
+
+.programs-container {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.program-pill {
+  display: inline-flex;
+  align-items: center;
+  background-color: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 6px;
+  overflow: hidden;
+  font-size: 0.85rem;
+
+  .program-code {
+    background-color: rgba(255, 255, 255, 0.1);
+    padding: 0.35rem 0.6rem;
+    font-weight: 600;
+    color: #fff;
+  }
+
+  .program-label {
+    padding: 0.35rem 0.6rem;
+    color: #cbd5e1;
+  }
+}
+
+.instruction-panel {
+  padding: 1.25rem;
+  border-radius: 8px;
+  
+  &.possible-panel {
+    background-color: rgba(245, 158, 11, 0.05);
+    border: 1px dashed rgba(245, 158, 11, 0.3);
+  }
+
+  &.match-panel {
+    background-color: rgba(239, 68, 68, 0.05);
+    border: 1px dashed rgba(239, 68, 68, 0.3);
+  }
+}
+
+.instruction-list ol {
+  margin: 0;
+  padding-left: 1.25rem;
+  color: #cbd5e1;
+  font-size: 0.95rem;
+  line-height: 1.6;
+
+  li {
+    margin-bottom: 0.35rem;
+    
+    &:last-child {
+      margin-bottom: 0;
+    }
+  }
+}
+
+.instruction-critical {
+  color: #fca5a5;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  
+  strong {
+    color: #ef4444;
+    font-weight: 700;
+  }
+}
+
+.intel-footer {
+  padding: 1.25rem 1.5rem;
+  background-color: rgba(0, 0, 0, 0.2);
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  display: flex;
+  justify-content: flex-end;
+  gap: 1rem;
+}
+
+.btn {
+  padding: 0.6rem 1.25rem;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border: none;
+  
+  &:hover {
+    transform: translateY(-1px);
+  }
+  
+  &:active {
+    transform: translateY(0);
+  }
+}
+
+.btn-cancel {
+  background-color: transparent;
+  color: #cbd5e1;
+  border: 1px solid #475569;
+
+  &:hover {
+    background-color: rgba(255, 255, 255, 0.05);
+    color: #fff;
+  }
+}
+
+.btn-dismiss {
+  background-color: #f59e0b;
+  color: #fff;
+  box-shadow: 0 2px 10px rgba(245, 158, 11, 0.2);
+
+  &:hover {
+    background-color: #d97706;
+    box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
+  }
+}
+
+.btn-escalate {
+  background-color: #ef4444;
+  color: #fff;
+  box-shadow: 0 2px 10px rgba(239, 68, 68, 0.2);
+
+  &:hover {
+    background-color: #dc2626;
+    box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
+  }
+}

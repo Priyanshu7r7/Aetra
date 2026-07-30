@@ -1,11 +1,12 @@
 import { Component, Input, Output, EventEmitter } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
+import { ComplianceDotComponent } from '../../../../shared/components/compliance-dot/compliance-dot.component';
 
 @Component({
   selector: 'app-deal-header',
   standalone: true,
-  imports: [CommonModule, RouterModule],
+  imports: [CommonModule, RouterModule, ComplianceDotComponent],
   templateUrl: './deal-header.component.html',
   styleUrls: ['./deal-header.component.css']
 })
@@ -16,6 +17,7 @@ export class DealHeaderComponent {
   @Input() pipelineStages: any[] = [];
   
   @Output() shareDeal = new EventEmitter<void>();
+  @Output() shareDataPack = new EventEmitter<void>();
   @Output() openNotes = new EventEmitter<void>();
   @Output() openHelp = new EventEmitter<void>();
   @Output() openHealthPanel = new EventEmitter<void>();

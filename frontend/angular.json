@@ -34,6 +34,7 @@
             "ssr": {
               "entry": "src/server.ts"
             },
+            "prerender": false,
             "allowedCommonJsDependencies": [
               "country-phonecode-flag/dist",
               "frame-ticker"

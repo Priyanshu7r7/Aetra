@@ -7,6 +7,7 @@
     [lead]="lead"
     [pipelineStages]="pipelineStages"
     (shareDeal)="generateShareLink()"
+    (shareDataPack)="generateDataPackLink()"
     (openNotes)="scrollToElement('notes-accordion'); openNotesAccordion()"
     (openHelp)="isHelpDrawerOpen = true"
     (openHealthPanel)="toggleHealthPanel()"
@@ -47,6 +48,99 @@
       <button class="share-close-btn" (click)="showSharePopup = false">Return to Workspace</button>
     </div>
   </div>
+
+  <!-- Share Data Pack Popup (For Forwarders) -->
+  <div *ngIf="showDataPackModal" class="share-overlay" (click)="showDataPackModal = false">
+    <div class="share-card" (click)="$event.stopPropagation()">
+      
+      <!-- Icon Header -->
+      <div class="share-icon-wrapper" style="background: rgba(147, 51, 234, 0.1);">
+        <div class="share-icon-glow" style="background: radial-gradient(circle at 50% 50%, rgba(147,51,234,0.4) 0%, transparent 60%);"></div>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#9333ea" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
+      </div>
+
+      <!-- Title & Text -->
+      <h3 class="share-title">{{ isGeneratingToken ? 'Generating Data Pack...' : 'Data Pack Link Ready' }}</h3>
+      <p class="share-desc">
+        Share this single link with your freight forwarder. It contains all 42 shipment data fields perfectly formatted as Excel, JSON, and PDF downloads.
+      </p>
+      
+      <!-- Copy Link Container -->
+      <div class="share-link-box" style="border: 1px solid #d8b4fe;">
+        <div class="link-input-wrapper" [class.loading]="isGeneratingToken">
+          <input *ngIf="!isGeneratingToken" type="text" [value]="dataPackUrl" readonly class="share-link-input" #dataPackInput>
+          <div *ngIf="isGeneratingToken" class="skeleton-line"></div>
+        </div>
+        <button class="share-copy-btn" (click)="copyDataPackUrl()" [disabled]="isGeneratingToken" [class.disabled-btn]="isGeneratingToken" style="background: #9333ea; color: white;">
+          <span *ngIf="!isGeneratingToken">Copy Link</span>
+          <span *ngIf="isGeneratingToken" style="opacity: 0.7;">Please wait...</span>
+        </button>
+      </div>
+
+      <!-- Actions -->
+      <button class="share-close-btn" (click)="showDataPackModal = false">Return to Workspace</button>
+    </div>
+  </div>
+
+  <!-- SECTION 2.5 — COMPLIANCE BANNERS -->
+  <ng-container *ngIf="complianceStatus">
+    
+    <!-- POSSIBLE MATCH BANNER -->
+    <div class="compliance-banner banner-possible" *ngIf="complianceStatus.overall_status === 'POSSIBLE'">
+      <div class="banner-content">
+        <div class="banner-icon">⚠️</div>
+        <div class="banner-text">
+          <strong>Compliance flag — Review required before shipping.</strong>
+          <span *ngFor="let entity of getPossibleEntities()">
+            {{ entity.entity_type | lowercase }} '{{ entity.entity_name }}' has a possible match ({{ entity.score ? (entity.score * 100 | number:'1.0-0') : 0 }}%).
+          </span>
+        </div>
+      </div>
+      <div class="banner-action">
+        <button *ngIf="getPossibleEntities().length === 1" class="btn-review" (click)="openMatchIntelligenceForFirstPossible()">
+          Review
+        </button>
+        <a *ngIf="getPossibleEntities().length > 1" class="link-review-all" (click)="openMatchIntelligenceForFirstPossible()">
+          View all ({{ getPossibleEntities().length }})
+        </a>
+      </div>
+    </div>
+
+    <!-- CONFIRMED MATCH BANNER -->
+    <div class="compliance-banner banner-match" *ngIf="complianceStatus.overall_status === 'MATCH'">
+      <div class="banner-content">
+        <div class="banner-icon">🔴</div>
+        <div class="banner-text">
+          <strong>Deal Locked — Sanctions Match Detected</strong>
+          <span *ngFor="let entity of getMatchedEntities()">
+            {{ entity.entity_type | lowercase }} '{{ entity.entity_name }}' has a confirmed sanctions match ({{ entity.score ? (entity.score * 100 | number:'1.0-0') : 0 }}%).
+          </span>
+          <span>All shipping documents are blocked. A compliance override is required.</span>
+        </div>
+      </div>
+      <div class="banner-action">
+        <button class="btn-override" (click)="requestOverride()">Request Override</button>
+      </div>
+    </div>
+
+    <!-- RED FLAGS ADVISORY (YELLOW) -->
+    <div class="compliance-advisory" *ngIf="complianceStatus.red_flag_count > 0">
+      <div class="advisory-header">
+        ⚠️ {{ complianceStatus.red_flag_count }} behavioral risk indicator(s) detected
+      </div>
+      <div class="advisory-flags">
+        <details class="red-flag-item" *ngFor="let flag of complianceStatus.red_flags">
+          <summary>
+            <span class="flag-pill" [ngClass]="flag.severity.toLowerCase()">{{ flag.severity }}</span> {{ flag.pattern_name }}
+          </summary>
+          <div class="flag-details">
+            <p>{{ flag.explanation }}</p>
+            <p><strong>Action required:</strong> {{ flag.action_required }}</p>
+          </div>
+        </details>
+      </div>
+    </div>
+  </ng-container>
 
 
 
@@ -182,7 +276,14 @@
               <span class="hip-crit-name">{{ item.name }}</span>
               <span class="hip-crit-pts">{{ item.points_possible }} pts</span>
             </div>
-            <div *ngIf="!item.met" class="hip-crit-action">{{ item.action_if_not_met }}</div>
+            <div *ngIf="!item.met" class="hip-crit-action">
+              <ng-container *ngIf="item.action_if_not_met === 'Run screening now'; else plainText">
+                <a href="javascript:void(0)" (click)="runManualScreening()" style="color: #60a5fa; text-decoration: underline;">Run screening now</a>
+              </ng-container>
+              <ng-template #plainText>
+                {{ item.action_if_not_met }}
+              </ng-template>
+            </div>
           </div>
         </div>
       </div>
@@ -358,11 +459,11 @@
                     <!-- Undo handled via standard activity log if needed -->
                   </ng-container>
 
-                  <!-- Phase 7 Item C: eBRC filed -->
-                  <button *ngIf="item.actionType === 'mark_ebrc_filed' && !item.isMet" 
+                  <!-- Phase 7 Item C: Export Declaration filed -->
+                  <button *ngIf="item.actionType === 'mark_export_declaration_filed' && !item.isMet" 
                           class="pdp-btn-action" 
-                          (click)="markEbrcFiled()">
-                    Mark eBRC filed
+                          (click)="markExportDeclarationFiled()">
+                    Mark declaration filed
                   </button>
 
                 </div>
@@ -667,6 +768,28 @@
     [currentPhase]="viewingStageId"
     (close)="isHelpDrawerOpen = false">
   </app-contextual-help-drawer>
+
+  <!-- MATCH INTELLIGENCE MODAL -->
+  <div class="modal-overlay" *ngIf="showMatchIntelligenceModal" (click)="closeMatchIntelligenceModal()">
+    <div class="modal-container" (click)="$event.stopPropagation()" style="max-width: 600px; padding: 0;">
+      <app-match-intelligence-card 
+        [screeningLog]="selectedScreeningLog!"
+        (overrideRequested)="onOverrideRequested($event)"
+        (cancelRequested)="closeMatchIntelligenceModal()">
+      </app-match-intelligence-card>
+    </div>
+  </div>
+
+  <!-- COMPLIANCE OVERRIDE MODAL -->
+  <div class="modal-overlay" *ngIf="showOverrideModal" (click)="closeOverrideModal()">
+    <div class="modal-container" (click)="$event.stopPropagation()" style="max-width: 600px; padding: 0;">
+      <app-compliance-override-modal 
+        [screeningLog]="overrideLog!"
+        (overrideSubmitted)="onOverrideSubmitted()"
+        (cancelled)="closeOverrideModal()">
+      </app-compliance-override-modal>
+    </div>
+  </div>
 
   </div>
 </ng-container>

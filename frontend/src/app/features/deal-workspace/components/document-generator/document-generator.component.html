@@ -92,13 +92,54 @@
               <select *ngIf="field.type === 'select'" class="form-input compact-input" [(ngModel)]="generationForm[field.key]">
                 <option *ngFor="let opt of field.options" [value]="opt">{{ opt }}</option>
               </select>
+              <input *ngIf="field.type === 'select' && generationForm[field.key] === 'Custom'" 
+                     type="text" class="form-input compact-input" 
+                     placeholder="Specify custom value..." 
+                     [(ngModel)]="generationForm[field.key + '_custom']" 
+                     style="margin-top: 0.5rem;" />
             </div>
             <div style="display: flex; gap: 0.5rem; margin-top: 1rem;">
-              <button class="btn-elite" style="flex: 1; justify-content: center;" (click)="confirmGeneration()" [disabled]="isGeneratingDoc">
-                <span *ngIf="isGeneratingDoc" class="btn-spinner"></span>
-                Generate document
-              </button>
-              <button class="btn-secondary" style="flex: 0 0 auto;" (click)="cancelGeneration()">Cancel</button>
+              
+              <!-- Compliance POSSIBLE Confirmation (Amber) -->
+              <div *ngIf="isGatedDoc(docDef.docType) && complianceStatus?.overall_status === 'POSSIBLE' && confirmingComplianceDocType === docDef.docType" 
+                   style="background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.3); padding: 0.5rem 1rem; border-radius: 6px; display: flex; align-items: center; justify-content: space-between; width: 100%; margin-bottom: 0.5rem;">
+                <span style="color: #fcd34d; font-size: 0.85rem; font-weight: 500;">⚠️ This deal has unresolved compliance flags. Generate anyway?</span>
+                <div style="display: flex; gap: 0.5rem;">
+                  <button class="btn-elite" style="padding: 0.2rem 0.6rem; font-size: 0.8rem;" (click)="confirmGeneration(true)">Yes, generate</button>
+                  <button class="btn-secondary" style="padding: 0.2rem 0.6rem; font-size: 0.8rem;" (click)="confirmingComplianceDocType = null">Cancel</button>
+                </div>
+              </div>
+
+              <!-- Main Buttons -->
+              <div style="display: flex; gap: 0.5rem; width: 100%;" *ngIf="confirmingComplianceDocType !== docDef.docType">
+                <button class="btn-elite" style="flex: 1; justify-content: center;" (click)="confirmGeneration()" [disabled]="isGeneratingDoc || (isGatedDoc(docDef.docType) && complianceStatus?.overall_status === 'MATCH' && complianceStatus?.has_unresolved_match)">
+                  <span *ngIf="isGeneratingDoc" class="btn-spinner"></span>
+                  Generate document
+                </button>
+                <button class="btn-secondary" style="flex: 0 0 auto;" (click)="cancelGeneration()">Cancel</button>
+              </div>
+            </div>
+
+            <!-- Compliance MATCH Error Block (Red) -->
+            <div *ngIf="isGatedDoc(docDef.docType) && complianceStatus?.overall_status === 'MATCH' && complianceStatus?.has_unresolved_match"
+                 style="margin-top: 0.5rem; background: rgba(220, 38, 38, 0.1); border: 1px solid rgba(220, 38, 38, 0.3); padding: 0.75rem; border-radius: 6px;">
+              <div style="color: #fca5a5; font-size: 0.85rem; font-weight: 500; margin-bottom: 0.25rem;">
+                🔴 Cannot generate — {{ getMatchEntityTypes() }} has a confirmed sanctions match.
+              </div>
+              <a href="javascript:void(0)" (click)="goToWorkspace()" style="color: #93c5fd; font-size: 0.8rem; text-decoration: underline;">
+                Resolve the compliance flag in the deal workspace first.
+              </a>
+            </div>
+            
+            <!-- Backend 403 fallback error -->
+            <div *ngIf="backendComplianceError === docDef.docType"
+                 style="margin-top: 0.5rem; background: rgba(220, 38, 38, 0.1); border: 1px solid rgba(220, 38, 38, 0.3); padding: 0.75rem; border-radius: 6px;">
+              <div style="color: #fca5a5; font-size: 0.85rem; font-weight: 500; margin-bottom: 0.25rem;">
+                🔴 Cannot generate — backend compliance blocked.
+              </div>
+              <a href="javascript:void(0)" (click)="goToWorkspace()" style="color: #93c5fd; font-size: 0.8rem; text-decoration: underline;">
+                Resolve the compliance flag in the deal workspace first.
+              </a>
             </div>
           </div>
 

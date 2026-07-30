@@ -23,6 +23,10 @@ export class AdminDashboardComponent implements OnInit {
   userInitial = '';
   activeTab = 'dashboard';
 
+  // Compliance State
+  pendingUpdates: any[] = [];
+  loadingUpdates = false;
+
   // Modal state
   showDeleteModal = false;
   ownerToDelete: any = null;
@@ -50,6 +54,7 @@ export class AdminDashboardComponent implements OnInit {
       this.userInitial = this.userName.charAt(0).toUpperCase();
     }
     this.fetchTenants();
+    this.fetchPendingUpdates();
   }
 
   logout() {
@@ -107,6 +112,61 @@ export class AdminDashboardComponent implements OnInit {
   setActiveTab(tab: string, event: Event) {
     event.preventDefault();
     this.activeTab = tab;
+  }
+
+  // Compliance Methods
+  fetchPendingUpdates() {
+    this.loadingUpdates = true;
+    this.apiService.getPendingComplianceUpdates().subscribe({
+      next: (data) => {
+        this.zone.run(() => {
+          this.pendingUpdates = data || [];
+          this.loadingUpdates = false;
+          this.cdr.detectChanges();
+        });
+      },
+      error: (err) => {
+        console.error('Failed to fetch pending updates', err);
+        this.zone.run(() => {
+          this.loadingUpdates = false;
+          this.cdr.detectChanges();
+        });
+      }
+    });
+  }
+
+  approveUpdate(id: number) {
+    this.apiService.approveComplianceUpdate(id).subscribe({
+      next: () => {
+        this.zone.run(() => {
+          this.pendingUpdates = this.pendingUpdates.filter(u => u.ID !== id && u.id !== id);
+          this.cdr.detectChanges();
+          alert('Rule Approved and deployed to live Database!');
+        });
+      },
+      error: (err) => {
+        console.error('Failed to approve update', err);
+        alert('Failed to approve update');
+      }
+    });
+  }
+
+  triggerScraper() {
+    alert('Scraper triggered in the background. It will use Zero-Growth hashing to minimize API calls.');
+    this.apiService.triggerScraper().subscribe();
+  }
+
+  parseJSON(jsonStr: string): any {
+    try {
+      return JSON.parse(jsonStr);
+    } catch {
+      return {};
+    }
+  }
+
+  formatDate(dateStr: string): string {
+    if (!dateStr) return '';
+    return new Date(dateStr).toLocaleString();
   }
 
   // Delete Modal Methods

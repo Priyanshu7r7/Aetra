@@ -35,7 +35,7 @@ func Load() *Config {
 	uploadDir := getEnv("UPLOAD_DIR", "uploads")
 	// If it's a relative path, we might want to ensure it's handled consistently
 	// For now, let's keep it but ensure the service knows where to find it.
-	
+
 	cfg := &Config{
 		Port:       getEnv("PORT", "8080"),
 		DBUser:     getEnv("DB_USER", "postgres"),

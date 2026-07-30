@@ -11,6 +11,7 @@ export const routes: Routes = [
 
   // Public Deal Share
   { path: 'share/:token', loadComponent: () => import('./features/deal-share/deal-share.component').then(m => m.DealShareComponent) },
+  { path: 'pack/:token', loadComponent: () => import('./features/data-pack/data-pack.component').then(m => m.DataPackComponent) },
 
   // Smart redirect based on role (Bypasses landing)
   { path: 'redirect', canActivate: [authGuard], loadComponent: () => import('./features/role-redirect/role-redirect.component').then(m => m.RoleRedirectComponent) },

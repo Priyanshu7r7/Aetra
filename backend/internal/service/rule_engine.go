@@ -23,6 +23,11 @@ func (s *RuleEngineService) GetArchetypeForHSCode(hsCode string, destinationCoun
 		return nil, errors.New("invalid HS code: must be at least 2 digits")
 	}
 
+	// Normalize to even length — HS boundaries are 2, 4, 6, 8
+	if len(hsCode)%2 != 0 {
+		hsCode = hsCode[:len(hsCode)-1]
+	}
+
 	// Create a list of lengths to check, stepping down by 2 digits at a time (e.g., 8, 6, 4, 2)
 	lengths := []int{}
 	for i := len(hsCode); i >= 2; i -= 2 {
@@ -59,7 +64,7 @@ func (s *RuleEngineService) GetComplianceMatrix(hsCode, destinationCountry strin
 		if arch == nil {
 			return
 		}
-		
+
 		// Merge Docs
 		var docs []string
 		if err := json.Unmarshal(arch.RequiredDocuments, &docs); err == nil {

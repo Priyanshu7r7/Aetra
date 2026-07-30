@@ -2,6 +2,7 @@ package service
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -27,19 +28,19 @@ func NewGeneratedDocService(docRepo *repository.GeneratedDocRepository, leadRepo
 func (s *GeneratedDocService) generateDocNumberFormat(firmID uint, docType, firmCountry, firmName string) (string, error) {
 	// prefix mappings
 	prefixes := map[string]string{
-		"Quotation":            "QT",
-		"ProformaInvoice":      "PI",
-		"SPA":                  "SC",
-		"SalesContract":        "SC",
-		"PackingList":          "PL",
-		"ShippingInstructions": "SI",
-		"CommercialInvoice":    "CI",
-		"CertificateOfOrigin":  "CO",
-		"BillOfExchange":       "BE",
-		"BankCoverLetter":      "BC",
-		"NonDgDeclaration":     "ND",
-		"ShippingBillDataSheet":"SB",
-		"RodtepClaimSheet":     "RD",
+		"Quotation":             "QT",
+		"ProformaInvoice":       "PI",
+		"SPA":                   "SC",
+		"SalesContract":         "SC",
+		"PackingList":           "PL",
+		"ShippingInstructions":  "SI",
+		"CommercialInvoice":     "CI",
+		"CertificateOfOrigin":   "CO",
+		"BillOfExchange":        "BE",
+		"BankCoverLetter":       "BC",
+		"NonDgDeclaration":      "ND",
+		"ShippingBillDataSheet": "SB",
+		"RodtepClaimSheet":      "RD",
 	}
 
 	prefix, ok := prefixes[docType]
@@ -96,6 +97,47 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 	valErrs := ValidateForGeneration(docType, *product, *lead, *firmProfile, extraData)
 	if len(valErrs) > 0 {
 		return nil, models.ValidationErrors{Errors: valErrs}
+	}
+
+	// 0.5. COMPLIANCE GATE
+	gateDocs := map[string]bool{
+		"CommercialInvoice":    true,
+		"ShippingInstructions": true,
+		"BillOfExchange":       true,
+		"BankCoverLetter":      true,
+	}
+
+	if gateDocs[docType] {
+		statusMap, err := GetDealComplianceStatus(s.leadService.DB(), product.ID, lead.ID)
+		if err == nil {
+			entities := []string{"BUYER", "BANK", "VESSEL", "NOTIFY_PARTY"}
+			for _, entityType := range entities {
+				if statusMap[entityType] == "MATCH" {
+					var count int64
+					s.leadService.DB().Table("sanctions_overrides").
+						Joins("JOIN sanctions_screening_logs ON sanctions_overrides.screening_log_id = sanctions_screening_logs.id").
+						Where("sanctions_screening_logs.deal_id = ? AND sanctions_screening_logs.entity_type = ? AND sanctions_screening_logs.result = 'MATCH' AND sanctions_overrides.decision = 'FALSE_POSITIVE'", product.ID, entityType).
+						Count(&count)
+
+					if count == 0 {
+						return nil, fmt.Errorf("COMPLIANCE_BLOCK:%s:MATCH:%s", entityType, statusMap[entityType])
+					}
+				}
+			}
+		}
+	}
+
+	// TRIGGER 4: NOTIFY PARTY (Synchronous)
+	if docType == "ShippingInstructions" && product.NotifyPartyName != "" {
+		result, err := ScreenEntity(s.leadService.osClient, product.NotifyPartyName, "NOTIFY_PARTY")
+		if err != nil {
+			fmt.Printf("Notify party screening error: %v\n", err)
+		} else {
+			SaveScreeningResult(s.leadService.DB(), result, &product.ID, nil, &userID, "SI_GENERATE")
+			if result.Result == "MATCH" {
+				return nil, errors.New("SANCTIONS_MATCH:NOTIFY_PARTY:" + result.MatchedCaption)
+			}
+		}
 	}
 
 	country := firmProfile.FirmCountry
@@ -225,7 +267,7 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 	}
 	docData["cbm"] = cbmStr
 	docData["dimensions_cm"] = product.DimensionsCm
-	
+
 	// Explicitly assign root level tax identities
 	for i := 1; i <= 3; i++ {
 		labelKey := fmt.Sprintf("seller_tax_slot%d_label", i)
@@ -258,13 +300,15 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 		docData["buyer_country"] = product.DestinationCountry
 		{
 			addr := lead.BuyerAddress
-			if addr == "" { addr = getCountryName(product.DestinationCountry) }
+			if addr == "" {
+				addr = getCountryName(product.DestinationCountry)
+			}
 			docData["buyer_address"] = addr
 		}
 		docData["product_name"] = product.ProductName
 		docData["hs_code"] = product.HsCode
 		docData["quantity_with_unit"] = qtyWithUnit
-		
+
 		docData["unit_price"] = fmt.Sprintf("%.2f", product.TargetPrice)
 		docData["currency"] = product.TargetCurrency
 		docData["total_value"] = fmt.Sprintf("%.2f", product.TargetPrice*product.EstimatedQty)
@@ -283,7 +327,7 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 
 	case "ProformaInvoice":
 		fPrice, fQty := product.TargetPrice, product.EstimatedQty
-		
+
 		totalVal := fPrice * fQty
 		totalValStr := "To be confirmed"
 		if fPrice > 0 && fQty > 0 {
@@ -295,9 +339,11 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 		docData["validity"] = product.ValidityPeriod
 		validDays := 30
 		fmt.Sscanf(product.ValidityPeriod, "%d", &validDays)
-		if validDays == 0 { validDays = 30 }
+		if validDays == 0 {
+			validDays = 30
+		}
 		docData["valid_until_date"] = time.Now().AddDate(0, 0, validDays).Format("02 January 2006")
-		
+
 		docData["seller_name"] = firmProfile.CompanyName
 		docData["seller_address"] = firmProfile.CompanyAddress
 		docData["seller_bank_swift"] = firmProfile.BankSWIFT
@@ -308,7 +354,9 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 		docData["buyer_country"] = product.DestinationCountry
 		{
 			addr := lead.BuyerAddress
-			if addr == "" { addr = getCountryName(product.DestinationCountry) }
+			if addr == "" {
+				addr = getCountryName(product.DestinationCountry)
+			}
 			docData["buyer_address"] = addr
 		}
 		docData["origin_country"] = product.OriginCountry
@@ -348,7 +396,7 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 	case "SPA", "SalesContract":
 		docType = "SalesContract" // normalize
 		docData["doc_type"] = docType
-		
+
 		// 1. Calculations
 		fPrice, fQty := product.TargetPrice, product.EstimatedQty
 		totalVal := fPrice * fQty
@@ -366,7 +414,7 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 		docData["seller_logo"] = firmProfile.CompanyLogoPath
 		docData["seller_signature"] = firmProfile.SignaturePath
 		docData["seller_stamp"] = firmProfile.CompanyStampPath
-		
+
 		taxLabels := getTaxLabelsByCountry(firmProfile.FirmCountry)
 		if len(taxLabels) > 0 {
 			docData["seller_tax_id_label"] = taxLabels[0]
@@ -419,15 +467,15 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 		docData["governing_law"] = "English Law and the United Nations Convention on Contracts for the International Sale of Goods (CISG)"
 		docData["arbitration_city"] = "Singapore"
 		docData["arbitration_institution"] = "Singapore International Arbitration Centre (SIAC)"
-		
+
 		docData["force_majeure_clause"] = "Neither party shall be liable for any failure or delay in performing its obligations under this Contract where such failure or delay results from any cause beyond the reasonable control of that party including but not limited to acts of God, war, terrorism, civil unrest, government action, labour disputes, fire, flood, earthquake, epidemic, pandemic, or any other cause beyond the reasonable control of the affected party. The affected party shall notify the other party within 5 business days of the occurrence of such event."
-		
+
 		docData["penalty_clause"] = "In the event that the Seller fails to deliver the goods within the agreed delivery period, the Seller shall pay to the Buyer liquidated damages at the rate of 0.5% of the total contract value for each week of delay, up to a maximum of 5% of the total contract value. Payment of such damages shall be the Buyer's sole remedy for late delivery."
-		
+
 		docData["quality_inspection_clause"] = "The Buyer shall have the right to appoint an internationally recognised independent inspection agency, such as SGS, Intertek, or Bureau Veritas, to inspect and verify the quality and quantity of the goods at the port of loading prior to shipment. The cost of such inspection shall be borne by the Buyer. The inspection certificate issued by the appointed agency shall be final and binding on both parties as to the quality and quantity of the goods inspected."
-		
+
 		docData["warranty_clause"] = "The Seller warrants that the goods delivered under this Contract shall conform to the specifications set out in this Contract, shall be free from defects in materials and workmanship, and shall comply with all applicable laws and regulations of the country of origin. Any claim for non-conformity must be made in writing within 30 days of the date of arrival of the goods at the port of destination."
-		
+
 		// 7. Signature placeholders
 		docData["seller_stamp"] = firmProfile.CompanyStampPath
 		docData["seller_signature"] = firmProfile.SignaturePath
@@ -443,10 +491,9 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 		docData["seller_bank_swift"] = firmProfile.BankSWIFT
 		docData["bank_iban"] = firmProfile.BankIBAN
 
-
 	case "CommercialInvoice", "PackingList", "CertificateOfOrigin":
 		fPrice, fQty := product.TargetPrice, product.EstimatedQty
-		
+
 		totalVal := fPrice * fQty
 		totalValStr := "To be confirmed"
 		if fPrice > 0 && fQty > 0 {
@@ -463,7 +510,9 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 		docData["buyer_country"] = product.DestinationCountry
 		{
 			addr := lead.BuyerAddress
-			if addr == "" { addr = getCountryName(product.DestinationCountry) }
+			if addr == "" {
+				addr = getCountryName(product.DestinationCountry)
+			}
 			docData["buyer_address"] = addr
 		}
 		docData["product_name"] = product.ProductName
@@ -483,7 +532,7 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 		docData["bank_iban"] = firmProfile.BankIBAN
 		docData["payment_method"] = product.PaymentMethod
 		docData["estimated_shipment_date"] = time.Now().AddDate(0, 0, 30).Format("02 January 2006")
-		
+
 		docData["bl_number"] = ""
 		docData["bl_date"] = ""
 		docData["vessel_name"] = ""
@@ -493,7 +542,7 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 	case "BillOfExchange":
 		fPrice, fQty := product.TargetPrice, product.EstimatedQty
 		totalVal := fPrice * fQty
-		
+
 		docData["date"] = todayStr
 		docData["city"] = firmProfile.BankBranch // fallback
 		docData["amount_figures"] = fmt.Sprintf("%.2f %s", totalVal, product.TargetCurrency)
@@ -520,15 +569,15 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 		docData["bank_address"] = firmProfile.BankBranch
 		docData["lc_number"] = "TBA"
 		docData["buyer_name"] = lead.ContactName
-		
+
 		shipSummary := map[string]interface{}{
-			"product":         product.ProductName,
-			"quantity":        qtyWithUnit,
-			"value":           fmt.Sprintf("%v %s", product.TargetPrice, product.TargetCurrency),
-			"invoice_no":      "PI-" + docNumber[2:],
-			"bl_no":           "TBA",
-			"port_loading":    product.LoadingPort,
-			"port_discharge":  product.DestinationPort,
+			"product":        product.ProductName,
+			"quantity":       qtyWithUnit,
+			"value":          fmt.Sprintf("%v %s", product.TargetPrice, product.TargetCurrency),
+			"invoice_no":     "PI-" + docNumber[2:],
+			"bl_no":          "TBA",
+			"port_loading":   product.LoadingPort,
+			"port_discharge": product.DestinationPort,
 		}
 		docData["shipment_summary"] = shipSummary
 		docData["documents_enclosed"] = []string{
@@ -538,7 +587,7 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 			"Certificate of Origin",
 			"Pre-Shipment Inspection Certificate",
 		}
-		
+
 		docData["bank_details"] = map[string]string{
 			"name":       firmProfile.BankName,
 			"branch":     firmProfile.BankBranch,
@@ -555,22 +604,22 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 		docData["shipper_tax_id"] = identityBlock
 		docData["consignee_name"] = lead.ContactName + " / " + getCountryName(product.DestinationCountry)
 		docData["notify_party"] = lead.ContactName + " / " + getCountryName(product.DestinationCountry)
-		
+
 		docData["product_name"] = product.ProductName
 		docData["hs_code"] = product.HsCode
 		docData["quantity"] = qtyWithUnit
 		docData["packaging"] = product.PackagingType
-		
+
 		docData["port_loading"] = product.LoadingPort
 		docData["port_discharge"] = product.DestinationPort
 		docData["incoterm"] = product.Incoterm
 		docData["freight_terms"] = "FREIGHT PREPAID"
-		
+
 		docData["container_no"] = product.ContainerNumber
 		// seal_no is already set in the top-level mappings as product.SealNo
 		docData["special_instructions"] = "PLN: SHIPMENT WITHIN VALIDITY PERIOD. ALL DOCUMENTS TO BE SENT TO BANK FOR NEGOTIATION."
-		
-		blInstructions := fmt.Sprintf("Shipper: %s, Consignee: %s, Notify Party: %s, Description: %s, Freight: PREPAID", 
+
+		blInstructions := fmt.Sprintf("Shipper: %s, Consignee: %s, Notify Party: %s, Description: %s, Freight: PREPAID",
 			firmProfile.CompanyName, lead.ContactName, lead.ContactName, product.ProductName)
 		docData["bl_instructions"] = blInstructions
 		docData["seller_signature"] = firmProfile.SignaturePath
@@ -915,7 +964,7 @@ func (s *GeneratedDocService) FinalizeDocument(id uint) error {
 	if err := s.docRepo.Updates(id, updates); err != nil {
 		return err
 	}
-	
+
 	s.leadService.RecalculateHealth(doc.ProductID)
 	return nil
 }
@@ -1258,7 +1307,7 @@ func ValidateForGeneration(docType string, product models.LeadProduct, lead mode
 		if product.EstimatedQtyUnit == "" {
 			addErr("Quantity Unit", "", "Deal → Unit", "Cannot be empty")
 		}
-		
+
 		// extraData checks
 		for _, key := range []string{"container_no", "seal_no"} {
 			if v := extraData[key]; v == "" {
@@ -1295,7 +1344,7 @@ func ValidateForGeneration(docType string, product models.LeadProduct, lead mode
 			addErr("Tenor", "", "Form Input", "Cannot be empty")
 		} else {
 			validTenors := map[string]bool{
-				"At Sight": true,
+				"At Sight":             true,
 				"30 days from BL date": true,
 				"60 days from BL date": true,
 				"90 days from BL date": true,

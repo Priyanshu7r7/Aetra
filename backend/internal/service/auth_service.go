@@ -23,7 +23,7 @@ func NewAuthService(r *repository.UserRepository, secret string) *AuthService {
 	}
 }
 
-// SignUp handles public registration. 
+// SignUp handles public registration.
 // Firms become firm_owner, individuals become independent individual accounts.
 func (s *AuthService) SignUp(name, email, password, accountType string) (*models.User, string, error) {
 	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
@@ -135,6 +135,7 @@ func (s *AuthService) GenerateToken(user *models.User) (string, error) {
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	return token.SignedString(s.jwtSecret)
 }
+
 // DeleteUser removes a user and their associated data (for super_admin hard purges).
 func (s *AuthService) DeleteUser(id uint) error {
 	return s.userRepo.PurgeFirmData(id)

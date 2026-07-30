@@ -43,7 +43,12 @@
               <span class="checkmark"></span>
             </label>
           </td>
-          <td style="color: var(--text); font-weight: 500;">{{ lead.contact_name }}</td>
+          <td>
+            <div style="display: flex; align-items: center; gap: 0.5rem; color: var(--text); font-weight: 500;">
+              <app-compliance-dot [status]="lead.sanctions_status || 'UNSCREENED'" size="sm"></app-compliance-dot>
+              <span>{{ lead.contact_name }}</span>
+            </div>
+          </td>
           <td style="color: var(--text-secondary); font-size: 0.8125rem;">{{ lead.email || '—' }}</td>
           <td>
             <span *ngFor="let p of lead.products; let last = last">{{ p.product_name }}{{ !last ? ', ' : '' }}</span>

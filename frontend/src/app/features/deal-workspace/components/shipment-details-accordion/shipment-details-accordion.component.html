@@ -111,13 +111,19 @@
           <textarea [(ngModel)]="formModel.notify_party_address"  rows="2" class="aetra-input"></textarea>
         </div>
 
+        <div class="form-group full-width">
+          <label>Notify Party Bank (or L/C Bank)</label>
+          <input type="text" [(ngModel)]="formModel.bank_name" placeholder="e.g. Standard Chartered Bank, LC Ref..." class="aetra-input">
+        </div>
+
         <!-- Row 9 -->
         <div class="form-group">
           <label>CBM (optional)</label>
           <input type="number" [(ngModel)]="formModel.cbm"  class="aetra-input">
         </div>
         <div class="form-group">
-          <!-- empty -->
+          <label>Dimensions (cm)</label>
+          <input type="text" [(ngModel)]="formModel.dimensions_cm" placeholder="e.g. 120x80x100" class="aetra-input">
         </div>
 
       </div>

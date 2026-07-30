@@ -56,6 +56,15 @@ func Connect(cfg *config.Config) *gorm.DB {
 		&models.DealPhaseConfirmation{},
 		&models.LcComplianceRecord{},
 		&models.ProductArchetype{},
+		&models.ComplianceUpdate{},
+		&models.ScraperRun{},
+		&models.SanctionsScreeningLog{},
+		&models.SanctionsOverride{},
+		&models.ComplianceCertificate{},
+		&models.OFACDelistingEvent{},
+		&models.CountryBaseline{},
+		&models.EmergencyAlert{},
+		&models.SystemSetting{},
 	); err != nil {
 		log.Fatalf("Failed to run database migrations: %v", err)
 	}
