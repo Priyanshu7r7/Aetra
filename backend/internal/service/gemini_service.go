@@ -107,7 +107,7 @@ func (s *GeminiService) GenerateContent(prompt string, useGrounding bool) (strin
 }
 
 func (s *GeminiService) callGemini(apiKey, prompt string) (string, error) {
-	url := fmt.Sprintf("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=%s", apiKey)
+	url := fmt.Sprintf("https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=%s", apiKey)
 
 	reqBody := geminiRequest{
 		Contents: []geminiContent{

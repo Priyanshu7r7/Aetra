@@ -9,3 +9,6 @@ cmd/server/uploads/
 uploads/
 tmp/
 .env
+aetra-backend
+aetra.db
+*.log

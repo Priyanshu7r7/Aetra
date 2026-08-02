@@ -716,6 +716,7 @@ func (h *LeadHandler) Update(c *gin.Context) {
 	}
 
 	var input struct {
+		OrganizationName *string `json:"organization_name"`
 		ContactName     *string `json:"contact_name"`
 		Email           *string `json:"email"`
 		MobileNo        *string `json:"mobile_no"`
@@ -732,6 +733,7 @@ func (h *LeadHandler) Update(c *gin.Context) {
 	lead, err := h.service.UpdateLeadDetails(
 		getTargetFirmID(c),
 		uint(id),
+		input.OrganizationName,
 		input.ContactName,
 		input.Email,
 		input.MobileNo,

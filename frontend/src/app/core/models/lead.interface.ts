@@ -4,6 +4,8 @@ import { LeadProduct } from './lead-product.interface';
 
 export interface Lead {
   id: number;
+  firm_id: number;
+  organization_name: string;
   user_id: number;
   contact_name: string;
   mobile_no: string;

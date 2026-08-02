@@ -18,7 +18,10 @@
       </div>
       <div style="display: flex; align-items: center; gap: 0.75rem;">
         <app-compliance-dot [status]="lead.sanctions_status || 'UNSCREENED'" size="md"></app-compliance-dot>
-        <h1 class="glow-text lead-name" style="margin: 0;">{{ lead.contact_name }}</h1>
+        <div style="display: flex; flex-direction: column;">
+          <h1 class="glow-text lead-name" style="margin: 0;">{{ lead.organization_name }}</h1>
+          <div style="color: #cbd5e1; font-size: 1.1rem; margin-top: 0.25rem;">Contact: {{ lead.contact_name }}</div>
+        </div>
       </div>
       
       <!-- Tech Ribbon -->
@@ -231,7 +234,7 @@
                   <div style="display: flex; align-items: center; gap: 1.5rem; font-size: 0.85rem; color: #cbd5e1;">
                     <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
                       <input type="radio" name="targetBuyer_{{p.id}}" [(ngModel)]="duplicationTarget" value="same">
-                      Same buyer — {{ lead.contact_name }}
+                      Same buyer — {{ lead.organization_name }} ({{ lead.contact_name }})
                     </label>
                     <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
                       <input type="radio" name="targetBuyer_{{p.id}}" [(ngModel)]="duplicationTarget" value="different">
@@ -241,7 +244,7 @@
                     <select *ngIf="duplicationTarget === 'different'" [(ngModel)]="duplicationTargetLeadId" style="background: rgba(0,0,0,0.2); border: 1px solid #334155; padding: 0.35rem; border-radius: 4px; color: #fff; min-width: 250px;">
                       <option [ngValue]="null">Select target buyer...</option>
                       <ng-container *ngFor="let otherLead of allLeads">
-                        <option *ngIf="otherLead.id !== lead.id" [ngValue]="otherLead.id">{{ otherLead.contact_name }}</option>
+                        <option *ngIf="otherLead.id !== lead.id" [ngValue]="otherLead.id">{{ otherLead.organization_name }} ({{ otherLead.contact_name }})</option>
                       </ng-container>
                     </select>
                   </div>

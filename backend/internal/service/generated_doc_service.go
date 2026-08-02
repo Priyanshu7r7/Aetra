@@ -129,7 +129,7 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 
 	// TRIGGER 4: NOTIFY PARTY (Synchronous)
 	if docType == "ShippingInstructions" && product.NotifyPartyName != "" {
-		result, err := ScreenEntity(s.leadService.osClient, product.NotifyPartyName, "NOTIFY_PARTY")
+		result, err := ScreenEntity(s.leadService.osClient, product.NotifyPartyName, "NOTIFY_PARTY", product.DestinationCountry)
 		if err != nil {
 			fmt.Printf("Notify party screening error: %v\n", err)
 		} else {

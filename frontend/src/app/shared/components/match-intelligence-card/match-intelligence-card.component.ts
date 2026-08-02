@@ -34,11 +34,25 @@ export class MatchIntelligenceCardComponent {
     return this.screeningLog?.score ? Math.round(this.screeningLog.score * 100) : 0;
   }
 
-  get formattedDatasets(): string {
+  get datasetsList(): string[] {
     if (!this.screeningLog?.matched_datasets || this.screeningLog.matched_datasets.length === 0) {
-      return 'Unknown Dataset';
+      return ['Unknown Dataset'];
     }
-    return this.screeningLog.matched_datasets.map((d: string) => this.datasetMapping[d] || d).join(', ');
+    return this.screeningLog.matched_datasets.map((d: string) => this.datasetMapping[d] || this.formatDatasetName(d));
+  }
+
+  private formatDatasetName(dataset: string): string {
+    let cleanName = dataset.replace(/^ext_|^ext-/, '');
+    const words = cleanName.split(/_|-/);
+    const acronyms = ['ofac', 'eu', 'un', 'us', 'uk', 'dfat', 'icij', 'csl', 'sdn', 'firds', 'ua', 'au', 'nz', 'ca'];
+    
+    return words.map(word => {
+      const lower = word.toLowerCase();
+      if (acronyms.includes(lower)) {
+        return word.toUpperCase();
+      }
+      return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+    }).join(' ');
   }
 
   get mappedPrograms(): { code: string, label: string }[] {
@@ -49,11 +63,11 @@ export class MatchIntelligenceCardComponent {
     }));
   }
 
-  get formattedCountries(): string {
+  get countriesList(): string[] {
     if (!this.screeningLog?.matched_countries || this.screeningLog.matched_countries.length === 0) {
-      return '';
+      return [];
     }
-    return this.screeningLog.matched_countries.join(', ');
+    return this.screeningLog.matched_countries;
   }
 
   get isMatch(): boolean {

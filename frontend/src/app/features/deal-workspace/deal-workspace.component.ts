@@ -28,11 +28,12 @@ import { ShipmentDetailsAccordionComponent } from './components/shipment-details
 import { MatchIntelligenceCardComponent } from '../../shared/components/match-intelligence-card/match-intelligence-card.component';
 import { ComplianceOverrideModalComponent } from '../../shared/components/compliance-override-modal/compliance-override-modal.component';
 import { SanctionsScreeningLog } from '../../core/models/sanctions-screening-log.interface';
+import { ProductIntelligenceModalComponent } from './components/product-intelligence-modal/product-intelligence-modal.component';
 
 @Component({
   selector: 'app-deal-workspace',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, CommandPaletteComponent, ContextualHelpDrawerComponent, DealHeaderComponent, PnlAccordionComponent, ComplianceAccordionComponent, DealNotesAccordionComponent, ActivityLogComponent, ShipmentDetailsAccordionComponent, MatchIntelligenceCardComponent, ComplianceOverrideModalComponent],
+  imports: [CommonModule, FormsModule, RouterModule, CommandPaletteComponent, ContextualHelpDrawerComponent, DealHeaderComponent, PnlAccordionComponent, ComplianceAccordionComponent, DealNotesAccordionComponent, ActivityLogComponent, ShipmentDetailsAccordionComponent, MatchIntelligenceCardComponent, ComplianceOverrideModalComponent, ProductIntelligenceModalComponent],
   templateUrl: './deal-workspace.component.html',
   styleUrls: ['./deal-workspace.css']
 })
@@ -57,6 +58,7 @@ export class DealWorkspaceComponent implements OnInit {
   actionCardLoading = false;
   actionCardUploadSlot = '';
   
+  showProductIntelligence = false;
   activeAcademyTab: 'process' | 'docs' | 'incoterms' = 'process';
 
   // Physical Export Pipeline Phases
@@ -248,6 +250,7 @@ export class DealWorkspaceComponent implements OnInit {
       next: (status) => {
         this.zone.run(() => {
           this.complianceStatus = status;
+          this.cdr.detectChanges();
         });
       },
       error: (e) => console.error('Could not load compliance status', e)

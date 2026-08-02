@@ -61,6 +61,9 @@ func (e *DuplicateLeadError) Error() string {
 // CreateLead validates and creates a new lead with its initial products.
 func (s *LeadService) CreateLead(lead *models.Lead) error {
 	// Validation
+	if lead.OrganizationName == "" {
+		return errors.New("organization name is required")
+	}
 	if lead.ContactName == "" {
 		return errors.New("contact name is required")
 	}
@@ -94,23 +97,54 @@ func (s *LeadService) CreateLead(lead *models.Lead) error {
 
 	// TRIGGER 1: BUYER (Create)
 	go func(savedLead models.Lead, userID uint) {
-		result, err := ScreenEntity(s.osClient, savedLead.ContactName, "BUYER")
-		if err != nil {
-			fmt.Printf("Screening error for lead %d: %v\n", savedLead.ID, err)
-			return
+		var finalResult ScreeningResult
+		var finalLog *models.SanctionsScreeningLog
+
+		// Screen Organization
+		if savedLead.OrganizationName != "" {
+			orgResult, err := ScreenEntity(s.osClient, savedLead.OrganizationName, "BUYER", "")
+			if err == nil {
+				finalResult = orgResult
+				finalLog, _ = SaveScreeningResult(s.DB(), orgResult, nil, &savedLead.ID, &userID, "LEAD_CREATE")
+			} else {
+				fmt.Printf("Sanctions API Error: %v\n", err)
+			}
 		}
-		savedLog, _ := SaveScreeningResult(s.DB(), result, nil, &savedLead.ID, &userID, "LEAD_CREATE")
-		
+
+		// Screen Contact
+		if savedLead.ContactName != "" {
+			contactResult, err := ScreenEntity(s.osClient, savedLead.ContactName, "PERSON", "")
+			if err == nil {
+				vFinal := float64(0)
+				vContact := float64(0)
+				if finalResult.Score != nil { vFinal = *finalResult.Score }
+				if contactResult.Score != nil { vContact = *contactResult.Score }
+
+				if finalResult.Score == nil || vContact > vFinal {
+					finalResult = contactResult
+				}
+				log, _ := SaveScreeningResult(s.DB(), contactResult, nil, &savedLead.ID, &userID, "LEAD_CREATE")
+				if finalLog == nil || vContact > vFinal {
+					finalLog = log
+				}
+			}
+		}
+
 		var deals []models.LeadProduct
 		s.DB().Where("lead_id = ?", savedLead.ID).Find(&deals)
 		for _, deal := range deals {
 			flags := DetectRedFlags(deal, savedLead)
 			SaveRedFlags(s.DB(), deal.ID, flags)
+			RecalculateOverallComplianceStatus(s.DB(), deal.ID)
 			
 			// OSINT TRIGGER
-			if savedLog != nil && ShouldRunOSINT(result, deal) {
+			if finalLog != nil && ShouldRunOSINT(finalResult, deal) {
 				go func(deal models.LeadProduct, logID uint, currentLead models.Lead) {
-					osintRes, err := RunAdverseMediaSearch(s.serper, s.gemini, currentLead.ContactName, deal.DestinationCountry) // buyerCountry is mapped to DestinationCountry or OriginCountry? Usually buyer is in DestinationCountry. Let's pass deal.DestinationCountry
+					searchName := currentLead.OrganizationName
+					if searchName == "" {
+						searchName = currentLead.ContactName
+					}
+					osintRes, err := RunAdverseMediaSearch(s.serper, s.gemini, searchName, deal.DestinationCountry)
 					if err == nil && osintRes != nil {
 						b, _ := json.Marshal(osintRes)
 						s.DB().Model(&models.SanctionsScreeningLog{}).Where("id = ?", logID).Update("osint_result", b)
@@ -120,7 +154,7 @@ func (s *LeadService) CreateLead(lead *models.Lead) error {
 							s.DB().Model(&models.Lead{}).Where("id = ? AND sanctions_status = 'CLEAR'", currentLead.ID).Update("sanctions_status", "POSSIBLE")
 						}
 					}
-				}(deal, savedLog.ID, savedLead)
+				}(deal, finalLog.ID, savedLead)
 				break // Only run OSINT once per lead even if multiple deals match
 			}
 		}
@@ -186,6 +220,7 @@ func (s *LeadService) CreateLeadProduct(product *models.LeadProduct) error {
 	}
 	err := s.repo.CreateProduct(product)
 	if err == nil {
+		RecalculateOverallComplianceStatus(s.DB(), product.ID)
 		s.triggerJITScrape(product.HsCode, product.DestinationCountry)
 	}
 	return err
@@ -319,8 +354,8 @@ func (s *LeadService) UpdateLeadProduct(id uint, input models.UpdateProductInput
 
 	// TRIGGER 2: BANK (Update Product)
 	if product.PaymentMethod == "LC" && product.BankName != "" && product.BankName != prevBankName {
-		go func(deal models.LeadProduct) {
-			result, err := ScreenEntity(s.osClient, deal.BankName, "BANK")
+		go func(deal models.LeadProduct, userID uint) {
+			result, err := ScreenEntity(s.osClient, deal.BankName, "BANK", deal.DestinationCountry)
 			if err != nil {
 				fmt.Printf("Bank screening error for deal %d: %v\n", deal.ID, err)
 				return
@@ -331,13 +366,13 @@ func (s *LeadService) UpdateLeadProduct(id uint, input models.UpdateProductInput
 				flags := DetectRedFlags(deal, lead)
 				SaveRedFlags(s.DB(), deal.ID, flags)
 			}
-		}(*product)
+		}(*product, 0)
 	}
 
 	// TRIGGER 3: VESSEL (Update Product)
 	if product.VesselName != "" && product.VesselName != prevVesselName {
-		go func(deal models.LeadProduct) {
-			result, err := ScreenEntity(s.osClient, deal.VesselName, "VESSEL")
+		go func(deal models.LeadProduct, userID uint) {
+			result, err := ScreenEntity(s.osClient, deal.VesselName, "VESSEL", deal.DestinationCountry)
 			if err != nil {
 				fmt.Printf("Vessel screening error for deal %d: %v\n", deal.ID, err)
 				return
@@ -348,7 +383,7 @@ func (s *LeadService) UpdateLeadProduct(id uint, input models.UpdateProductInput
 				flags := DetectRedFlags(deal, lead)
 				SaveRedFlags(s.DB(), deal.ID, flags)
 			}
-		}(*product)
+		}(*product, 0)
 	}
 	
 	return product, nil
@@ -699,12 +734,15 @@ func (s *LeadService) EmptyRecycleBin(firmID uint) error {
 }
 
 // UpdateLeadDetails modifies basic contact information and role data for a lead.
-func (s *LeadService) UpdateLeadDetails(firmID uint, id uint, name, email, mobileNo, platform, role, buyerAddress *string) (*models.Lead, error) {
+func (s *LeadService) UpdateLeadDetails(firmID uint, id uint, orgName, name, email, mobileNo, platform, role, buyerAddress *string) (*models.Lead, error) {
 	lead, err := s.repo.FindByID(firmID, id)
 	if err != nil {
 		return nil, fmt.Errorf("lead with ID %d not found", id)
 	}
 
+	if orgName != nil {
+		lead.OrganizationName = *orgName
+	}
 	if name != nil {
 		lead.ContactName = *name
 	}
@@ -730,12 +768,36 @@ func (s *LeadService) UpdateLeadDetails(firmID uint, id uint, name, email, mobil
 
 	// TRIGGER 1: BUYER (Update)
 	go func(savedLead models.Lead, userID uint) {
-		result, err := ScreenEntity(s.osClient, savedLead.ContactName, "BUYER")
-		if err != nil {
-			fmt.Printf("Screening error for lead %d: %v\n", savedLead.ID, err)
-			return
+		var finalResult ScreeningResult
+		var finalLog *models.SanctionsScreeningLog
+
+		// Screen Organization
+		if savedLead.OrganizationName != "" {
+			orgResult, err := ScreenEntity(s.osClient, savedLead.OrganizationName, "COMPANY", "")
+			if err == nil {
+				finalResult = orgResult
+				finalLog, _ = SaveScreeningResult(s.DB(), orgResult, nil, &savedLead.ID, &userID, "LEAD_UPDATE")
+			}
 		}
-		savedLog, _ := SaveScreeningResult(s.DB(), result, nil, &savedLead.ID, &userID, "LEAD_UPDATE")
+
+		// Screen Contact
+		if savedLead.ContactName != "" {
+			contactResult, err := ScreenEntity(s.osClient, savedLead.ContactName, "PERSON", "")
+			if err == nil {
+				vFinal := float64(0)
+				vContact := float64(0)
+				if finalResult.Score != nil { vFinal = *finalResult.Score }
+				if contactResult.Score != nil { vContact = *contactResult.Score }
+
+				if finalResult.Score == nil || vContact > vFinal {
+					finalResult = contactResult
+				}
+				log, _ := SaveScreeningResult(s.DB(), contactResult, nil, &savedLead.ID, &userID, "LEAD_UPDATE")
+				if finalLog == nil || vContact > vFinal {
+					finalLog = log
+				}
+			}
+		}
 		
 		var deals []models.LeadProduct
 		s.DB().Where("lead_id = ?", savedLead.ID).Find(&deals)
@@ -744,9 +806,13 @@ func (s *LeadService) UpdateLeadDetails(firmID uint, id uint, name, email, mobil
 			SaveRedFlags(s.DB(), deal.ID, flags)
 
 			// OSINT TRIGGER
-			if savedLog != nil && ShouldRunOSINT(result, deal) {
+			if finalLog != nil && ShouldRunOSINT(finalResult, deal) {
 				go func(deal models.LeadProduct, logID uint, currentLead models.Lead) {
-					osintRes, err := RunAdverseMediaSearch(s.serper, s.gemini, currentLead.ContactName, deal.DestinationCountry)
+					searchName := currentLead.OrganizationName
+					if searchName == "" {
+						searchName = currentLead.ContactName
+					}
+					osintRes, err := RunAdverseMediaSearch(s.serper, s.gemini, searchName, deal.DestinationCountry)
 					if err == nil && osintRes != nil {
 						b, _ := json.Marshal(osintRes)
 						s.DB().Model(&models.SanctionsScreeningLog{}).Where("id = ?", logID).Update("osint_result", b)
@@ -755,7 +821,7 @@ func (s *LeadService) UpdateLeadDetails(firmID uint, id uint, name, email, mobil
 							s.DB().Model(&models.Lead{}).Where("id = ? AND sanctions_status = 'CLEAR'", currentLead.ID).Update("sanctions_status", "POSSIBLE")
 						}
 					}
-				}(deal, savedLog.ID, savedLead)
+				}(deal, finalLog.ID, savedLead)
 				break 
 			}
 		}

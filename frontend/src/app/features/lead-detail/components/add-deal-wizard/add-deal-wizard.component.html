@@ -130,7 +130,8 @@
 
             <app-universal-form 
               *ngIf="productSchema && !isLoadingSchema"
-              [schema]="productSchema" 
+              [schema]="productSchema"
+              [initialData]="categoryData"
               (formChange)="onCategoryDataChange($event)">
             </app-universal-form>
           </div>

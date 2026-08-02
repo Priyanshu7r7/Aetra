@@ -59,6 +59,7 @@ func (s *ScannerService) RunScan() {
 		s.checkDealIdle(&deal, &leadRec)
 		s.checkPhaseStuck(&deal, &leadRec)
 		s.checkDocExpiry(&deal, &leadRec)
+		s.checkWTOAlerts(&deal, &leadRec)
 	}
 
 	// PHASE 9: Trigger continuous background compliance rescreening
@@ -166,5 +167,24 @@ func (s *ScannerService) checkDocExpiry(deal *models.LeadProduct, lead *models.L
 			}
 			s.notifService.CreateNotification(notif, 3*24*time.Hour)
 		}
+	}
+}
+
+func (s *ScannerService) checkWTOAlerts(deal *models.LeadProduct, lead *models.Lead) {
+	// Simulated WTO ePing zero-day alert for demo purposes
+	// In production, this hits the WTO API daily
+	if deal.OriginCountry == "IN" && deal.DestinationCountry == "JP" && deal.PipelineStage < 6 {
+		// Mock a sudden Japan MAFF alert
+		notif := &models.Notification{
+			UserID:        lead.UserID,
+			FirmID:        lead.FirmID,
+			Type:          "wto_zero_day",
+			Severity:      "critical",
+			Title:         "🚨 WTO ZERO-DAY ALERT: Japan (JP)",
+			Message:       "The Japanese Ministry of Agriculture (MAFF) just published an emergency SPS regulation affecting imports from India. Required documents may have changed.",
+			DealProductID: &deal.ID,
+		}
+		
+		s.notifService.CreateNotification(notif, 24*time.Hour)
 	}
 }

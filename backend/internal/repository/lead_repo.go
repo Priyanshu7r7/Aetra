@@ -214,6 +214,18 @@ func (r *LeadRepository) EmptyAllDeleted(firmID uint) error {
 			if err := tx.Unscoped().Where("deal_product_id IN ?", productIDs).Delete(&models.Notification{}).Error; err != nil {
 				return err
 			}
+			if err := tx.Unscoped().Where("deal_id IN ?", productIDs).Delete(&models.SanctionsScreeningLog{}).Error; err != nil {
+				return err
+			}
+			if err := tx.Unscoped().Where("deal_id IN ?", productIDs).Delete(&models.SanctionsOverride{}).Error; err != nil {
+				return err
+			}
+			if err := tx.Unscoped().Where("deal_id IN ?", productIDs).Delete(&models.ComplianceCertificate{}).Error; err != nil {
+				return err
+			}
+			if err := tx.Unscoped().Where("product_id IN ?", productIDs).Delete(&models.LcComplianceRecord{}).Error; err != nil {
+				return err
+			}
 		}
 
 		if err := tx.Unscoped().Where("lead_id IN ?", leadIDs).Delete(&models.LeadProduct{}).Error; err != nil {
@@ -224,6 +236,15 @@ func (r *LeadRepository) EmptyAllDeleted(firmID uint) error {
 			return err
 		}
 		if err := tx.Unscoped().Where("lead_id IN ?", leadIDs).Delete(&models.SCO{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Unscoped().Where("lead_id IN ?", leadIDs).Delete(&models.SanctionsScreeningLog{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Unscoped().Where("lead_id IN ?", leadIDs).Delete(&models.SanctionsOverride{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Unscoped().Where("lead_id IN ?", leadIDs).Delete(&models.ComplianceCertificate{}).Error; err != nil {
 			return err
 		}
 

@@ -1,6 +1,7 @@
 package service
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -22,12 +23,15 @@ type ComplianceResult struct {
 }
 
 type ComplianceService struct {
-	db *gorm.DB
+	db              *gorm.DB
+	baselineService *BaselineService
 }
 
-func NewComplianceService(db *gorm.DB) *ComplianceService {
-	return &ComplianceService{db: db}
+func NewComplianceService(db *gorm.DB, baselineService *BaselineService) *ComplianceService {
+	return &ComplianceService{db: db, baselineService: baselineService}
 }
+
+
 
 func (s *ComplianceService) GetComplianceRule(origin, destination string) ComplianceResult {
 	if origin == "" || destination == "" {
@@ -45,16 +49,25 @@ func (s *ComplianceService) GetComplianceRule(origin, destination string) Compli
 	err := s.db.Where("country_code = ?", destination).First(&baseline).Error
 
 	if err != nil {
-		// Fallback if no baseline exists yet
-		return ComplianceResult{
-			Rule: &ComplianceRule{
-				OriginCountry:      origin,
-				DestinationCountry: destination,
-				RequiredVaultSlots: []string{},
-				AdvisoryNotes:      []string{"Compliance data not yet synced for this country."},
-				SpecialNote:        "",
-			},
-			Message: "No specific compliance rules found. Consult your licensed freight forwarder.",
+		// Fallback: Generate it on the fly using Gemini!
+		genErr := s.baselineService.GenerateBaseline(destination, getCountryName(destination))
+		if genErr == nil {
+			// Successfully generated, fetch it again
+			err = s.db.Where("country_code = ?", destination).First(&baseline).Error
+		}
+		
+		if err != nil {
+			// Ultimate fallback if generation fails
+			return ComplianceResult{
+				Rule: &ComplianceRule{
+					OriginCountry:      origin,
+					DestinationCountry: destination,
+					RequiredVaultSlots: []string{},
+					AdvisoryNotes:      []string{"Compliance data not yet synced for this country."},
+					SpecialNote:        "",
+				},
+				Message: "No specific compliance rules found. Consult your licensed freight forwarder.",
+			}
 		}
 	}
 
@@ -75,6 +88,19 @@ func (s *ComplianceService) GetComplianceRule(origin, destination string) Compli
 	}
 	if baseline.ImporterRegistration != "" {
 		rule.AdvisoryNotes = append(rule.AdvisoryNotes, fmt.Sprintf("Importer must be registered with %s.", baseline.ImporterRegistration))
+	}
+
+	if len(baseline.MandatoryBankingForms) > 0 {
+		var forms []string
+		if err := json.Unmarshal(baseline.MandatoryBankingForms, &forms); err == nil {
+			for _, form := range forms {
+				// Format to typical vault slot snake_case, e.g. "Form M" -> "form_m"
+				slot := strings.ToLower(strings.ReplaceAll(form, " ", "_"))
+				// Remove punctuation if any (optional, but good for simple IDs)
+				slot = strings.ReplaceAll(slot, "-", "_")
+				rule.RequiredVaultSlots = append(rule.RequiredVaultSlots, slot)
+			}
+		}
 	}
 
 	return ComplianceResult{Rule: &rule, Message: ""}

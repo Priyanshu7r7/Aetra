@@ -63,7 +63,8 @@ func RunMidFlightRescan(leadService *LeadService, osClient *OpenSanctionsClient)
 					continue // Only rescreen previously screened entities
 				}
 
-				res, err := ScreenEntity(osClient, entityName, entityType)
+				// We don't have deal context here since we are just scanning the lead's base details
+				res, err := ScreenEntity(osClient, entityName, entityType, "")
 				if err != nil {
 					log.Printf("[SanctionsRescan] Error screening %s: %v\n", entityName, err)
 					continue
@@ -185,7 +186,7 @@ func RescanElevatedLeads(db *gorm.DB, osClient *OpenSanctionsClient) {
 			continue
 		}
 
-		res, err := ScreenEntity(osClient, lead.ContactName, "BUYER")
+		res, err := ScreenEntity(osClient, lead.ContactName, "BUYER", "")
 		if err != nil {
 			log.Printf("[Sanctions Elevated] Error screening %s: %v", lead.ContactName, err)
 			continue

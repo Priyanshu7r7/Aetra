@@ -10,7 +10,7 @@
     (shareDataPack)="generateDataPackLink()"
     (openNotes)="scrollToElement('notes-accordion'); openNotesAccordion()"
     (openHelp)="isHelpDrawerOpen = true"
-    (openHealthPanel)="toggleHealthPanel()"
+    (openProductIntelligence)="showProductIntelligence = true"
     (openStudio)="goToStudio()">
   </app-deal-header>
 
@@ -86,7 +86,7 @@
   <ng-container *ngIf="complianceStatus">
     
     <!-- POSSIBLE MATCH BANNER -->
-    <div class="compliance-banner banner-possible" *ngIf="complianceStatus.overall_status === 'POSSIBLE'">
+    <div class="compliance-banner banner-possible" *ngIf="complianceStatus?.overall_status === 'POSSIBLE'">
       <div class="banner-content">
         <div class="banner-icon">⚠️</div>
         <div class="banner-text">
@@ -107,7 +107,7 @@
     </div>
 
     <!-- CONFIRMED MATCH BANNER -->
-    <div class="compliance-banner banner-match" *ngIf="complianceStatus.overall_status === 'MATCH'">
+    <div class="compliance-banner banner-match" *ngIf="complianceStatus?.overall_status === 'MATCH'">
       <div class="banner-content">
         <div class="banner-icon">🔴</div>
         <div class="banner-text">
@@ -119,7 +119,12 @@
         </div>
       </div>
       <div class="banner-action">
-        <button class="btn-override" (click)="requestOverride()">Request Override</button>
+        <button *ngIf="getMatchedEntities().length === 1" class="btn-review" (click)="requestOverride()">
+          Review & Override
+        </button>
+        <a *ngIf="getMatchedEntities().length > 1" class="link-review-all" (click)="requestOverride()">
+          View all ({{ getMatchedEntities().length }})
+        </a>
       </div>
     </div>
 
@@ -768,6 +773,14 @@
     [currentPhase]="viewingStageId"
     (close)="isHelpDrawerOpen = false">
   </app-contextual-help-drawer>
+
+
+  <app-product-intelligence-modal
+    *ngIf="showProductIntelligence"
+    [productId]="product.id || 0"
+    [productName]="product.product_name || ''"
+    (close)="showProductIntelligence = false">
+  </app-product-intelligence-modal>
 
   <!-- MATCH INTELLIGENCE MODAL -->
   <div class="modal-overlay" *ngIf="showMatchIntelligenceModal" (click)="closeMatchIntelligenceModal()">

@@ -18,35 +18,58 @@
   </div>
   <div class="accordion-body">
     <div class="accordion-inner-content">
-      <div *ngIf="product?.origin_country && product?.destination_country" class="compliance-module" style="background: rgba(0, 200, 150, 0.05); border: 1px solid var(--aetra-teal-glow); border-radius: 12px; padding: 1.5rem;">
-        <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid var(--aetra-border); padding-bottom: 1rem; margin-bottom: 1rem;">
-          <div>
-            <div class="sector-stamp" style="color: var(--aetra-teal); font-size: 11px; letter-spacing: 1px; font-weight: 600;">TRADE LANE COMPLIANCE</div>
-            <h3 style="font-size: 1.1rem; font-weight: 600; color: var(--aetra-text-primary); margin-top: 0.25rem;">
-              {{ originFullName | uppercase }} ➝ {{ destinationFullName | uppercase }}
+      <div *ngIf="product?.origin_country && product?.destination_country" class="compliance-premium-card">
+        <!-- Header Section -->
+        <div class="compliance-premium-header">
+          <div class="header-content">
+            <div class="sector-stamp">TRADE LANE INTELLIGENCE</div>
+            <h3 class="route-title">
+              {{ originFullName | uppercase }} <span class="arrow">➝</span> {{ destinationFullName | uppercase }}
             </h3>
+            <p class="route-subtitle">Real-time regulatory and customs requirements</p>
           </div>
-          <div *ngIf="isFetchingCompliance" class="spinner-inline" style="width: 20px; height: 20px;"></div>
+          <div *ngIf="isFetchingCompliance" class="spinner-inline"></div>
         </div>
         
-        <div *ngIf="!complianceRule?.required_vault_slots?.length && !complianceRule?.advisory_notes?.length && !isFetchingCompliance" style="color: var(--aetra-text-tertiary); font-style: italic; font-size: 13px;">
+        <div *ngIf="!complianceRule?.required_vault_slots?.length && !complianceRule?.advisory_notes?.length && !isFetchingCompliance" class="empty-state">
           {{ complianceMessage || 'No specific compliance rules found.' }}
         </div>
         
-        <div *ngIf="complianceRule">
-          <div *ngFor="let note of complianceRule.advisory_notes" style="display: flex; gap: 8px; margin-bottom: 8px; font-size: 13px; color: var(--aetra-text-secondary);">
-            <span>ℹ️</span> <span>{{ note }}</span>
-          </div>
-          <div *ngIf="complianceRule.required_vault_slots?.length" style="margin-top: 1.5rem;">
-            <div style="font-size: 11px; color: var(--aetra-text-tertiary); margin-bottom: 12px;">MANDATORY VAULT DOCUMENTS</div>
-            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px;">
-              <div *ngFor="let slot of complianceRule.required_vault_slots" style="background: var(--aetra-bg-card); border: 1px solid var(--aetra-border); padding: 10px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center;">
-                <span style="font-size: 12px; color: var(--aetra-text-secondary);">{{ formatVaultSlotName(slot) }}</span>
-                <span style="color: var(--aetra-teal);" *ngIf="hasComplianceDoc(slot)">✓</span>
-                <span style="color: var(--aetra-red);" *ngIf="!hasComplianceDoc(slot)">!</span>
+        <div *ngIf="complianceRule" class="compliance-premium-body">
+          
+          <!-- What You Need To Know Section -->
+          <div class="info-section" *ngIf="complianceRule.advisory_notes?.length">
+            <h4 class="section-title">WHAT YOU NEED TO KNOW</h4>
+            <div class="advisory-grid">
+              <div *ngFor="let note of complianceRule.advisory_notes" class="advisory-card">
+                <div class="advisory-icon" [ngSwitch]="true">
+                  <span *ngSwitchCase="note.includes('Ministry') || note.includes('SPS') || note.includes('Agriculture')">🛡️</span>
+                  <span *ngSwitchCase="note.includes('Customs')">🏛️</span>
+                  <span *ngSwitchCase="note.includes('Importer') || note.includes('Registry')">📋</span>
+                  <span *ngSwitchDefault>ℹ️</span>
+                </div>
+                <div class="advisory-text">{{ note }}</div>
               </div>
             </div>
           </div>
+
+          <!-- Required Vault Documents Section -->
+          <div class="info-section" *ngIf="complianceRule.required_vault_slots?.length">
+            <h4 class="section-title">MANDATORY VAULT DOCUMENTS</h4>
+            <div class="document-grid">
+              <div *ngFor="let slot of complianceRule.required_vault_slots" class="document-card" [class.verified]="hasComplianceDoc(slot)">
+                <div class="doc-info">
+                  <span class="doc-icon">📄</span>
+                  <span class="doc-name">{{ formatVaultSlotName(slot) }}</span>
+                </div>
+                <div class="doc-status">
+                  <span class="status-verified" *ngIf="hasComplianceDoc(slot)">Available</span>
+                  <span class="status-missing" *ngIf="!hasComplianceDoc(slot)">Required</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
         </div>
       </div>
     </div>

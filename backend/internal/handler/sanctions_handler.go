@@ -2,6 +2,7 @@ package handler
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strconv"
 	"time"
@@ -17,13 +18,17 @@ type SanctionsHandler struct {
 	db       *gorm.DB
 	osClient *service.OpenSanctionsClient
 	s3       *service.S3Service
+	serper   *service.SerperService
+	gemini   *service.GeminiService
 }
 
-func NewSanctionsHandler(db *gorm.DB, osClient *service.OpenSanctionsClient, s3 *service.S3Service) *SanctionsHandler {
+func NewSanctionsHandler(db *gorm.DB, osClient *service.OpenSanctionsClient, s3 *service.S3Service, serper *service.SerperService, gemini *service.GeminiService) *SanctionsHandler {
 	return &SanctionsHandler{
 		db:       db,
 		osClient: osClient,
 		s3:       s3,
+		serper:   serper,
+		gemini:   gemini,
 	}
 }
 
@@ -222,7 +227,10 @@ func (h *SanctionsHandler) ManualScreen(c *gin.Context) {
 		var nameToScreen string
 		switch etype {
 		case "BUYER":
-			nameToScreen = lead.ContactName
+			nameToScreen = lead.OrganizationName
+			if nameToScreen == "" {
+				nameToScreen = lead.ContactName
+			}
 		case "BANK":
 			nameToScreen = product.BankName
 		case "VESSEL":
@@ -232,19 +240,41 @@ func (h *SanctionsHandler) ManualScreen(c *gin.Context) {
 		}
 
 		if nameToScreen != "" {
-			res, err := service.ScreenEntity(h.osClient, nameToScreen, etype)
+			res, err := service.ScreenEntity(h.osClient, nameToScreen, etype, product.DestinationCountry)
 			if err != nil {
+				fmt.Printf("Manual screening error for %s (%s): %v\n", nameToScreen, etype, err)
 				continue
 			}
 			var dealIDPtr = &product.ID
 			var leadIDPtr = &product.LeadID
+			
+			var finalLog *models.SanctionsScreeningLog
 			if etype == "BUYER" {
-				service.SaveScreeningResult(h.db, res, nil, leadIDPtr, &uID, "MANUAL")
+				finalLog, _ = service.SaveScreeningResult(h.db, res, nil, leadIDPtr, &uID, "MANUAL")
 			} else {
-				service.SaveScreeningResult(h.db, res, dealIDPtr, nil, &uID, "MANUAL")
+				finalLog, _ = service.SaveScreeningResult(h.db, res, dealIDPtr, nil, &uID, "MANUAL")
+			}
+
+			// OSINT TRIGGER on Manual Screen
+			if finalLog != nil && service.ShouldRunOSINT(res, product) {
+				go func(deal models.LeadProduct, logID uint, currentLead models.Lead, searchName string) {
+					osintRes, err := service.RunAdverseMediaSearch(h.serper, h.gemini, searchName, deal.DestinationCountry)
+					if err == nil && osintRes != nil {
+						b, _ := json.Marshal(osintRes)
+						h.db.Model(&models.SanctionsScreeningLog{}).Where("id = ?", logID).Update("osint_result", b)
+						
+						// Upgrade CLEAR to POSSIBLE if risk is HIGH
+						if osintRes.Risk == "HIGH" {
+							h.db.Model(&models.Lead{}).Where("id = ? AND sanctions_status = 'CLEAR'", currentLead.ID).Update("sanctions_status", "POSSIBLE")
+						}
+					}
+				}(product, finalLog.ID, lead, nameToScreen)
 			}
 		}
 	}
+
+	// Recalculate overall compliance status for this deal
+	service.RecalculateOverallComplianceStatus(h.db, product.ID)
 
 	// Run red flags after manual re-screening
 	// Re-fetch product to get updated sanctions statuses

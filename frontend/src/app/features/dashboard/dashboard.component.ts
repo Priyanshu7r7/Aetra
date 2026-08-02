@@ -26,6 +26,7 @@ import * as echarts from 'echarts';
 export class DashboardComponent implements OnInit, OnDestroy {
   leads: Lead[] = [];
 
+  newOrganizationName = '';
   newContactName = '';
   newEmail = '';
   newMobileNo = '';
@@ -133,6 +134,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
     if (term) {
       result = result.filter(l =>
+        l.organization_name?.toLowerCase().includes(term) ||
         l.contact_name?.toLowerCase().includes(term) ||
         l.email?.toLowerCase().includes(term) ||
         l.products?.some(p => p.product_name?.toLowerCase().includes(term))
@@ -144,8 +146,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
       let valA: any, valB: any;
 
       if (this.sortKey === 'entity') {
-        valA = a.contact_name?.toLowerCase();
-        valB = b.contact_name?.toLowerCase();
+        valA = a.organization_name?.toLowerCase() || a.contact_name?.toLowerCase();
+        valB = b.organization_name?.toLowerCase() || b.contact_name?.toLowerCase();
       } else {
         valA = (a as any)[this.sortKey];
         valB = (b as any)[this.sortKey];
@@ -202,6 +204,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.showModal = false;
     this.isEditMode = false;
     this.editingLeadId = null;
+    this.newOrganizationName = '';
     this.newContactName = '';
     this.newEmail = '';
     this.newMobileNo = '';
@@ -230,6 +233,10 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.newContactName = this.formatTitleCase(this.newContactName);
   }
 
+  onOrganizationNameChange() {
+    this.newOrganizationName = this.formatTitleCase(this.newOrganizationName);
+  }
+
   onProductChange() {
     // We don't title case here in real-time to avoid mess with commas, 
     // but we will do it in saveLead.
@@ -242,6 +249,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   openEditModal(lead: Lead) {
     this.isEditMode = true;
     this.editingLeadId = lead.id;
+    this.newOrganizationName = lead.organization_name || '';
     this.newContactName = lead.contact_name;
     this.newEmail = lead.email || '';
     this.newCurrentPlatform = lead.current_platform;
@@ -262,7 +270,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   saveLead() {
-    if (!this.newContactName) return;
+    if (!this.newOrganizationName || !this.newContactName) return;
 
     const products: any[] = [];
 
@@ -270,6 +278,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
     if (this.isEditMode && this.editingLeadId) {
       this.api.updateLead(this.editingLeadId, {
+        organization_name: this.formatTitleCase(this.newOrganizationName),
         contact_name: this.formatTitleCase(this.newContactName),
         email: this.newEmail.trim().toLowerCase(),
         mobile_no: this.newCountryCode + ' ' + this.newMobileNo,
@@ -297,6 +306,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     } else {
       // Create logic
       this.api.createLead({
+        organization_name: this.formatTitleCase(this.newOrganizationName),
         contact_name: this.formatTitleCase(this.newContactName),
         email: this.newEmail.trim().toLowerCase(),
         product: '',
@@ -315,9 +325,13 @@ export class DashboardComponent implements OnInit, OnDestroy {
         })
       ).subscribe({
         next: () => {
-          this.fetchLeads();
-          this.closeModal();
-          this.cdr.detectChanges();
+          try {
+            this.fetchLeads();
+            this.closeModal();
+            this.cdr.detectChanges();
+          } catch (e) {
+            console.error('Error in next block:', e);
+          }
         },
         error: async (err) => {
           console.error('Create failed:', err);

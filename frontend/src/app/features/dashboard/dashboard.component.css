@@ -2320,6 +2320,27 @@ a:focus-visible {
   overflow: hidden !important;
 }
 
+/* Fix Chrome autofill white background in dark mode */
+.modal-overlay-2060 .premium-form .f-field .input-wrapper input:-webkit-autofill,
+.modal-overlay-2060 .premium-form .f-field .input-wrapper input:-webkit-autofill:hover,
+.modal-overlay-2060 .premium-form .f-field .input-wrapper input:-webkit-autofill:focus,
+.modal-overlay-2060 .premium-form .f-field .input-wrapper input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px var(--bg-inset) inset, inset 0 2px 4px rgba(0,0,0,0.1) !important;
+  -webkit-text-fill-color: var(--text-primary) !important;
+  caret-color: var(--text-primary) !important;
+  transition: background-color 5000s ease-in-out 0s !important;
+}
+
+.premium-phone-group input:-webkit-autofill,
+.premium-phone-group input:-webkit-autofill:hover,
+.premium-phone-group input:-webkit-autofill:focus,
+.premium-phone-group input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px var(--bg-inset) inset, inset 0 2px 4px rgba(0,0,0,0.1) !important;
+  -webkit-text-fill-color: var(--text-primary) !important;
+  caret-color: var(--text-primary) !important;
+  transition: background-color 5000s ease-in-out 0s !important;
+}
+
 .modal-overlay-2060 .premium-form .f-field .select-wrapper select {
   appearance: none !important;
   padding-right: 36px !important;

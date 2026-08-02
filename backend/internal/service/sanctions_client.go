@@ -16,7 +16,12 @@ type OSMatchQuery struct {
 }
 
 type OSMatchQueryProps struct {
-	Name []string `json:"name"`
+	Name         []string `json:"name"`
+	Country      []string `json:"country,omitempty"`
+	Jurisdiction []string `json:"jurisdiction,omitempty"`
+	BirthDate    []string `json:"birthDate,omitempty"`
+	Nationality  []string `json:"nationality,omitempty"`
+	ImoNumber    []string `json:"imoNumber,omitempty"`
 }
 
 type OSMatchRequest struct {
@@ -73,16 +78,21 @@ func NewOpenSanctionsClient() *OpenSanctionsClient {
 	}
 }
 
-func (c *OpenSanctionsClient) MatchEntity(name string, schema string) ([]OSMatchResult, error) {
-	url := fmt.Sprintf("%s/match/default", c.BaseURL)
+func (c *OpenSanctionsClient) MatchEntity(name string, schema string, country string) ([]OSMatchResult, error) {
+	url := fmt.Sprintf("%s/match/default?algorithm=logic-v2&threshold=0.80", c.BaseURL)
+
+	props := OSMatchQueryProps{
+		Name: []string{name},
+	}
+	if country != "" {
+		props.Country = []string{country}
+	}
 
 	reqBody := OSMatchRequest{
 		Queries: map[string]OSMatchQuery{
 			"q1": {
-				Schema: schema,
-				Properties: OSMatchQueryProps{
-					Name: []string{name},
-				},
+				Schema:     schema,
+				Properties: props,
 			},
 		},
 	}

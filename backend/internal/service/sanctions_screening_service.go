@@ -24,58 +24,82 @@ type ScreeningResult struct {
 	TriggeredAlias   string
 }
 
-// getTrigrams generates trigrams for similarity scoring
-func getTrigrams(s string) map[string]int {
-	s = strings.ToLower(strings.TrimSpace(s))
-	trigrams := make(map[string]int)
-	if len(s) < 3 {
-		if len(s) > 0 {
-			trigrams[s] = 1
+// jaroWinkler computes the Jaro-Winkler distance between two strings
+func jaroWinkler(s1, s2 string) float64 {
+	s1 = strings.ToLower(strings.TrimSpace(s1))
+	s2 = strings.ToLower(strings.TrimSpace(s2))
+	if s1 == s2 {
+		return 1.0
+	}
+	len1 := len(s1)
+	len2 := len(s2)
+	if len1 == 0 || len2 == 0 {
+		return 0.0
+	}
+
+	matchDistance := (max(len1, len2) / 2) - 1
+	if matchDistance < 0 {
+		matchDistance = 0
+	}
+
+	s1Matches := make([]bool, len1)
+	s2Matches := make([]bool, len2)
+	matches := 0
+	transpositions := 0
+
+	for i := 0; i < len1; i++ {
+		start := max(0, i-matchDistance)
+		end := min(i+matchDistance+1, len2)
+		for j := start; j < end; j++ {
+			if s2Matches[j] {
+				continue
+			}
+			if s1[i] != s2[j] {
+				continue
+			}
+			s1Matches[i] = true
+			s2Matches[j] = true
+			matches++
+			break
 		}
-		return trigrams
-	}
-	for i := 0; i <= len(s)-3; i++ {
-		trigrams[s[i:i+3]]++
-	}
-	return trigrams
-}
-
-// calculateSimilarity computes the Jaccard similarity of trigrams between two strings
-func calculateSimilarity(s1, s2 string) float64 {
-	t1 := getTrigrams(s1)
-	t2 := getTrigrams(s2)
-
-	if len(t1) == 0 && len(t2) == 0 {
-		return 0
 	}
 
-	intersection := 0
-	union := 0
+	if matches == 0 {
+		return 0.0
+	}
 
-	for k, v1 := range t1 {
-		v2 := t2[k]
-		if v1 < v2 {
-			intersection += v1
+	k := 0
+	for i := 0; i < len1; i++ {
+		if !s1Matches[i] {
+			continue
+		}
+		for !s2Matches[k] {
+			k++
+		}
+		if s1[i] != s2[k] {
+			transpositions++
+		}
+		k++
+	}
+	transpositions /= 2
+
+	m := float64(matches)
+	jaro := (m/float64(len1) + m/float64(len2) + (m-float64(transpositions))/m) / 3.0
+
+	// Winkler extension
+	prefix := 0
+	for i := 0; i < min(len1, min(len2, 4)); i++ {
+		if s1[i] == s2[i] {
+			prefix++
 		} else {
-			intersection += v2
-		}
-		union += v1
-	}
-
-	for k, v2 := range t2 {
-		v1 := t1[k]
-		if v1 == 0 {
-			union += v2
+			break
 		}
 	}
-
-	if union == 0 {
-		return 0
-	}
-	return float64(intersection) / float64(union)
+	jaroWinkler := jaro + (float64(prefix) * 0.1 * (1.0 - jaro))
+	return jaroWinkler
 }
 
-func ScreenEntity(client *OpenSanctionsClient, name string, entityType string) (ScreeningResult, error) {
+func ScreenEntity(client *OpenSanctionsClient, name string, entityType string, contextCountry string) (ScreeningResult, error) {
 	trimmedName := strings.TrimSpace(name)
 	if len(trimmedName) < 3 {
 		return ScreeningResult{EntityName: name, EntityType: entityType, Result: "CLEAR", Score: nil}, nil
@@ -86,6 +110,7 @@ func ScreenEntity(client *OpenSanctionsClient, name string, entityType string) (
 		"BANK":         "Company",
 		"VESSEL":       "Vessel",
 		"NOTIFY_PARTY": "Company",
+		"PERSON":       "Person",
 	}
 
 	schema, ok := schemaMap[entityType]
@@ -93,7 +118,7 @@ func ScreenEntity(client *OpenSanctionsClient, name string, entityType string) (
 		schema = "LegalEntity"
 	}
 
-	results, err := client.MatchEntity(trimmedName, schema)
+	results, err := client.MatchEntity(trimmedName, schema, contextCountry)
 	if err != nil {
 		return ScreeningResult{}, err
 	}
@@ -118,12 +143,40 @@ func ScreenEntity(client *OpenSanctionsClient, name string, entityType string) (
 		resultTier = "POSSIBLE"
 	}
 
+	// Context-Aware Tiering (False Positive Discounting)
+	if resultTier == "MATCH" {
+		// 1. Discount if the entity has no 'sanction' topic (e.g. it's just a regulatory fine or PEP)
+		hasSanctionTopic := false
+		for _, topic := range bestMatch.Properties.Topics {
+			if strings.EqualFold(topic, "sanction") {
+				hasSanctionTopic = true
+				break
+			}
+		}
+
+		if !hasSanctionTopic {
+			resultTier = "POSSIBLE"
+		} else if contextCountry != "" && len(bestMatch.Properties.Country) > 0 {
+			// 2. Discount if the entity has a known country list, but our context country is not in it
+			matchFound := false
+			for _, c := range bestMatch.Properties.Country {
+				if strings.EqualFold(c, contextCountry) {
+					matchFound = true
+					break
+				}
+			}
+			if !matchFound {
+				resultTier = "POSSIBLE"
+			}
+		}
+	}
+
 	var triggeredAlias string
 	highestSimilarity := -1.0
 
 	if len(bestMatch.Properties.Alias) > 0 {
 		for _, alias := range bestMatch.Properties.Alias {
-			sim := calculateSimilarity(trimmedName, alias)
+			sim := jaroWinkler(trimmedName, alias)
 			if sim > highestSimilarity {
 				highestSimilarity = sim
 				triggeredAlias = alias
@@ -210,7 +263,7 @@ func SaveScreeningResult(
 		}
 
 		// 3. Update related models
-		if result.EntityType == "BUYER" && leadID != nil {
+		if (result.EntityType == "BUYER" || result.EntityType == "PERSON") && leadID != nil {
 			if err := tx.Model(&models.Lead{}).Where("id = ?", *leadID).
 				Updates(map[string]interface{}{
 					"sanctions_status":      result.Result,

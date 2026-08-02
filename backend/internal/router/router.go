@@ -11,7 +11,7 @@ import (
 )
 
 // Setup creates and configures the Gin router with all routes.
-func Setup(authHandler *handler.AuthHandler, leadHandler *handler.LeadHandler, scoHandler *handler.SCOHandler, firmHandler *handler.FirmHandler, genDocHandler *handler.GeneratedDocHandler, notifHandler *handler.NotificationHandler, complianceHandler *handler.ComplianceHandler, globalComplianceHandler *handler.GlobalComplianceHandler, searchHandler *handler.SearchHandler, lcComplianceHandler *handler.LcComplianceHandler, schemaHandler *handler.SchemaHandler, uploadDir string, jwtSecret string) *gin.Engine {
+func Setup(authHandler *handler.AuthHandler, leadHandler *handler.LeadHandler, scoHandler *handler.SCOHandler, firmHandler *handler.FirmHandler, genDocHandler *handler.GeneratedDocHandler, notifHandler *handler.NotificationHandler, complianceHandler *handler.ComplianceHandler, globalComplianceHandler *handler.GlobalComplianceHandler, searchHandler *handler.SearchHandler, lcComplianceHandler *handler.LcComplianceHandler, schemaHandler *handler.SchemaHandler, sanctionsHandler *handler.SanctionsHandler, productIntelligenceHandler *handler.ProductIntelligenceHandler, uploadDir string, jwtSecret string) *gin.Engine {
 	r := gin.Default()
 
 	configHandler := handler.NewConfigHandler()
@@ -152,6 +152,7 @@ func Setup(authHandler *handler.AuthHandler, leadHandler *handler.LeadHandler, s
 
 			// Compliance routes
 			protected.GET("/compliance/rules", complianceHandler.GetRules)
+			protected.GET("/products/:id/intelligence", productIntelligenceHandler.GetProductIntelligence)
 			protected.GET("/leads/products/:id/lc-compliance", lcComplianceHandler.GetLcCompliance)
 			protected.PUT("/leads/products/:id/lc-compliance", lcComplianceHandler.UpdateLcCompliance)
 
@@ -159,6 +160,15 @@ func Setup(authHandler *handler.AuthHandler, leadHandler *handler.LeadHandler, s
 			protected.POST("/compliance/products/:id/mark-payment", globalComplianceHandler.MarkPaymentReceived)
 			protected.PUT("/compliance/products/:id/export-declaration-status", globalComplianceHandler.UpdateExportDeclarationStatus)
 			protected.GET("/compliance/export-declarations", globalComplianceHandler.GetExportDeclarations)
+
+			// Sanctions Screening routes
+			protected.GET("/compliance/deal/:dealId/status", sanctionsHandler.GetDealStatus)
+			protected.GET("/compliance/deal/:dealId/history", sanctionsHandler.GetDealHistory)
+			protected.POST("/compliance/deal/:dealId/screen/manual", sanctionsHandler.ManualScreen)
+			protected.POST("/compliance/override", sanctionsHandler.CreateOverride)
+			protected.GET("/compliance/lead/:leadId/status", sanctionsHandler.GetLeadStatus)
+			protected.GET("/compliance/health", sanctionsHandler.HealthCheck)
+			protected.GET("/compliance/deal/:dealId/certificate", sanctionsHandler.GetComplianceCertificate)
 		}
 	}
 

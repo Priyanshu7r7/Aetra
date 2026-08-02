@@ -16,16 +16,27 @@
     <!-- SECTION B: What triggered this flag -->
     <div class="intel-section">
       <h3 class="intel-subheading">What triggered this flag</h3>
-      <p class="intel-text">
-        Your {{ entityTypeLabel }} <strong>'{{ screeningLog.entity_name }}'</strong> 
-        was matched against <strong>'{{ screeningLog.matched_caption }}'</strong> 
-        with a <strong>{{ similarityScore }}%</strong> similarity score.
-        <br><br>
-        This entity appears on: <strong>{{ formattedDatasets }}</strong>.
-      </p>
-      <p class="intel-text trigger-alias" *ngIf="screeningLog.triggered_alias">
-        The match was triggered by the name variation: <strong>'{{ screeningLog.triggered_alias }}'</strong>
-      </p>
+      <div class="intel-grid">
+        <div class="intel-grid-item">
+          <span class="grid-label">Matched Against</span>
+          <span class="grid-value"><strong>{{ screeningLog.matched_caption }}</strong></span>
+        </div>
+        <div class="intel-grid-item">
+          <span class="grid-label">Similarity Score</span>
+          <span class="grid-value score-value" [ngClass]="{'score-high': similarityScore >= 85, 'score-med': similarityScore >= 65}"><strong>{{ similarityScore }}%</strong></span>
+        </div>
+        <div class="intel-grid-item" *ngIf="screeningLog.triggered_alias">
+          <span class="grid-label">Triggered Alias</span>
+          <span class="grid-value alias-value"><strong>{{ screeningLog.triggered_alias }}</strong></span>
+        </div>
+      </div>
+      
+      <div class="datasets-section" *ngIf="datasetsList && datasetsList.length > 0">
+        <span class="intel-subheading-small">Datasets Found On:</span>
+        <div class="chips-container">
+          <span class="chip chip-dataset" *ngFor="let dataset of datasetsList">{{ dataset }}</span>
+        </div>
+      </div>
     </div>
 
     <!-- SECTION C: Sanctions programs -->
@@ -48,9 +59,12 @@
         <br><br>
         Common causes: similar company names across different countries, transliteration variations, or common surname matches.
       </p>
-      <p class="intel-text countries-list" *ngIf="formattedCountries">
-        The matched entity is associated with: <strong>{{ formattedCountries }}</strong>
-      </p>
+      <div class="countries-section" *ngIf="countriesList && countriesList.length > 0">
+        <span class="intel-subheading-small">Associated Countries:</span>
+        <div class="chips-container">
+          <span class="chip chip-country" *ngFor="let country of countriesList">{{ country | uppercase }}</span>
+        </div>
+      </div>
     </div>
 
     <!-- SECTION E: What you should do -->

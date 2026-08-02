@@ -45,8 +45,10 @@ func main() {
 	genDocService := service.NewGeneratedDocService(genDocRepo, leadRepo, firmRepo, leadService)
 	notifService := service.NewNotificationService(notifRepo)
 	scannerService := service.NewScannerService(leadService, notifService)
-	complianceService := service.NewComplianceService(db)
+	baselineService := service.NewBaselineService(db, geminiService, serperService)
+	complianceService := service.NewComplianceService(db, baselineService)
 	searchService := service.NewSearchService(db)
+	productIntelligenceService := service.NewProductIntelligenceService(db, geminiService, serperService)
 
 	ruleEngine := service.NewRuleEngineService(db)
 
@@ -62,9 +64,11 @@ func main() {
 	searchHandler := handler.NewSearchHandler(searchService)
 	lcComplianceHandler := handler.NewLcComplianceHandler(db)
 	schemaHandler := handler.NewSchemaHandler(ruleEngine)
+	sanctionsHandler := handler.NewSanctionsHandler(db, osClient, nil, serperService, geminiService)
+	productIntelligenceHandler := handler.NewProductIntelligenceHandler(db, productIntelligenceService)
 
 	// ── 7. Setup router ────────────────────────────────────────
-	r := router.Setup(authHandler, leadHandler, scoHandler, firmHandler, genDocHandler, notifHandler, complianceHandler, globalComplianceHandler, searchHandler, lcComplianceHandler, schemaHandler, cfg.UploadDir, cfg.JWTSecret)
+	r := router.Setup(authHandler, leadHandler, scoHandler, firmHandler, genDocHandler, notifHandler, complianceHandler, globalComplianceHandler, searchHandler, lcComplianceHandler, schemaHandler, sanctionsHandler, productIntelligenceHandler, cfg.UploadDir, cfg.JWTSecret)
 
 	// ── 7.5 Start background scanner ──────────────────────────
 	scannerService.StartScanner()

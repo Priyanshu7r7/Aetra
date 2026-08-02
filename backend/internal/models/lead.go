@@ -13,6 +13,7 @@ type Lead struct {
 	ID              uint              `gorm:"primaryKey" json:"id"`
 	PublicID        string            `gorm:"uniqueIndex;type:varchar(32)" json:"public_id"`
 	FirmID          uint              `gorm:"not null;default:0;index" json:"firm_id"`
+	OrganizationName string           `gorm:"not null;default:''" json:"organization_name"`
 	UserID          uint              `gorm:"not null" json:"user_id"`
 	ContactName     string            `gorm:"not null" json:"contact_name"`
 	Product         string            `gorm:"column:product;default:''" json:"product"` // Legacy field

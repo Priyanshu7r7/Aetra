@@ -3,7 +3,10 @@
   "version": 1,
   "cli": {
     "packageManager": "npm",
-    "analytics": false
+    "analytics": false,
+    "cache": {
+      "enabled": true
+    }
   },
   "newProjectRoot": "projects",
   "projects": {
@@ -26,15 +29,9 @@
               }
             ],
             "styles": ["src/styles.css"],
-            "server": "src/main.server.ts",
-            "outputMode": "server",
             "security": {
               "allowedHosts": []
             },
-            "ssr": {
-              "entry": "src/server.ts"
-            },
-            "prerender": false,
             "allowedCommonJsDependencies": [
               "country-phonecode-flag/dist",
               "frame-ticker"

@@ -21,6 +21,7 @@ export class DealHeaderComponent {
   @Output() openNotes = new EventEmitter<void>();
   @Output() openHelp = new EventEmitter<void>();
   @Output() openHealthPanel = new EventEmitter<void>();
+  @Output() openProductIntelligence = new EventEmitter<void>();
   @Output() openStudio = new EventEmitter<void>();
 
   get currentStageLabel(): string {
