@@ -92,9 +92,9 @@ func (s *GeminiService) GenerateContent(prompt string, useGrounding bool) (strin
 		result, err := s.callGemini(apiKey, prompt)
 		if err != nil {
 			// If rate limited, wait briefly and try next key
-			if strings.Contains(err.Error(), "429") || strings.Contains(err.Error(), "RESOURCE_EXHAUSTED") {
-				log.Printf("Gemini key ...%s hit rate limit (attempt %d/%d), rotating to next key",
-					apiKey[len(apiKey)-4:], attempt+1, maxRetries)
+			if strings.Contains(err.Error(), "429") || strings.Contains(err.Error(), "RESOURCE_EXHAUSTED") || strings.Contains(err.Error(), "503") || strings.Contains(err.Error(), "UNAVAILABLE") {
+				log.Printf("Gemini API overloaded (503/429) (attempt %d/%d), rotating to next key",
+					attempt+1, maxRetries)
 				time.Sleep(time.Duration(2+attempt) * time.Second)
 				continue
 			}
@@ -107,7 +107,7 @@ func (s *GeminiService) GenerateContent(prompt string, useGrounding bool) (strin
 }
 
 func (s *GeminiService) callGemini(apiKey, prompt string) (string, error) {
-	url := fmt.Sprintf("https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=%s", apiKey)
+	url := fmt.Sprintf("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key=%s", apiKey)
 
 	reqBody := geminiRequest{
 		Contents: []geminiContent{

@@ -24,27 +24,27 @@
         <!-- Row 1 -->
         <div class="form-group">
           <label>Vessel Name</label>
-          <input type="text" [(ngModel)]="formModel.vessel_name"  placeholder="e.g. MSC ANNA" class="aetra-input">
+          <input type="text" [(ngModel)]="formModel.vessel_name"  placeholder="e.g. MSC ANNA" class="revoxim-input">
         </div>
         <div class="form-group">
           <label>Voyage Number</label>
-          <input type="text" [(ngModel)]="formModel.voyage_number"  placeholder="e.g. V.114N" class="aetra-input">
+          <input type="text" [(ngModel)]="formModel.voyage_number"  placeholder="e.g. V.114N" class="revoxim-input">
         </div>
 
         <!-- Row 2 -->
         <div class="form-group">
           <label>Container Number</label>
-          <input type="text" [(ngModel)]="formModel.container_number"  placeholder="e.g. MSCU1234567" class="aetra-input">
+          <input type="text" [(ngModel)]="formModel.container_number"  placeholder="e.g. MSCU1234567" class="revoxim-input">
         </div>
         <div class="form-group">
           <label>Seal Number</label>
-          <input type="text" [(ngModel)]="formModel.seal_no"  placeholder="e.g. 8945612" class="aetra-input">
+          <input type="text" [(ngModel)]="formModel.seal_no"  placeholder="e.g. 8945612" class="revoxim-input">
         </div>
 
         <!-- Row 3 -->
         <div class="form-group">
           <label>Container Type</label>
-          <select [(ngModel)]="formModel.container_type"  class="aetra-input">
+          <select [(ngModel)]="formModel.container_type"  class="revoxim-input">
             <option value="20GP">20GP</option>
             <option value="40GP">40GP</option>
             <option value="40HC">40HC</option>
@@ -54,18 +54,18 @@
         </div>
         <div class="form-group">
           <label>BL / AWB Number</label>
-          <input type="text" [(ngModel)]="formModel.bl_awb_number"  placeholder="e.g. MSCUAB123456" class="aetra-input">
+          <input type="text" [(ngModel)]="formModel.bl_awb_number"  placeholder="e.g. MSCUAB123456" class="revoxim-input">
         </div>
 
         <!-- Row 4 -->
         <div class="form-group weight-group">
           <div class="weight-input">
             <label>Gross Weight</label>
-            <input type="number" [(ngModel)]="formModel.gross_weight"  class="aetra-input">
+            <input type="number" [(ngModel)]="formModel.gross_weight"  class="revoxim-input">
           </div>
           <div class="weight-unit">
             <label>&nbsp;</label>
-            <select [(ngModel)]="formModel.weight_unit"  class="aetra-input">
+            <select [(ngModel)]="formModel.weight_unit"  class="revoxim-input">
               <option value="MT">MT</option>
               <option value="KG">KG</option>
               <option value="LBS">LBS</option>
@@ -75,74 +75,57 @@
         <div class="form-group weight-group">
           <div class="weight-input">
             <label>Net Weight</label>
-            <input type="number" [(ngModel)]="formModel.net_weight"  class="aetra-input">
+            <input type="number" [(ngModel)]="formModel.net_weight"  class="revoxim-input">
           </div>
           <div class="weight-unit" style="visibility: hidden;">
             <label>&nbsp;</label>
-            <select disabled class="aetra-input"><option>MT</option></select>
+            <select disabled class="revoxim-input"><option>MT</option></select>
           </div>
         </div>
 
         <!-- Row 5 -->
         <div class="form-group">
           <label>Total Packages</label>
-          <input type="number" [(ngModel)]="formModel.total_packages"  class="aetra-input">
+          <input type="number" [(ngModel)]="formModel.total_packages"  class="revoxim-input">
         </div>
         <div class="form-group">
           <label>Package Type</label>
-          <input type="text" [(ngModel)]="formModel.package_type"  placeholder="e.g. 50kg PP Bags" class="aetra-input">
+          <input type="text" [(ngModel)]="formModel.package_type"  placeholder="e.g. 50kg PP Bags" class="revoxim-input">
         </div>
 
         <!-- Row 6 -->
         <div class="form-group full-width">
           <label>Shipping Marks</label>
-          <textarea [(ngModel)]="formModel.shipping_marks"  rows="3" class="aetra-input"></textarea>
+          <textarea [(ngModel)]="formModel.shipping_marks"  rows="3" class="revoxim-input"></textarea>
         </div>
 
         <!-- Row 7 -->
         <div class="form-group full-width">
           <label>Notify Party Name</label>
-          <input type="text" [(ngModel)]="formModel.notify_party_name"  class="aetra-input">
+          <input type="text" [(ngModel)]="formModel.notify_party_name"  class="revoxim-input">
         </div>
 
         <!-- Row 8 -->
         <div class="form-group full-width">
           <label>Notify Party Address</label>
-          <textarea [(ngModel)]="formModel.notify_party_address"  rows="2" class="aetra-input"></textarea>
+          <textarea [(ngModel)]="formModel.notify_party_address"  rows="2" class="revoxim-input"></textarea>
         </div>
 
         <div class="form-group full-width">
           <label>Notify Party Bank (or L/C Bank)</label>
-          <input type="text" [(ngModel)]="formModel.bank_name" placeholder="e.g. Standard Chartered Bank, LC Ref..." class="aetra-input">
+          <input type="text" [(ngModel)]="formModel.bank_name" placeholder="e.g. Standard Chartered Bank, LC Ref..." class="revoxim-input">
         </div>
 
         <!-- Row 9 -->
         <div class="form-group">
           <label>CBM (optional)</label>
-          <input type="number" [(ngModel)]="formModel.cbm"  class="aetra-input">
+          <input type="number" [(ngModel)]="formModel.cbm"  class="revoxim-input">
         </div>
         <div class="form-group">
           <label>Dimensions (cm)</label>
-          <input type="text" [(ngModel)]="formModel.dimensions_cm" placeholder="e.g. 120x80x100" class="aetra-input">
+          <input type="text" [(ngModel)]="formModel.dimensions_cm" placeholder="e.g. 120x80x100" class="revoxim-input">
         </div>
 
-      </div>
-      
-      <!-- Exchange Rate Section -->
-      <div style="margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid rgba(255,255,255,0.05);">
-        <div style="font-size: 0.85rem; font-weight: 600; color: #fff; margin-bottom: 0.25rem;">Exchange rate (optional)</div>
-        <p class="accordion-hint" style="margin-bottom: 1rem;">Lock the exchange rate used in this shipment for financial records. Example: if invoicing in USD but your base currency is INR, enter 83.420000.</p>
-        
-        <div class="form-grid">
-          <div class="form-group">
-            <label>Manual FX Rate</label>
-            <input type="number" [(ngModel)]="formModel.manual_fx_rate"  step="0.000001" placeholder="0.000000" class="aetra-input">
-          </div>
-          <div class="form-group">
-            <label>FX Rate Note</label>
-            <input type="text" [(ngModel)]="formModel.fx_rate_note"  placeholder="e.g. Rate as of June 8, bank rate" class="aetra-input">
-          </div>
-        </div>
       </div>
       
       <!-- Save Button Row -->

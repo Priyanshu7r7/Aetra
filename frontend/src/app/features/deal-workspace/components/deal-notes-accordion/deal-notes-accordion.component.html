@@ -14,18 +14,18 @@
   </div>
   <div class="accordion-body">
     <div class="accordion-inner-content">
-      <div class="deal-notes-section" style="background: rgba(254, 252, 232, 0.03); border: 1px solid var(--aetra-border); border-radius: 12px; padding: 1.5rem;">
+      <div class="deal-notes-section" style="background: rgba(254, 252, 232, 0.03); border: 1px solid var(--revoxim-border); border-radius: 12px; padding: 1.5rem;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-          <h4 style="font-size: 11px; letter-spacing: 1px; color: var(--aetra-text-tertiary); text-transform: uppercase; margin: 0;">Internal Deal Notes</h4>
+          <h4 style="font-size: 11px; letter-spacing: 1px; color: var(--revoxim-text-tertiary); text-transform: uppercase; margin: 0;">Internal Deal Notes</h4>
           <div style="font-size: 11px;">
-            <span *ngIf="dealNotesSavingStatus === 'saving'" style="color: var(--aetra-teal);">⏳ Saving...</span>
+            <span *ngIf="dealNotesSavingStatus === 'saving'" style="color: var(--revoxim-teal);">⏳ Saving...</span>
             <span *ngIf="dealNotesSavingStatus === 'saved'" style="color: #22c55e;">✅ Saved</span>
             <span *ngIf="dealNotesSavingStatus === 'error'" style="color: #ef4444;">✗ Save failed</span>
           </div>
         </div>
         <textarea [ngModel]="dealNotes" (ngModelChange)="onNotesChange($event)" placeholder="Type internal notes here..." maxlength="2000"
-                  style="width: 100%; height: 120px; background: var(--aetra-bg-inset); border: 1px solid var(--aetra-border); border-radius: 8px; color: var(--aetra-text-primary); padding: 1rem; font-size: 13px; line-height: 1.5; resize: none;"></textarea>
-        <p style="margin-top: 10px; font-size: 11px; color: var(--aetra-text-tertiary); font-style: italic;">
+                  style="width: 100%; height: 120px; background: var(--revoxim-bg-inset); border: 1px solid var(--revoxim-border); border-radius: 8px; color: var(--revoxim-text-primary); padding: 1rem; font-size: 13px; line-height: 1.5; resize: none;"></textarea>
+        <p style="margin-top: 10px; font-size: 11px; color: var(--revoxim-text-tertiary); font-style: italic;">
           Internal notes for your team only — not visible to buyers.
         </p>
       </div>

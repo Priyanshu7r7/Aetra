@@ -13,12 +13,12 @@ import (
 	"github.com/go-pdf/fpdf"
 )
 
-type AetraPdf struct {
+type RevoximPdf struct {
 	*fpdf.Fpdf
 	Status string
 }
 
-func (a *AetraPdf) CellFormat(w, h float64, txtStr, borderStr string, ln int, alignStr string, fill bool, link int, linkStr string) {
+func (a *RevoximPdf) CellFormat(w, h float64, txtStr, borderStr string, ln int, alignStr string, fill bool, link int, linkStr string) {
 	if a.Status == "draft" && txtStr == "—" {
 		r, g, b := a.GetFillColor()
 		a.SetFillColor(230, 230, 230)
@@ -29,7 +29,7 @@ func (a *AetraPdf) CellFormat(w, h float64, txtStr, borderStr string, ln int, al
 	}
 }
 
-func (a *AetraPdf) MultiCell(w, h float64, txtStr, borderStr, alignStr string, fill bool) {
+func (a *RevoximPdf) MultiCell(w, h float64, txtStr, borderStr, alignStr string, fill bool) {
 	if a.Status == "draft" && txtStr == "—" {
 		r, g, b := a.GetFillColor()
 		a.SetFillColor(230, 230, 230)
@@ -71,7 +71,7 @@ func RenderDocumentPDF(doc *models.GeneratedDocument, _ *models.FirmProfile) ([]
 	docTitle := safeStr(data, "doc_type_display", docTypeTitle(doc.DocType))
 
 	rawPdf := fpdf.New("P", "mm", "A4", "")
-	pdf := &AetraPdf{Fpdf: rawPdf, Status: doc.Status}
+	pdf := &RevoximPdf{Fpdf: rawPdf, Status: doc.Status}
 	pdf.SetAutoPageBreak(true, 25)
 
 	// Universal Footer (runs on every page break)
@@ -140,7 +140,7 @@ func RenderDocumentPDF(doc *models.GeneratedDocument, _ *models.FirmProfile) ([]
 
 // ── Universal Layout Components ──────────────────────────────────────────────
 
-func renderUniversalHeader(pdf *AetraPdf, title, docNo, date string, firm *models.FirmProfile) {
+func renderUniversalHeader(pdf *RevoximPdf, title, docNo, date string, firm *models.FirmProfile) {
 	// 3 Column Layout: Logo/Name | Title | Ref Block
 
 	// Left: Logo or Name
@@ -171,7 +171,7 @@ func renderUniversalHeader(pdf *AetraPdf, title, docNo, date string, firm *model
 	pdf.SetY(45)
 }
 
-func renderUniversalBuyerSeller(pdf *AetraPdf, data map[string]interface{}, firm *models.FirmProfile) {
+func renderUniversalBuyerSeller(pdf *RevoximPdf, data map[string]interface{}, firm *models.FirmProfile) {
 	colW := float64(85)
 
 	// Headers
@@ -227,7 +227,7 @@ func renderUniversalBuyerSeller(pdf *AetraPdf, data map[string]interface{}, firm
 	pdf.Ln(5)
 }
 
-func renderUniversalProductTable(pdf *AetraPdf, data map[string]interface{}, docType string) {
+func renderUniversalProductTable(pdf *RevoximPdf, data map[string]interface{}, docType string) {
 	// Proportional Widths: Desc (40%), HS (15%), Qty (15%), Price (15%), Total (15%)
 	wDesc, wHs, wQty, wPrc, wTot := 68.0, 25.5, 25.5, 25.5, 25.5
 
@@ -261,7 +261,7 @@ func renderUniversalProductTable(pdf *AetraPdf, data map[string]interface{}, doc
 	pdf.Ln(5)
 }
 
-func setupUniversalFooter(pdf *AetraPdf, docNumber string, firm *models.FirmProfile) {
+func setupUniversalFooter(pdf *RevoximPdf, docNumber string, firm *models.FirmProfile) {
 	pdf.SetFooterFunc(func() {
 		pdf.SetY(-15)
 		pdf.SetDrawColor(180, 180, 180)
@@ -278,7 +278,7 @@ func setupUniversalFooter(pdf *AetraPdf, docNumber string, firm *models.FirmProf
 
 // ── Specific Document Renderers ──────────────────────────────────────────────
 
-func renderPackingListTable(pdf *AetraPdf, data map[string]interface{}) {
+func renderPackingListTable(pdf *RevoximPdf, data map[string]interface{}) {
 	pdf.SetFillColor(230, 241, 251)
 	pdf.SetFont("Arial", "B", 9)
 	pdf.CellFormat(55, 7, "Description", "1", 0, "L", true, 0, "")
@@ -296,7 +296,7 @@ func renderPackingListTable(pdf *AetraPdf, data map[string]interface{}) {
 	pdf.Ln(5)
 }
 
-func renderSalesContractClauses(pdf *AetraPdf, data map[string]interface{}) {
+func renderSalesContractClauses(pdf *RevoximPdf, data map[string]interface{}) {
 	clauses := []struct {
 		heading string
 		key     string
@@ -321,7 +321,7 @@ func renderSalesContractClauses(pdf *AetraPdf, data map[string]interface{}) {
 	}
 }
 
-func renderBillOfExchangeText(pdf *AetraPdf, data map[string]interface{}) {
+func renderBillOfExchangeText(pdf *RevoximPdf, data map[string]interface{}) {
 	pdf.SetFont("Arial", "", 10)
 	text := fmt.Sprintf(
 		"Pay %s of this FIRST of Exchange (Second of same tenor and date being unpaid), PAY TO THE ORDER OF %s THE SUM OF %s (%s) VALUE RECEIVED.\n\nDrawn on: %s\nB/L Reference: %s",
@@ -335,7 +335,7 @@ func renderBillOfExchangeText(pdf *AetraPdf, data map[string]interface{}) {
 	pdf.MultiCell(170, 6, text, "", "L", false)
 }
 
-func renderBankCoverLetterText(pdf *AetraPdf, data map[string]interface{}) {
+func renderBankCoverLetterText(pdf *RevoximPdf, data map[string]interface{}) {
 	pdf.SetFont("Arial", "B", 10)
 	pdf.Cell(170, 6, "To: "+safeStr(data, "bank_name", "[Bank Name]"))
 	pdf.Ln(7)
@@ -352,7 +352,7 @@ func renderBankCoverLetterText(pdf *AetraPdf, data map[string]interface{}) {
 	pdf.MultiCell(170, 5, body, "", "L", false)
 }
 
-func renderTermsBlock(docType string, pdf *AetraPdf, data map[string]interface{}) {
+func renderTermsBlock(docType string, pdf *RevoximPdf, data map[string]interface{}) {
 	terms := []struct{ label, key string }{
 		{"Incoterm:", "incoterm"},
 		{"Payment Terms:", "payment_method"},
@@ -369,7 +369,7 @@ func renderTermsBlock(docType string, pdf *AetraPdf, data map[string]interface{}
 	}
 }
 
-func renderBankDetails(docType string, pdf *AetraPdf, firm *models.FirmProfile) {
+func renderBankDetails(docType string, pdf *RevoximPdf, firm *models.FirmProfile) {
 	if docType != "ProformaInvoice" && docType != "CommercialInvoice" && docType != "BankCoverLetter" || firm == nil {
 		return
 	}
@@ -396,7 +396,7 @@ func renderBankDetails(docType string, pdf *AetraPdf, firm *models.FirmProfile) 
 	}
 }
 
-func renderPaymentSchedule(pdf *AetraPdf, data map[string]interface{}) {
+func renderPaymentSchedule(pdf *RevoximPdf, data map[string]interface{}) {
 	schedule, ok := data["payment_schedule"].([]interface{})
 	if !ok || len(schedule) == 0 {
 		return
@@ -417,7 +417,7 @@ func renderPaymentSchedule(pdf *AetraPdf, data map[string]interface{}) {
 	}
 }
 
-func renderSignatureBlockLastPage(pdf *AetraPdf, firm *models.FirmProfile, docType string) {
+func renderSignatureBlockLastPage(pdf *RevoximPdf, firm *models.FirmProfile, docType string) {
 	y := pdf.GetY()
 	if y > 230 {
 		pdf.AddPage()
@@ -444,7 +444,7 @@ func renderSignatureBlockLastPage(pdf *AetraPdf, firm *models.FirmProfile, docTy
 	}
 }
 
-func renderDraftWatermark(pdf *AetraPdf, status string) {
+func renderDraftWatermark(pdf *RevoximPdf, status string) {
 	if status == "final" {
 		return
 	}
@@ -513,7 +513,7 @@ func docTypeTitle(docType string) string {
 }
 
 // renderLcComplianceReportPDF renders a checklist-based LC Compliance Report.
-func renderLcComplianceReportPDF(pdf *AetraPdf, data map[string]interface{}, firm *models.FirmProfile) {
+func renderLcComplianceReportPDF(pdf *RevoximPdf, data map[string]interface{}, firm *models.FirmProfile) {
 	pdf.SetMargins(18, 15, 18)
 
 	// Header
@@ -606,7 +606,7 @@ func renderLcComplianceReportPDF(pdf *AetraPdf, data map[string]interface{}, fir
 // RenderDealDiaryPDF builds a chronological deal communication record.
 func RenderDealDiaryPDF(product *models.LeadProduct, lead *models.Lead, firm *models.FirmProfile) ([]byte, error) {
 	rawPdf := fpdf.New("P", "mm", "A4", "")
-	pdf := &AetraPdf{Fpdf: rawPdf, Status: "final"}
+	pdf := &RevoximPdf{Fpdf: rawPdf, Status: "final"}
 	pdf.SetAutoPageBreak(true, 25)
 	pdf.SetMargins(20, 15, 20)
 
@@ -624,7 +624,7 @@ func RenderDealDiaryPDF(product *models.LeadProduct, lead *models.Lead, firm *mo
 			taxLabel1 = "PAN"
 		}
 
-		footerText := fmt.Sprintf("Chronological communication record for the above deal. Generated by Aetra on %s. Firm: %s — %s: %s.",
+		footerText := fmt.Sprintf("Chronological communication record for the above deal. Generated by Revoxim on %s. Firm: %s — %s: %s.",
 			today, firm.CompanyName, taxLabel1, firm.TaxId1)
 		pdf.CellFormat(140, 4, footerText, "", 0, "L", false, 0, "")
 		pdf.CellFormat(30, 4, fmt.Sprintf("Page %d", pdf.PageNo()), "", 0, "R", false, 0, "")

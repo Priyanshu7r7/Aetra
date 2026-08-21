@@ -4,7 +4,7 @@
   <header class="mobile-header">
     <div class="brand">
       <div class="brand-logo shadow-glow">A</div>
-      <span class="brand-name">Aetra</span>
+      <span class="brand-name">Revoxim</span>
     </div>
     <button class="menu-toggle" (click)="toggleSidebar()">
       <span class="icon">{{ sidebarOpen ? '✕' : '☰' }}</span>
@@ -17,7 +17,7 @@
       <div class="brand-group">
         <div class="brand-logo shadow-glow">A</div>
         <div class="brand-text">
-          <span class="brand-name">AETRA</span>
+          <span class="brand-name">REVOXIM</span>
           <span class="brand-sub">ENTERPRISE</span>
         </div>
       </div>
@@ -35,6 +35,11 @@
          <a routerLink="/firm/alerts" routerLinkActive="active" class="nav-item">
            <i class="nav-icon">🔔</i>
            <span class="nav-text">Action Alerts</span>
+           <span class="active-indicator"></span>
+         </a>
+         <a routerLink="/firm/shipments" routerLinkActive="active" class="nav-item">
+           <i class="nav-icon">🚢</i>
+           <span class="nav-text">Live Tracking</span>
            <span class="active-indicator"></span>
          </a>
        </div>

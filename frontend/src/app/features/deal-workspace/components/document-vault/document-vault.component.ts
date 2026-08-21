@@ -248,7 +248,7 @@ export class DocumentVaultComponent implements OnInit {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `Aetra_Deal_${this.productId}_Documents_${new Date().toISOString().slice(0, 10)}.zip`;
+        a.download = `Revoxim_Deal_${this.productId}_Documents_${new Date().toISOString().slice(0, 10)}.zip`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);

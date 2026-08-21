@@ -78,6 +78,10 @@ export class MatchIntelligenceCardComponent {
     return this.screeningLog?.result === 'POSSIBLE';
   }
 
+  get isUboMatch(): boolean {
+    return this.screeningLog?.ofac50_status === 'MATCH';
+  }
+
   get entityTypeLabel(): string {
     if (!this.screeningLog?.entity_type) return 'entity';
     return this.screeningLog.entity_type.toLowerCase().replace('_', ' ');

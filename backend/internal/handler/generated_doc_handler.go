@@ -8,16 +8,21 @@ import (
 
 	"exim-backend/internal/models"
 	"exim-backend/internal/service"
+	"exim-backend/internal/worker"
 
 	"github.com/gin-gonic/gin"
 )
 
 type GeneratedDocHandler struct {
 	docService *service.GeneratedDocService
+	taskClient *worker.TaskClient
 }
 
-func NewGeneratedDocHandler(s *service.GeneratedDocService) *GeneratedDocHandler {
-	return &GeneratedDocHandler{docService: s}
+func NewGeneratedDocHandler(s *service.GeneratedDocService, taskClient *worker.TaskClient) *GeneratedDocHandler {
+	return &GeneratedDocHandler{
+		docService: s,
+		taskClient: taskClient,
+	}
 }
 
 // Generate creates a new document for a deal.
@@ -169,6 +174,20 @@ func (h *GeneratedDocHandler) DownloadPDF(c *gin.Context) {
 	var docID uint
 	if _, err := fmt.Sscanf(c.Param("docId"), "%d", &docID); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid document id"})
+		return
+	}
+
+	if h.taskClient.IsEnabled() {
+		info, err := h.taskClient.EnqueueGeneratePDF(userID.(uint), docID)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to queue job: " + err.Error()})
+			return
+		}
+		c.JSON(http.StatusAccepted, gin.H{
+			"status":  "processing",
+			"job_id":  info.ID,
+			"message": "Your document is generating in the background.",
+		})
 		return
 	}
 

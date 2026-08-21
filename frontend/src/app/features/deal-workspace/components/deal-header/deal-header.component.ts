@@ -15,7 +15,10 @@ export class DealHeaderComponent {
   @Input() product: any;
   @Input() lead: any;
   @Input() pipelineStages: any[] = [];
+  @Input() complianceStatus: any;
+  @Input() activeTab: 'OVERVIEW' | 'COMPLIANCE' = 'OVERVIEW';
   
+  @Output() activeTabChange = new EventEmitter<'OVERVIEW' | 'COMPLIANCE'>();
   @Output() shareDeal = new EventEmitter<void>();
   @Output() shareDataPack = new EventEmitter<void>();
   @Output() openNotes = new EventEmitter<void>();
@@ -35,5 +38,20 @@ export class DealHeaderComponent {
     if (score >= 70) return 'health-good';
     if (score >= 40) return 'health-warning';
     return 'health-critical';
+  }
+
+  getComplianceClass(status: string): string {
+    if (status === 'CLEAR') return 'comp-clear';
+    if (status === 'POSSIBLE') return 'comp-warning';
+    if (status === 'MATCH') return 'comp-critical';
+    return 'comp-unscreened';
+  }
+
+  getComplianceLabel(status: string, redFlags: number): string {
+    if (status === 'MATCH') return '🔴 Blocked - Sanctions';
+    if (status === 'POSSIBLE') return '⚠️ Review Required';
+    if (status === 'CLEAR' && redFlags > 0) return `⚠️ ${redFlags} Red Flags`;
+    if (status === 'CLEAR') return '✅ Compliant';
+    return '🛡️ Unscreened';
   }
 }

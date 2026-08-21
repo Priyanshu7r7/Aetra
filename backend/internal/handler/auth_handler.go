@@ -37,6 +37,15 @@ func (h *AuthHandler) SignUp(c *gin.Context) {
 		return
 	}
 
+	refreshToken, err := h.authService.GenerateRefreshToken(user.ID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to generate refresh token"})
+		return
+	}
+
+	// Set HTTP-Only Cookie for Refresh Token
+	c.SetCookie("refresh_token", refreshToken, 3600*24*30, "/", "", false, true)
+
 	c.JSON(http.StatusCreated, gin.H{
 		"user":  user,
 		"token": token,
@@ -61,10 +70,88 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		return
 	}
 
+	refreshToken, err := h.authService.GenerateRefreshToken(user.ID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to generate refresh token"})
+		return
+	}
+
+	// Set HTTP-Only Cookie for Refresh Token (Valid 30 days)
+	// For production over HTTPS, set secure=true instead of false
+	c.SetCookie("refresh_token", refreshToken, 3600*24*30, "/", "", false, true)
+
 	c.JSON(http.StatusOK, gin.H{
 		"user":  user,
 		"token": token,
 	})
+}
+
+// Refresh issues a new access token if the refresh token is valid
+func (h *AuthHandler) Refresh(c *gin.Context) {
+	refreshToken, err := c.Cookie("refresh_token")
+	if err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "refresh token missing"})
+		return
+	}
+
+	// Extract user ID from JSON body or from the previously expired JWT?
+	// It's safer to require the frontend to pass the user ID they want to refresh for,
+	// or decode the expired JWT. For simplicity, we can decode the expired token from Authorization header.
+	// But actually, we can just require the userID in the JSON body.
+	var input struct {
+		UserID uint `json:"user_id" binding:"required"`
+	}
+
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "user_id is required"})
+		return
+	}
+
+	isValid, err := h.authService.ValidateRefreshToken(input.UserID, refreshToken)
+	if err != nil || !isValid {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid refresh token"})
+		return
+	}
+
+	// Get user from DB to generate new token
+	user, err := h.authService.GetUserByID(input.UserID)
+	if err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "user not found"})
+		return
+	}
+
+	newToken, err := h.authService.GenerateToken(user)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to generate token"})
+		return
+	}
+
+	// Rotate refresh token for security (optional but best practice)
+	h.authService.RevokeRefreshToken(input.UserID, refreshToken)
+	newRefreshToken, _ := h.authService.GenerateRefreshToken(input.UserID)
+	c.SetCookie("refresh_token", newRefreshToken, 3600*24*30, "/", "", false, true)
+
+	c.JSON(http.StatusOK, gin.H{
+		"token": newToken,
+	})
+}
+
+// Logout revokes the current refresh token and clears the cookie
+func (h *AuthHandler) Logout(c *gin.Context) {
+	userID, exists := c.Get("user_id")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+
+	refreshToken, err := c.Cookie("refresh_token")
+	if err == nil {
+		h.authService.RevokeRefreshToken(userID.(uint), refreshToken)
+	}
+
+	// Clear cookie
+	c.SetCookie("refresh_token", "", -1, "/", "", false, true)
+	c.JSON(http.StatusOK, gin.H{"message": "logged out successfully"})
 }
 
 // GetMe returns the current authenticated user's profile.
@@ -173,4 +260,37 @@ func (h *AuthHandler) UpdateUser(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, updatedUser)
+}
+
+// ChangePassword allows an authenticated user to change their password
+func (h *AuthHandler) ChangePassword(c *gin.Context) {
+	userID, exists := c.Get("user_id")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+
+	var input struct {
+		OldPassword string `json:"old_password" binding:"required"`
+		NewPassword string `json:"new_password" binding:"required,min=6"`
+	}
+
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	if err := h.authService.ChangePassword(userID.(uint), input.OldPassword, input.NewPassword); err != nil {
+		// Differentiate between bad password and other errors for UX
+		if err.Error() == "incorrect old password" {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
+		} else {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		}
+		return
+	}
+
+	// Revoke the current HTTP-only cookie since all sessions are terminated
+	c.SetCookie("refresh_token", "", -1, "/", "", false, true)
+	c.JSON(http.StatusOK, gin.H{"message": "password updated successfully. please log in again"})
 }

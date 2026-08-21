@@ -8,7 +8,7 @@ import (
 	"github.com/go-pdf/fpdf"
 )
 
-func renderProformaInvoicePDF(pdf *AetraPdf, data map[string]interface{}, firm *models.FirmProfile) {
+func renderProformaInvoicePDF(pdf *RevoximPdf, data map[string]interface{}, firm *models.FirmProfile) {
 	// Setup document font and margins
 	pdf.SetFont("Arial", "", 9.5)
 	pdf.SetMargins(20, 20, 20)

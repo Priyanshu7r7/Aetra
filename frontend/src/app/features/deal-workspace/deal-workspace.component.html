@@ -6,10 +6,14 @@
     [product]="product"
     [lead]="lead"
     [pipelineStages]="pipelineStages"
+    [complianceStatus]="complianceStatus"
+    [activeTab]="activeTab"
+    (activeTabChange)="activeTab = $event"
     (shareDeal)="generateShareLink()"
     (shareDataPack)="generateDataPackLink()"
     (openNotes)="scrollToElement('notes-accordion'); openNotesAccordion()"
     (openHelp)="isHelpDrawerOpen = true"
+    (openHealthPanel)="toggleHealthPanel()"
     (openProductIntelligence)="showProductIntelligence = true"
     (openStudio)="goToStudio()">
   </app-deal-header>
@@ -82,49 +86,153 @@
     </div>
   </div>
 
-  <!-- SECTION 2.5 — COMPLIANCE BANNERS -->
-  <ng-container *ngIf="complianceStatus">
-    
-    <!-- POSSIBLE MATCH BANNER -->
-    <div class="compliance-banner banner-possible" *ngIf="complianceStatus?.overall_status === 'POSSIBLE'">
-      <div class="banner-content">
-        <div class="banner-icon">⚠️</div>
-        <div class="banner-text">
-          <strong>Compliance flag — Review required before shipping.</strong>
-          <span *ngFor="let entity of getPossibleEntities()">
-            {{ entity.entity_type | lowercase }} '{{ entity.entity_name }}' has a possible match ({{ entity.score ? (entity.score * 100 | number:'1.0-0') : 0 }}%).
-          </span>
+  <!-- SECTION 2.1 — TAB NAVIGATION (MOVED TO HEADER) -->
+
+  <!-- SECTION 2.5 — BUYER SCREENING PANEL (COMPLIANCE TAB ONLY) -->
+  <div class="screening-panel" *ngIf="activeTab === 'COMPLIANCE' && complianceStatus">
+
+    <!-- ── BUYER SCREENING RESULT CARD ── -->
+    <ng-container *ngIf="complianceStatus.entities?.BUYER as buyer">
+
+      <!-- UNSCREENED STATE -->
+      <div class="screening-card unscreened" *ngIf="buyer.status === 'UNSCREENED'">
+        <div class="screening-card-header">
+          <div class="screening-icon">🛡️</div>
+          <div>
+            <div class="screening-title">Buyer Not Yet Screened</div>
+            <div class="screening-subtitle">Run a sanctions check on this buyer before proceeding.</div>
+          </div>
+          <button class="screening-run-btn" [disabled]="isScreening" (click)="runManualScreening()">
+            <svg *ngIf="isScreening" class="btn-spinner-sm" viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2" stroke-dasharray="31.4 31.4" stroke-linecap="round"><animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="1s" repeatCount="indefinite" /></circle>
+            </svg>
+            {{ isScreening ? 'Screening...' : 'Run Screening' }}
+          </button>
         </div>
       </div>
-      <div class="banner-action">
-        <button *ngIf="getPossibleEntities().length === 1" class="btn-review" (click)="openMatchIntelligenceForFirstPossible()">
-          Review
-        </button>
-        <a *ngIf="getPossibleEntities().length > 1" class="link-review-all" (click)="openMatchIntelligenceForFirstPossible()">
-          View all ({{ getPossibleEntities().length }})
-        </a>
-      </div>
-    </div>
 
-    <!-- CONFIRMED MATCH BANNER -->
+      <!-- SCREENED STATE (CLEAR / POSSIBLE / MATCH) -->
+      <div class="screening-card screened" *ngIf="buyer.status !== 'UNSCREENED'"
+           [class.result-clear]="buyer.status === 'CLEAR'"
+           [class.result-possible]="buyer.status === 'POSSIBLE'"
+           [class.result-match]="buyer.status === 'MATCH'">
+
+        <div class="screening-card-header">
+          <!-- Status Icon -->
+          <div class="screening-result-icon">
+            <span *ngIf="buyer.status === 'CLEAR'">✅</span>
+            <span *ngIf="buyer.status === 'POSSIBLE'">⚠️</span>
+            <span *ngIf="buyer.status === 'MATCH'">🔴</span>
+          </div>
+
+          <!-- Title + Entity -->
+          <div class="screening-card-info">
+            <div class="screening-title">
+              <span *ngIf="buyer.status === 'CLEAR'">No Sanctions Found</span>
+              <span *ngIf="buyer.status === 'POSSIBLE'">Possible Match — Review Required</span>
+              <span *ngIf="buyer.status === 'MATCH'">Confirmed Sanctions Match</span>
+            </div>
+            <div class="screening-subtitle">
+              Buyer: <strong>{{ buyer.entity_name }}</strong>
+              <span *ngIf="buyer.screened_at"> · Last screened {{ buyer.screened_at | date:'d MMM y, h:mm a' }}</span>
+            </div>
+            <!-- Match detail -->
+            <div class="screening-match-detail" *ngIf="buyer.status !== 'CLEAR'">
+              Matched: <strong>{{ buyer.matched_caption || buyer.triggered_alias }}</strong>
+              <span *ngIf="buyer.score"> ({{ buyer.score * 100 | number:'1.0-0' }}% confidence)</span>
+            </div>
+          </div>
+
+          <!-- Actions -->
+          <div class="screening-card-actions">
+            <button class="screening-run-btn secondary" [disabled]="isScreening" (click)="runManualScreening()" title="Re-run screening with latest data">
+              <svg *ngIf="isScreening" class="btn-spinner-sm" viewBox="0 0 24 24" fill="none">
+                <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2" stroke-dasharray="31.4 31.4" stroke-linecap="round"><animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="1s" repeatCount="indefinite" /></circle>
+              </svg>
+              <span *ngIf="!isScreening">↻</span>
+              {{ isScreening ? 'Re-screening...' : 'Re-Screen' }}
+            </button>
+            <button class="screening-run-btn" *ngIf="buyer.status === 'POSSIBLE'" (click)="openMatchIntelligenceForFirstPossible()">Review Match</button>
+            <button class="screening-run-btn danger" *ngIf="buyer.status === 'MATCH'" (click)="requestOverride()">Review & Override</button>
+            <button class="screening-run-btn secondary" *ngIf="buyer.status === 'CLEAR'"
+              [disabled]="hasPendingOfac50 || isViewingCompliancePdf"
+              (click)="viewComplianceCertificate()">
+              <svg *ngIf="isViewingCompliancePdf" class="btn-spinner-sm" viewBox="0 0 24 24" fill="none">
+                <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2" stroke-dasharray="31.4 31.4" stroke-linecap="round"><animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="1s" repeatCount="indefinite" /></circle>
+              </svg>
+              <span *ngIf="!isViewingCompliancePdf">👁️</span>
+              {{ isViewingCompliancePdf ? 'Opening...' : 'View Report' }}
+            </button>
+            <button class="screening-run-btn" *ngIf="buyer.status === 'CLEAR'"
+              [disabled]="hasPendingOfac50 || isDownloadingCompliancePdf"
+              (click)="downloadComplianceCertificate()">
+              <svg *ngIf="isDownloadingCompliancePdf" class="btn-spinner-sm" viewBox="0 0 24 24" fill="none">
+                <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2" stroke-dasharray="31.4 31.4" stroke-linecap="round"><animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="1s" repeatCount="indefinite" /></circle>
+              </svg>
+              {{ isDownloadingCompliancePdf ? 'Generating...' : '📄 Download Report' }}
+            </button>
+          </div>
+        </div>
+
+        <!-- ── AUDIT BRIEF (MAIN POINTS) ── -->
+        <div class="audit-brief-container" *ngIf="buyer.status === 'CLEAR'">
+          <div class="audit-brief-title">Audit Report Summary</div>
+          <div class="audit-brief-grid">
+            <div class="brief-item">
+              <div class="brief-label">Entity Sanctions Check</div>
+              <div class="brief-value safe">
+                <span class="dot safe-dot"></span> Passed
+              </div>
+            </div>
+            
+            <div class="brief-item">
+              <div class="brief-label">OFAC 50% Rule (UBO)</div>
+              <div class="brief-value" [ngClass]="hasPendingOfac50 ? 'warn' : 'safe'">
+                <span class="dot" [ngClass]="hasPendingOfac50 ? 'warn-dot' : 'safe-dot'"></span> 
+                {{ hasPendingOfac50 ? 'Analyzing...' : 'Clear' }}
+              </div>
+            </div>
+
+            <div class="brief-item">
+              <div class="brief-label">Behavioral Risk Flags</div>
+              <div class="brief-value" [ngClass]="complianceStatus?.red_flag_count > 0 ? 'warn' : 'safe'">
+                <span class="dot" [ngClass]="complianceStatus?.red_flag_count > 0 ? 'warn-dot' : 'safe-dot'"></span> 
+                {{ complianceStatus?.red_flag_count > 0 ? complianceStatus.red_flag_count + ' Flags Detected' : 'No Flags' }}
+              </div>
+            </div>
+
+            <div class="brief-item">
+              <div class="brief-label">Action Required</div>
+              <div class="brief-value info">
+                <span class="dot info-dot"></span> {{ complianceStatus?.red_flag_count > 0 ? 'Review Advisory' : 'Proceed with Deal' }}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- UBO Pending row -->
+        <div class="screening-ofac-row" *ngIf="hasPendingOfac50">
+          <svg class="btn-spinner-sm" style="color: #6366f1;" viewBox="0 0 24 24" fill="none">
+            <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2" stroke-dasharray="31.4 31.4" stroke-linecap="round"><animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="1s" repeatCount="indefinite" /></circle>
+          </svg>
+          UBO / OFAC 50% ownership analysis in progress…
+        </div>
+
+        <!-- UBO Match row -->
+        <div class="screening-ofac-row match" *ngFor="let e of getOfac50MatchEntities()">
+          ⚠️ UBO: <strong>{{ e.ofac50_owner_name }}</strong> owns {{ (e.ofac50_ownership_pct || 0) * 100 | number:'1.0-0' }}% — sanctioned under OFAC 50% Rule
+        </div>
+      </div>
+    </ng-container>
+
+    <!-- CONFIRMED MATCH banner (still needed for deal lock state) -->
     <div class="compliance-banner banner-match" *ngIf="complianceStatus?.overall_status === 'MATCH'">
       <div class="banner-content">
         <div class="banner-icon">🔴</div>
         <div class="banner-text">
           <strong>Deal Locked — Sanctions Match Detected</strong>
-          <span *ngFor="let entity of getMatchedEntities()">
-            {{ entity.entity_type | lowercase }} '{{ entity.entity_name }}' has a confirmed sanctions match ({{ entity.score ? (entity.score * 100 | number:'1.0-0') : 0 }}%).
-          </span>
-          <span>All shipping documents are blocked. A compliance override is required.</span>
+          <span>All shipping documents are blocked until a compliance override is approved.</span>
         </div>
-      </div>
-      <div class="banner-action">
-        <button *ngIf="getMatchedEntities().length === 1" class="btn-review" (click)="requestOverride()">
-          Review & Override
-        </button>
-        <a *ngIf="getMatchedEntities().length > 1" class="link-review-all" (click)="requestOverride()">
-          View all ({{ getMatchedEntities().length }})
-        </a>
       </div>
     </div>
 
@@ -145,11 +253,38 @@
         </details>
       </div>
     </div>
-  </ng-container>
+
+    <!-- Generate Compliance Certificate (when not CLEAR — separate action) -->
+    <div style="margin: 0.5rem 0; display: flex; gap: 0.75rem;" *ngIf="complianceStatus?.entities?.BUYER?.status !== 'UNSCREENED' && complianceStatus?.entities?.BUYER?.status !== 'CLEAR'">
+      <button class="btn-secondary" style="display: flex; align-items: center; gap: 0.5rem;"
+        [disabled]="hasPendingOfac50 || isViewingCompliancePdf"
+        (click)="viewComplianceCertificate()"
+        [title]="hasPendingOfac50 ? 'Waiting for UBO analysis to complete.' : 'View PDF'">
+        <svg *ngIf="isViewingCompliancePdf" class="btn-spinner-sm" viewBox="0 0 24 24" fill="none">
+          <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2" stroke-dasharray="31.4 31.4" stroke-linecap="round"><animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="1s" repeatCount="indefinite" /></circle>
+        </svg>
+        <span *ngIf="!isViewingCompliancePdf">👁️</span>
+        View Compliance Certificate
+      </button>
+      <button class="btn-secondary" style="display: flex; align-items: center; gap: 0.5rem;"
+        [disabled]="hasPendingOfac50 || isDownloadingCompliancePdf"
+        (click)="downloadComplianceCertificate()"
+        [title]="hasPendingOfac50 ? 'Waiting for UBO analysis to complete.' : 'Download PDF'">
+        <svg *ngIf="isDownloadingCompliancePdf" class="btn-spinner-sm" viewBox="0 0 24 24" fill="none">
+          <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2" stroke-dasharray="31.4 31.4" stroke-linecap="round"><animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="1s" repeatCount="indefinite" /></circle>
+        </svg>
+        <span *ngIf="!isDownloadingCompliancePdf">📄</span>
+        Generate Compliance Certificate
+      </button>
+    </div>
+
+  </div>
+
 
 
 
   <!-- SECTION 3 — THE 7-PHASE PIPELINE STEPPER -->
+  <div *ngIf="activeTab === 'OVERVIEW'">
   <section class="stepper-section" *ngIf="product">
     <div class="stepper-card">
       <div class="stepper-track">
@@ -293,6 +428,28 @@
         </div>
       </div>
     </div>
+
+    <!-- SECTION 4.5 — LIVE SHIPMENT TRACKING WIDGET -->
+    <section class="shipment-widget-section" style="margin-top: 2rem;">
+      <div class="wtdn-card" style="background: var(--bg-card); border: 1px solid var(--border-default); border-left: 4px solid var(--revoxim-blue); padding: 24px; border-radius: 16px; box-shadow: var(--revoxim-shadow-card); color: var(--text-primary);">
+        <h2 class="wtdn-title" style="margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.5rem; color: var(--text-primary);">
+          🚢 Live Shipment Tracking
+        </h2>
+
+        <!-- Link Form (if not linked) -->
+        <div *ngIf="!activeShipment" class="link-shipment-form" style="display: flex; gap: 1rem; align-items: center;">
+          <input type="text" [(ngModel)]="linkBlNumber" placeholder="Enter BL Number to link..." class="form-input" style="flex: 1; padding: 0.75rem 1rem; background: var(--bg-inset); border: 1px solid var(--border-default); border-radius: 8px; color: var(--text-primary);">
+          <button class="wtdn-btn" (click)="linkShipment()" [disabled]="isLinkingShipment" style="background: var(--revoxim-blue); color: white; padding: 0.75rem 1.5rem; border-radius: 8px; font-weight: 500; border: none; cursor: pointer;">
+            {{ isLinkingShipment ? 'Linking...' : 'Link Shipment' }}
+          </button>
+        </div>
+
+        <!-- Tracking Timeline (if linked) -->
+        <div *ngIf="activeShipment">
+          <app-shipment-timeline [shipment]="activeShipment"></app-shipment-timeline>
+        </div>
+      </div>
+    </section>
 
        <!-- SECTION 5 — THE PHASE DETAIL PANEL -->
     <section id="phase-detail-section" class="phase-detail-container" *ngIf="product">
@@ -719,19 +876,27 @@
 
     <app-pnl-accordion
       [isExpanded]="isPnlExpanded"
-      [product]="product"
       [dealCosts]="dealCosts"
       [estimatedRevenue]="estimatedRevenue"
       [totalCosts]="totalCosts"
+      [actualTotalCosts]="actualTotalCosts"
       [grossProfit]="grossProfit"
+      [actualGrossProfit]="actualGrossProfit"
       [marginPercentage]="marginPercentage"
+      [actualMarginPercentage]="actualMarginPercentage"
+      [liveMarginPercentage]="liveMarginPercentage"
+      [hasActualCosts]="hasActualCosts"
+      [showMarginAlert]="showMarginAlert"
+      [liveExchangeRate]="liveExchangeRate"
       [editingCosts]="editingCosts"
       [savingCosts]="savingCosts"
       [costsForm]="costsForm"
       [costCurrencies]="costCurrencies"
+      [product]="product"
       (toggleExpand)="isPnlExpanded = !isPnlExpanded"
       (toggleEdit)="toggleEditCosts()"
-      (save)="saveCosts()">
+      (save)="saveCosts()"
+      (useLiveRate)="applyLiveRate()">
     </app-pnl-accordion>
 
     <app-compliance-accordion
@@ -781,6 +946,8 @@
     [productName]="product.product_name || ''"
     (close)="showProductIntelligence = false">
   </app-product-intelligence-modal>
+
+  </div> <!-- End of OVERVIEW tab -->
 
   <!-- MATCH INTELLIGENCE MODAL -->
   <div class="modal-overlay" *ngIf="showMatchIntelligenceModal" (click)="closeMatchIntelligenceModal()">

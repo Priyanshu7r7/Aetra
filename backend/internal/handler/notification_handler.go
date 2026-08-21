@@ -18,7 +18,7 @@ func NewNotificationHandler(s *service.NotificationService) *NotificationHandler
 
 // GetNotifications returns a list of notifications for the current user.
 func (h *NotificationHandler) GetNotifications(c *gin.Context) {
-	userID := c.MustGet("userID").(uint)
+	userID := c.MustGet("user_id").(uint)
 
 	notifications, err := h.service.GetNotifications(userID, 50)
 	if err != nil {
@@ -31,7 +31,7 @@ func (h *NotificationHandler) GetNotifications(c *gin.Context) {
 
 // GetUnreadCount returns the count of unread notifications.
 func (h *NotificationHandler) GetUnreadCount(c *gin.Context) {
-	userID := c.MustGet("userID").(uint)
+	userID := c.MustGet("user_id").(uint)
 
 	count, err := h.service.GetUnreadCount(userID)
 	if err != nil {
@@ -44,7 +44,7 @@ func (h *NotificationHandler) GetUnreadCount(c *gin.Context) {
 
 // MarkRead marks a single notification as read.
 func (h *NotificationHandler) MarkRead(c *gin.Context) {
-	userID := c.MustGet("userID").(uint)
+	userID := c.MustGet("user_id").(uint)
 	idStr := c.Param("id")
 	id, _ := strconv.ParseUint(idStr, 10, 32)
 
@@ -59,7 +59,7 @@ func (h *NotificationHandler) MarkRead(c *gin.Context) {
 
 // MarkAllRead marks all notifications for the user as read.
 func (h *NotificationHandler) MarkAllRead(c *gin.Context) {
-	userID := c.MustGet("userID").(uint)
+	userID := c.MustGet("user_id").(uint)
 
 	err := h.service.MarkAllRead(userID)
 	if err != nil {

@@ -129,6 +129,11 @@ func RunMidFlightRescan(leadService *LeadService, osClient *OpenSanctionsClient)
 							"status_change":         statusChange,
 							"delisting_reason_hint": delistingHint,
 						})
+						
+						// OFAC 50% Traversal on rescan (catches newly sanctioned owners)
+						if res.MatchedID != "" && res.Score != nil && *res.Score >= 0.80 {
+							go TraverseOwnershipAsync(osClient, res.MatchedID, logRecord.ID, db)
+						}
 					}
 				}
 
@@ -224,7 +229,7 @@ func sendComplianceAlertEmail(db *gorm.DB, userID uint, deal models.LeadProduct,
 
 	appURL := os.Getenv("FRONTEND_URL")
 	if appURL == "" {
-		appURL = "https://app.aetra.net"
+		appURL = "https://app.revoxim.net"
 	}
 	dealLink := fmt.Sprintf("%s/leads/%d/deal/%d", appURL, lead.ID, deal.ID)
 
@@ -246,7 +251,7 @@ func sendComplianceAlertEmail(db *gorm.DB, userID uint, deal models.LeadProduct,
 		"Match Score: %s\n"+
 		"Matched With: %s\n"+
 		"Lists: %s\n\n"+
-		"Please log into Aetra immediately and review this deal before proceeding with any shipment or document generation.\n\n"+
+		"Please log into Revoxim immediately and review this deal before proceeding with any shipment or document generation.\n\n"+
 		"Deal Link: %s", 
 		subject, deal.ProductName, lead.ContactName, 
 		entityType, entityName, 

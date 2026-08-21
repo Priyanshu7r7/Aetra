@@ -3,6 +3,7 @@ package handler
 import (
 	"net/http"
 
+	"exim-backend/internal/dto"
 	"exim-backend/internal/models"
 	"exim-backend/internal/service"
 
@@ -28,7 +29,7 @@ func (h *FirmHandler) GetProfile(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, profile)
+	c.JSON(http.StatusOK, dto.ToFirmProfileDTO(profile))
 }
 
 // SaveProfile creates or updates the firm profile.
@@ -48,7 +49,7 @@ func (h *FirmHandler) SaveProfile(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, input)
+	c.JSON(http.StatusOK, dto.ToFirmProfileDTO(&input))
 }
 
 // UploadStamp handles company stamp image upload.

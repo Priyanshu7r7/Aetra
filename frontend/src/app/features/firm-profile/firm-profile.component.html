@@ -22,7 +22,7 @@
 
         <div class="form-field">
           <label>Company Name *</label>
-          <input type="text" [(ngModel)]="firmProfile.company_name" placeholder="E.g. Aetra Global Exports Ltd.">
+          <input type="text" [(ngModel)]="firmProfile.company_name" placeholder="E.g. Revoxim Global Exports Ltd.">
         </div>
 
         <div class="form-field">
@@ -89,6 +89,10 @@
         <div class="form-field">
           <label>Compliance Filing Deadline (Days)</label>
           <input type="number" [(ngModel)]="firmProfile.export_declaration_days_limit" placeholder="E.g. 30">
+        </div>
+        <div class="form-field">
+          <label>Margin Drop Alert Threshold (%)</label>
+          <input type="number" step="0.1" [(ngModel)]="firmProfile.margin_drop_alert_threshold" placeholder="E.g. 2.0">
         </div>
       </div>
     </section>

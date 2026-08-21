@@ -1,0 +1,96 @@
+<div class="shipment-timeline-container" *ngIf="shipment">
+  <div class="header">
+    <div class="shipment-info">
+      <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+        <h3>
+          <span *ngIf="shipment.transport_mode !== 'AIR'">BL: {{ shipment.bl_number }}</span>
+          <span *ngIf="shipment.transport_mode === 'AIR'">AWB: {{ shipment.bl_number }}</span>
+        </h3>
+        
+        <!-- Transport Mode Toggle -->
+        <div class="premium-toggle">
+          <button 
+            (click)="setTransportMode('OCEAN')" 
+            [class.active]="shipment.transport_mode !== 'AIR'">
+            🚢 Ocean
+          </button>
+          <button 
+            (click)="setTransportMode('AIR')" 
+            [class.active]="shipment.transport_mode === 'AIR'"
+            [class.active-air]="shipment.transport_mode === 'AIR'">
+            ✈️ Air
+          </button>
+        </div>
+      </div>
+      <p class="text-gray-500 text-sm" *ngIf="shipment.transport_mode !== 'AIR'">
+        {{ shipment.carrier_scac }} • {{ shipment.vessel_name }} 
+        <span *ngIf="shipment.vessel_imo"> • IMO: {{ shipment.vessel_imo }}</span>
+      </p>
+    </div>
+    <div class="status-badge" [ngClass]="shipment.current_milestone">
+      {{ shipment.transport_mode === 'AIR' && shipment.current_milestone === 'OCEAN_TRANSIT' ? 'IN FLIGHT' : shipment.current_milestone.replace('_', ' ') }}
+    </div>
+  </div>
+
+  <div *ngIf="shipment.current_milestone === 'OCEAN_TRANSIT' || shipment.current_milestone === 'AIR_TRANSIT'" style="margin-bottom: 15px; padding: 10px; border-radius: 8px; background: rgba(37, 99, 235, 0.05); border: 1px solid rgba(37, 99, 235, 0.2); display: flex; align-items: center; gap: 10px;">
+    <i class="fas fa-satellite-dish" style="color: var(--primary-color);"></i>
+    <!-- If MMSI is set, display it nicely -->
+    <ng-container *ngIf="shipment.vessel_mmsi; else mmsiInputTemplate">
+      <span style="font-size: 0.9rem; color: var(--text-color);">Live Tracking Active ({{ shipment.transport_mode === 'AIR' ? 'Flight' : 'MMSI' }}: <strong>{{ shipment.vessel_mmsi }}</strong>)</span>
+    </ng-container>
+
+    <!-- If MMSI is missing, show the input field -->
+    <ng-template #mmsiInputTemplate>
+      <span style="font-size: 0.9rem; color: var(--text-color);">Live Tracking:</span>
+      <input type="text" #mmsiInput [placeholder]="shipment.transport_mode === 'AIR' ? 'Enter Flight Number (e.g. EK202)' : 'Enter Vessel MMSI'" style="padding: 6px 10px; border-radius: 4px; border: 1px solid var(--border-color); flex-grow: 1; max-width: 250px;">
+      <button (click)="saveMmsi(mmsiInput.value)" style="padding: 6px 12px; border-radius: 4px; background: var(--primary-color); color: white; border: none; cursor: pointer; font-size: 0.85rem;">Save</button>
+    </ng-template>
+  </div>
+
+  <div *ngIf="demurrageWarning" class="demurrage-alert">
+    🚨 Demurrage Risk: Last Free Day is in {{ daysToDemurrage }} days ({{ shipment.last_free_day | date }}). Please arrange pickup.
+  </div>
+
+  <!-- Map Container -->
+  <div class="map-wrapper" [class.hidden]="!isCompleted('OCEAN_TRANSIT') && !isCompleted('AIR_TRANSIT')">
+    <div #map class="map-container"></div>
+    <div class="map-overlay">{{ shipment.transport_mode === 'AIR' ? 'Live Flight Tracker' : 'Live AIS Tracker' }}</div>
+  </div>
+
+  <!-- Container Selector Tabs -->
+  <div class="container-tabs" *ngIf="shipment.containers && shipment.containers.length > 0" style="display: flex; gap: 10px; margin-bottom: 20px; overflow-x: auto; padding-bottom: 10px;">
+    <button *ngFor="let c of shipment.containers; let i = index" 
+            (click)="selectContainer(i)"
+            [class.active]="i === activeContainerIndex"
+            style="padding: 8px 16px; border-radius: 20px; border: 1px solid var(--border-color); background: transparent; cursor: pointer; white-space: nowrap;"
+            [style.background]="i === activeContainerIndex ? 'var(--primary-color)' : 'transparent'"
+            [style.color]="i === activeContainerIndex ? 'white' : 'inherit'">
+      <i class="fas fa-box" style="margin-right: 6px;"></i>
+      {{ c.container_no }} ({{ c.equipment_type }})
+    </button>
+  </div>
+
+  <div *ngIf="activeContainer" style="margin-bottom: 15px; font-weight: 500; font-size: 0.9rem; color: var(--text-secondary);">
+    Status: <span style="color: var(--text-color);">{{ activeContainer.current_milestone.replace('_', ' ') }}</span>
+    <span *ngIf="activeContainer.weight_lbs"> • {{ activeContainer.weight_lbs }} lbs</span>
+  </div>
+
+  <!-- Timeline -->
+  <div class="timeline">
+    <div class="milestone" *ngFor="let event of filteredEvents" [class.completed]="true" [class.exception]="event.is_exception">
+      <div class="dot" [style.background]="event.is_exception ? '#ef4444' : ''"></div>
+      <div class="content">
+        <h4 [style.color]="event.is_exception ? '#ef4444' : ''">
+          <i class="fas fa-exclamation-triangle" *ngIf="event.is_exception" style="margin-right: 5px;"></i>
+          {{ event.event_label }}
+        </h4>
+        <p class="time">{{ event.occurred_at | date:'medium' }}</p>
+        <p class="location" *ngIf="event.location">{{ event.location }}</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div *ngIf="!shipment" class="empty-state">
+  <p>No shipment data available.</p>
+</div>

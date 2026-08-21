@@ -5,25 +5,30 @@ import (
 
 	"exim-backend/internal/handler"
 	"exim-backend/internal/middleware"
+	"exim-backend/internal/audit"
 
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
+	"github.com/redis/go-redis/v9"
+	"time"
 )
 
 // Setup creates and configures the Gin router with all routes.
-func Setup(authHandler *handler.AuthHandler, leadHandler *handler.LeadHandler, scoHandler *handler.SCOHandler, firmHandler *handler.FirmHandler, genDocHandler *handler.GeneratedDocHandler, notifHandler *handler.NotificationHandler, complianceHandler *handler.ComplianceHandler, globalComplianceHandler *handler.GlobalComplianceHandler, searchHandler *handler.SearchHandler, lcComplianceHandler *handler.LcComplianceHandler, schemaHandler *handler.SchemaHandler, sanctionsHandler *handler.SanctionsHandler, productIntelligenceHandler *handler.ProductIntelligenceHandler, uploadDir string, jwtSecret string) *gin.Engine {
+func Setup(authHandler *handler.AuthHandler, leadHandler *handler.LeadHandler, scoHandler *handler.SCOHandler, firmHandler *handler.FirmHandler, genDocHandler *handler.GeneratedDocHandler, notifHandler *handler.NotificationHandler, complianceHandler *handler.ComplianceHandler, globalComplianceHandler *handler.GlobalComplianceHandler, searchHandler *handler.SearchHandler, lcComplianceHandler *handler.LcComplianceHandler, schemaHandler *handler.SchemaHandler, sanctionsHandler *handler.SanctionsHandler, productIntelligenceHandler *handler.ProductIntelligenceHandler, shipmentHandler *handler.ShipmentHandler, webhookHandler *handler.WebhookHandler, auditHandler *handler.AuditHandler, jobHandler *handler.JobHandler, auditWriter *audit.Writer, uploadDir string, jwtSecret string, redisClient *redis.Client) *gin.Engine {
 	r := gin.Default()
 
 	configHandler := handler.NewConfigHandler()
 
 	// CORS configuration
 	corsConfig := cors.DefaultConfig()
-	corsConfig.AllowAllOrigins = true
+	corsConfig.AllowOrigins = []string{"http://localhost:4200"}
+	corsConfig.AllowCredentials = true
 	corsConfig.AllowHeaders = []string{"Origin", "Content-Length", "Content-Type", "Authorization"}
 	r.Use(cors.New(corsConfig))
 
-	// Serve uploaded files statically
-	r.Static("/uploads", "./"+uploadDir)
+	// Local fallback for R2 bypass
+	r.Static("/uploads", "./uploads")
+
 
 	// Health check
 	r.GET("/ping", func(c *gin.Context) {
@@ -34,7 +39,7 @@ func Setup(authHandler *handler.AuthHandler, leadHandler *handler.LeadHandler, s
 	r.GET("/", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{
 			"status":      "running",
-			"application": "Aetra EXIM Backend",
+			"application": "Revoxim EXIM Backend",
 			"version":     "1.0.0",
 		})
 	})
@@ -46,18 +51,42 @@ func Setup(authHandler *handler.AuthHandler, leadHandler *handler.LeadHandler, s
 
 	// API routes
 	api := r.Group("/api")
+	api.Use(middleware.GlobalRateLimit())
 	{
 		// Public auth routes
 		api.POST("/auth/signup", authHandler.SignUp)
-		api.POST("/auth/login", authHandler.Login)
+		api.POST("/auth/login", middleware.AuthRateLimit(), authHandler.Login)
+		api.POST("/auth/refresh", middleware.AuthRateLimit(), authHandler.Refresh)
 		api.GET("/share/:token", leadHandler.GetSharedDeal)
+
+		// Webhooks (Public, but secured via HMAC signatures inside the handler)
+		api.POST("/webhooks/terminal49", webhookHandler.HandleTerminal49Webhook)
 
 		// Protected routes — require valid JWT
 		protected := api.Group("")
 		protected.Use(middleware.AuthMiddleware(jwtSecret))
+		protected.Use(middleware.UserRateLimit())
+		protected.Use(middleware.AuditMiddleware(auditWriter))
 		{
-			// User management
-			protected.GET("/users/me", authHandler.GetMe)
+			// ── Jobs ──────────────────────────────────────────────────
+			protected.GET("/jobs/:id", jobHandler.GetJobStatus)
+
+			// Admin
+			protected.GET("/admin/audit-logs", middleware.RequireRole("super_admin", "firm_owner"), auditHandler.GetLogs)
+
+			// Auth
+			protected.GET("/auth/me", authHandler.GetMe)
+			protected.POST("/auth/logout", authHandler.Logout)
+			protected.PUT("/auth/password", authHandler.ChangePassword)
+
+			// Shipments tracking
+			protected.POST("/shipments/track", shipmentHandler.TrackNewShipment)
+			protected.GET("/shipments/:id", shipmentHandler.GetShipmentByID)
+			protected.GET("/shipments/deal/:product_id", shipmentHandler.GetDealShipment)
+			protected.GET("/shipments/global", shipmentHandler.GetGlobalShipments)
+			protected.PUT("/shipments/:id/mmsi", shipmentHandler.UpdateMMSI)
+			protected.PUT("/shipments/:id/mode", shipmentHandler.UpdateTransportMode)
+			protected.GET("/shipments/:id/track", shipmentHandler.GetTrackHistory)
 			protected.POST("/users", middleware.RequireRole("firm_owner", "manager"), authHandler.CreateUser)
 			protected.GET("/users/my-team", middleware.RequireRole("firm_owner", "manager"), authHandler.GetMyTeam)
 			protected.GET("/users/platform-tenants", middleware.RequireRole("super_admin"), authHandler.GetAllPlatformTenants)
@@ -120,7 +149,7 @@ func Setup(authHandler *handler.AuthHandler, leadHandler *handler.LeadHandler, s
 			protected.POST("/leads/:id/sco", scoHandler.Upload)
 
 			// Firm Profile routes
-			protected.GET("/firm/profile", middleware.RequireRole("firm_owner", "individual"), firmHandler.GetProfile)
+			protected.GET("/firm/profile", middleware.APICache(redisClient, 5*time.Minute), middleware.RequireRole("firm_owner", "individual"), firmHandler.GetProfile)
 			protected.PUT("/firm/profile", middleware.RequireRole("firm_owner", "individual"), firmHandler.SaveProfile)
 			protected.POST("/firm/profile/stamp", middleware.RequireRole("firm_owner", "individual"), firmHandler.UploadStamp)
 			protected.POST("/firm/profile/signature", middleware.RequireRole("firm_owner", "individual"), firmHandler.UploadSignature)
@@ -142,7 +171,7 @@ func Setup(authHandler *handler.AuthHandler, leadHandler *handler.LeadHandler, s
 			protected.GET("/leads/products/:id/diary", leadHandler.ExportDealDiary)
 
 			// System routes
-			protected.GET("/system/config", configHandler.GetSystemConfig)
+			protected.GET("/system/config", middleware.APICache(redisClient, 1*time.Hour), configHandler.GetSystemConfig)
 
 			// Notification routes
 			protected.GET("/notifications", notifHandler.GetNotifications)
@@ -151,7 +180,7 @@ func Setup(authHandler *handler.AuthHandler, leadHandler *handler.LeadHandler, s
 			protected.PATCH("/notifications/read-all", notifHandler.MarkAllRead)
 
 			// Compliance routes
-			protected.GET("/compliance/rules", complianceHandler.GetRules)
+			protected.GET("/compliance/rules", middleware.APICache(redisClient, 1*time.Hour), complianceHandler.GetRules)
 			protected.GET("/products/:id/intelligence", productIntelligenceHandler.GetProductIntelligence)
 			protected.GET("/leads/products/:id/lc-compliance", lcComplianceHandler.GetLcCompliance)
 			protected.PUT("/leads/products/:id/lc-compliance", lcComplianceHandler.UpdateLcCompliance)

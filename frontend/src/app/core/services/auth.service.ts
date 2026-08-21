@@ -9,7 +9,7 @@ import { isPlatformBrowser } from '@angular/common';
 })
 export class AuthService {
   private apiUrl = 'http://localhost:8080/api/auth';
-  private tokenKey = 'aetra_auth_token';
+  private tokenKey = 'revoxim_auth_token';
   private currentUserSubject = new BehaviorSubject<any>(null);
   private isBrowser: boolean;
 
@@ -21,7 +21,7 @@ export class AuthService {
     this.isBrowser = isPlatformBrowser(platformId);
     
     if (this.isBrowser) {
-      const savedUser = localStorage.getItem('aetra_user');
+      const savedUser = localStorage.getItem('revoxim_user');
       if (savedUser) {
         this.currentUserSubject.next(JSON.parse(savedUser));
       }
@@ -29,21 +29,42 @@ export class AuthService {
   }
 
   signUp(userData: any): Observable<any> {
-    return this.http.post(`${this.apiUrl}/signup`, userData).pipe(
+    return this.http.post(`${this.apiUrl}/signup`, userData, { withCredentials: true }).pipe(
       tap((res: any) => this.handleAuth(res))
     );
   }
 
   login(credentials: any): Observable<any> {
-    return this.http.post(`${this.apiUrl}/login`, credentials).pipe(
+    return this.http.post(`${this.apiUrl}/login`, credentials, { withCredentials: true }).pipe(
       tap((res: any) => this.handleAuth(res))
     );
   }
 
+  refreshToken(): Observable<any> {
+    const user = this.getCurrentUser();
+    if (!user || !user.ID) {
+      throw new Error('User not found');
+    }
+    return this.http.post(`${this.apiUrl}/refresh`, { user_id: user.ID }, { withCredentials: true }).pipe(
+      tap((res: any) => {
+        if (this.isBrowser) {
+          localStorage.setItem(this.tokenKey, res.token);
+        }
+      })
+    );
+  }
+
   logout() {
+    this.http.post(`${this.apiUrl}/logout`, {}, { withCredentials: true }).subscribe({
+      next: () => this.clearSession(),
+      error: () => this.clearSession()
+    });
+  }
+
+  private clearSession() {
     if (this.isBrowser) {
       localStorage.removeItem(this.tokenKey);
-      localStorage.removeItem('aetra_user');
+      localStorage.removeItem('revoxim_user');
     }
     this.currentUserSubject.next(null);
     this.router.navigate(['/auth']);
@@ -52,7 +73,7 @@ export class AuthService {
   private handleAuth(res: any) {
     if (this.isBrowser) {
       localStorage.setItem(this.tokenKey, res.token);
-      localStorage.setItem('aetra_user', JSON.stringify(res.user));
+      localStorage.setItem('revoxim_user', JSON.stringify(res.user));
     }
     this.currentUserSubject.next(res.user);
   }

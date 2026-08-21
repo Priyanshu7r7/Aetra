@@ -67,8 +67,8 @@ func (h *VerifyHandler) VerifyCertificate(c *gin.Context) {
 		},
 		"verification_instructions": "To cryptographically verify this record, compare the SHA-256 hash of the PDF file against the sha256_hash provided here. If they match, the file is authentic. If tsa_status is SECURED, the timestamp is cryptographically bound to the hash.",
 		"limitations_and_disclosures": []string{
-			"For United Nations (UN) designated entities, OpenSanctions (Source 3) acts as the sole automated trigger. Aetra's 3-source fallback verification does not natively parse UN resolutions.",
-			"Sanctions screening relies on public governmental datasets and AI adverse media scraping. Aetra does not guarantee absolute coverage of shadow fleets or proxy companies.",
+			"For United Nations (UN) designated entities, OpenSanctions (Source 3) acts as the sole automated trigger. Revoxim's 3-source fallback verification does not natively parse UN resolutions.",
+			"Sanctions screening relies on public governmental datasets and AI adverse media scraping. Revoxim does not guarantee absolute coverage of shadow fleets or proxy companies.",
 		},
 	})
 }

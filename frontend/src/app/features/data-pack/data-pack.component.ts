@@ -79,7 +79,7 @@ export class DataPackComponent implements OnInit {
 
   openWhatsAppSummary() {
     if (!this.pack) return;
-    const text = `*SHIPMENT DATA PACK*\n\nShipper: ${this.pack.company_name}\nConsignee: ${this.pack.buyer_name}\n\n*ROUTING*\nPOL: ${this.pack.loading_port}\nPOD: ${this.pack.destination_port}\n\n*CARGO*\nCommodity: ${this.pack.product_name}\nHS Code: ${this.pack.hs_code}\nQuantity: ${this.pack.quantity} ${this.pack.quantity_unit}\nGross Weight: ${this.pack.gross_weight} ${this.pack.weight_unit}\n\n*CONTAINER*\nContainer: ${this.pack.container_number || 'TBA'}\nSeal: ${this.pack.seal_no || 'TBA'}\n\nPowered by Aetra`;
+    const text = `*SHIPMENT DATA PACK*\n\nShipper: ${this.pack.company_name}\nConsignee: ${this.pack.buyer_name}\n\n*ROUTING*\nPOL: ${this.pack.loading_port}\nPOD: ${this.pack.destination_port}\n\n*CARGO*\nCommodity: ${this.pack.product_name}\nHS Code: ${this.pack.hs_code}\nQuantity: ${this.pack.quantity} ${this.pack.quantity_unit}\nGross Weight: ${this.pack.gross_weight} ${this.pack.weight_unit}\n\n*CONTAINER*\nContainer: ${this.pack.container_number || 'TBA'}\nSeal: ${this.pack.seal_no || 'TBA'}\n\nPowered by Revoxim`;
     const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
     window.open(url, '_blank');
   }

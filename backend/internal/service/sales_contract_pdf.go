@@ -9,7 +9,7 @@ import (
 	"github.com/go-pdf/fpdf"
 )
 
-func renderSalesContractPDF(pdf *AetraPdf, data map[string]interface{}, firm *models.FirmProfile) {
+func renderSalesContractPDF(pdf *RevoximPdf, data map[string]interface{}, firm *models.FirmProfile) {
 	// Enable auto page break for multi-page document
 	pdf.SetAutoPageBreak(true, 20)
 	pdf.SetFont("Arial", "", 9.5)

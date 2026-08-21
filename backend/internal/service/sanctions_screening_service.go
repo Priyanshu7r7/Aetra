@@ -3,6 +3,7 @@ package service
 import (
 	"encoding/json"
 	"strings"
+	"time"
 
 	"exim-backend/internal/models"
 
@@ -22,6 +23,30 @@ type ScreeningResult struct {
 	MatchedCountries []string
 	MatchedPrograms  []string
 	TriggeredAlias   string
+	OFAC50Status     string
+	OFAC50OwnerName  string
+	OFAC50OwnershipPct float64
+}
+
+// WaitForPendingTraversals polls the database to check if any logs for the given deal/lead are still PENDING.
+func WaitForPendingTraversals(db *gorm.DB, dealID uint, leadID uint, timeout time.Duration) {
+	start := time.Now()
+	for {
+		if time.Since(start) > timeout {
+			return
+		}
+
+		var count int64
+		db.Model(&models.SanctionsScreeningLog{}).
+			Where("(deal_id = ? OR lead_id = ?) AND ofac50_status = 'PENDING'", dealID, leadID).
+			Count(&count)
+
+		if count == 0 {
+			return // All done
+		}
+
+		time.Sleep(500 * time.Millisecond)
+	}
 }
 
 // jaroWinkler computes the Jaro-Winkler distance between two strings
@@ -375,6 +400,11 @@ func RecalculateOverallComplianceStatus(db *gorm.DB, dealID uint) error {
 		if err := db.Where("deal_id = ? AND entity_type = ? AND is_latest = true", dealID, entityType).First(&log).Error; err == nil {
 			status := log.Result
 
+			// OFAC 50% Rule: if UBO traversal found a sanctioned owner, treat as MATCH
+			if log.OFAC50Status != nil && *log.OFAC50Status == "OFAC50_MATCH" {
+				status = "MATCH"
+			}
+
 			// Check for override
 			if status != "CLEAR" && status != "UNSCREENED" {
 				var overrideCount int64
@@ -397,6 +427,12 @@ func RecalculateOverallComplianceStatus(db *gorm.DB, dealID uint) error {
 		} else if entityType == "BUYER" { // Check lead-level for buyer
 			if err := db.Where("lead_id = ? AND entity_type = 'BUYER' AND is_latest = true", deal.LeadID).First(&log).Error; err == nil {
 				status := log.Result
+				
+				// OFAC 50% Rule
+				if log.OFAC50Status != nil && *log.OFAC50Status == "OFAC50_MATCH" {
+					status = "MATCH"
+				}
+
 				if status != "CLEAR" && status != "UNSCREENED" {
 					var overrideCount int64
 					db.Model(&models.SanctionsOverride{}).

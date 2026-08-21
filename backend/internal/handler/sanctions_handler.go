@@ -131,6 +131,16 @@ func (h *SanctionsHandler) GetDealStatus(c *gin.Context) {
 				block["matched_countries"] = countries
 			}
 		}
+		
+		if log.OFAC50Status != nil {
+			block["ofac50_status"] = *log.OFAC50Status
+			if log.OFAC50OwnerName != nil {
+				block["ofac50_owner_name"] = *log.OFAC50OwnerName
+			}
+			if log.OFAC50OwnershipPct != nil {
+				block["ofac50_ownership_pct"] = *log.OFAC50OwnershipPct
+			}
+		}
 
 		// Check if overridden
 		var overrideCount int64
@@ -161,8 +171,8 @@ func (h *SanctionsHandler) GetDealStatus(c *gin.Context) {
 		"has_unresolved_match": hasUnresolvedMatch,
 		"has_override":         hasOverride,
 		"limitations_and_disclosures": []string{
-			"For United Nations (UN) designated entities, OpenSanctions (Source 3) acts as the sole automated trigger. Aetra's 3-source fallback verification does not natively parse UN resolutions.",
-			"Sanctions screening relies on public governmental datasets and AI adverse media scraping. Aetra does not guarantee absolute coverage of shadow fleets or proxy companies.",
+			"For United Nations (UN) designated entities, OpenSanctions (Source 3) acts as the sole automated trigger. Revoxim's 3-source fallback verification does not natively parse UN resolutions.",
+			"Sanctions screening relies on public governmental datasets and AI adverse media scraping. Revoxim does not guarantee absolute coverage of shadow fleets or proxy companies.",
 		},
 	})
 }
@@ -269,6 +279,11 @@ func (h *SanctionsHandler) ManualScreen(c *gin.Context) {
 						}
 					}
 				}(product, finalLog.ID, lead, nameToScreen)
+			}
+			
+			// OFAC 50% TRAVERSAL TRIGGER
+			if finalLog != nil && res.MatchedID != "" && res.Score != nil && *res.Score >= 0.80 {
+				go service.TraverseOwnershipAsync(h.osClient, res.MatchedID, finalLog.ID, h.db)
 			}
 		}
 	}
@@ -418,6 +433,9 @@ func (h *SanctionsHandler) GetComplianceCertificate(c *gin.Context) {
 	} else {
 		redFlags = []service.RedFlag{}
 	}
+	
+	// Safety: Wait for any pending OFAC50 traversals to complete (max 10 seconds)
+	service.WaitForPendingTraversals(h.db, uint(dealID), product.LeadID, 10*time.Second)
 
 	pdfBytes, err := service.RenderComplianceCertificatePDF(product, lead, firm, logs, overrides, redFlags)
 	if err != nil {
@@ -471,6 +489,6 @@ func (h *SanctionsHandler) GetComplianceCertificate(c *gin.Context) {
 	c.Header("Content-Type", "application/pdf")
 	c.Header("Content-Disposition", `inline; filename="Compliance_Certificate_`+dealIDStr+`.pdf"`)
 	// Also pass back the public ID in a custom header so the client knows it
-	c.Header("X-Aetra-Cert-ID", certRecord.PublicID)
+	c.Header("X-Revoxim-Cert-ID", certRecord.PublicID)
 	c.Data(http.StatusOK, "application/pdf", pdfBytes)
 }

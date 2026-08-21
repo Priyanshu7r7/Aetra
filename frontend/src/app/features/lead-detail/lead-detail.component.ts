@@ -208,6 +208,8 @@ export class LeadDetailComponent implements OnInit {
   newEstimatedQtyUnit = 'MT';
   newTargetPrice: number | '' = '';
   newTargetCurrency = 'USD';
+  newEstimatedUnitCost: number | '' = '';
+  newUnitCostCurrency = 'USD';
   newOriginCountry = '';
   newDestinationCountry = '';
   newPackagingType = '';
@@ -465,6 +467,8 @@ export class LeadDetailComponent implements OnInit {
       estimated_qty_unit: this.newEstimatedQtyUnit,
       target_price: this.newTargetPrice === '' ? 0 : this.newTargetPrice,
       target_currency: this.newTargetCurrency,
+      estimated_unit_cost: this.newEstimatedUnitCost === '' ? 0 : this.newEstimatedUnitCost,
+      unit_cost_currency: this.newUnitCostCurrency,
       origin_country: this.formatTitleCase(this.newOriginCountry),
       destination_country: this.formatTitleCase(this.newDestinationCountry),
       packaging_type: this.newPackagingType,
@@ -493,6 +497,7 @@ export class LeadDetailComponent implements OnInit {
             this.newProductIncoterm = 'FOB';
             this.newEstimatedQty = '';
             this.newTargetPrice = '';
+            this.newEstimatedUnitCost = '';
             this.newOriginCountry = '';
             this.newDestinationCountry = '';
             this.newPackagingType = '';

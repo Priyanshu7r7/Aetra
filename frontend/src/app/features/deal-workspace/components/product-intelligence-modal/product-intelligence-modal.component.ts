@@ -88,7 +88,7 @@ export class ProductIntelligenceModalComponent implements OnInit, OnDestroy {
   }
 
   private getHeaders(): { headers: HttpHeaders } {
-    const token = localStorage.getItem('aetra_auth_token') || '';
+    const token = localStorage.getItem('revoxim_auth_token') || '';
     return { headers: new HttpHeaders({ 'Authorization': `Bearer ${token}` }) };
   }
 

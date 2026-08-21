@@ -81,7 +81,7 @@ export const DOCUMENT_CATALOG: TradeDocument[] = [
       {
         title: 'REQUEST FOR QUOTATION',
         fields: [
-          { label: 'To',      value: 'Aetra Global Exports Ltd.',              full: true },
+          { label: 'To',      value: 'Revoxim Global Exports Ltd.',              full: true },
           { label: 'Subject', value: 'RFQ — ICUMSA 45 Refined White Sugar', full: true, bold: true },
         ],
         clauses: [
@@ -153,7 +153,7 @@ export const DOCUMENT_CATALOG: TradeDocument[] = [
     pages: [
       {
         fields: [
-          { label: 'ISSUING COMPANY', value: 'Aetra Global Exports Ltd.'                    },
+          { label: 'ISSUING COMPANY', value: 'Revoxim Global Exports Ltd.'                    },
           { label: 'ADDRESS',         value: '15 Trade Tower, DAFZA, Dubai, UAE'             },
           { label: 'REG. NUMBER',     value: 'DAFZA/CORP/2019/00872'                         },
           { label: 'SCO REF.',        value: 'AGE/SCO/2024-0192/INT'                         },
@@ -165,11 +165,11 @@ export const DOCUMENT_CATALOG: TradeDocument[] = [
         title: 'SOFT CORPORATE OFFER (SCO)',
         fields: [
           { label: 'To',      value: 'Global Trade & Commodities LLC, Dubai, UAE', full: true },
-          { label: 'From',    value: 'Aetra Global Exports Ltd., Dubai, UAE',      full: true },
+          { label: 'From',    value: 'Revoxim Global Exports Ltd., Dubai, UAE',      full: true },
           { label: 'Subject', value: 'SCO — ICUMSA 45 Refined White Sugar (12,500 MT)', full: true, bold: true },
         ],
         clauses: [
-          { body: 'We, Aetra Global Exports Ltd., a duly registered commodity trading company, hereby present this Soft Corporate Offer to supply Refined White Cane Sugar conforming to ICUMSA 45 grade. This offer is non-binding and subject to the issuance of proper banking instruments by the buyer.' }
+          { body: 'We, Revoxim Global Exports Ltd., a duly registered commodity trading company, hereby present this Soft Corporate Offer to supply Refined White Cane Sugar conforming to ICUMSA 45 grade. This offer is non-binding and subject to the issuance of proper banking instruments by the buyer.' }
         ]
       },
       {
@@ -251,7 +251,7 @@ export const DOCUMENT_CATALOG: TradeDocument[] = [
       {
         title: 'BANK COMFORT LETTER',
         fields: [
-          { label: 'To',      value: 'Aetra Global Exports Ltd., Dubai, UAE',                  full: true },
+          { label: 'To',      value: 'Revoxim Global Exports Ltd., Dubai, UAE',                  full: true },
           { label: 'Subject', value: 'Financial Comfort Letter — Global Trade & Commodities LLC', full: true, bold: true },
         ],
         clauses: [
@@ -306,10 +306,10 @@ export const DOCUMENT_CATALOG: TradeDocument[] = [
     pages: [
       {
         fields: [
-          { label: 'ISSUING COMPANY',  value: 'Aetra Global Exports Ltd.'                },
+          { label: 'ISSUING COMPANY',  value: 'Revoxim Global Exports Ltd.'                },
           { label: 'ADDRESS',          value: '15 Trade Tower, DAFZA, Dubai, UAE'        },
           { label: 'TRADE LICENSE',    value: 'DAFZA/CORP/2019/00872'                    },
-          { label: 'CONTACT',          value: 'trade@aetra-exports.com · +971 4 123 4567'},
+          { label: 'CONTACT',          value: 'trade@revoxim-exports.com · +971 4 123 4567'},
           { label: 'FCO REFERENCE',    value: 'AGE/FCO/2024-0045/GTC'                    },
           { label: 'ISSUE DATE',       value: 'October 20, 2024'                         },
           { label: 'VALIDITY',         value: '3 (Three) Business Days from date of issue'},
@@ -323,7 +323,7 @@ export const DOCUMENT_CATALOG: TradeDocument[] = [
           { label: 'Subject', value: 'FCO — ICUMSA 45 Refined White Sugar | 12,500 MT CIF Jebel Ali', full: true, bold: true },
         ],
         clauses: [
-          { body: 'Following the receipt and satisfactory verification of your Bank Comfort Letter (BCL Ref: ENBD/BCL/2024/29810-B), we, Aetra Global Exports Ltd., hereby issue this Full Corporate Offer (FCO) to supply Refined White Cane Sugar as specified herein. This offer is binding upon acceptance via ICPO.' }
+          { body: 'Following the receipt and satisfactory verification of your Bank Comfort Letter (BCL Ref: ENBD/BCL/2024/29810-B), we, Revoxim Global Exports Ltd., hereby issue this Full Corporate Offer (FCO) to supply Refined White Cane Sugar as specified herein. This offer is binding upon acceptance via ICPO.' }
         ]
       },
       {
@@ -360,7 +360,7 @@ export const DOCUMENT_CATALOG: TradeDocument[] = [
           { label: 'Issuing Bank',   value: 'Top 25 internationally rated bank (HSBC, Citi, BNP, Deutsche, Standard Chartered, etc.)' },
           { label: 'SELLER\'S BANK', value: 'HSBC Bank Middle East Ltd., Dubai — SWIFT: HSBCAEASXXXX', bold: true },
           { label: 'SELLER\'S IBAN', value: 'AE120400000123456789012' },
-          { label: 'Beneficiary',    value: 'Aetra Global Exports Ltd., 15 Trade Tower, DAFZA, Dubai, UAE' },
+          { label: 'Beneficiary',    value: 'Revoxim Global Exports Ltd., 15 Trade Tower, DAFZA, Dubai, UAE' },
         ]
       },
       {
@@ -374,7 +374,7 @@ export const DOCUMENT_CATALOG: TradeDocument[] = [
       },
       {
         clauses: [
-          { body: 'This FCO is confidential and issued exclusively to the named recipient. It may not be transferred or disclosed to third parties without written consent from Aetra Global Exports Ltd. Acceptance of this FCO via ICPO constitutes agreement to the terms herein.' }
+          { body: 'This FCO is confidential and issued exclusively to the named recipient. It may not be transferred or disclosed to third parties without written consent from Revoxim Global Exports Ltd. Acceptance of this FCO via ICPO constitutes agreement to the terms herein.' }
         ]
       }
     ],
@@ -420,12 +420,12 @@ export const DOCUMENT_CATALOG: TradeDocument[] = [
       {
         title: 'IRREVOCABLE CORPORATE PURCHASE ORDER (ICPO)',
         fields: [
-          { label: 'To',      value: 'Aetra Global Exports Ltd., DAFZA, Dubai, UAE', full: true },
+          { label: 'To',      value: 'Revoxim Global Exports Ltd., DAFZA, Dubai, UAE', full: true },
           { label: 'Attn',    value: 'Managing Director', full: true },
           { label: 'Subject', value: 'ICPO — ICUMSA 45 Refined White Sugar | Reference to FCO Ref: AGE/FCO/2024-0045/GTC', full: true, bold: true },
         ],
         clauses: [
-          { body: 'We, Global Trade & Commodities LLC (hereinafter "Buyer"), hereby issue this Irrevocable Corporate Purchase Order to Aetra Global Exports Ltd. (hereinafter "Seller") for the supply of Refined White Cane Sugar as detailed below, strictly in accordance with the terms set forth in your Full Corporate Offer (FCO) Ref: AGE/FCO/2024-0045/GTC dated October 20, 2024.' },
+          { body: 'We, Global Trade & Commodities LLC (hereinafter "Buyer"), hereby issue this Irrevocable Corporate Purchase Order to Revoxim Global Exports Ltd. (hereinafter "Seller") for the supply of Refined White Cane Sugar as detailed below, strictly in accordance with the terms set forth in your Full Corporate Offer (FCO) Ref: AGE/FCO/2024-0045/GTC dated October 20, 2024.' },
           { body: 'This ICPO is irrevocable and legally binding upon signature and seal of the authorized signatory below. The Buyer hereby commits to open the required Documentary Letter of Credit (DLC) within Ten (10) banking days of receiving the executed Sales & Purchase Agreement (SPA).' }
         ]
       },
@@ -502,7 +502,7 @@ export const DOCUMENT_CATALOG: TradeDocument[] = [
         fields: [
           { label: 'CONTRACT NO.', value: 'AGE/GTC/SPA/2024/001'                         },
           { label: 'DATE',         value: 'October 25, 2024'                              },
-          { label: 'SELLER',       value: 'Aetra Global Exports Ltd., DAFZA, Dubai, UAE' },
+          { label: 'SELLER',       value: 'Revoxim Global Exports Ltd., DAFZA, Dubai, UAE' },
           { label: 'BUYER',        value: 'Global Trade & Commodities LLC, Dubai, UAE'   },
         ]
       },
@@ -555,7 +555,7 @@ export const DOCUMENT_CATALOG: TradeDocument[] = [
     pages: [
       {
         fields: [
-          { label: 'SELLER (EXPORTER)', value: 'Aetra Global Exports Ltd.'                },
+          { label: 'SELLER (EXPORTER)', value: 'Revoxim Global Exports Ltd.'                },
           { label: 'ADDRESS',           value: '15 Trade Tower, DAFZA, Dubai, UAE'        },
           { label: 'TRADE LICENSE',     value: 'DAFZA/CORP/2019/00872'                    },
           { label: 'VAT REG.',          value: '100234567900003'                           },
@@ -612,7 +612,7 @@ export const DOCUMENT_CATALOG: TradeDocument[] = [
       },
       {
         clauses: [
-          { body: 'This Proforma Invoice is issued for the purpose of enabling the Buyer to instruct their bankers to establish an Irrevocable Documentary Letter of Credit in favour of Aetra Global Exports Ltd. It is not a final commercial invoice. Final invoice will be issued upon shipment.' }
+          { body: 'This Proforma Invoice is issued for the purpose of enabling the Buyer to instruct their bankers to establish an Irrevocable Documentary Letter of Credit in favour of Revoxim Global Exports Ltd. It is not a final commercial invoice. Final invoice will be issued upon shipment.' }
         ]
       }
     ],
@@ -660,7 +660,7 @@ export const DOCUMENT_CATALOG: TradeDocument[] = [
           '      P.O. BOX 23812, DUBAI, UAE',
           ':51A: EBILAEAD',
           ':59:  /AE120400000123456789012',
-          '      AETRA GLOBAL EXPORTS LTD.',
+          '      REVOXIM GLOBAL EXPORTS LTD.',
           '      15 TRADE TOWER, DAFZA, DUBAI, UAE',
           ':32B: USD5,250,000.00',
           ':39A: 10/10',
@@ -773,7 +773,7 @@ export const DOCUMENT_CATALOG: TradeDocument[] = [
       },
       {
         fields: [
-          { label: 'SHIPPER',           value: 'Aetra Global Exports Ltd., DAFZA, Dubai, UAE'                 },
+          { label: 'SHIPPER',           value: 'Revoxim Global Exports Ltd., DAFZA, Dubai, UAE'                 },
           { label: 'CONSIGNEE',         value: 'TO THE ORDER OF EMIRATES NBD BANK P.J.S.C., EBILAEAD'        },
           { label: 'NOTIFY PARTY',      value: 'Global Trade & Commodities LLC, P.O. Box 23812, Dubai, UAE'  },
           { label: 'VESSEL / VOYAGE',   value: 'CMA CGM LIBRA / VOY 112E'                                    },
@@ -861,7 +861,7 @@ export const DOCUMENT_CATALOG: TradeDocument[] = [
           '      HSBC BANK MIDDLE EAST LTD.',
           '      DUBAI, UAE',
           ':59:  /AE120400000123456789012',
-          '      AETRA GLOBAL EXPORTS LTD.',
+          '      REVOXIM GLOBAL EXPORTS LTD.',
           '      15 TRADE TOWER, DAFZA, DUBAI, UAE',
           ':70:  /INV/PI-GLP-2024-001',
           '      /SPA/AGE-GTC-2024-001',
@@ -882,7 +882,7 @@ export const DOCUMENT_CATALOG: TradeDocument[] = [
           { label: 'FIELD :50K', value: 'Ordering Customer (BUYER): Global Trade & Commodities LLC'       },
           { label: 'FIELD :52A', value: 'Ordering Institution (BUYER\'S BANK): Emirates NBD, EBILAEAD'    },
           { label: 'FIELD :57A', value: 'Account With Institution (SELLER\'S BANK): HSBC ME, HSBCAEASXXXX'},
-          { label: 'FIELD :59',  value: 'Beneficiary (SELLER): Aetra Global Exports Ltd.'                },
+          { label: 'FIELD :59',  value: 'Beneficiary (SELLER): Revoxim Global Exports Ltd.'                },
           { label: 'FIELD :70',  value: 'Remittance Info: Payment per PI-GLP-2024-001 & SPA'             },
           { label: 'FIELD :71A', value: 'Details of Charges: OUR (All charges paid by sender)'           },
         ]

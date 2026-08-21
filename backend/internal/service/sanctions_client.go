@@ -15,6 +15,26 @@ type OSMatchQuery struct {
 	Properties OSMatchQueryProps `json:"properties"`
 }
 
+type OSOwnershipLink struct {
+	Schema     string `json:"schema"`
+	Properties struct {
+		Owner      []string `json:"owner"`
+		Asset      []string `json:"asset"`
+		Percentage []string `json:"percentage"`
+	} `json:"properties"`
+}
+
+type OSEntityResponse struct {
+	ID         string `json:"id"`
+	Schema     string `json:"schema"`
+	Properties struct {
+		Name      []string          `json:"name"`
+		Topics    []string          `json:"topics"`
+		Ownership []OSOwnershipLink `json:"ownership"`
+		Datasets  []string          `json:"datasets,omitempty"`
+	} `json:"properties"`
+}
+
 type OSMatchQueryProps struct {
 	Name         []string `json:"name"`
 	Country      []string `json:"country,omitempty"`
@@ -150,4 +170,38 @@ func (c *OpenSanctionsClient) IsHealthy() bool {
 	defer resp.Body.Close()
 
 	return resp.StatusCode == 200
+}
+
+func (c *OpenSanctionsClient) GetEntity(entityID string) (*OSEntityResponse, error) {
+	url := fmt.Sprintf("%s/entities/%s?nested=true", c.BaseURL, entityID)
+
+	req, err := http.NewRequest("GET", url, nil)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create request: %w", err)
+	}
+
+	if c.APIKey != "" {
+		req.Header.Set("Authorization", fmt.Sprintf("ApiKey %s", c.APIKey))
+	}
+
+	resp, err := c.HTTPClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("http request failed: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode == 404 {
+		return nil, nil // Entity not found
+	}
+	if resp.StatusCode != 200 {
+		bodyBytes, _ := io.ReadAll(resp.Body)
+		return nil, fmt.Errorf("opensanctions API returned status %d: %s", resp.StatusCode, string(bodyBytes))
+	}
+
+	var entity OSEntityResponse
+	if err := json.NewDecoder(resp.Body).Decode(&entity); err != nil {
+		return nil, fmt.Errorf("failed to decode entity response: %w", err)
+	}
+
+	return &entity, nil
 }

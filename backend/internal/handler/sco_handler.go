@@ -45,18 +45,13 @@ func (h *SCOHandler) Upload(c *gin.Context) {
 		return
 	}
 
-	// Ensure upload directory exists
-	if err := h.service.EnsureUploadDir(); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not prepare upload directory"})
+	// Open the file to get an io.Reader
+	fileReader, err := file.Open()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not read file"})
 		return
 	}
-
-	// Save the file to disk (Gin-specific operation stays in handler)
-	filePath := h.service.BuildFilePath(file.Filename)
-	if err := c.SaveUploadedFile(file, filePath); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not save file"})
-		return
-	}
+	defer fileReader.Close()
 
 	// Determine firmID to prevent cross-tenant operations
 	firmIDVal, exists := c.Get("firm_id")
@@ -69,7 +64,7 @@ func (h *SCOHandler) Upload(c *gin.Context) {
 	}
 
 	// Delegate business logic to service
-	sco, err := h.service.CreateSCORecord(firmID, uint(leadID), price, timeline, filePath)
+	sco, err := h.service.UploadAndCreateSCORecord(firmID, uint(leadID), price, timeline, fileReader, file.Filename)
 	if err != nil {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
 		return

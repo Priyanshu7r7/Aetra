@@ -58,7 +58,7 @@ func (s *ExcelService) GenerateDataPackExcel(token string) (*bytes.Buffer, error
 
 	// Add Header
 	f.MergeCell(sheet, "A1", "D1")
-	f.SetCellValue(sheet, "A1", "SHIPMENT DATA PACK - POWERED BY AETRA")
+	f.SetCellValue(sheet, "A1", "SHIPMENT DATA PACK - POWERED BY REVOXIM")
 	f.SetCellStyle(sheet, "A1", "D1", headerStyle)
 	f.SetRowHeight(sheet, 1, 30)
 

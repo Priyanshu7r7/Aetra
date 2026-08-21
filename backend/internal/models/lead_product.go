@@ -32,6 +32,8 @@ type LeadProduct struct {
 	RfqDuration        string                `json:"rfq_duration"`
 	EstimatedQty       float64               `json:"estimated_qty"`
 	EstimatedQtyUnit   string                `json:"estimated_qty_unit"`
+	EstimatedUnitCost  float64               `json:"estimated_unit_cost"`
+	UnitCostCurrency   string                `json:"unit_cost_currency"`
 	TargetPrice        float64               `json:"target_price"`
 	TargetCurrency     string                `json:"target_currency"`
 	DestinationCountry string                `json:"destination_country"`

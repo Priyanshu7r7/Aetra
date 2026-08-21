@@ -1,0 +1,220 @@
+@import url('https://unpkg.com/leaflet@1.9.4/dist/leaflet.css');
+
+.shipment-timeline-container {
+  background: var(--bg-card);
+  border: 1px solid var(--border-default);
+  border-radius: 16px;
+  box-shadow: var(--revoxim-shadow-card);
+  padding: 1.5rem;
+  color: var(--text-primary);
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1.5rem;
+  border-bottom: 1px solid var(--border-default);
+  padding-bottom: 1rem;
+}
+
+.header h3 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.header p {
+  color: var(--text-secondary);
+}
+
+.status-badge {
+  padding: 0.25rem 0.75rem;
+  border-radius: 9999px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  background: rgba(59, 130, 246, 0.15);
+  color: var(--revoxim-blue);
+  text-transform: uppercase;
+}
+
+.demurrage-alert {
+  background: rgba(239, 68, 68, 0.1);
+  border-left: 4px solid #ef4444;
+  color: #ef4444;
+  padding: 1rem;
+  border-radius: 8px;
+  margin-bottom: 1.5rem;
+  font-weight: 500;
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0% { opacity: 1; }
+  50% { opacity: 0.8; }
+  100% { opacity: 1; }
+}
+
+.map-wrapper {
+  position: relative;
+  height: 300px;
+  border-radius: 8px;
+  overflow: hidden;
+  margin-bottom: 2rem;
+  border: 1px solid var(--border-default);
+}
+
+.map-container {
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+
+
+
+.map-overlay {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-default);
+  color: var(--text-primary);
+  padding: 0.25rem 0.75rem;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  z-index: 1000;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.5);
+}
+
+.timeline {
+  position: relative;
+  padding-left: 1.5rem;
+}
+
+.timeline::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 5px;
+  height: 100%;
+  width: 2px;
+  background: var(--border-default);
+}
+
+.milestone {
+  position: relative;
+  margin-bottom: 1.5rem;
+}
+
+.milestone:last-child {
+  margin-bottom: 0;
+}
+
+.dot {
+  position: absolute;
+  left: -1.5rem;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--border-default);
+  top: 6px;
+  border: 2px solid var(--bg-card);
+}
+
+.milestone.completed .dot {
+  background: var(--revoxim-blue);
+  box-shadow: 0 0 0 4px rgba(59,130,246,0.2);
+}
+
+.content h4 {
+  margin: 0 0 0.25rem 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.time {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+.location {
+  margin: 0.25rem 0 0 0;
+  font-size: 0.875rem;
+  color: var(--text-tertiary);
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* Pulse animation for the live tracking ship dot */
+.pulsing-ship-dot {
+  background-color: #3b82f6;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 4px solid white;
+  box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.7);
+  animation: ship-pulse 2s infinite;
+}
+
+@keyframes ship-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.7); }
+  70% { box-shadow: 0 0 0 35px rgba(59, 130, 246, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0); }
+}
+
+/* Premium Glassmorphic Toggle */
+.premium-toggle {
+  display: inline-flex;
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 4px;
+  border-radius: 9999px;
+  box-shadow: inset 0 2px 4px rgba(0,0,0,0.1);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  align-items: center;
+}
+
+.premium-toggle button {
+  position: relative;
+  border: 1px solid transparent;
+  background: transparent;
+  padding: 8px 20px;
+  border-radius: 9999px;
+  cursor: pointer;
+  font-weight: 500;
+  color: var(--text-secondary, #94a3b8);
+  font-size: 0.875rem;
+  transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 1;
+}
+
+.premium-toggle button:hover:not(.active) {
+  color: var(--text-primary, #fff);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.premium-toggle button.active {
+  color: #fff;
+  font-weight: 600;
+  background: linear-gradient(135deg, rgba(59,130,246,0.2) 0%, rgba(37,99,235,0.4) 100%);
+  border: 1px solid rgba(59,130,246,0.3);
+  box-shadow: 0 4px 15px rgba(37, 99, 235, 0.25), inset 0 1px 0 rgba(255,255,255,0.1);
+  transform: scale(1.02);
+}
+
+.premium-toggle button.active-air {
+  background: linear-gradient(135deg, rgba(245,158,11,0.2) 0%, rgba(217,119,6,0.4) 100%);
+  border: 1px solid rgba(245,158,11,0.3);
+  box-shadow: 0 4px 15px rgba(217, 119, 6, 0.25), inset 0 1px 0 rgba(255,255,255,0.1);
+}

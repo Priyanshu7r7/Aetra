@@ -56,10 +56,10 @@ func (s *NotificationService) SendStuckPhaseEmail(userEmail string, productName 
 		return // Skip silently if vars are missing
 	}
 
-	subject := fmt.Sprintf("[Aetra] Deal needs attention: %s", productName)
+	subject := fmt.Sprintf("[Revoxim] Deal needs attention: %s", productName)
 	body := fmt.Sprintf("Subject: %s\r\n"+
 		"Content-Type: text/plain; charset=utf-8\r\n\r\n"+
-		"%s\n\n%s\n\nLog in to Aetra to take action.", subject, title, message)
+		"%s\n\n%s\n\nLog in to Revoxim to take action.", subject, title, message)
 
 	auth := smtp.PlainAuth("", user, pass, host)
 	addr := fmt.Sprintf("%s:%s", host, port)

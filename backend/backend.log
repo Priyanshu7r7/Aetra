@@ -1,6 +1,6 @@
-2026/08/02 01:24:29 Current Working Directory: /home/yakuza/aetra/backend
+2026/08/02 01:24:29 Current Working Directory: /home/yakuza/revoxim/backend
 2026/08/02 01:24:29 Successfully loaded environment from: .env
-2026/08/02 01:24:29 Config loaded: Port=8080, UploadDir=uploads (Relative to CWD: /home/yakuza/aetra/backend)
+2026/08/02 01:24:29 Config loaded: Port=8080, UploadDir=uploads (Relative to CWD: /home/yakuza/revoxim/backend)
 2026/08/02 01:24:29 Database connection successfully opened (PostgreSQL)
 2026/08/02 01:24:30 Database migrations completed
 2026/08/02 01:24:30 Super Admin already exists, skipping seed

@@ -1,6 +1,6 @@
 .workspace-accordion {
-  background: var(--aetra-bg-card);
-  border: 1px solid var(--aetra-border);
+  background: var(--revoxim-bg-card);
+  border: 1px solid var(--revoxim-border);
   border-radius: 12px;
   margin-bottom: 1rem;
   overflow: hidden;
@@ -13,7 +13,7 @@
   align-items: center;
   justify-content: space-between;
   cursor: pointer;
-  background: var(--aetra-bg-card);
+  background: var(--revoxim-bg-card);
   user-select: none;
 }
 
@@ -31,7 +31,7 @@
 .accordion-title {
   font-size: 1rem;
   font-weight: 600;
-  color: var(--aetra-text-primary);
+  color: var(--revoxim-text-primary);
 }
 
 .header-center {
@@ -49,7 +49,7 @@
 }
 
 .accordion-chevron {
-  color: var(--aetra-text-tertiary);
+  color: var(--revoxim-text-tertiary);
   font-size: 1.2rem;
   transition: transform 0.3s ease;
 }
@@ -72,14 +72,14 @@
 
 .accordion-inner-content {
   padding: 0 1.5rem 1.5rem 1.5rem;
-  border-top: 1px solid var(--aetra-border);
+  border-top: 1px solid var(--revoxim-border);
   margin-top: 0.5rem;
   padding-top: 1.5rem;
 }
 
 .accordion-hint {
   font-size: 0.85rem;
-  color: var(--aetra-text-tertiary);
+  color: var(--revoxim-text-tertiary);
   margin-bottom: 1.5rem;
   font-style: italic;
 }
@@ -103,31 +103,31 @@
 label {
   font-size: 0.8rem;
   font-weight: 600;
-  color: var(--aetra-text-secondary);
+  color: var(--revoxim-text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
 
 .empty-label {
-  color: var(--aetra-text-tertiary);
+  color: var(--revoxim-text-tertiary);
   font-style: italic;
   text-transform: none;
 }
 
-.aetra-input {
-  background: var(--aetra-bg-main);
-  border: 1px solid var(--aetra-border);
+.revoxim-input {
+  background: var(--revoxim-bg-main);
+  border: 1px solid var(--revoxim-border);
   border-radius: 6px;
   padding: 0.6rem 0.8rem;
-  color: var(--aetra-text-primary);
+  color: var(--revoxim-text-primary);
   font-size: 0.9rem;
   font-family: inherit;
   transition: all 0.2s ease;
 }
 
-.aetra-input:focus {
+.revoxim-input:focus {
   outline: none;
-  border-color: var(--aetra-teal);
+  border-color: var(--revoxim-teal);
   box-shadow: 0 0 0 2px rgba(39, 201, 126, 0.1);
 }
 
@@ -164,20 +164,20 @@ label {
 }
 
 .saved-tick {
-  color: var(--aetra-teal);
+  color: var(--revoxim-teal);
   font-weight: 500;
   animation: fadeInOut 2s ease forwards;
 }
 
 .error-text {
-  color: var(--aetra-red);
+  color: var(--revoxim-red);
 }
 
 .spinner {
   width: 14px;
   height: 14px;
-  border: 2px solid var(--aetra-text-tertiary);
-  border-top-color: var(--aetra-teal);
+  border: 2px solid var(--revoxim-text-tertiary);
+  border-top-color: var(--revoxim-teal);
   border-radius: 50%;
   animation: spin 1s linear infinite;
 }

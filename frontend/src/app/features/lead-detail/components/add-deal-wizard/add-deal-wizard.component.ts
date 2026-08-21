@@ -39,6 +39,8 @@ export interface AddDealDraft {
   estimated_qty_unit: string;
   target_price: number | '';
   target_currency: string;
+  estimated_unit_cost: number | '';
+  unit_cost_currency: string;
   validity_period: string;
   payment_method: string;
 }
@@ -50,6 +52,7 @@ export function blankDraft(): AddDealDraft {
     destination_port: '', incoterm: '', incoterm_auto: false, packaging_type: '',
     estimated_qty: '', estimated_qty_unit: 'MT',
     target_price: '', target_currency: 'USD',
+    estimated_unit_cost: '', unit_cost_currency: 'USD',
     validity_period: '', payment_method: '',
   };
 }
@@ -293,6 +296,8 @@ export class AddDealWizardComponent implements OnChanges {
       estimated_qty_unit:  this.draft.estimated_qty_unit,
       target_price:        this.draft.target_price === '' ? 0 : this.draft.target_price,
       target_currency:     this.draft.target_currency,
+      estimated_unit_cost: this.draft.estimated_unit_cost === '' ? 0 : this.draft.estimated_unit_cost,
+      unit_cost_currency:  this.draft.unit_cost_currency,
       validity_period:     this.draft.validity_period,
       payment_method:      this.draft.payment_method,
     };

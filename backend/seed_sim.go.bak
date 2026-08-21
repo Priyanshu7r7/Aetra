@@ -1,0 +1,26 @@
+package main
+
+import (
+	"log"
+	"time"
+	"exim-backend/internal/models"
+	"gorm.io/driver/sqlite"
+	"gorm.io/gorm"
+)
+
+func main() {
+	db, err := gorm.Open(sqlite.Open("exim.db"), &gorm.Config{})
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	atd := time.Now().AddDate(0, 0, -10)
+	eta := time.Now().AddDate(0, 0, 10)
+
+	db.Model(&models.Shipment{}).Where("bl_number = ?", "CMAU1234567").Updates(map[string]interface{}{
+		"current_milestone": "OCEAN_TRANSIT",
+		"departure_date":    atd,
+		"estimated_arrival": eta,
+	})
+	log.Println("Shipment updated for simulation.")
+}

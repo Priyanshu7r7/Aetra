@@ -24,7 +24,7 @@ func SendEmailWithAttachment(to, cc, subject, message, filename string, attachme
 	}
 
 	if smtpSender == "" {
-		smtpSender = "noreply@aetra.com"
+		smtpSender = "noreply@revoxim.com"
 	}
 
 	recipients := append([]string{to}, parseList(cc)...)
@@ -32,7 +32,7 @@ func SendEmailWithAttachment(to, cc, subject, message, filename string, attachme
 		return errors.New("recipient address is empty")
 	}
 
-	boundary := "aetra-boundary-" + fmt.Sprintf("%x", time.Now().UnixNano())
+	boundary := "revoxim-boundary-" + fmt.Sprintf("%x", time.Now().UnixNano())
 
 	var body bytes.Buffer
 

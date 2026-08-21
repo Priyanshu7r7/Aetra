@@ -34,7 +34,10 @@
             },
             "allowedCommonJsDependencies": [
               "country-phonecode-flag/dist",
-              "frame-ticker"
+              "frame-ticker",
+              "html2canvas",
+              "html2pdf.js",
+              "leaflet"
             ]
           },
             "configurations": {

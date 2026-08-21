@@ -20,4 +20,8 @@ export interface SanctionsScreeningLog {
   is_latest: boolean;
   red_flag_patterns?: any[];
   osint_result?: any;
+  ofac50_status?: string;
+  ofac50_owner_name?: string;
+  ofac50_ownership_percent?: number;
+  ofac50_matched_id?: string;
 }

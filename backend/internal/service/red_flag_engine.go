@@ -105,7 +105,7 @@ func DetectRedFlags(product models.LeadProduct, lead models.Lead) []RedFlag {
 				PatternCode:    "RF004",
 				PatternName:    "Ocean Vessel — Manual Flag Check Recommended",
 				Severity:       "MEDIUM",
-				Explanation:    "Your shipment uses an ocean vessel. Vessels registered in certain countries (Palau, Cameroon, Gabon, Tanzania, others) are frequently used by shadow fleets to move sanctioned goods. Aetra cannot verify vessel flags automatically.",
+				Explanation:    "Your shipment uses an ocean vessel. Vessels registered in certain countries (Palau, Cameroon, Gabon, Tanzania, others) are frequently used by shadow fleets to move sanctioned goods. Revoxim cannot verify vessel flags automatically.",
 				ActionRequired: "Search '" + product.VesselName + "' on MarineTraffic.com and verify the vessel flag country. If the flag is Palau, Cameroon, Gabon, Tanzania, or Equatorial Guinea, consult your freight forwarder before proceeding.",
 			})
 		}

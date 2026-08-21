@@ -1,5 +1,5 @@
 /* ============================================
-   AETRA 2060 — FUTURISTIC DESIGN SYSTEM
+   REVOXIM 2060 — FUTURISTIC DESIGN SYSTEM
    ============================================ */
 
 :root {
@@ -54,6 +54,14 @@
   --sidebar-text: rgba(255,255,255,0.60);
   --sidebar-text-active: #FFFFFF;
   --sidebar-item-active-bg: rgba(255,255,255,0.06);
+}
+
+a, button {
+  -webkit-user-drag: none;
+  -khtml-user-drag: none;
+  -moz-user-drag: none;
+  -o-user-drag: none;
+  user-drag: none;
 }
 
 html.theme-light {
@@ -1643,7 +1651,7 @@ input, select, textarea, button {
   }
 }
 
-/* Aetra responsive breakpoints: 600px mobile, 900px tablet. Applied to all components. */
+/* Revoxim responsive breakpoints: 600px mobile, 900px tablet. Applied to all components. */
 
 /* ==========================================================================
    GLOBAL FORM ELEMENTS (SELECT & DROPDOWNS)
@@ -1810,4 +1818,11 @@ input:-webkit-autofill:active {
     -webkit-text-fill-color: var(--input-text) !important;
     caret-color: var(--input-text) !important;
     border-color: var(--input-border) !important;
+}
+
+/* Global: ship marker pulse animation for Leaflet (outside Angular component scope) */
+@keyframes ship-pulse {
+  0%   { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.8); }
+  70%  { box-shadow: 0 0 0 30px rgba(37, 99, 235, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); }
 }

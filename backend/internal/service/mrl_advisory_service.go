@@ -55,6 +55,6 @@ Search Results:
 	return &MRLAdvisoryResult{
 		AdvisoryText: advisoryText,
 		SourceLinks:  links,
-		Disclaimer:   "⚠️ AI Advisory: MRLs change frequently. Verify with a licensed broker using the attached official links. Aetra accepts no liability.",
+		Disclaimer:   "⚠️ AI Advisory: MRLs change frequently. Verify with a licensed broker using the attached official links. Revoxim accepts no liability.",
 	}, nil
 }

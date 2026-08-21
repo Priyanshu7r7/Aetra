@@ -117,6 +117,6 @@ function refactorFile(filePath) {
     fs.writeFileSync(filePath, lines.join('\n'));
 }
 
-walkDir('/home/yakuza/aetra/frontend/src/app', refactorFile);
-refactorFile('/home/yakuza/aetra/frontend/src/styles.css');
+walkDir('/home/yakuza/revoxim/frontend/src/app', refactorFile);
+refactorFile('/home/yakuza/revoxim/frontend/src/styles.css');
 console.log('Refactoring complete.');

@@ -21,6 +21,8 @@ export interface LeadProduct {
   rfq_duration?: string;
   estimated_qty?: number;
   estimated_qty_unit?: string;
+  estimated_unit_cost?: number;
+  unit_cost_currency?: string;
   target_price?: number;
   target_currency?: string;
   destination_country?: string;

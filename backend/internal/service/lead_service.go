@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -18,17 +19,20 @@ import (
 
 // LeadService contains business logic for lead operations.
 type LeadService struct {
-	repo     *repository.LeadRepository
-	firmRepo *repository.FirmRepository
-	gemini   *GeminiService
-	scraper  *ScraperService
-	osClient *OpenSanctionsClient
-	serper   *SerperService
+	repo         *repository.LeadRepository
+	firmRepo     *repository.FirmRepository
+	gemini       *GeminiService
+	scraper      *ScraperService
+	osClient     *OpenSanctionsClient
+	serper       *SerperService
+	shipmentRepo repository.ShipmentRepository
+	aisStream    *AISStreamService
+	r2Service    *R2Service
 }
 
 // NewLeadService creates a new LeadService.
-func NewLeadService(repo *repository.LeadRepository, firmRepo *repository.FirmRepository, gemini *GeminiService, scraper *ScraperService, osClient *OpenSanctionsClient, serper *SerperService) *LeadService {
-	return &LeadService{repo: repo, firmRepo: firmRepo, gemini: gemini, scraper: scraper, osClient: osClient, serper: serper}
+func NewLeadService(repo *repository.LeadRepository, firmRepo *repository.FirmRepository, gemini *GeminiService, scraper *ScraperService, osClient *OpenSanctionsClient, serper *SerperService, shipmentRepo repository.ShipmentRepository, aisStream *AISStreamService, r2Service *R2Service) *LeadService {
+	return &LeadService{repo: repo, firmRepo: firmRepo, gemini: gemini, scraper: scraper, osClient: osClient, serper: serper, shipmentRepo: shipmentRepo, aisStream: aisStream, r2Service: r2Service}
 }
 
 // DB exposes the underlying gorm.DB.
@@ -425,6 +429,15 @@ func (s *LeadService) UpdateProductStage(id uint, stage int) error {
 		return err
 	}
 
+	// Archive historical tracks to R2 if the deal is marked as Complete (Stage 9)
+	if stage == 9 {
+		shipment, err := s.shipmentRepo.GetShipmentByProductID(id)
+		if err == nil && shipment != nil && shipment.BlNumber != "" {
+			// Run in goroutine so it doesn't block the request
+			go s.aisStream.ArchiveTrack(shipment.ID, shipment.BlNumber)
+		}
+	}
+
 	// Log Stage history for the timeline
 	history := &models.ProductStageHistory{
 		ProductID: id,
@@ -464,14 +477,32 @@ func (s *LeadService) UpdateProductRFQ(id uint, quantity, quality, duration stri
 	return s.RecalculateHealth(id)
 }
 
-// AddProductDocument registers a new official trade document for a product.
-func (s *LeadService) AddProductDocument(productID uint, stage int, fileName, filePath, docSlot, notes string, expiresAt *time.Time) (*models.ProductDocument, error) {
+// UploadAndAddProductDocument streams a file to R2 and registers a new official trade document.
+func (s *LeadService) UploadAndAddProductDocument(productID uint, stage int, fileName, docSlot, notes string, expiresAt *time.Time, file io.Reader) (*models.ProductDocument, error) {
+	// Generate unique R2 key
+	ext := filepath.Ext(fileName)
+	r2Key := fmt.Sprintf("leads/product_%d/stage_%d_%d%s", productID, stage, time.Now().Unix(), ext)
+
+	// Determine content type
+	contentType := "application/pdf"
+	if ext == ".jpg" || ext == ".jpeg" {
+		contentType = "image/jpeg"
+	} else if ext == ".png" {
+		contentType = "image/png"
+	}
+
+	// Upload directly to R2
+	publicURL, err := s.r2Service.UploadFile(r2Key, file, contentType)
+	if err != nil {
+		return nil, fmt.Errorf("failed to upload document to R2: %w", err)
+	}
+
 	doc := &models.ProductDocument{
 		ProductID: productID,
 		Stage:     stage,
 		DocSlot:   docSlot,
 		FileName:  fileName,
-		FilePath:  filePath,
+		FilePath:  publicURL,
 		Notes:     notes,
 		ExpiresAt: expiresAt,
 	}
@@ -682,13 +713,9 @@ func (s *LeadService) DeleteProductDocument(productID uint, stage int) error {
 	return s.RecalculateHealth(productID)
 }
 
-// BuildProductFilePath returns a structured path for product documents.
+// BuildProductFilePath is deprecated and no longer used (now streams to R2).
 func (s *LeadService) BuildProductFilePath(leadID, productID uint, stage int, filename string) string {
-	// Structure: uploads/l_1/p_1/s_1/filename
-	subDir := fmt.Sprintf("l_%d/p_%d/s_%d", leadID, productID, stage)
-	fullPath := filepath.Join("uploads", subDir)
-	_ = os.MkdirAll(fullPath, os.ModePerm)
-	return filepath.Join(fullPath, filename)
+	return ""
 }
 
 // GetLeadProductID returns the LeadID for a product.
@@ -1189,7 +1216,7 @@ func (s *LeadService) ExportDealDiary(productID uint) ([]byte, string, error) {
 		return nil, "", fmt.Errorf("failed to render PDF: %w", err)
 	}
 
-	fileName := fmt.Sprintf("Aetra_DealDiary_%s_%s.pdf",
+	fileName := fmt.Sprintf("Revoxim_DealDiary_%s_%s.pdf",
 		strings.ReplaceAll(product.ProductName, " ", "_"),
 		time.Now().Format("2006-01-02"))
 

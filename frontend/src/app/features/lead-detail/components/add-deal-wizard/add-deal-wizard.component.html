@@ -217,6 +217,16 @@
               <input [(ngModel)]="draft.target_price" type="number" min="0" placeholder="e.g. 450.00" style="flex: 1; font-family: monospace;">
             </div>
           </div>
+          <div class="f-field">
+            <label style="display: flex; align-items: center; gap: 0.4rem;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2" ry="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
+              Est. Unit Cost <app-help-tooltip fieldKey="estimated_unit_cost" align="right"></app-help-tooltip>
+            </label>
+            <div class="input-group-2060" style="width: 100%;">
+              <app-custom-select width="140px" name="unit_cost_currency" [(ngModel)]="draft.unit_cost_currency" [options]="CURRENCIES" placeholder="Currency"></app-custom-select>
+              <input [(ngModel)]="draft.estimated_unit_cost" type="number" min="0" placeholder="e.g. 400.00" style="flex: 1; font-family: monospace;">
+            </div>
+          </div>
 
           <div class="f-field full">
             <label style="display: flex; align-items: center; gap: 0.4rem;">
@@ -295,6 +305,7 @@
           <div class="review-grid">
             <div class="review-item"><span class="ri-label">Quantity</span><span class="ri-value">{{ draft.estimated_qty ? (draft.estimated_qty + ' ' + draft.estimated_qty_unit) : '—' }}</span></div>
             <div class="review-item"><span class="ri-label">Target Price</span><span class="ri-value">{{ draft.target_price ? (draft.target_currency + ' ' + draft.target_price) : '—' }}</span></div>
+            <div class="review-item"><span class="ri-label">Est. Unit Cost</span><span class="ri-value">{{ draft.estimated_unit_cost ? (draft.unit_cost_currency + ' ' + draft.estimated_unit_cost) : '—' }}</span></div>
             <div class="review-item"><span class="ri-label">Validity</span><span class="ri-value">{{ draft.validity_period || '—' }}</span></div>
             <div class="review-item"><span class="ri-label">Payment Method</span><span class="ri-value">{{ draft.payment_method || '—' }}</span></div>
           </div>

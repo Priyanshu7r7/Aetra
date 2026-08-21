@@ -43,6 +43,7 @@ type FirmProfile struct {
 	StuckDaysLimit      int            `gorm:"default:14" json:"stuck_days_limit"`
 	IdleDaysLimit       int            `gorm:"default:5" json:"idle_days_limit"`
 	ExportDeclarationDaysLimit int     `gorm:"default:30" json:"export_declaration_days_limit"`
+	MarginDropAlertThreshold float64 `gorm:"default:2.0" json:"margin_drop_alert_threshold"`
 	CreatedAt           time.Time      `json:"created_at"`
 	UpdatedAt           time.Time      `json:"updated_at"`
 	DeletedAt           gorm.DeletedAt `gorm:"index" json:"-"`

@@ -1,4 +1,4 @@
-<header class="aetra-header">
+<header class="revoxim-header">
   <div class="header-content">
     <!-- Left group -->
     <div class="header-group left">
@@ -23,6 +23,25 @@
 
     <!-- Right group -->
     <div class="header-group right">
+      <div class="header-tabs-container">
+        <div class="header-tabs">
+          <button class="header-tab" 
+                  [class.active]="activeTab === 'OVERVIEW'" 
+                  (click)="activeTabChange.emit('OVERVIEW')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+            Overview
+          </button>
+          
+          <button class="header-tab compliance-tab-btn" 
+                  [class.active]="activeTab === 'COMPLIANCE'" 
+                  (click)="activeTabChange.emit('COMPLIANCE')"
+                  [ngClass]="getComplianceClass(complianceStatus?.overall_status || 'UNSCREENED')">
+            <span>{{ getComplianceLabel(complianceStatus?.overall_status || 'UNSCREENED', complianceStatus?.red_flag_count || 0) }}</span>
+          </button>
+        </div>
+      </div>
+      
+
       <div class="health-score-container" (click)="openHealthPanel.emit()">
         <div class="health-pill" [ngClass]="getHealthClass(product?.health_score || 0)">
           <svg *ngIf="(product?.health_score || 0) >= 80" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>

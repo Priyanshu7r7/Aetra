@@ -16,7 +16,7 @@ export class ThemeService {
 
   init() {
     if (this.isBrowser) {
-      const savedTheme = localStorage.getItem('aetra_theme');
+      const savedTheme = localStorage.getItem('revoxim_theme');
       if (savedTheme === 'light') {
         this.applyTheme('light');
       } else {
@@ -45,7 +45,7 @@ export class ThemeService {
     this.currentTheme = theme;
     this.themeChanged$.next(theme);
     if (this.isBrowser) {
-      localStorage.setItem('aetra_theme', theme);
+      localStorage.setItem('revoxim_theme', theme);
       if (theme === 'light') {
         document.documentElement.classList.add('theme-light');
       } else {

@@ -18,7 +18,7 @@
     <div class="modal-body" *ngIf="isLoading">
       <div class="loading-state">
         <div class="scanner-bar"></div>
-        <p class="loading-title">Initializing Aetra Global AI Engines...</p>
+        <p class="loading-title">Initializing Revoxim Global AI Engines...</p>
         <p class="sub-loading current-step">{{ loadingSteps[currentStep] }}</p>
         <div class="step-dots">
           <span class="dot" *ngFor="let s of loadingSteps; let i = index" [class.active]="i === currentStep" [class.done]="i < currentStep"></span>
@@ -39,7 +39,7 @@
     <div class="modal-body" *ngIf="!isLoading && intelligence">
       
       <!-- Status Badge -->
-      <div class="status-banner" [ngClass]="intelligence.prohibited_status?.toLowerCase()">
+      <div class="status-banner" [ngClass]="intelligence.prohibited_status.toLowerCase()">
         <span class="status-icon">
           <svg *ngIf="intelligence.prohibited_status === 'Allowed'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
           <svg *ngIf="intelligence.prohibited_status === 'Restricted'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>

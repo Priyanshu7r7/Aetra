@@ -1,0 +1,53 @@
+package main
+
+import (
+	"fmt"
+	"exim-backend/internal/service"
+)
+
+func main() {
+	start := service.PortCoordinates["DEFAULT_START"] // Shanghai
+	end := service.PortCoordinates["DEFAULT_END"]     // LA
+
+	route := make([][]float64, 0, 51)
+	var offset float64
+	var prevOriginalLng float64
+	
+	for i := 0; i <= 50; i++ {
+		p := service.GreatCircleInterpolate(start, end, float64(i)/50.0)
+		
+		if i > 0 {
+			diff := p.Lng - prevOriginalLng
+			if diff < -180 {
+				offset += 360
+			} else if diff > 180 {
+				offset -= 360
+			}
+		}
+		prevOriginalLng = p.Lng
+		p.Lng += offset
+		route = append(route, []float64{p.Lat, p.Lng})
+	}
+
+	fraction := 0.6680117615794753
+	segmentIdx := int(fraction * 50)
+	if segmentIdx >= 50 {
+		segmentIdx = 49
+	}
+	
+	p1 := route[segmentIdx]
+	p2 := route[segmentIdx+1]
+	
+	f1 := float64(segmentIdx) / 50.0
+	f2 := float64(segmentIdx+1) / 50.0
+	
+	localFraction := (fraction - f1) / (f2 - f1)
+	
+	currentLat := p1[0] + (p2[0]-p1[0])*localFraction
+	currentLng := p1[1] + (p2[1]-p1[1])*localFraction
+
+	fmt.Printf("Segment: %d\n", segmentIdx)
+	fmt.Printf("p1: Lat %.4f, Lng %.4f\n", p1[0], p1[1])
+	fmt.Printf("p2: Lat %.4f, Lng %.4f\n", p2[0], p2[1])
+	fmt.Printf("Current: Lat %.4f, Lng %.4f\n", currentLat, currentLng)
+}

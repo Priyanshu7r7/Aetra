@@ -9,7 +9,7 @@ import (
 	"github.com/go-pdf/fpdf"
 )
 
-func renderShippingBillDataSheetPDF(pdf *AetraPdf, data map[string]interface{}, firm *models.FirmProfile) {
+func renderShippingBillDataSheetPDF(pdf *RevoximPdf, data map[string]interface{}, firm *models.FirmProfile) {
 	// Setup document font and margins
 	pdf.SetFont("Arial", "", 9)
 	pdf.SetMargins(18, 15, 18)

@@ -1,5 +1,5 @@
 /* ════════════════════════════════════════════════════════════════
-   AETRA TRADE ACADEMY HUB — FUTURISTIC OCEAN THEME
+   REVOXIM TRADE ACADEMY HUB — FUTURISTIC OCEAN THEME
    ════════════════════════════════════════════════════════════════ */
 
 :host {
@@ -944,7 +944,7 @@
 .tag-standard { background: var(--surface-hover); color: var(--text-dim); }
 .tag-high { background: rgba(34,211,238,0.1); color: var(--cyan); border: 1px solid rgba(34,211,238,0.2); }
 .tag-critical { background: rgba(239,68,68,0.1); color: var(--red); border: 1px solid rgba(239,68,68,0.2); animation: pulse-tag 2s infinite linear; }
-.tag-aetra { background: rgba(99,102,241,0.1); color: var(--accent); border: 1px solid rgba(99,102,241,0.2); }
+.tag-revoxim { background: rgba(99,102,241,0.1); color: var(--accent); border: 1px solid rgba(99,102,241,0.2); }
 
 @keyframes pulse-tag {
   0%, 100% { opacity: 1; }

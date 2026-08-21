@@ -115,12 +115,12 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   checkWelcomeBarState() {
     // Show only if not dismissed previously
-    this.showWelcomeBar = localStorage.getItem('aetra_welcome_v1') !== '1';
+    this.showWelcomeBar = localStorage.getItem('revoxim_welcome_v1') !== '1';
   }
 
   dismissWelcomeBar() {
     this.showWelcomeBar = false;
-    localStorage.setItem('aetra_welcome_v1', '1');
+    localStorage.setItem('revoxim_welcome_v1', '1');
   }
 
 
@@ -394,7 +394,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
         const url = window.URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        const filename = `Aetra_Deals_${new Date().toISOString().split('T')[0]}.csv`;
+        const filename = `Revoxim_Deals_${new Date().toISOString().split('T')[0]}.csv`;
         a.download = filename;
         document.body.appendChild(a);
         a.click();

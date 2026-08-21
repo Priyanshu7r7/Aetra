@@ -1,4 +1,4 @@
-import { Component, OnInit, ChangeDetectorRef, NgZone, HostListener, ViewChild, ElementRef } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef, NgZone, HostListener, ViewChild, ElementRef, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterModule, Router } from '@angular/router';
@@ -29,11 +29,13 @@ import { MatchIntelligenceCardComponent } from '../../shared/components/match-in
 import { ComplianceOverrideModalComponent } from '../../shared/components/compliance-override-modal/compliance-override-modal.component';
 import { SanctionsScreeningLog } from '../../core/models/sanctions-screening-log.interface';
 import { ProductIntelligenceModalComponent } from './components/product-intelligence-modal/product-intelligence-modal.component';
+import { ShipmentTimelineComponent } from '../shipments/components/shipment-timeline/shipment-timeline';
+import { ShipmentService, Shipment } from '../../core/services/shipment';
 
 @Component({
   selector: 'app-deal-workspace',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, CommandPaletteComponent, ContextualHelpDrawerComponent, DealHeaderComponent, PnlAccordionComponent, ComplianceAccordionComponent, DealNotesAccordionComponent, ActivityLogComponent, ShipmentDetailsAccordionComponent, MatchIntelligenceCardComponent, ComplianceOverrideModalComponent, ProductIntelligenceModalComponent],
+  imports: [CommonModule, FormsModule, RouterModule, CommandPaletteComponent, ContextualHelpDrawerComponent, DealHeaderComponent, PnlAccordionComponent, ComplianceAccordionComponent, DealNotesAccordionComponent, ActivityLogComponent, ShipmentDetailsAccordionComponent, MatchIntelligenceCardComponent, ComplianceOverrideModalComponent, ProductIntelligenceModalComponent, ShipmentTimelineComponent],
   templateUrl: './deal-workspace.component.html',
   styleUrls: ['./deal-workspace.css']
 })
@@ -43,6 +45,10 @@ export class DealWorkspaceComponent implements OnInit {
   lead: Lead | null = null;
   product: LeadProduct | null = null;
   firmProfile: any = null;
+  activeShipment: Shipment | null = null;
+  linkBlNumber = '';
+  isLinkingShipment = false;
+  private shipmentService = inject(ShipmentService);
 
   @ViewChild('activityLog') activityLogComponent!: ActivityLogComponent;
   @ViewChild('actionCardFileInput') actionCardFileInput!: ElementRef<HTMLInputElement>;
@@ -183,6 +189,10 @@ export class DealWorkspaceComponent implements OnInit {
   isFetchingCompliance: boolean = false;
   showComplianceCheck: boolean = false;
 
+  // Tabs
+  activeTab: 'OVERVIEW' | 'COMPLIANCE' = 'OVERVIEW';
+
+  // Compliance
   complianceStatus: any = null;
   showMatchIntelligenceModal = false;
   selectedScreeningLog: SanctionsScreeningLog | null = null;
@@ -198,14 +208,25 @@ export class DealWorkspaceComponent implements OnInit {
   isCommandPaletteOpen = false;
   isHelpDrawerOpen = false;
   commandCategories: CommandCategory[] = [];
+  costsForm: Partial<DealCosts> & { manual_fx_rate?: number | null } = {};
   savingCosts = false;
-  costsForm: Partial<DealCosts> = {};
   readonly costCurrencies = ['USD', 'EUR', 'GBP', 'AED', 'INR', 'CNY', 'AUD', 'CAD', 'SGD', 'JPY', 'CHF', 'ZAR', 'BRL', 'NGN', 'KES', 'MYR', 'THB', 'IDR', 'PKR', 'BDT'];
   
   estimatedRevenue: number | null = null;
   totalCosts: number = 0;
+  actualTotalCosts: number = 0;
   grossProfit: number = 0;
+  actualGrossProfit: number = 0;
   marginPercentage: number = 0;
+  actualMarginPercentage: number = 0;
+  hasActualCosts: boolean = false;
+  
+  // Live FX Margin Tracking
+  liveMarginPercentage: number | null = null;
+  showMarginAlert: boolean = false;
+  liveExchangeRate: number | null = null;
+  liveGrossProfit: number | null = null;
+  liveEstimatedRevenue: number | null = null;
 
   // India Compliance (only rendered when firmProfile.firm_country === 'IN')
   showPaymentConfirm = false;
@@ -218,6 +239,7 @@ export class DealWorkspaceComponent implements OnInit {
   showInviteModal = false;
   showShareTokenModal = false;
   dataPackUrl = '';
+  isGeneratingDataPack = false;
   showDataPackModal = false;
 
 
@@ -241,10 +263,13 @@ export class DealWorkspaceComponent implements OnInit {
   manualConfirmations: string[] = [];
 
   // ── Guided Tour (First Run) ──
-  showGuidedTour = false;
-  tourStep = 1;
+	showGuidedTour = false;
+	tourStep = 1;
+	isScreening = false;
+  isDownloadingCompliancePdf = false;
+  isViewingCompliancePdf = false;
 
-  loadComplianceStatus() {
+	loadComplianceStatus() {
     if (!this.product) return;
     this.api.getDealComplianceStatus(this.product.id).subscribe({
       next: (status) => {
@@ -253,11 +278,78 @@ export class DealWorkspaceComponent implements OnInit {
           this.cdr.detectChanges();
         });
       },
-      error: (e) => console.error('Could not load compliance status', e)
-    });
-  }
+			error: (e) => console.error('Could not load compliance status', e)
+		});
+	}
 
-  getPossibleEntities(): any[] {
+	get hasPendingOfac50(): boolean {
+		if (!this.complianceStatus?.entities) return false;
+		return Object.values(this.complianceStatus.entities).some((e: any) => e.ofac50_status === 'PENDING');
+	}
+
+	downloadComplianceCertificate() {
+		if (!this.product || this.hasPendingOfac50 || this.isDownloadingCompliancePdf) return;
+		this.isDownloadingCompliancePdf = true;
+		this.api.getComplianceCertificatePdf(this.product.id).pipe(
+			finalize(() => {
+				this.isDownloadingCompliancePdf = false;
+				this.cdr.detectChanges();
+			})
+		).subscribe({
+			next: (blob) => {
+				const url = window.URL.createObjectURL(blob);
+				const a = document.createElement('a');
+				a.href = url;
+				a.download = `Compliance_Certificate_${this.product?.id}.pdf`;
+				a.click();
+				window.URL.revokeObjectURL(url);
+				this.toast.success('Compliance Certificate downloaded successfully.');
+			},
+			error: (e) => {
+				this.toast.error('Failed to download Compliance Certificate.');
+				console.error(e);
+			}
+		});
+	}
+
+	viewComplianceCertificate() {
+		if (!this.product || this.hasPendingOfac50 || this.isViewingCompliancePdf) return;
+		this.isViewingCompliancePdf = true;
+
+		// Open window immediately to prevent popup blocker
+		const newWindow = window.open('', '_blank');
+		if (newWindow) {
+			newWindow.document.write('<div style="display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif;color:#333;background:#f8f9fa;">Generating Compliance Report... Please wait.</div>');
+		}
+
+		this.api.getComplianceCertificatePdf(this.product.id).pipe(
+			finalize(() => {
+				this.isViewingCompliancePdf = false;
+				this.cdr.detectChanges();
+			})
+		).subscribe({
+			next: (blob) => {
+				const url = window.URL.createObjectURL(blob);
+				if (newWindow) {
+					newWindow.location.href = url;
+				} else {
+					window.open(url, '_blank');
+				}
+				// Clean up the object URL after a while so the browser can GC it,
+				// but give the new tab time to load it first.
+				setTimeout(() => window.URL.revokeObjectURL(url), 10000);
+			},
+			error: (e) => {
+				if (newWindow) {
+					newWindow.close();
+				}
+				this.toast.error('Failed to generate Compliance Certificate.');
+				console.error(e);
+			}
+		});
+	}
+
+	getPossibleEntities(): any[] {
     if (!this.complianceStatus?.entities) return [];
     return Object.values(this.complianceStatus.entities).filter((e: any) => e.status === 'POSSIBLE' && !e.overridden);
   }
@@ -265,6 +357,16 @@ export class DealWorkspaceComponent implements OnInit {
   getMatchedEntities(): any[] {
     if (!this.complianceStatus?.entities) return [];
     return Object.values(this.complianceStatus.entities).filter((e: any) => e.status === 'MATCH' && !e.overridden);
+  }
+
+  getOfac50MatchEntities(): any[] {
+    if (!this.complianceStatus?.entities) return [];
+    return Object.values(this.complianceStatus.entities).filter((e: any) => e.ofac50_status === 'MATCH' && !e.overridden);
+  }
+
+  getPendingOfac50Entities(): any[] {
+    if (!this.complianceStatus?.entities) return [];
+    return Object.values(this.complianceStatus.entities).filter((e: any) => e.ofac50_status === 'PENDING');
   }
 
   openMatchIntelligenceForFirstPossible() {
@@ -914,7 +1016,7 @@ export class DealWorkspaceComponent implements OnInit {
         const date = new Date().toISOString().split('T')[0];
         const pName = (this.product?.product_name || 'Deal').replace(/ /g, '_');
         a.href = url;
-        a.download = `Aetra_DealDiary_${pName}_${date}.pdf`;
+        a.download = `Revoxim_DealDiary_${pName}_${date}.pdf`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -1139,7 +1241,7 @@ export class DealWorkspaceComponent implements OnInit {
   }
 
   checkTourState() {
-    if (localStorage.getItem('aetra_deal_tour_v1') !== '1') {
+    if (localStorage.getItem('revoxim_deal_tour_v1') !== '1') {
       this.showGuidedTour = true;
       this.tourStep = 1;
     }
@@ -1158,7 +1260,7 @@ export class DealWorkspaceComponent implements OnInit {
   }
 
   closeTour() {
-    localStorage.setItem('aetra_deal_tour_v1', 'hidden');
+    localStorage.setItem('revoxim_deal_tour_v1', 'hidden');
     this.showGuidedTour = false;
   }
 
@@ -1381,7 +1483,7 @@ Payment: ${payLabel}
 Incoterm: ${this.product.incoterm || 'FOB'}
 Documents: ${this.product.documents?.length || 0} on record
 
-Congratulations on completing this export deal via Aetra.`,
+Congratulations on completing this export deal via Revoxim.`,
       type: 'success',
       confirmLabel: 'Close Deal 🔗',
       cancelLabel: 'Keep Viewing'
@@ -1737,7 +1839,42 @@ Congratulations on completing this export deal via Aetra.`,
     return titles[docType] || docType.toUpperCase();
   }
 
-  // ── Health Score Actions ───────────────────────────────────
+  // --- Shipment Tracking ---
+  loadShipment(): void {
+    if (!this.product) return;
+    this.shipmentService.getDealShipment(this.product.id).subscribe({
+      next: (res: Shipment) => {
+        this.activeShipment = res;
+      },
+      error: () => {
+        this.activeShipment = null;
+      }
+    });
+  }
+
+  linkShipment(): void {
+    if (!this.linkBlNumber.trim() || !this.product) return;
+    this.isLinkingShipment = true;
+    this.shipmentService.trackShipment(this.linkBlNumber, this.product.id).subscribe({
+      next: (res: Shipment) => {
+        this.zone.run(() => {
+          this.activeShipment = res;
+          this.isLinkingShipment = false;
+          this.toast.success('Shipment linked to deal!');
+          this.cdr.detectChanges();
+        });
+      },
+      error: (err: any) => {
+        this.zone.run(() => {
+          this.isLinkingShipment = false;
+          this.toast.error(err.error?.error || 'Failed to link shipment');
+          this.cdr.detectChanges();
+        });
+      }
+    });
+  }
+
+  // --- Helpers ---Score Actions ───────────────────────────────────
   fetchHealth() {
     if (!this.product) return;
     this.api.getProductHealth(this.product.id).subscribe({
@@ -1759,15 +1896,44 @@ Congratulations on completing this export deal via Aetra.`,
   }
 
   runManualScreening() {
-    if (!this.dealId) return;
+    if (!this.dealId || this.isScreening) return;
+    this.isScreening = true;
     this.api.runManualScreening(this.dealId).subscribe({
       next: () => {
-        this.toast.success('Sanctions screening complete');
-        this.loadComplianceStatus();
+        // Reload compliance status and wait for fresh data before acting
+        this.api.getDealComplianceStatus(this.dealId!).subscribe({
+          next: (status) => {
+            this.zone.run(() => {
+              this.complianceStatus = status;
+              this.cdr.detectChanges();
+              this.isScreening = false;
+
+              const entities = Object.values(status.entities || {}) as any[];
+              const hasMatch = entities.some(e => e.status === 'MATCH' || e.status === 'POSSIBLE');
+              const hasPending = entities.some(e => e.ofac50_status === 'PENDING');
+
+              if (hasMatch) {
+                this.toast.warning('Sanctions issue detected — review required before proceeding.');
+              } else if (!hasPending) {
+                this.toast.success('Buyer screening passed — no sanctions found.');
+                // Auto-generate compliance report
+                this.downloadComplianceCertificate();
+              } else {
+                this.toast.success('Screening complete. UBO analysis is still running...');
+              }
+            });
+          },
+          error: () => {
+            this.isScreening = false;
+            this.toast.success('Sanctions screening complete.');
+          }
+        });
         this.fetchHealth();
+        this.loadShipment();
       },
       error: () => {
-        this.toast.error('Failed to run manual sanctions screening');
+        this.toast.error('Failed to run manual sanctions screening.');
+        this.isScreening = false;
       }
     });
   }
@@ -1860,6 +2026,8 @@ Congratulations on completing this export deal via Aetra.`,
     }
 
     this.totalCosts = 0;
+    this.actualTotalCosts = 0;
+    this.hasActualCosts = false;
     if (this.dealCosts) {
       this.totalCosts = (this.dealCosts.cost_of_goods || 0) +
                         (this.dealCosts.freight_cost || 0) +
@@ -1868,15 +2036,88 @@ Congratulations on completing this export deal via Aetra.`,
                         (this.dealCosts.customs_fees || 0) +
                         (this.dealCosts.bank_charges || 0) +
                         (this.dealCosts.other_costs || 0);
+
+      this.actualTotalCosts = (this.dealCosts.actual_cost_of_goods || 0) +
+                              (this.dealCosts.actual_freight_cost || 0) +
+                              (this.dealCosts.actual_insurance_cost || 0) +
+                              (this.dealCosts.actual_inspection_fees || 0) +
+                              (this.dealCosts.actual_customs_fees || 0) +
+                              (this.dealCosts.actual_bank_charges || 0) +
+                              (this.dealCosts.actual_other_costs || 0);
+                              
+      this.hasActualCosts = this.actualTotalCosts > 0 || (this.dealCosts.actual_cost_of_goods !== undefined && this.dealCosts.actual_cost_of_goods > 0);
     }
 
     if (this.estimatedRevenue !== null) {
-      this.grossProfit = this.estimatedRevenue - this.totalCosts;
-      this.marginPercentage = this.estimatedRevenue > 0 ? (this.grossProfit / this.estimatedRevenue) * 100 : 0;
+      let contractedEstimatedRevenue = this.estimatedRevenue;
+      const revCurrency = this.product.target_currency || 'USD';
+      const costCurrency = this.dealCosts?.currency || 'USD';
+      
+      // If currencies differ, apply the manual FX rate to calculate the contracted margin correctly in the cost currency
+      if (revCurrency !== costCurrency && this.product.manual_fx_rate) {
+        contractedEstimatedRevenue = this.estimatedRevenue * this.product.manual_fx_rate;
+      }
+
+      this.grossProfit = contractedEstimatedRevenue - this.totalCosts;
+      this.marginPercentage = contractedEstimatedRevenue > 0 ? (this.grossProfit / contractedEstimatedRevenue) * 100 : 0;
+      
+      this.actualGrossProfit = contractedEstimatedRevenue - this.actualTotalCosts;
+      this.actualMarginPercentage = contractedEstimatedRevenue > 0 ? (this.actualGrossProfit / contractedEstimatedRevenue) * 100 : 0;
     } else {
       this.grossProfit = 0 - this.totalCosts;
       this.marginPercentage = 0;
+      this.actualGrossProfit = 0 - this.actualTotalCosts;
+      this.actualMarginPercentage = 0;
     }
+
+    this.checkLiveMargin();
+  }
+
+  checkLiveMargin() {
+    if (!this.product || !this.dealCosts || this.estimatedRevenue === null || this.estimatedRevenue <= 0) {
+      this.liveMarginPercentage = null;
+      this.showMarginAlert = false;
+      return;
+    }
+
+    const revCurrency = this.product.target_currency || 'USD';
+    const costCurrency = this.dealCosts.currency || 'USD';
+
+    // If they are the same, margin is perfectly tracked
+    if (revCurrency === costCurrency) {
+      this.liveMarginPercentage = this.marginPercentage;
+      this.showMarginAlert = false;
+      return;
+    }
+
+    // Otherwise, fetch the live exchange rate
+    this.api.getLiveExchangeRate(revCurrency).subscribe({
+      next: (data) => {
+        if (data && data.rates && data.rates[costCurrency]) {
+          this.liveExchangeRate = data.rates[costCurrency];
+          
+          // Cost is in costCurrency (e.g., INR)
+          // Rev is in revCurrency (e.g., USD)
+          // Live Revenue in costCurrency = estimatedRevenue * liveExchangeRate
+          const rate = this.liveExchangeRate || 1;
+          this.liveEstimatedRevenue = (this.estimatedRevenue || 0) * rate;
+          this.liveGrossProfit = this.liveEstimatedRevenue - this.totalCosts;
+          
+          if (this.liveEstimatedRevenue > 0) {
+            this.liveMarginPercentage = (this.liveGrossProfit / this.liveEstimatedRevenue) * 100;
+          } else {
+            this.liveMarginPercentage = 0;
+          }
+
+          const threshold = this.firmProfile?.margin_drop_alert_threshold ?? 2.0;
+          
+          // If the LIVE margin drops MORE than [threshold]% below the recorded/expected margin
+          this.showMarginAlert = this.liveMarginPercentage < (this.marginPercentage - threshold);
+          this.cdr.detectChanges();
+        }
+      },
+      error: (err) => console.error('Failed to fetch live FX rate', err)
+    });
   }
 
   getMarginColor(margin: number): string {
@@ -1889,6 +2130,7 @@ Congratulations on completing this export deal via Aetra.`,
     this.editingCosts = !this.editingCosts;
     if (this.editingCosts && this.dealCosts) {
       this.costsForm = { ...this.dealCosts };
+      this.costsForm['manual_fx_rate'] = this.product?.manual_fx_rate;
       if (!this.costsForm.currency) {
         const tgt = this.product?.target_currency;
         this.costsForm.currency = tgt && this.costCurrencies.includes(tgt) ? tgt : 'USD';
@@ -1897,15 +2139,57 @@ Congratulations on completing this export deal via Aetra.`,
       const tgt = this.product?.target_currency;
       this.costsForm = {
         cost_of_goods: 0,
+        actual_cost_of_goods: 0,
         freight_cost: 0,
+        actual_freight_cost: 0,
         insurance_cost: 0,
+        actual_insurance_cost: 0,
         inspection_fees: 0,
+        actual_inspection_fees: 0,
         customs_fees: 0,
+        actual_customs_fees: 0,
         bank_charges: 0,
+        actual_bank_charges: 0,
         other_costs: 0,
+        actual_other_costs: 0,
         other_costs_description: '',
-        currency: tgt && this.costCurrencies.includes(tgt) ? tgt : 'USD'
+        currency: tgt && this.costCurrencies.includes(tgt) ? tgt : 'USD',
+        manual_fx_rate: this.product?.manual_fx_rate
       };
+    }
+
+    // Proactively fetch live rate whenever form opens
+    if (this.editingCosts) {
+      this.fetchLiveRateForForm();
+    }
+  }
+
+  /** Fetch the live FX rate proactively when the cost form opens */
+  fetchLiveRateForForm() {
+    const revCurrency = this.product?.target_currency || 'USD';
+    const costCurrency = this.costsForm?.currency || this.dealCosts?.currency || 'USD';
+
+    if (revCurrency === costCurrency) {
+      this.liveExchangeRate = null;
+      return;
+    }
+
+    this.api.getLiveExchangeRate(revCurrency).subscribe({
+      next: (data) => {
+        if (data && data.rates && data.rates[costCurrency]) {
+          this.liveExchangeRate = data.rates[costCurrency];
+          this.cdr.detectChanges();
+        }
+      },
+      error: (err) => console.error('Failed to fetch live FX rate for form', err)
+    });
+  }
+
+  /** One-click apply the live rate into the manual FX rate field */
+  applyLiveRate() {
+    if (this.liveExchangeRate) {
+      this.costsForm['manual_fx_rate'] = this.liveExchangeRate;
+      this.cdr.detectChanges();
     }
   }
 
@@ -1917,26 +2201,53 @@ Congratulations on completing this export deal via Aetra.`,
       id: this.dealCosts?.id || 0,
       product_id: this.product.id,
       cost_of_goods: Number(this.costsForm.cost_of_goods) || 0,
+      actual_cost_of_goods: Number(this.costsForm.actual_cost_of_goods) || 0,
       freight_cost: Number(this.costsForm.freight_cost) || 0,
+      actual_freight_cost: Number(this.costsForm.actual_freight_cost) || 0,
       insurance_cost: Number(this.costsForm.insurance_cost) || 0,
+      actual_insurance_cost: Number(this.costsForm.actual_insurance_cost) || 0,
       inspection_fees: Number(this.costsForm.inspection_fees) || 0,
+      actual_inspection_fees: Number(this.costsForm.actual_inspection_fees) || 0,
       customs_fees: Number(this.costsForm.customs_fees) || 0,
+      actual_customs_fees: Number(this.costsForm.actual_customs_fees) || 0,
       bank_charges: Number(this.costsForm.bank_charges) || 0,
+      actual_bank_charges: Number(this.costsForm.actual_bank_charges) || 0,
       other_costs: Number(this.costsForm.other_costs) || 0,
+      actual_other_costs: Number(this.costsForm.actual_other_costs) || 0,
       other_costs_description: this.costsForm.other_costs_description || '',
       currency: this.costsForm.currency || 'USD'
     };
 
     this.api.updateDealCosts(this.product.id, payload).subscribe({
       next: (savedCosts) => {
-        this.zone.run(() => {
-          this.dealCosts = savedCosts;
-          this.calculatePnL();
-          this.savingCosts = false;
-          this.editingCosts = false;
-          this.cdr.detectChanges();
-          this.toast.success('Costs saved — margin updated.');
-        });
+        // Also save manual_fx_rate if it was entered
+        const newFx = this.costsForm['manual_fx_rate'];
+        const oldFx = this.product?.manual_fx_rate || null;
+        if (newFx !== undefined && newFx !== oldFx) {
+          const productPayload = { ...this.product, manual_fx_rate: newFx };
+          this.api.updateLeadProduct(this.product!.id, productPayload).subscribe({
+            next: () => {
+              this.product!.manual_fx_rate = newFx === null ? undefined : newFx;
+              this.zone.run(() => {
+                this.dealCosts = savedCosts;
+                this.calculatePnL();
+                this.savingCosts = false;
+                this.editingCosts = false;
+                this.cdr.detectChanges();
+                this.toast.success('Costs saved — margin updated.');
+              });
+            }
+          });
+        } else {
+          this.zone.run(() => {
+            this.dealCosts = savedCosts;
+            this.calculatePnL();
+            this.savingCosts = false;
+            this.editingCosts = false;
+            this.cdr.detectChanges();
+            this.toast.success('Costs saved — margin updated.');
+          });
+        }
       },
       error: (err) => {
         console.error('Failed to save costs', err);

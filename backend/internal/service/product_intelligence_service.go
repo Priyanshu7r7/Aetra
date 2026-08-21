@@ -93,7 +93,20 @@ CRITICAL: DO NOT return the placeholder values (like "CEPA" or "component_1"). Y
   "summary": "string"
 }`, origin, destination, productName, hsCode, searchContext)
 
-	aiResponse, err := s.gemini.GenerateContent(prompt, false)
+	var aiResponse string
+	maxRetries := 3
+	for i := 0; i < maxRetries; i++ {
+		aiResponse, err = s.gemini.GenerateContent(prompt, false)
+		if err == nil {
+			break
+		}
+		if i == maxRetries-1 {
+			break
+		}
+		// Exponential backoff: 2s, 4s
+		time.Sleep(time.Duration(2<<i) * time.Second)
+	}
+
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate AI compliance: %v", err)
 	}

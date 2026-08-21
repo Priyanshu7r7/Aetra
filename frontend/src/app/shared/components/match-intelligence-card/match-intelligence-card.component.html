@@ -1,9 +1,9 @@
 <div class="intel-card" *ngIf="screeningLog">
   
   <!-- SECTION A: Result Header -->
-  <div class="intel-header" [ngClass]="{'match-bg': isMatch, 'possible-bg': isPossible}">
-    <div class="intel-badge" [ngClass]="{'match-badge': isMatch, 'possible-badge': isPossible}">
-      {{ isMatch ? 'CONFIRMED MATCH' : 'POSSIBLE MATCH' }}
+  <div class="intel-header" [ngClass]="{'match-bg': isMatch || isUboMatch, 'possible-bg': isPossible && !isUboMatch}">
+    <div class="intel-badge" [ngClass]="{'match-badge': isMatch || isUboMatch, 'possible-badge': isPossible && !isUboMatch}">
+      {{ isUboMatch ? 'UBO SANCTION' : (isMatch ? 'CONFIRMED MATCH' : 'POSSIBLE MATCH') }}
     </div>
     <h2 class="intel-entity">{{ screeningLog.entity_name }}</h2>
     <div class="intel-meta">
@@ -17,15 +17,23 @@
     <div class="intel-section">
       <h3 class="intel-subheading">What triggered this flag</h3>
       <div class="intel-grid">
-        <div class="intel-grid-item">
+        <div class="intel-grid-item" *ngIf="!isUboMatch">
           <span class="grid-label">Matched Against</span>
           <span class="grid-value"><strong>{{ screeningLog.matched_caption }}</strong></span>
         </div>
-        <div class="intel-grid-item">
+        <div class="intel-grid-item" *ngIf="isUboMatch">
+          <span class="grid-label">Sanctioned Owner</span>
+          <span class="grid-value"><strong>{{ screeningLog.ofac50_owner_name }}</strong></span>
+        </div>
+        <div class="intel-grid-item" *ngIf="isUboMatch">
+          <span class="grid-label">Ownership %</span>
+          <span class="grid-value score-value score-high"><strong>{{ (screeningLog.ofac50_ownership_percent || 0) * 100 }}%</strong></span>
+        </div>
+        <div class="intel-grid-item" *ngIf="!isUboMatch">
           <span class="grid-label">Similarity Score</span>
           <span class="grid-value score-value" [ngClass]="{'score-high': similarityScore >= 85, 'score-med': similarityScore >= 65}"><strong>{{ similarityScore }}%</strong></span>
         </div>
-        <div class="intel-grid-item" *ngIf="screeningLog.triggered_alias">
+        <div class="intel-grid-item" *ngIf="screeningLog.triggered_alias && !isUboMatch">
           <span class="grid-label">Triggered Alias</span>
           <span class="grid-value alias-value"><strong>{{ screeningLog.triggered_alias }}</strong></span>
         </div>
@@ -51,7 +59,7 @@
     </div>
 
     <!-- SECTION D: Why this might be a false match -->
-    <div class="intel-section">
+    <div class="intel-section" *ngIf="!isUboMatch">
       <h3 class="intel-subheading">Why this might be a false match</h3>
       <p class="intel-text">
         If <strong>'{{ screeningLog.entity_name }}'</strong> is a different company or person from 
@@ -68,10 +76,10 @@
     </div>
 
     <!-- SECTION E: What you should do -->
-    <div class="intel-section instruction-panel" [ngClass]="{'match-panel': isMatch, 'possible-panel': isPossible}">
+    <div class="intel-section instruction-panel" [ngClass]="{'match-panel': isMatch || isUboMatch, 'possible-panel': isPossible && !isUboMatch}">
       <h3 class="intel-subheading">What you should do</h3>
       
-      <div *ngIf="isPossible" class="instruction-list">
+      <div *ngIf="isPossible && !isUboMatch" class="instruction-list">
         <ol>
           <li>Ask your buyer for their official company registration certificate.</li>
           <li>Confirm their country of incorporation and business activities.</li>
@@ -80,9 +88,14 @@
         </ol>
       </div>
 
-      <div *ngIf="isMatch" class="instruction-critical">
+      <div *ngIf="isMatch && !isUboMatch" class="instruction-critical">
         This is a strong match. Do <strong>NOT</strong> proceed with this deal without a formal compliance review. 
         A compliance officer must verify this is a false positive and provide documentation before documents can be generated.
+      </div>
+
+      <div *ngIf="isUboMatch" class="instruction-critical">
+        A beneficial owner controlling ≥50% of this entity is sanctioned. Under the OFAC 50% Rule, this entity is automatically sanctioned. 
+        Do <strong>NOT</strong> proceed with this deal. A compliance officer must verify this relationship before any documents can be generated.
       </div>
     </div>
 
@@ -92,11 +105,11 @@
   <div class="intel-footer">
     <button class="btn btn-cancel" (click)="cancel()">Cancel</button>
     
-    <button *ngIf="isPossible" class="btn btn-dismiss" (click)="requestOverride()">
+    <button *ngIf="isPossible && !isUboMatch" class="btn btn-dismiss" (click)="requestOverride()">
       Dismiss — False Positive
     </button>
     
-    <button *ngIf="isMatch" class="btn btn-escalate" (click)="requestOverride()">
+    <button *ngIf="isMatch || isUboMatch" class="btn btn-escalate" (click)="requestOverride()">
       Request Compliance Review
     </button>
   </div>

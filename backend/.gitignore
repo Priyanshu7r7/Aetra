@@ -9,6 +9,6 @@ cmd/server/uploads/
 uploads/
 tmp/
 .env
-aetra-backend
-aetra.db
+revoxim-backend
+revoxim.db
 *.log

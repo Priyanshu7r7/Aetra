@@ -35,7 +35,7 @@ export class FirmProfileComponent implements OnInit {
     bank_name: '', bank_branch: '', bank_account_no: '', bank_swift: '', bank_iban: '',
     default_loading_port: '', default_payment_term: '', default_incoterm: '',
     rodtep_rate: '', company_logo_path: '', company_stamp_path: '', signature_path: '',
-    stuck_days_limit: 14, idle_days_limit: 5, export_declaration_days_limit: 30
+    stuck_days_limit: 14, idle_days_limit: 5, export_declaration_days_limit: 30, margin_drop_alert_threshold: 2.0
   };
 
   baseUrl = '';

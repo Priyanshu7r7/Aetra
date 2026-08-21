@@ -283,7 +283,7 @@ export class ActivityLogComponent implements OnInit {
     .then(blob => {
       const productName = (this.product?.product_name || 'Deal').replace(/\s+/g, '_');
       const today = new Date().toISOString().split('T')[0];
-      const filename = 'Aetra_DealDiary_' + productName + '_' + today + '.pdf';
+      const filename = 'Revoxim_DealDiary_' + productName + '_' + today + '.pdf';
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = filename;

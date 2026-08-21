@@ -34,6 +34,10 @@ type SanctionsScreeningLog struct {
 	OsintResult       datatypes.JSON `gorm:"type:jsonb;default:null" json:"osint_result,omitempty"`
 	StatusChange      string         `gorm:"type:varchar(20)" json:"status_change,omitempty"` // FIRST_SCREEN, WORSENED, IMPROVED, UNCHANGED
 	DelistingReasonHint string       `gorm:"type:text" json:"delisting_reason_hint,omitempty"`
+	OFAC50Status        *string      `gorm:"type:varchar(20)" json:"ofac50_status,omitempty"`
+	OFAC50OwnerName     *string      `gorm:"type:text" json:"ofac50_owner_name,omitempty"`
+	OFAC50OwnershipPct  *float64     `gorm:"type:decimal(5,2)" json:"ofac50_ownership_pct,omitempty"`
+	OFAC50TraversalDepth *int        `gorm:"type:int" json:"ofac50_traversal_depth,omitempty"`
 
 	CreatedAt time.Time      `json:"created_at"`
 	UpdatedAt time.Time      `json:"updated_at"`

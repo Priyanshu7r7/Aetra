@@ -285,9 +285,17 @@ export class ApiService {
     return this.http.get<any>(`${this.apiUrl}/public/datapack/${token}`);
   }
 
-  getDealComplianceStatus(dealId: number): Observable<any> {
-    return this.http.get<any>(`${this.apiUrl}/compliance/deal/${dealId}/status`, this.getHeaders());
-  }
+	getDealComplianceStatus(dealId: number): Observable<any> {
+		return this.http.get<any>(`${this.apiUrl}/compliance/deal/${dealId}/status`, this.getHeaders());
+	}
+
+	getComplianceCertificatePdf(dealId: number): Observable<Blob> {
+		const headers = this.getHeaders().headers;
+		return this.http.get(`${this.apiUrl}/compliance/deal/${dealId}/certificate`, {
+			headers,
+			responseType: 'blob'
+		});
+	}
 
   runManualScreening(dealId: number): Observable<any> {
     return this.http.post<any>(`${this.apiUrl}/compliance/deal/${dealId}/screen/manual`, {}, this.getHeaders());
@@ -382,5 +390,10 @@ export class ApiService {
 
   generateBaselines(): Observable<any> {
     return this.http.post(`${this.apiUrl}/admin/baselines/generate`, {}, this.getHeaders());
+  }
+
+  // ── Live Exchange Rates ───
+  getLiveExchangeRate(baseCurrency: string): Observable<any> {
+    return this.http.get<any>(`https://open.er-api.com/v6/latest/${baseCurrency}`);
   }
 }

@@ -16,15 +16,15 @@ export class LandingComponent implements OnInit {
   
   faqs = [
     {
-      q: 'Do I need to understand export documents to use Aetra?',
-      a: 'No. Aetra guides you through each step in the correct order with plain-English explanations. Every field has a built-in tooltip explaining what it means and why it matters. Thousands of first-time exporters have used it without any prior training.'
+      q: 'Do I need to understand export documents to use Revoxim?',
+      a: 'No. Revoxim guides you through each step in the correct order with plain-English explanations. Every field has a built-in tooltip explaining what it means and why it matters. Thousands of first-time exporters have used it without any prior training.'
     },
     {
-      q: 'Does Aetra work for exporters outside India?',
-      a: 'Yes. Aetra supports exporters from 195 countries. When you set up your firm profile, the system automatically shows the correct tax ID fields for your country — IEC for India, EIN for USA, VAT and EORI for UK, TRN for UAE, and the correct identifier for every other country.'
+      q: 'Does Revoxim work for exporters outside India?',
+      a: 'Yes. Revoxim supports exporters from 195 countries. When you set up your firm profile, the system automatically shows the correct tax ID fields for your country — IEC for India, EIN for USA, VAT and EORI for UK, TRN for UAE, and the correct identifier for every other country.'
     },
     {
-      q: 'What trade documents does Aetra generate?',
+      q: 'What trade documents does Revoxim generate?',
       a: 'Proforma Invoice, Quotation, Sales Contract, Packing List, Shipping Instructions, Commercial Invoice, Certificate of Origin, Bill of Exchange, Bank Cover Letter, and application helpers for Pre-Shipment Inspection, Phytosanitary Certificate, Fumigation Certificate, and Insurance Certificate — 27 documents in total.'
     },
     {

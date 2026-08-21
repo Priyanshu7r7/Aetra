@@ -166,6 +166,8 @@ func (h *LeadHandler) AddProduct(c *gin.Context) {
 		Incoterm           string  `json:"incoterm"`
 		EstimatedQty       float64 `json:"estimated_qty"`
 		EstimatedQtyUnit   string  `json:"estimated_qty_unit"`
+		EstimatedUnitCost  float64 `json:"estimated_unit_cost"`
+		UnitCostCurrency   string  `json:"unit_cost_currency"`
 		TargetPrice        float64 `json:"target_price"`
 		TargetCurrency     string  `json:"target_currency"`
 		DestinationCountry string  `json:"destination_country"`
@@ -192,6 +194,8 @@ func (h *LeadHandler) AddProduct(c *gin.Context) {
 		EstimatedQtyUnit:   input.EstimatedQtyUnit,
 		TargetPrice:        input.TargetPrice,
 		TargetCurrency:     input.TargetCurrency,
+		EstimatedUnitCost:  input.EstimatedUnitCost,
+		UnitCostCurrency:   input.UnitCostCurrency,
 		DestinationCountry: input.DestinationCountry,
 		OriginCountry:      input.OriginCountry,
 		PackagingType:      input.PackagingType,
@@ -205,6 +209,21 @@ func (h *LeadHandler) AddProduct(c *gin.Context) {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
 		return
 	}
+
+	// Auto-initialize DealCosts if EstimatedUnitCost is provided
+	if input.EstimatedUnitCost > 0 {
+		initialCosts := &models.DealCosts{
+			ProductID:   product.ID,
+			CostOfGoods: input.EstimatedUnitCost * input.EstimatedQty,
+			Currency:    input.UnitCostCurrency,
+		}
+		if input.UnitCostCurrency == "" {
+			initialCosts.Currency = "USD"
+		}
+		// Try to save costs but don't fail product creation if it errors
+		_ = h.service.UpsertDealCosts(initialCosts)
+	}
+
 	c.JSON(http.StatusCreated, product)
 }
 
@@ -400,8 +419,8 @@ func (h *LeadHandler) UploadProductDocument(c *gin.Context) {
 		return
 	}
 
-	// Get leadID to build path
-	leadID, err := h.service.GetLeadProductID(uint(productID))
+	// Verify product exists
+	_, err = h.service.GetLeadProductID(uint(productID))
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "product not found"})
 		return
@@ -426,15 +445,16 @@ func (h *LeadHandler) UploadProductDocument(c *gin.Context) {
 		}
 	}
 
-	// Save the file
-	filePath := h.service.BuildProductFilePath(leadID, uint(productID), stage, file.Filename)
-	if err := c.SaveUploadedFile(file, filePath); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to save file"})
+	// Open the file to get an io.Reader
+	fileReader, err := file.Open()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not read file"})
 		return
 	}
+	defer fileReader.Close()
 
-	// Persist metadata
-	doc, err := h.service.AddProductDocument(uint(productID), stage, file.Filename, filePath, docSlot, notes, expiresAt)
+	// Upload to R2 and Persist metadata
+	doc, err := h.service.UploadAndAddProductDocument(uint(productID), stage, file.Filename, docSlot, notes, expiresAt, fileReader)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to save document metadata"})
 		return
@@ -1200,7 +1220,7 @@ func (h *LeadHandler) ExportCSV(c *gin.Context) {
 		firmName = fmt.Sprintf("Firm_%d", firmID)
 	}
 	firmName = strings.ReplaceAll(firmName, " ", "_")
-	filename := fmt.Sprintf("Aetra_Deals_%s_%s.csv", firmName, time.Now().Format("2006-01-02"))
+	filename := fmt.Sprintf("Revoxim_Deals_%s_%s.csv", firmName, time.Now().Format("2006-01-02"))
 
 	// Fresh query for export
 	var leads []models.Lead
@@ -1403,7 +1423,7 @@ func (h *LeadHandler) GetDataPackExcel(c *gin.Context) {
 	}
 
 	c.Writer.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-	c.Writer.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=\"Aetra_DataPack_%s.xlsx\"", token))
+	c.Writer.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=\"Revoxim_DataPack_%s.xlsx\"", token))
 	c.Writer.Write(buf.Bytes())
 }
 
@@ -1635,7 +1655,7 @@ func (h *LeadHandler) ExportDealDiary(c *gin.Context) {
 	}
 
 	// Step 9: Set Response Headers
-	fileName := fmt.Sprintf("Aetra_DealDiary_%s_%s.pdf",
+	fileName := fmt.Sprintf("Revoxim_DealDiary_%s_%s.pdf",
 		strings.ReplaceAll(product.ProductName, " ", "_"),
 		time.Now().Format("2006-01-02"))
 
@@ -1675,7 +1695,7 @@ func (h *LeadHandler) SaveDealConfirmation(c *gin.Context) {
 		return
 	}
 
-	userID := getTargetFirmID(c) // using firmID as userID for now as user context is minimal in this mock, wait, actually getTargetUserID(c) if it exists. Let's use getTargetFirmID as fallback or 0. Wait, Aetra uses getTargetFirmID for everything firm scoped.
+	userID := getTargetFirmID(c) // using firmID as userID for now as user context is minimal in this mock, wait, actually getTargetUserID(c) if it exists. Let's use getTargetFirmID as fallback or 0. Wait, Revoxim uses getTargetFirmID for everything firm scoped.
 
 	if err := h.service.SaveDealConfirmation(uint(productID), input.PhaseNumber, input.ConfirmationKey, userID); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})

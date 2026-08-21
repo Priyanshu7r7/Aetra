@@ -1,0 +1,5 @@
+sed -i 's/GetShipmentByID(shipmentID uint) (\*models.Shipment, error)/GetShipmentByID(shipmentID uint, firmID uint) (\*models.Shipment, error)/g' /home/yakuza/aetra/backend/internal/service/shipment_service.go
+sed -i 's/GetDealShipment(productID uint) (\*models.Shipment, error)/GetDealShipment(productID uint, firmID uint) (\*models.Shipment, error)/g' /home/yakuza/aetra/backend/internal/service/shipment_service.go
+sed -i 's/UpdateShipmentMMSI(shipmentID uint, mmsi string) error/UpdateShipmentMMSI(shipmentID uint, firmID uint, mmsi string) error/g' /home/yakuza/aetra/backend/internal/service/shipment_service.go
+sed -i 's/UpdateTransportMode(shipmentID uint, mode string) error/UpdateTransportMode(shipmentID uint, firmID uint, mode string) error/g' /home/yakuza/aetra/backend/internal/service/shipment_service.go
+sed -i 's/GetTrackHistory(shipmentID uint) (\[\]\[\]float64, \*string, error)/GetTrackHistory(shipmentID uint, firmID uint) (\[\]\[\]float64, \*string, error)/g' /home/yakuza/aetra/backend/internal/service/shipment_service.go
