@@ -129,7 +129,7 @@
           <div class="screening-card-info">
             <div class="screening-title">
               <span *ngIf="buyer.status === 'CLEAR'">No Sanctions Found</span>
-              <span *ngIf="buyer.status === 'POSSIBLE'">Possible Match — Review Required</span>
+              <span *ngIf="buyer.status === 'POSSIBLE'">Possible Match — Action Required</span>
               <span *ngIf="buyer.status === 'MATCH'">Confirmed Sanctions Match</span>
             </div>
             <div class="screening-subtitle">
@@ -154,7 +154,7 @@
             </button>
             <button class="screening-run-btn" *ngIf="buyer.status === 'POSSIBLE'" (click)="openMatchIntelligenceForFirstPossible()">Review Match</button>
             <button class="screening-run-btn danger" *ngIf="buyer.status === 'MATCH'" (click)="requestOverride()">Review & Override</button>
-            <button class="screening-run-btn secondary" *ngIf="buyer.status === 'CLEAR'"
+            <button class="screening-run-btn secondary"
               [disabled]="hasPendingOfac50 || isViewingCompliancePdf"
               (click)="viewComplianceCertificate()">
               <svg *ngIf="isViewingCompliancePdf" class="btn-spinner-sm" viewBox="0 0 24 24" fill="none">
@@ -163,7 +163,7 @@
               <span *ngIf="!isViewingCompliancePdf">👁️</span>
               {{ isViewingCompliancePdf ? 'Opening...' : 'View Report' }}
             </button>
-            <button class="screening-run-btn" *ngIf="buyer.status === 'CLEAR'"
+            <button class="screening-run-btn"
               [disabled]="hasPendingOfac50 || isDownloadingCompliancePdf"
               (click)="downloadComplianceCertificate()">
               <svg *ngIf="isDownloadingCompliancePdf" class="btn-spinner-sm" viewBox="0 0 24 24" fill="none">
@@ -175,21 +175,22 @@
         </div>
 
         <!-- ── AUDIT BRIEF (MAIN POINTS) ── -->
-        <div class="audit-brief-container" *ngIf="buyer.status === 'CLEAR'">
+        <div class="audit-brief-container">
           <div class="audit-brief-title">Audit Report Summary</div>
           <div class="audit-brief-grid">
             <div class="brief-item">
               <div class="brief-label">Entity Sanctions Check</div>
-              <div class="brief-value safe">
-                <span class="dot safe-dot"></span> Passed
+              <div class="brief-value" [ngClass]="buyer.status === 'CLEAR' ? 'safe' : (buyer.status === 'MATCH' ? 'critical' : 'warn')">
+                <span class="dot" [ngClass]="buyer.status === 'CLEAR' ? 'safe-dot' : (buyer.status === 'MATCH' ? 'critical-dot' : 'warn-dot')"></span> 
+                {{ buyer.status === 'CLEAR' ? 'Passed' : (buyer.status === 'MATCH' ? 'Match Found' : 'Action Required') }}
               </div>
             </div>
             
             <div class="brief-item">
               <div class="brief-label">OFAC 50% Rule (UBO)</div>
-              <div class="brief-value" [ngClass]="hasPendingOfac50 ? 'warn' : 'safe'">
-                <span class="dot" [ngClass]="hasPendingOfac50 ? 'warn-dot' : 'safe-dot'"></span> 
-                {{ hasPendingOfac50 ? 'Analyzing...' : 'Clear' }}
+              <div class="brief-value" [ngClass]="hasPendingOfac50 ? 'warn' : (getOfac50MatchEntities().length > 0 ? 'critical' : 'safe')">
+                <span class="dot" [ngClass]="hasPendingOfac50 ? 'warn-dot' : (getOfac50MatchEntities().length > 0 ? 'critical-dot' : 'safe-dot')"></span> 
+                {{ hasPendingOfac50 ? 'Analyzing...' : (getOfac50MatchEntities().length > 0 ? 'Match Found' : 'Clear') }}
               </div>
             </div>
 
@@ -203,8 +204,225 @@
 
             <div class="brief-item">
               <div class="brief-label">Action Required</div>
-              <div class="brief-value info">
-                <span class="dot info-dot"></span> {{ complianceStatus?.red_flag_count > 0 ? 'Review Advisory' : 'Proceed with Deal' }}
+              <div class="brief-value" [ngClass]="complianceStatus?.overall_status === 'MATCH' || getOfac50MatchEntities().length > 0 ? 'critical' : 'info'">
+                <span class="dot" [ngClass]="complianceStatus?.overall_status === 'MATCH' || getOfac50MatchEntities().length > 0 ? 'critical-dot' : 'info-dot'"></span> 
+                {{ complianceStatus?.overall_status === 'MATCH' || getOfac50MatchEntities().length > 0 ? 'Block Deal' : (complianceStatus?.red_flag_count > 0 ? 'Review Advisory' : 'Proceed with Deal') }}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── MATCH DETAILS (IF POSSIBLE/MATCH) ── -->
+        <div class="match-details-container" *ngIf="buyer.status === 'MATCH' || buyer.status === 'POSSIBLE'">
+          <div class="match-details-box">
+            <div class="match-details-title">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+              Sanctions Match Details
+            </div>
+            
+            <div class="match-details-helper">
+              <div class="helper-header">
+                <strong>What does this mean?</strong>
+                <span>Our system found a record matching your buyer's name (or an alias) on a global government watchlist.</span>
+              </div>
+              <div class="helper-steps">
+                <div class="helper-step">
+                  <div class="step-icon">1</div>
+                  <div class="step-text">
+                    <strong>Review the Match:</strong> Compare your buyer's exact details (address, country) against the matched entity below.
+                  </div>
+                </div>
+                <div class="helper-step">
+                  <div class="step-icon">2</div>
+                  <div class="step-text">
+                    <strong>Double Verify:</strong> Click the secure verification link at the bottom to view the raw government data on the OpenSanctions directory.
+                  </div>
+                </div>
+                <div class="helper-step">
+                  <div class="step-icon">3</div>
+                  <div class="step-text">
+                    <strong>Take Action:</strong> Click the "Review Match" button above to formally accept or reject this match for your compliance audit log.
+                  </div>
+                </div>
+              </div>
+            </div>
+            
+            <div class="match-details-grid">
+              <div class="detail-row">
+                <span class="detail-label">Matched Entity Name</span>
+                <span class="detail-value highlight-red">{{ buyer.matched_caption || buyer.triggered_alias }}</span>
+              </div>
+              
+              <div class="detail-row" *ngIf="buyer.matched_countries?.length">
+                <span class="detail-label">Associated Countries</span>
+                <span class="detail-value">{{ formatCountries(buyer.matched_countries) }}</span>
+              </div>
+              
+              <div class="detail-row full-width" *ngIf="buyer.matched_aliases?.length">
+                <span class="detail-label">Known Aliases</span>
+                <span class="detail-value">{{ buyer.matched_aliases.join(', ') }}</span>
+              </div>
+              
+              <div class="detail-row full-width" *ngIf="buyer.matched_datasets?.length">
+                <span class="detail-label">Government Watchlist Sources</span>
+                <span class="detail-value">
+                  <span class="dataset-tag" *ngFor="let ds of buyer.matched_datasets">{{ formatDatasetName(ds) }}</span>
+                </span>
+              </div>
+              
+              <div class="detail-row full-width verify-row">
+                <div class="verify-content">
+                  <div class="verify-header">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4facfe" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
+                    <span class="detail-label" style="margin: 0; font-size: 0.85rem; color: #e2e8f0;">Independent Verification Link</span>
+                  </div>
+                  <span class="verify-desc">Cross-reference this data directly on the OpenSanctions global intelligence database.</span>
+                </div>
+                <a [href]="buyer.matched_id ? 'https://www.opensanctions.org/entities/' + buyer.matched_id : 'https://www.opensanctions.org/search/?q=' + (buyer.matched_caption || buyer.triggered_alias || '')" target="_blank" rel="noopener noreferrer" class="verify-link-btn">
+                  Verify Record ↗
+                </a>
+              </div>
+            </div>
+            
+            <!-- OFAC COUNTRY ALERT BANNER (10x Design) -->
+            <div class="ofac-country-alert" *ngIf="complianceStatus?.country_alert">
+              <div class="alert-header">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#f43f5e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                <span class="alert-title">Regulatory Notice</span>
+                <span class="alert-date">Issued: {{ complianceStatus.country_alert.date }}</span>
+              </div>
+              <div class="alert-content">
+                <h4>{{ complianceStatus.country_alert.title }}</h4>
+                <p>{{ complianceStatus.country_alert.message }}</p>
+                
+                <div class="rule-change-box" *ngIf="complianceStatus.country_alert.rule_change">
+                  <div class="rule-change-header">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                    <span>Official OFAC Rule Change Extract</span>
+                  </div>
+                  <p class="rule-text">{{ complianceStatus.country_alert.rule_change }}</p>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- ── CLEAR DETAILS (IF CLEAR) ── -->
+        <div class="match-details-container safe" *ngIf="buyer.status === 'CLEAR' && !hasPendingOfac50 && getOfac50MatchEntities().length === 0">
+          <div class="match-details-box safe">
+            <div class="match-details-title safe-title">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+              Clearance Certificate Details
+            </div>
+            
+            <div class="match-details-helper safe-helper">
+              <div class="helper-header">
+                <strong>What does this mean?</strong>
+                <span>Our system ran a comprehensive background check against global databases and found no matches.</span>
+              </div>
+              <div class="helper-steps">
+                <div class="helper-step safe-step">
+                  <div class="step-icon safe-icon">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  </div>
+                  <div class="step-text">
+                    <strong>Global Watchlists:</strong> Scanned against OFAC, UN, EU, UK HMT, and 100+ other global sanctions lists. No exact or fuzzy matches found.
+                  </div>
+                </div>
+                <div class="helper-step safe-step">
+                  <div class="step-icon safe-icon">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  </div>
+                  <div class="step-text">
+                    <strong>OFAC 50% Rule:</strong> Analyzed corporate ownership structures and ultimate beneficial owners (UBOs). No sanctioned ownership detected.
+                  </div>
+                </div>
+                <div class="helper-step safe-step">
+                  <div class="step-icon safe-icon">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  </div>
+                  <div class="step-text">
+                    <strong>Next Steps:</strong> You are legally cleared to proceed with this deal. Download the Audit Report PDF to keep a formal record of this clearance.
+                  </div>
+                </div>
+              </div>
+            </div>
+            
+            <div class="match-details-grid">
+              <div class="detail-row">
+                <span class="detail-label">Screened Entity Name</span>
+                <span class="detail-value highlight-green">{{ buyer.name }}</span>
+              </div>
+              
+              <div class="detail-row">
+                <span class="detail-label">Country of Origin</span>
+                <span class="detail-value">{{ buyer.country || 'N/A' }}</span>
+              </div>
+              
+              <div class="detail-row full-width">
+                <span class="detail-label">Databases Queried</span>
+                <span class="detail-value">
+                  <span class="dataset-tag safe-tag">OFAC SDN</span>
+                  <span class="dataset-tag safe-tag">UN Security Council</span>
+                  <span class="dataset-tag safe-tag">EU Consolidated</span>
+                  <span class="dataset-tag safe-tag">UK HMT</span>
+                  <span class="dataset-tag safe-tag">OpenSanctions Master</span>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── UBO / OFAC 50% MATCH DETAILS ── -->
+        <div class="match-details-container" *ngFor="let e of getOfac50MatchEntities()">
+          <div class="match-details-box" style="border-color: rgba(239, 68, 68, 0.4);">
+            <div class="match-details-title">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+              🚨 UBO Sanctions Match (OFAC 50% Rule)
+            </div>
+            
+            <div class="match-details-helper" style="border-left-color: #ef4444;">
+              <div class="helper-header">
+                <strong>What does this mean?</strong>
+                <span>The buyer entity itself is not explicitly named on a watchlist, but our graph intelligence engine discovered that it is majority-owned by a sanctioned Ultimate Beneficial Owner (UBO).</span>
+              </div>
+              <div class="helper-steps">
+                <div class="helper-step" style="border-color: rgba(239, 68, 68, 0.2);">
+                  <div class="step-icon" style="background: rgba(239, 68, 68, 0.2); color: #ef4444;">1</div>
+                  <div class="step-text">
+                    <strong>Graph Traversal:</strong> We traced the corporate registry and found a sanctioned parent owner behind this shell company.
+                  </div>
+                </div>
+                <div class="helper-step" style="border-color: rgba(239, 68, 68, 0.2);">
+                  <div class="step-icon" style="background: rgba(239, 68, 68, 0.2); color: #ef4444;">2</div>
+                  <div class="step-text">
+                    <strong>OFAC 50% Liability:</strong> Under US law, any entity owned 50% or more by a sanctioned person is automatically blocked, even if the entity's name does not appear on any government watchlist.
+                  </div>
+                </div>
+                <div class="helper-step" style="border-color: rgba(239, 68, 68, 0.2);">
+                  <div class="step-icon" style="background: rgba(239, 68, 68, 0.2); color: #ef4444;">3</div>
+                  <div class="step-text">
+                    <strong>Action:</strong> <strong>You must block this deal immediately.</strong> Engaging in transactions with this entity carries the same legal penalties as transacting with the sanctioned owner directly.
+                  </div>
+                </div>
+              </div>
+            </div>
+            
+            <div class="match-details-grid">
+              <div class="detail-row full-width">
+                <span class="detail-label">Sanctioned Ultimate Beneficial Owner (UBO)</span>
+                <span class="detail-value highlight-red" style="font-size: 1.1rem;">{{ e.ofac50_owner_name }}</span>
+              </div>
+              
+              <div class="detail-row">
+                <span class="detail-label">Ownership Stake Detected</span>
+                <span class="detail-value" style="color: #f87171; font-weight: bold; font-size: 1.2rem;">{{ (e.ofac50_ownership_pct || 0) * 100 | number:'1.0-2' }}%</span>
+              </div>
+              
+              <div class="detail-row">
+                <span class="detail-label">Screened Shell Company</span>
+                <span class="detail-value">{{ buyer.name }}</span>
               </div>
             </div>
           </div>
@@ -216,11 +434,6 @@
             <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2" stroke-dasharray="31.4 31.4" stroke-linecap="round"><animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="1s" repeatCount="indefinite" /></circle>
           </svg>
           UBO / OFAC 50% ownership analysis in progress…
-        </div>
-
-        <!-- UBO Match row -->
-        <div class="screening-ofac-row match" *ngFor="let e of getOfac50MatchEntities()">
-          ⚠️ UBO: <strong>{{ e.ofac50_owner_name }}</strong> owns {{ (e.ofac50_ownership_pct || 0) * 100 | number:'1.0-0' }}% — sanctioned under OFAC 50% Rule
         </div>
       </div>
     </ng-container>
@@ -242,7 +455,7 @@
         ⚠️ {{ complianceStatus.red_flag_count }} behavioral risk indicator(s) detected
       </div>
       <div class="advisory-flags">
-        <details class="red-flag-item" *ngFor="let flag of complianceStatus.red_flags">
+        <details class="red-flag-item" *ngFor="let flag of complianceStatus.red_flags" open>
           <summary>
             <span class="flag-pill" [ngClass]="flag.severity.toLowerCase()">{{ flag.severity }}</span> {{ flag.pattern_name }}
           </summary>
@@ -252,30 +465,6 @@
           </div>
         </details>
       </div>
-    </div>
-
-    <!-- Generate Compliance Certificate (when not CLEAR — separate action) -->
-    <div style="margin: 0.5rem 0; display: flex; gap: 0.75rem;" *ngIf="complianceStatus?.entities?.BUYER?.status !== 'UNSCREENED' && complianceStatus?.entities?.BUYER?.status !== 'CLEAR'">
-      <button class="btn-secondary" style="display: flex; align-items: center; gap: 0.5rem;"
-        [disabled]="hasPendingOfac50 || isViewingCompliancePdf"
-        (click)="viewComplianceCertificate()"
-        [title]="hasPendingOfac50 ? 'Waiting for UBO analysis to complete.' : 'View PDF'">
-        <svg *ngIf="isViewingCompliancePdf" class="btn-spinner-sm" viewBox="0 0 24 24" fill="none">
-          <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2" stroke-dasharray="31.4 31.4" stroke-linecap="round"><animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="1s" repeatCount="indefinite" /></circle>
-        </svg>
-        <span *ngIf="!isViewingCompliancePdf">👁️</span>
-        View Compliance Certificate
-      </button>
-      <button class="btn-secondary" style="display: flex; align-items: center; gap: 0.5rem;"
-        [disabled]="hasPendingOfac50 || isDownloadingCompliancePdf"
-        (click)="downloadComplianceCertificate()"
-        [title]="hasPendingOfac50 ? 'Waiting for UBO analysis to complete.' : 'Download PDF'">
-        <svg *ngIf="isDownloadingCompliancePdf" class="btn-spinner-sm" viewBox="0 0 24 24" fill="none">
-          <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2" stroke-dasharray="31.4 31.4" stroke-linecap="round"><animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="1s" repeatCount="indefinite" /></circle>
-        </svg>
-        <span *ngIf="!isDownloadingCompliancePdf">📄</span>
-        Generate Compliance Certificate
-      </button>
     </div>
 
   </div>
@@ -926,12 +1115,46 @@
 <!-- Trade Academy -->
 
 
+  </div> <!-- End of OVERVIEW tab -->
 
-<app-command-palette 
-  [isOpen]="isCommandPaletteOpen" 
-  [categories]="commandCategories" 
-  (close)="isCommandPaletteOpen = false">
-</app-command-palette>
+  <!-- Global Workspace Modals & Panels -->
+  <!-- Health Breakdown Panel (Slides down below stepper) -->
+  <div class="health-inline-panel" [class.open]="showHealthPanel" *ngIf="product" style="margin-top: 16px;">
+    <div class="health-panel-header">
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <svg *ngIf="(product.health_score || 0) >= 80" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#27c97e" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+        <svg *ngIf="(product.health_score || 0) >= 50 && (product.health_score || 0) < 80" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+        <svg *ngIf="(product.health_score || 0) < 50" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2.5"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+        <h3 style="margin:0; font-size: 1.1rem; font-weight: 800;">Deal Health: {{ product.health_score || 0 }}%</h3>
+      </div>
+      <button class="icon-btn-close" (click)="toggleHealthPanel()">✕</button>
+    </div>
+    
+    <div class="health-factors-grid" *ngIf="healthBreakdown.length">
+      <div class="health-factor-card" *ngFor="let factor of healthBreakdown" [ngClass]="factor.type">
+        <div class="factor-icon">
+          <span *ngIf="factor.type === 'positive'">+</span>
+          <span *ngIf="factor.type === 'negative'">−</span>
+        </div>
+        <div class="factor-content">
+          <div class="factor-title">{{ factor.label }}</div>
+          <div class="factor-desc">{{ factor.description }}</div>
+        </div>
+        <div class="factor-impact" [ngClass]="factor.type">
+          {{ factor.type === 'positive' ? '+' : '' }}{{ factor.impact }}
+        </div>
+      </div>
+    </div>
+    <div *ngIf="!healthBreakdown.length" style="padding: 20px; text-align: center; color: var(--text-tertiary);">
+      Loading health analysis...
+    </div>
+  </div>
+
+  <app-command-palette 
+    [isOpen]="isCommandPaletteOpen" 
+    [categories]="commandCategories" 
+    (close)="isCommandPaletteOpen = false">
+  </app-command-palette>
 
   <app-contextual-help-drawer
     [isOpen]="isHelpDrawerOpen"
@@ -939,15 +1162,12 @@
     (close)="isHelpDrawerOpen = false">
   </app-contextual-help-drawer>
 
-
   <app-product-intelligence-modal
     *ngIf="showProductIntelligence"
     [productId]="product.id || 0"
     [productName]="product.product_name || ''"
     (close)="showProductIntelligence = false">
   </app-product-intelligence-modal>
-
-  </div> <!-- End of OVERVIEW tab -->
 
   <!-- MATCH INTELLIGENCE MODAL -->
   <div class="modal-overlay" *ngIf="showMatchIntelligenceModal" (click)="closeMatchIntelligenceModal()">

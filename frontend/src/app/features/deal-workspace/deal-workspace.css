@@ -3312,6 +3312,104 @@ summary:focus-visible,
   text-decoration: underline;
 }
 
+.verify-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding-top: 16px;
+  margin-top: 16px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.08);
+  gap: 16px;
+}
+
+.verify-content {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.verify-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.verify-desc {
+  font-size: 0.8rem;
+  color: #94a3b8;
+}
+
+.verify-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  background: rgba(79, 172, 254, 0.1);
+  border: 1px solid rgba(79, 172, 254, 0.3);
+  border-radius: 8px;
+  color: #4facfe;
+  font-weight: 600;
+  font-size: 0.85rem;
+  text-decoration: none;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+
+.verify-link-btn:hover {
+  background: rgba(79, 172, 254, 0.2);
+  border-color: #4facfe;
+  box-shadow: 0 0 12px rgba(79, 172, 254, 0.2);
+}
+
+.highlight-red {
+  color: #f87171;
+  font-weight: 700;
+  background: rgba(248, 113, 113, 0.1);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+/* ── SAFE (CLEAR) VARIANT ── */
+.match-details-container.safe {
+  padding-top: 0; /* Remove top padding since it follows audit brief */
+}
+
+.match-details-box.safe {
+  background: rgba(16, 185, 129, 0.03);
+  border: 1px solid rgba(16, 185, 129, 0.15);
+}
+
+.match-details-title.safe-title {
+  color: #10b981;
+}
+
+.match-details-helper.safe-helper {
+  border-left-color: #10b981;
+}
+
+.helper-step.safe-step {
+  border-color: rgba(16, 185, 129, 0.1);
+}
+
+.step-icon.safe-icon {
+  background: rgba(16, 185, 129, 0.15);
+  color: #10b981;
+}
+
+.highlight-green {
+  color: #10b981;
+  font-weight: 700;
+  background: rgba(16, 185, 129, 0.1);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.dataset-tag.safe-tag {
+  background: rgba(16, 185, 129, 0.08);
+  border: 1px solid rgba(16, 185, 129, 0.2);
+  color: #34d399;
+}
+
 .phase-description {
   font-size: 14px;
   line-height: 1.65;
@@ -4300,7 +4398,320 @@ summary:focus-visible,
   box-shadow: 0 0 8px rgba(239, 68, 68, 0.6);
 }
 
+/* ── SANCTIONS MATCH DETAILS (COMPLIANCE CARD) ── */
+.match-details-container {
+  padding: 0 24px 20px 24px;
+  background: rgba(10, 15, 30, 0.4);
+}
+
+.match-details-box {
+  background: rgba(239, 68, 68, 0.03);
+  border: 1px solid rgba(239, 68, 68, 0.15);
+  border-radius: 12px;
+  padding: 16px 20px;
+}
+
+.match-details-title {
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: #f87171;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.match-details-helper {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-left: 3px solid #f87171;
+  border-radius: 8px;
+  padding: 16px 20px;
+  margin-bottom: 20px;
+  font-size: 0.85rem;
+  color: #cbd5e1;
+  line-height: 1.5;
+}
+
+.helper-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 16px;
+}
+
+.helper-header strong {
+  color: #f1f5f9;
+  font-size: 0.95rem;
+}
+
+.helper-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.helper-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  background: rgba(0, 0, 0, 0.15);
+  padding: 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.step-icon {
+  width: 24px;
+  height: 24px;
+  background: rgba(248, 113, 113, 0.15);
+  color: #f87171;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 0.75rem;
+  flex-shrink: 0;
+}
+
+.step-text {
+  font-size: 0.8rem;
+  color: #94a3b8;
+}
+
+.step-text strong {
+  color: #e2e8f0;
+}
+.match-details-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px 24px;
+}
+
+.detail-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.detail-row.full-width {
+  grid-column: 1 / -1;
+}
+
+.detail-label {
+  font-size: 0.75rem;
+  color: #94a3b8;
+  font-weight: 500;
+}
+
+.detail-value {
+  font-size: 0.9rem;
+  color: #e2e8f0;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.dataset-tag {
+  display: inline-block;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 4px 10px;
+  border-radius: 12px;
+  font-size: 0.75rem;
+  margin-right: 8px;
+  margin-bottom: 8px;
+  color: #cbd5e1;
+}
+
+.verify-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #60a5fa;
+  text-decoration: none;
+  font-weight: 600;
+  background: rgba(96, 165, 250, 0.1);
+  padding: 8px 14px;
+  border-radius: 8px;
+  transition: all 0.2s ease;
+  font-size: 0.85rem;
+}
+
+.verify-link:hover {
+  background: rgba(96, 165, 250, 0.2);
+  color: #93c5fd;
+}
+
 .info-dot {
   background: #38bdf8;
   box-shadow: 0 0 8px rgba(56, 189, 248, 0.6);
+}
+
+/* ── VERIFICATION RESOURCES BOX ── */
+.verification-resources-box {
+  margin-top: 12px;
+  padding: 12px;
+  background: rgba(20, 20, 25, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 8px;
+  font-size: 0.85rem;
+}
+
+.vr-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.vr-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.vr-label {
+  color: #8b8b9b;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.vr-value {
+  color: #e2e8f0;
+  font-weight: 500;
+}
+
+.vr-value.mono {
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  color: #6366f1;
+}
+
+.vr-help {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: #94a3b8;
+  font-size: 0.8rem;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.vr-help svg {
+  width: 14px;
+  height: 14px;
+  min-width: 14px;
+  margin-top: 2px;
+  color: #6366f1;
+}
+
+.vr-help a {
+  color: #818cf8;
+  text-decoration: none;
+  font-weight: 500;
+  transition: all 0.2s;
+}
+
+.vr-help a:hover {
+  color: #a5b4fc;
+  text-decoration: underline;
+}
+
+/* ── OFAC COUNTRY ALERT (10x Design) ── */
+.ofac-country-alert {
+  margin-top: 24px;
+  background: linear-gradient(145deg, rgba(225, 29, 72, 0.08) 0%, rgba(225, 29, 72, 0.02) 100%);
+  border: 1px solid rgba(225, 29, 72, 0.2);
+  border-radius: 12px;
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  backdrop-filter: blur(8px);
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+}
+
+.ofac-country-alert::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 4px;
+  height: 100%;
+  background: #f43f5e;
+  border-radius: 4px 0 0 4px;
+}
+
+.ofac-country-alert .alert-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid rgba(225, 29, 72, 0.1);
+  padding-bottom: 12px;
+}
+
+.ofac-country-alert .alert-header .alert-title {
+  color: #f43f5e;
+  font-size: 0.95rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.ofac-country-alert .alert-header .alert-date {
+  margin-left: auto;
+  color: #94a3b8;
+  font-size: 0.85rem;
+  font-family: monospace;
+  background: rgba(15, 23, 42, 0.5);
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.ofac-country-alert .alert-content h4 {
+  margin: 0 0 6px 0;
+  color: #f8fafc;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.ofac-country-alert .alert-content p {
+  margin: 0;
+  color: #cbd5e1;
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+
+.rule-change-box {
+  margin-top: 16px;
+  background: rgba(15, 23, 42, 0.4);
+  border-left: 3px solid rgba(225, 29, 72, 0.5);
+  border-radius: 4px;
+  padding: 14px 16px;
+}
+
+.rule-change-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #94a3b8;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 8px;
+}
+
+.rule-change-box .rule-text {
+  color: #f1f5f9 !important;
+  font-family: monospace;
+  font-size: 0.9rem !important;
+  line-height: 1.5 !important;
+  white-space: pre-wrap;
 }

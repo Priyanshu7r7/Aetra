@@ -27,6 +27,7 @@ export const routes: Routes = [
     loadComponent: () => import('./shared/components/main-layout/main-layout.component').then(m => m.MainLayoutComponent),
     children: [
       { path: '', loadComponent: () => import('./features/dashboard/dashboard.component').then(m => m.DashboardComponent) },
+      { path: 'contacts', loadComponent: () => import('./features/contacts/contacts.component').then(m => m.ContactsComponent) },
       { path: 'profile', loadComponent: () => import('./features/firm-profile/firm-profile.component').then(m => m.FirmProfileComponent) },
       { path: 'alerts', loadComponent: () => import('./features/action-alerts/action-alerts').then(m => m.ActionAlerts) },
       { path: 'team', loadComponent: () => import('./features/team-management/team-management.component').then(m => m.TeamManagementComponent) },

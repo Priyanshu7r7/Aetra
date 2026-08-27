@@ -16,7 +16,7 @@ export class ComplianceDotComponent {
     const s = this.status ? this.status.toUpperCase() : 'UNSCREENED';
     switch (s) {
       case 'CLEAR': return 'Sanctions: Clear';
-      case 'POSSIBLE': return 'Possible match — review required';
+      case 'POSSIBLE': return 'Possible match — action required';
       case 'MATCH': return 'Confirmed match — deal locked';
       default: return 'Not yet screened';
     }

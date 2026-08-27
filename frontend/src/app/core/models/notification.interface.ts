@@ -5,6 +5,7 @@ export interface Notification {
   type: string;
   title: string;
   message: string;
+  lead_id?: number;
   deal_product_id?: number;
   severity: 'info' | 'warning' | 'critical';
   is_read: boolean;

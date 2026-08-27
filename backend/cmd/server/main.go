@@ -158,6 +158,24 @@ func main() {
 	scannerService.StartScanner()
 	archivalService.StartArchivalCron()
 
+	// OFAC Monitor Cron Job (Layer 3)
+	go func() {
+		log.Println("[OFAC Cron] Starting 24-hour OFAC monitor...")
+		// Run immediately on startup
+		service.FetchFederalRegisterOFACNotices(db)
+		service.FetchOFACRSSFeed(db)
+		service.FetchEURLexRSS(db)
+
+		ticker := time.NewTicker(24 * time.Hour)
+		defer ticker.Stop()
+		for range ticker.C {
+			log.Println("[OFAC Cron] Running scheduled OFAC monitor...")
+			service.FetchFederalRegisterOFACNotices(db)
+			service.FetchOFACRSSFeed(db)
+			service.FetchEURLexRSS(db)
+		}
+	}()
+
 	if err := taskServer.Start(); err != nil {
 		log.Fatalf("Failed to start task server: %v", err)
 	}

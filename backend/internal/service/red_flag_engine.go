@@ -135,9 +135,6 @@ func SaveRedFlags(db *gorm.DB, dealID uint, flags []RedFlag) error {
 			"red_flags":      datatypes.JSON(jsonBytes),
 		}
 
-		if len(flags) > 0 && deal.OverallComplianceStatus == "CLEAR" {
-			updateMap["overall_compliance_status"] = "POSSIBLE"
-		}
 
 		return tx.Model(&models.LeadProduct{}).Where("id = ?", dealID).Updates(updateMap).Error
 	})

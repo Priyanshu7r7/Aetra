@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef, NgZone } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
@@ -23,7 +23,7 @@ export class ArchiveBinComponent implements OnInit {
   isLoading = true;
   error: string | null = null;
 
-  constructor(private apiService: ApiService) {}
+  constructor(private apiService: ApiService, private cdr: ChangeDetectorRef, private zone: NgZone) {}
 
   ngOnInit(): void {
     this.loadArchivedItems();
@@ -34,13 +34,19 @@ export class ArchiveBinComponent implements OnInit {
     this.error = null;
     this.apiService.getArchivedItems().subscribe({
       next: (data) => {
-        this.items = data || [];
-        this.isLoading = false;
+        this.zone.run(() => {
+          this.items = data || [];
+          this.isLoading = false;
+          this.cdr.detectChanges();
+        });
       },
       error: (err) => {
-        this.error = 'Failed to load archive bin';
-        this.isLoading = false;
-        console.error(err);
+        this.zone.run(() => {
+          this.error = 'Failed to load archive bin';
+          this.isLoading = false;
+          this.cdr.detectChanges();
+          console.error(err);
+        });
       }
     });
   }
@@ -52,12 +58,18 @@ export class ArchiveBinComponent implements OnInit {
 
     obs$.subscribe({
       next: () => {
-        // Remove from list immediately
-        this.items = this.items.filter(i => i.id !== item.id || i.type !== item.type);
+        this.zone.run(() => {
+          // Remove from list immediately
+          this.items = this.items.filter(i => i.id !== item.id || i.type !== item.type);
+          this.cdr.detectChanges();
+        });
       },
       error: (err) => {
-        console.error('Failed to restore item:', err);
-        alert('Failed to restore item. Please try again.');
+        this.zone.run(() => {
+          console.error('Failed to restore item:', err);
+          alert('Failed to restore item. Please try again.');
+          this.cdr.detectChanges();
+        });
       }
     });
   }

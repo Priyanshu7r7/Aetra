@@ -4,6 +4,7 @@ import { NotificationService } from '../../../core/services/notification.service
 import { Notification } from '../../../core/models/notification.interface';
 import { Subscription } from 'rxjs';
 import { Router } from '@angular/router';
+import { ToastService } from '../../../core/services/toast.service';
 
 @Component({
   selector: 'app-notification-bell',
@@ -22,13 +23,16 @@ export class NotificationBellComponent implements OnInit, OnDestroy {
   constructor(
     public notifService: NotificationService,
     private router: Router,
-    private elementRef: ElementRef
+    private elementRef: ElementRef,
+    private toast: ToastService
   ) {}
 
   ngOnInit() {
     this.countSub = this.notifService.unreadCount$.subscribe(count => {
       this.unreadCount = count;
     });
+    // Eager load notifications so they are ready before the user clicks
+    this.loadNotifications();
   }
 
   ngOnDestroy() {
@@ -69,11 +73,10 @@ export class NotificationBellComponent implements OnInit, OnDestroy {
       n.is_read = true;
     }
 
-    if (n.deal_product_id) {
-      this.router.navigate(['/firm/lead', 0], { queryParams: { dealId: n.deal_product_id } });
-      // Note: Navigation logic might need adjustment based on route structure
-      // Redirecting to lead detail or workspace. 
-      // User said "navigate to the deal workspace if deal_product_id is not null"
+    if (n.lead_id && n.deal_product_id) {
+      this.router.navigate(['/firm', 'lead', n.lead_id, 'deal', n.deal_product_id]);
+    } else if (n.deal_product_id) {
+      this.toast.error('This legacy notification cannot be opened as it is missing Deal routing data.');
     }
     this.showDropdown = false;
   }

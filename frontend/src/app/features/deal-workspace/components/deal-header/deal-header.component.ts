@@ -40,16 +40,16 @@ export class DealHeaderComponent {
     return 'health-critical';
   }
 
-  getComplianceClass(status: string): string {
-    if (status === 'CLEAR') return 'comp-clear';
-    if (status === 'POSSIBLE') return 'comp-warning';
+  getComplianceClass(status: string, redFlags: number): string {
     if (status === 'MATCH') return 'comp-critical';
+    if (status === 'POSSIBLE' || (status === 'CLEAR' && redFlags > 0)) return 'comp-warning';
+    if (status === 'CLEAR') return 'comp-clear';
     return 'comp-unscreened';
   }
 
   getComplianceLabel(status: string, redFlags: number): string {
     if (status === 'MATCH') return '🔴 Blocked - Sanctions';
-    if (status === 'POSSIBLE') return '⚠️ Review Required';
+    if (status === 'POSSIBLE') return '⚠️ Possible Match';
     if (status === 'CLEAR' && redFlags > 0) return `⚠️ ${redFlags} Red Flags`;
     if (status === 'CLEAR') return '✅ Compliant';
     return '🛡️ Unscreened';

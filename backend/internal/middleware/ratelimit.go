@@ -95,8 +95,8 @@ func AuthRateLimit() gin.HandlerFunc {
 	}
 }
 
-// UserRateLimit restricts to 60 requests per minute per authenticated user
-var userLimiter = newRateLimiter(rate.Every(time.Minute/60), 60)
+// UserRateLimit restricts to 600 requests per minute per authenticated user
+var userLimiter = newRateLimiter(rate.Every(time.Minute/600), 200)
 
 func UserRateLimit() gin.HandlerFunc {
 	return func(c *gin.Context) {

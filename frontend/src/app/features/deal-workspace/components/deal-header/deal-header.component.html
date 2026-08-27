@@ -23,22 +23,26 @@
 
     <!-- Right group -->
     <div class="header-group right">
-      <div class="header-tabs-container">
-        <div class="header-tabs">
-          <button class="header-tab" 
-                  [class.active]="activeTab === 'OVERVIEW'" 
-                  (click)="activeTabChange.emit('OVERVIEW')">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
-            Overview
-          </button>
-          
-          <button class="header-tab compliance-tab-btn" 
-                  [class.active]="activeTab === 'COMPLIANCE'" 
-                  (click)="activeTabChange.emit('COMPLIANCE')"
-                  [ngClass]="getComplianceClass(complianceStatus?.overall_status || 'UNSCREENED')">
-            <span>{{ getComplianceLabel(complianceStatus?.overall_status || 'UNSCREENED', complianceStatus?.red_flag_count || 0) }}</span>
-          </button>
-        </div>
+      <div class="seg-control">
+        <!-- Overview Tab -->
+        <button class="seg-btn" [class.active]="activeTab === 'OVERVIEW'" (click)="activeTabChange.emit('OVERVIEW')">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+          <span>Overview</span>
+        </button>
+
+        <!-- Compliance Tab -->
+        <button class="seg-btn compliance-seg-btn"
+                [class.active]="activeTab === 'COMPLIANCE'"
+                [class.status-clear]="(complianceStatus?.overall_status || 'UNSCREENED') === 'CLEAR'"
+                [class.status-possible]="(complianceStatus?.overall_status || 'UNSCREENED') === 'POSSIBLE'"
+                [class.status-match]="(complianceStatus?.overall_status || 'UNSCREENED') === 'MATCH'"
+                (click)="activeTabChange.emit('COMPLIANCE')">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span>Compliance</span>
+          <span class="seg-badge seg-badge--clear" *ngIf="(complianceStatus?.overall_status || 'UNSCREENED') === 'CLEAR'">✓</span>
+          <span class="seg-badge seg-badge--warn" *ngIf="(complianceStatus?.red_flag_count || 0) > 0 && (complianceStatus?.overall_status || 'UNSCREENED') !== 'MATCH'">{{ complianceStatus?.red_flag_count }}</span>
+          <span class="seg-badge seg-badge--danger" *ngIf="(complianceStatus?.overall_status || 'UNSCREENED') === 'MATCH'">!</span>
+        </button>
       </div>
       
 
@@ -54,15 +58,17 @@
       <div class="vertical-divider"></div>
 
       <div class="header-actions desktop-only">
-        <button class="header-studio-btn" style="background: linear-gradient(135deg, #3742fa 0%, #70a1ff 100%); margin-right: 8px;" (click)="openProductIntelligence.emit()" title="Open Product Intelligence Vault">
+        <button class="header-studio-btn header-studio-btn--primary" (click)="openProductIntelligence.emit()" title="Open Product Intelligence Vault">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
-          Product Intelligence
+          <span>Product Intelligence</span>
         </button>
-        <button class="header-studio-btn" (click)="openStudio.emit()" title="Open Document Studio">
+        <button class="header-studio-btn header-studio-btn--secondary" (click)="openStudio.emit()" title="Open Document Studio">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
-          Document Studio
+          <span>Document Studio</span>
         </button>
-        <button class="header-icon-btn" (click)="shareDeal.emit()" title="Share Deal">
+        
+        <div class="header-icon-group">
+          <button class="header-icon-btn" (click)="shareDeal.emit()" title="Share Deal">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
         </button>
         <button class="header-icon-btn" (click)="shareDataPack.emit()" title="Share Data Pack (For Forwarders)">
@@ -71,9 +77,10 @@
         <button class="header-icon-btn" (click)="openNotes.emit()" title="Deal Notes">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
         </button>
-        <button class="header-icon-btn highlight" (click)="openHelp.emit()" title="Contextual Help">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
-        </button>
+          <button class="header-icon-btn header-icon-btn--highlight" (click)="openHelp.emit()" title="Contextual Help">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+          </button>
+        </div>
       </div>
     </div>
   </div>

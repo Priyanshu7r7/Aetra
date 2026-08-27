@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"exim-backend/internal/models"
@@ -163,11 +164,37 @@ func (h *SanctionsHandler) GetDealStatus(c *gin.Context) {
 		redFlags = []service.RedFlag{}
 	}
 
+	// Check for active OFAC country alerts
+	var countryAlert models.Notification
+	err = h.db.Where("deal_product_id = ? AND type = 'ofac_country_alert'", dealID).Order("created_at desc").First(&countryAlert).Error
+	var countryAlertRes map[string]string
+	if err == nil {
+		var latestOfacEvent models.OFACDelistingEvent
+		parts := strings.Split(countryAlert.Title, "(")
+		if len(parts) > 1 {
+			docID := strings.TrimSuffix(parts[len(parts)-1], ")")
+			h.db.Where("source_document_id = ?", docID).First(&latestOfacEvent)
+		}
+		
+		ruleChange := ""
+		if latestOfacEvent.ID != 0 {
+			ruleChange = latestOfacEvent.EntityName + "\n\n" + latestOfacEvent.ReasonText
+		}
+
+		countryAlertRes = map[string]string{
+			"title":       countryAlert.Title,
+			"message":     countryAlert.Message,
+			"rule_change": ruleChange,
+			"date":        countryAlert.CreatedAt.Format("02 Jan 2006, 15:04 MST"),
+		}
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"overall_status":       product.OverallComplianceStatus,
 		"entities":             entities,
 		"red_flags":            redFlags,
 		"red_flag_count":       product.RedFlagCount,
+		"country_alert":        countryAlertRes,
 		"has_unresolved_match": hasUnresolvedMatch,
 		"has_override":         hasOverride,
 		"limitations_and_disclosures": []string{

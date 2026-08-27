@@ -6,6 +6,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 
@@ -126,6 +127,9 @@ func FetchFederalRegisterOFACNotices(db *gorm.DB) {
 			}
 			db.Create(&event)
 			log.Printf("[OFAC Monitor] Saved FR Event: %s (%s)", doc.DocumentNumber, actionType)
+
+			// Layer 1 & 2: Proactive Alert & Rescan
+			CheckActiveDealsAgainstSanction(db, event)
 		}
 	}
 }
@@ -188,6 +192,9 @@ func FetchOFACRSSFeed(db *gorm.DB) {
 			}
 			db.Create(&event)
 			log.Printf("[OFAC Monitor] Saved RSS Event: %s (%s)", docID, actionType)
+
+			// Layer 1 & 2: Proactive Alert & Rescan
+			CheckActiveDealsAgainstSanction(db, event)
 		}
 	}
 }
@@ -235,6 +242,9 @@ func FetchEURLexRSS(db *gorm.DB) {
 					PublishedAt:      pubTime,
 				}
 				db.Create(&event)
+
+				// Layer 1 & 2: Proactive Alert & Rescan
+				CheckActiveDealsAgainstSanction(db, event)
 			}
 		}
 	}
@@ -267,4 +277,130 @@ func SearchDelistingEvent(db *gorm.DB, entityName string) *models.OFACDelistingE
 		return nil
 	}
 	return &event
+}
+
+// CheckActiveDealsAgainstSanction is Layer 1: Country/Sector Alert
+func CheckActiveDealsAgainstSanction(db *gorm.DB, event models.OFACDelistingEvent) {
+	if event.ActionType != "DESIGNATED" {
+		return
+	}
+
+	// 1. Get unique destination countries for active deals
+	var uniqueCountries []string
+	db.Model(&models.LeadProduct{}).
+		Where("pipeline_stage < 9 AND deleted_at IS NULL AND destination_country IS NOT NULL AND destination_country != ''").
+		Distinct("destination_country").
+		Pluck("destination_country", &uniqueCountries)
+
+	sanctionText := event.EntityName + " " + event.ReasonText
+	matchedCountries := []string{}
+
+	for _, country := range uniqueCountries {
+		if country == "" {
+			continue
+		}
+		
+		// Use regex for word-boundary matching so "US" doesn't match inside "Russia"
+		pattern := `(?i)\b` + regexp.QuoteMeta(country) + `\b`
+		if matched, _ := regexp.MatchString(pattern, sanctionText); matched {
+			matchedCountries = append(matchedCountries, country)
+		}
+	}
+
+	if len(matchedCountries) == 0 {
+		return
+	}
+
+	// 2. Find specific open deals for matched countries
+	var affectedDeals []models.LeadProduct
+	db.Where("pipeline_stage < 9 AND deleted_at IS NULL AND destination_country IN ?", matchedCountries).Find(&affectedDeals)
+
+	for _, deal := range affectedDeals {
+		// Prevent duplicate notification for the same event and deal
+		var notifCount int64
+		db.Model(&models.Notification{}).
+			Where("deal_product_id = ? AND type = 'ofac_country_alert' AND title LIKE ?", deal.ID, "%"+event.SourceDocumentID+"%").
+			Count(&notifCount)
+
+		if notifCount > 0 {
+			continue
+		}
+
+		var lead models.Lead
+		if err := db.First(&lead, deal.LeadID).Error; err != nil {
+			continue
+		}
+
+		// Insert Notification
+		notif := models.Notification{
+			UserID:        lead.UserID,
+			FirmID:        lead.FirmID,
+			Type:          "ofac_country_alert",
+			Title:         fmt.Sprintf("🚨 New OFAC Designation — %s (%s)", deal.DestinationCountry, event.SourceDocumentID),
+			Message:       fmt.Sprintf("A new OFAC designation mentions %s. Your active deal '%s' ships to this region. Consider pausing shipment.", deal.DestinationCountry, deal.ProductName),
+			LeadID:        &lead.ID,
+			DealProductID: &deal.ID,
+			Severity:      "critical",
+		}
+		db.Create(&notif)
+		log.Printf("[OFAC Monitor] Alert fired for Deal #%d (Country: %s)", deal.ID, deal.DestinationCountry)
+
+		// Layer 2: Trigger full re-screen of the person/entity
+		TriggerComplianceRescanForDeal(db, deal, lead)
+	}
+}
+
+// TriggerComplianceRescanForDeal is Layer 2: Person/Entity Re-Screen
+func TriggerComplianceRescanForDeal(db *gorm.DB, deal models.LeadProduct, lead models.Lead) {
+	nameToScreen := lead.OrganizationName
+	if nameToScreen == "" {
+		nameToScreen = lead.ContactName
+	}
+	if nameToScreen == "" {
+		return
+	}
+
+	client := NewOpenSanctionsClient()
+	res, err := ScreenEntity(client, nameToScreen, "company", deal.DestinationCountry)
+	if err != nil {
+		log.Printf("[OFAC Monitor] Rescan failed for Lead #%d: %v", lead.ID, err)
+		return
+	}
+
+	if res.Result == "POSSIBLE" || res.Result == "MATCH" {
+		// Update lead status
+		db.Model(&lead).Update("sanctions_status", res.Result)
+		
+		// Insert critical notification
+		notif := models.Notification{
+			UserID:        lead.UserID,
+			FirmID:        lead.FirmID,
+			Type:          "ofac_rescan_alert",
+			Title:         "🚨 Sanctions Rescan Match",
+			Message:       fmt.Sprintf("A proactive re-screen triggered by new OFAC rules found a match for '%s'. Review immediately.", nameToScreen),
+			LeadID:        &lead.ID,
+			DealProductID: &deal.ID,
+			Severity:      "critical",
+		}
+		db.Create(&notif)
+	}
+
+	// Log the screening result
+	logRecord := models.SanctionsScreeningLog{
+		DealID:           &deal.ID,
+		LeadID:           &lead.ID,
+		EntityName:       nameToScreen,
+		EntityType:       "BUYER",
+		Result:           res.Result,
+		Score:            res.Score,
+		MatchedCaption:   res.MatchedCaption,
+		MatchedID:        res.MatchedID,
+		MatchedDatasets:  stringsToJSON(res.MatchedDatasets),
+		MatchedAliases:   stringsToJSON(res.MatchedAliases),
+		MatchedCountries: stringsToJSON(res.MatchedCountries),
+		MatchedPrograms:  stringsToJSON(res.MatchedPrograms),
+		TriggeredAlias:   res.TriggeredAlias,
+		TriggerEvent:     "OFAC_MONITOR",
+	}
+	db.Create(&logRecord)
 }

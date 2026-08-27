@@ -237,7 +237,7 @@ export class LeadDetailComponent implements OnInit {
   ) {}
 
   goBack() {
-    this.router.navigate(['/dashboard']);
+    this.location.back();
   }
 
   ngOnInit() {

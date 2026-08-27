@@ -301,7 +301,11 @@
   flex-direction: column;
   background: radial-gradient(circle at top right, #0a0a15, #050508);
   position: relative;
-  overflow: hidden;
+  /* IMPORTANT: Do NOT use overflow: hidden here — it clips the sticky deal-workspace
+     header's pointer-event hit-testing area, making all header buttons unclickable.
+     overflow: clip paints a clip without creating a scroll container, so sticky
+     positioning and pointer events work correctly. Scrolling lives in .content-viewport */
+  overflow: clip;
 }
 
 .content-viewport {

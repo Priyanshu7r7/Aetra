@@ -2411,6 +2411,45 @@ Congratulations on completing this export deal via Revoxim.`,
     });
   }
 
+  formatDatasetName(raw: string): string {
+    const mapping: Record<string, string> = {
+      'us_ofac_cons': 'US OFAC Consolidated',
+      'ext_eu_esma_firds': 'EU ESMA FIRDS',
+      'ext_ru_egrul': 'Russia EGRUL Registry',
+      'ext_gb_coh_psc': 'UK Companies House (PSC)',
+      'us_trade_csl': 'US Trade Consolidated',
+      'us_sam_exclusions': 'US SAM Exclusions',
+      'nz_russia_sanctions': 'New Zealand Russia Sanctions',
+      'ca_dfatd_sema_sanctions': 'Canada DFATD SEMA',
+      'au_dfat_sanctions': 'Australia DFAT Sanctions',
+      'eu_esma_saris': 'EU ESMA SARIS',
+      'pl_mswia_sanctions': 'Poland MSWiA Sanctions',
+      'ext_ua_edr': 'Ukraine EDR Registry',
+      'ua_war_sanctions': 'Ukraine War Sanctions',
+      'ext_gleif': 'Global LEI Foundation',
+      'gcm_energy_ownership': 'GCM Energy Ownership',
+      'permid': 'OpenPermID',
+      'ir_uani_business_registry': 'Iran UANI Registry',
+      'ext_us_ofac_press_releases': 'US OFAC Press Releases',
+      'ext_icij_offshoreleaks': 'ICIJ Offshore Leaks',
+      'ext_gb_fca_firds': 'UK FCA FIRDS'
+    };
+    return mapping[raw] || raw.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+  }
+
+  formatCountries(codes: string[]): string {
+    if (!codes || !codes.length) return '';
+    try {
+      const displayNames = new Intl.DisplayNames(['en'], { type: 'region' });
+      return codes.map(code => {
+        if (code.length === 2) return displayNames.of(code.toUpperCase()) || code.toUpperCase();
+        return code;
+      }).join(', ');
+    } catch {
+      return codes.map(c => c.toUpperCase()).join(', ');
+    }
+  }
+
   // ─── PDP Helper Aliases ───
   finalizeDocById(docId: number) {
     this.api.finalizeDocument(docId).subscribe({
