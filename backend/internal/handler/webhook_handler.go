@@ -26,7 +26,7 @@ func NewWebhookHandler(repo repository.ShipmentRepository) *WebhookHandler {
 // HandleTerminal49Webhook processes live tracking updates pushed from Terminal49
 func (h *WebhookHandler) HandleTerminal49Webhook(c *gin.Context) {
 	signature := c.GetHeader("X-Terminal49-Signature")
-	
+
 	bodyBytes, err := io.ReadAll(c.Request.Body)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Cannot read body"})
@@ -39,7 +39,7 @@ func (h *WebhookHandler) HandleTerminal49Webhook(c *gin.Context) {
 		mac := hmac.New(sha256.New, []byte(secret))
 		mac.Write(bodyBytes)
 		expectedMAC := hex.EncodeToString(mac.Sum(nil))
-		
+
 		if !hmac.Equal([]byte(expectedMAC), []byte(signature)) {
 			log.Printf("[WEBHOOK ERROR] Invalid Terminal49 signature. Expected %s, got %s", expectedMAC, signature)
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid signature"})
@@ -65,7 +65,7 @@ func (h *WebhookHandler) HandleTerminal49Webhook(c *gin.Context) {
 	}
 
 	log.Printf("[WEBHOOK] Received valid update for BL %s.", blToMatch)
-	
+
 	// A complete implementation would look up all Shipments across all FirmIDs with this BL and upsert.
 	// We will respond OK to Terminal49 so they don't retry.
 	c.JSON(http.StatusOK, gin.H{"status": "received"})

@@ -1,0 +1,142 @@
+<div class="sidebar-stack">
+  <!-- 1. Reminders -->
+  <div class="panel-card">
+    <div class="panel-header">
+      <div>
+        <h4>⏰ Reminders</h4>
+        <span class="sub-hint">
+          {{ store.openCommitments().length }} to do
+          <span class="overdue-pill" *ngIf="store.overdueCommitmentCount() > 0">{{ store.overdueCommitmentCount() }} overdue</span>
+        </span>
+      </div>
+      <button type="button" class="mini-btn" (click)="toggleNewReminderForm()">
+        {{ showNewReminder ? 'Cancel' : '+ Add' }}
+      </button>
+    </div>
+
+    <div class="mini-form" *ngIf="showNewReminder">
+      <input type="text" [(ngModel)]="reminderTitle" placeholder="e.g. Call buyer about LC draft">
+      <div class="quick-days">
+        <button type="button" class="day-chip" (click)="applyPreset('1h')">In 1 hr</button>
+        <button type="button" class="day-chip" (click)="applyPreset('today5pm')">Today 5 PM</button>
+        <button type="button" class="day-chip" (click)="applyPreset('tomorrow10am')">Tomorrow 10 AM</button>
+        <button type="button" class="day-chip" (click)="applyPreset('3d')">In 3 days</button>
+      </div>
+      <div class="mini-form-row">
+        <input type="datetime-local" [(ngModel)]="reminderDueDate">
+        <button type="button" class="mini-save" [disabled]="!reminderTitle.trim()" (click)="addReminder()">Add Reminder</button>
+      </div>
+    </div>
+
+    <div class="empty-sm" *ngIf="store.commitments().length === 0 && !showNewReminder">
+      No reminders yet. Add a quick follow-up so nothing slips.
+    </div>
+
+    <div class="commit-list">
+      <div
+        *ngFor="let c of store.commitments()"
+        class="commit-item"
+        [ngClass]="'tier-' + urgency(c).tier.toLowerCase()"
+        [class.done]="c.status === 'DONE'"
+        [class.overdue]="isOverdue(c)"
+      >
+        <button type="button" class="check-box" (click)="toggleReminderDone(c)">
+          {{ c.status === 'DONE' ? '✓' : '' }}
+        </button>
+        <div class="commit-info">
+          <div class="commit-title-row">
+            <span class="commit-title">{{ c.title }}</span>
+            <span
+              class="urg-pill"
+              *ngIf="c.status === 'OPEN'"
+              [ngClass]="urgency(c).tier.toLowerCase()"
+            >{{ urgency(c).badgeText }}</span>
+          </div>
+          <div class="commit-meta">
+            <span>Due {{ c.due_at | date:'d MMM, h:mm a' }}</span>
+            <button
+              type="button"
+              class="snooze-link"
+              *ngIf="c.status === 'OPEN' && urgency(c).tier !== 'CALM'"
+              (click)="snoozeReminder(c, 60)"
+            >Snooze 1h</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Private Team Notes -->
+  <div class="panel-card notes-card">
+    <div class="panel-header">
+      <div>
+        <h4>📝 Private Team Notes</h4>
+        <span class="priv-badge">🔒 Only your team sees this — never shown to buyers</span>
+      </div>
+    </div>
+
+    <div class="note-composer">
+      <textarea
+        rows="3"
+        [(ngModel)]="newBody"
+        maxlength="4000"
+        placeholder="Jot down a quick note for your team..."
+      ></textarea>
+
+      <div class="note-composer-foot">
+        <select [(ngModel)]="newCategory" class="tag-select" title="Optional topic">
+          <option *ngFor="let c of categories" [value]="c.value">Tag: {{ c.label }}</option>
+        </select>
+
+        <button
+          type="button"
+          class="save-note-btn"
+          [disabled]="savingNote || !newBody.trim()"
+          (click)="addNote()"
+        >
+          {{ savingNote ? 'Saving...' : 'Save Note' }}
+        </button>
+      </div>
+    </div>
+
+    <div class="conflict-alert" *ngIf="conflictWarning">
+      <span>{{ conflictWarning }}</span>
+      <button type="button" class="mini-btn" (click)="editingNoteId = null; updated.emit()">Refresh</button>
+    </div>
+
+    <div class="empty-sm" *ngIf="store.notes().length === 0">
+      No private notes yet.
+    </div>
+
+    <div class="notes-thread">
+      <div *ngFor="let n of store.notes()" class="note-entry" [class.pinned]="n.is_pinned">
+        <div class="note-entry-head">
+          <span class="cat-badge">{{ categoryLabel(n.category) }}</span>
+          <span class="pin-badge" *ngIf="n.is_pinned">📌 Pinned</span>
+          <span class="note-author">{{ n.author_name || 'Teammate' }}</span>
+          <span class="note-time">{{ n.created_at | date:'d MMM · h:mm a' }}</span>
+        </div>
+
+        <ng-container *ngIf="editingNoteId !== n.id">
+          <div class="note-body">{{ n.body }}</div>
+          <div class="note-actions">
+            <button type="button" (click)="togglePin(n)">{{ n.is_pinned ? 'Unpin' : 'Pin' }}</button>
+            <button type="button" (click)="startEdit(n)">Edit</button>
+            <button type="button" class="del" (click)="deleteNote(n)">Delete</button>
+          </div>
+        </ng-container>
+
+        <div class="edit-box" *ngIf="editingNoteId === n.id">
+          <textarea rows="3" [(ngModel)]="editBody"></textarea>
+          <div class="edit-btns">
+            <select [(ngModel)]="editCategory" class="tag-select">
+              <option *ngFor="let c of categories" [value]="c.value">{{ c.label }}</option>
+            </select>
+            <button type="button" class="mini-save" (click)="saveEdit(n)">Save</button>
+            <button type="button" class="mini-btn" (click)="editingNoteId = null">Cancel</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

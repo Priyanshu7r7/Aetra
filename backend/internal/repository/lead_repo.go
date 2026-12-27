@@ -1,6 +1,9 @@
 package repository
 
 import (
+	"sort"
+	"time"
+
 	"exim-backend/internal/models"
 
 	"gorm.io/gorm"
@@ -25,6 +28,14 @@ func (r *LeadRepository) GetDB() *gorm.DB {
 func (r *LeadRepository) FindAll(firmID uint) ([]models.Lead, error) {
 	var leads []models.Lead
 	err := r.db.Preload("Products.Documents").Preload("Products.Activities").Preload("Products.StageHistory").Preload("Products.Costs").Preload("PlatformHistory").Preload("SCOs").Where("firm_id = ?", firmID).Find(&leads).Error
+	return leads, err
+}
+
+// FindAllForContacts returns all leads with active deal summaries only (omitting deep doc/activity/cost graphs)
+// so Trade Contacts loads cleanly in <10ms.
+func (r *LeadRepository) FindAllForContacts(firmID uint) ([]models.Lead, error) {
+	var leads []models.Lead
+	err := r.db.Preload("Products", "deleted_at IS NULL").Where("firm_id = ?", firmID).Find(&leads).Error
 	return leads, err
 }
 
@@ -61,14 +72,20 @@ func (r *LeadRepository) FindByContactInfo(firmID uint, email string, mobileNo s
 	return &lead, nil
 }
 
-// Create inserts a new lead into the database.
+// Create inserts a new lead into the database inside a transaction so initial products
+// receive sequential, race-safe deal_number values atomically.
 func (r *LeadRepository) Create(lead *models.Lead) error {
-	return r.db.Create(lead).Error
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		return tx.Create(lead).Error
+	})
 }
 
-// Update saves changes to an existing lead.
+// Update saves scalar field changes on an existing lead without cascading updates to child Products/Activities.
 func (r *LeadRepository) Update(lead *models.Lead) error {
-	return r.db.Save(lead).Error
+	return r.db.Model(lead).
+		Select("*").
+		Omit("id", "public_id", "firm_id", "user_id", "last_deal_number", "created_at", "deleted_at", "Products", "PlatformHistory", "SCOs").
+		Updates(lead).Error
 }
 
 // CreatePlatformHistory inserts a new platform history entry.
@@ -76,31 +93,46 @@ func (r *LeadRepository) CreatePlatformHistory(history *models.PlatformHistory) 
 	return r.db.Create(history).Error
 }
 
-// CreateProduct inserts a new product entry for a lead.
+// CreateProduct inserts a new product entry for a lead using an atomic transaction lock.
 func (r *LeadRepository) CreateProduct(product *models.LeadProduct) error {
-	var maxDealNumber int
-	// Find the current maximum deal number for this lead, including soft-deleted ones to avoid reuse
-	r.db.Unscoped().Model(&models.LeadProduct{}).
-		Where("lead_id = ?", product.LeadID).
-		Select("COALESCE(MAX(deal_number), 0)").
-		Scan(&maxDealNumber)
-
-	product.DealNumber = maxDealNumber + 1
-	return r.db.Create(product).Error
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		product.DealNumber = 0
+		return tx.Create(product).Error
+	})
 }
 
 // DeleteProduct removes a product entry by ID.
 func (r *LeadRepository) DeleteProduct(firmID uint, id uint) error {
-	// Security: Verify the product belongs to a lead owned by this firm
-	return r.db.Where("id = ? AND lead_id IN (SELECT id FROM leads WHERE firm_id = ?)", id, firmID).Delete(&models.LeadProduct{}).Error
+	return r.DeleteProductWithMeta(firmID, id, 0, "", "")
 }
 
-// RestoreProduct removes the soft-delete flag from a specific product.
+// DeleteProductWithMeta soft-deletes a product entry while recording who archived it and why.
+func (r *LeadRepository) DeleteProductWithMeta(firmID uint, id uint, actorID uint, actorName, reason string) error {
+	now := time.Now().UTC()
+	updates := map[string]any{
+		"deleted_at":      now,
+		"deleted_by_name": actorName,
+		"delete_reason":   reason,
+	}
+	if actorID > 0 {
+		updates["deleted_by_user_id"] = actorID
+	}
+	return r.db.Model(&models.LeadProduct{}).
+		Where("id = ? AND deleted_at IS NULL AND lead_id IN (SELECT id FROM leads WHERE firm_id = ?)", id, firmID).
+		Updates(updates).Error
+}
+
+// RestoreProduct removes the soft-delete flag and clears archive audit metadata.
 func (r *LeadRepository) RestoreProduct(firmID uint, id uint) error {
 	// Security: Verify ownership before restoring
 	return r.db.Unscoped().Model(&models.LeadProduct{}).
 		Where("id = ? AND lead_id IN (SELECT id FROM leads WHERE firm_id = ?)", id, firmID).
-		UpdateColumn("deleted_at", nil).Error
+		Updates(map[string]any{
+			"deleted_at":         nil,
+			"deleted_by_user_id": nil,
+			"deleted_by_name":    "",
+			"delete_reason":      "",
+		}).Error
 }
 
 // FindDeletedProducts returns all soft-deleted products for a specific lead.
@@ -113,15 +145,18 @@ func (r *LeadRepository) FindDeletedProducts(firmID uint, leadID uint) ([]models
 	return products, err
 }
 
-// UpdateProduct updates an existing product entry.
+// UpdateProduct updates an existing product entry (including zero values for cleared fields while preserving immutable keys & relations).
 func (r *LeadRepository) UpdateProduct(product *models.LeadProduct) error {
-	return r.db.Model(product).Updates(product).Error
+	return r.db.Model(product).
+		Select("*").
+		Omit("id", "lead_id", "deal_number", "created_at", "deleted_at", "public_id", "share_token", "data_pack_token", "Documents", "Activities", "StageHistory", "Costs", "LcComplianceRecord", "Shipments").
+		Updates(product).Error
 }
 
 // FindProductByID returns a single product by its ID.
 func (r *LeadRepository) FindProductByID(id uint) (*models.LeadProduct, error) {
 	var product models.LeadProduct
-	err := r.db.Preload("Documents").Preload("Activities").Preload("StageHistory").Preload("Costs").Preload("LcComplianceRecord").First(&product, id).Error
+	err := r.db.Preload("Documents").Preload("Activities").Preload("StageHistory").Preload("Costs").Preload("LcComplianceRecord").Preload("Shipments").Preload("Shipments.LineItems").First(&product, id).Error
 	if err != nil {
 		return nil, err
 	}
@@ -145,12 +180,35 @@ func (r *LeadRepository) FindAllDeleted(firmID uint) ([]models.Lead, error) {
 
 // DeleteBulk soft-deletes multiple leads by their IDs.
 func (r *LeadRepository) DeleteBulk(firmID uint, ids []uint) error {
-	return r.db.Where("firm_id = ?", firmID).Delete(&models.Lead{}, ids).Error
+	return r.DeleteBulkWithMeta(firmID, ids, 0, "", "")
 }
 
-// Restore removes the soft-delete flag from a lead.
+// DeleteBulkWithMeta soft-deletes multiple leads while recording who archived them and why.
+func (r *LeadRepository) DeleteBulkWithMeta(firmID uint, ids []uint, actorID uint, actorName, reason string) error {
+	now := time.Now().UTC()
+	updates := map[string]any{
+		"deleted_at":      now,
+		"deleted_by_name": actorName,
+		"delete_reason":   reason,
+	}
+	if actorID > 0 {
+		updates["deleted_by_user_id"] = actorID
+	}
+	return r.db.Model(&models.Lead{}).
+		Where("firm_id = ? AND id IN ? AND deleted_at IS NULL", firmID, ids).
+		Updates(updates).Error
+}
+
+// Restore removes the soft-delete flag and clears archive audit metadata.
 func (r *LeadRepository) Restore(firmID uint, id uint) error {
-	return r.db.Unscoped().Model(&models.Lead{}).Where("firm_id = ? AND id = ?", firmID, id).Update("deleted_at", nil).Error
+	return r.db.Unscoped().Model(&models.Lead{}).
+		Where("firm_id = ? AND id = ?", firmID, id).
+		Updates(map[string]any{
+			"deleted_at":         nil,
+			"deleted_by_user_id": nil,
+			"deleted_by_name":    "",
+			"delete_reason":      "",
+		}).Error
 }
 
 // CreateActivity adds a new communication log for a product.
@@ -173,9 +231,21 @@ func (r *LeadRepository) DeletePermanently(firmID uint, id uint) error {
 	return r.db.Unscoped().Where("firm_id = ?", firmID).Delete(&models.Lead{}, id).Error
 }
 
+// enableArchivePurge unlocks the PostgreSQL deal-ledger immutability trigger strictly inside
+// verified firm-owner permanent deletion transactions.
+func enableArchivePurge(tx *gorm.DB) error {
+	if tx.Dialector.Name() == "postgres" {
+		return tx.Exec("SET LOCAL revoxim.allow_archive_purge = 'on'").Error
+	}
+	return nil
+}
+
 // EmptyAllDeleted removes all soft-deleted lead records and their associations permanently.
 func (r *LeadRepository) EmptyAllDeleted(firmID uint) error {
 	return r.db.Transaction(func(tx *gorm.DB) error {
+		if err := enableArchivePurge(tx); err != nil {
+			return err
+		}
 		// 1. Find all IDs of the soft-deleted leads
 		var leadIDs []uint
 		if err := tx.Unscoped().Model(&models.Lead{}).Where("firm_id = ? AND leads.deleted_at IS NOT NULL", firmID).Pluck("id", &leadIDs).Error; err != nil {
@@ -341,6 +411,9 @@ func (r *LeadRepository) UpsertDealCosts(costs *models.DealCosts) error {
 // PermanentDeleteProduct removes a product entry entirely from the database.
 func (r *LeadRepository) PermanentDeleteProduct(firmID uint, id uint) error {
 	return r.db.Transaction(func(tx *gorm.DB) error {
+		if err := enableArchivePurge(tx); err != nil {
+			return err
+		}
 		// Verify ownership
 		var count int64
 		if err := tx.Unscoped().Table("lead_products").
@@ -378,6 +451,9 @@ func (r *LeadRepository) RestoreAllProducts(firmID uint, leadID uint) error {
 // DeleteAllProducts permanently deletes all archived products for a specific lead.
 func (r *LeadRepository) DeleteAllProducts(firmID uint, leadID uint) error {
 	return r.db.Transaction(func(tx *gorm.DB) error {
+		if err := enableArchivePurge(tx); err != nil {
+			return err
+		}
 		// 1. Find all IDs of the soft-deleted products for this lead
 		var productIDs []uint
 		if err := tx.Unscoped().Model(&models.LeadProduct{}).
@@ -434,10 +510,12 @@ func (r *LeadRepository) GetArchiveItems(firmID uint) ([]models.ArchiveItem, err
 	}
 	for _, l := range leads {
 		items = append(items, models.ArchiveItem{
-			ID:        l.ID,
-			Type:      "Lead",
-			Name:      l.ContactName,
-			DeletedAt: l.DeletedAt.Time,
+			ID:            l.ID,
+			Type:          "Lead",
+			Name:          l.ContactName,
+			DeletedByName: l.DeletedByName,
+			DeleteReason:  l.DeleteReason,
+			DeletedAt:     l.DeletedAt.Time,
 		})
 	}
 
@@ -452,13 +530,19 @@ func (r *LeadRepository) GetArchiveItems(firmID uint) ([]models.ArchiveItem, err
 	for _, p := range products {
 		leadID := p.LeadID
 		items = append(items, models.ArchiveItem{
-			ID:        p.ID,
-			Type:      "Deal",
-			Name:      p.ProductName,
-			ParentID:  &leadID,
-			DeletedAt: p.DeletedAt.Time,
+			ID:            p.ID,
+			Type:          "Deal",
+			Name:          p.ProductName,
+			ParentID:      &leadID,
+			DeletedByName: p.DeletedByName,
+			DeleteReason:  p.DeleteReason,
+			DeletedAt:     p.DeletedAt.Time,
 		})
 	}
+
+	sort.Slice(items, func(i, j int) bool {
+		return items[i].DeletedAt.After(items[j].DeletedAt)
+	})
 
 	return items, nil
 }

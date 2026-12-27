@@ -12,6 +12,52 @@
 
 .page-header {
   margin-bottom: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.owner-filter-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.owner-filter-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.owner-filter-select {
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border-default);
+  border-radius: 10px;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+.aa-owner-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  background: rgba(99, 102, 241, 0.16);
+  color: #c7d2fe;
+  border: 1px solid rgba(99, 102, 241, 0.3);
+  white-space: nowrap;
+}
+
+:host-context(html.theme-light) .aa-owner-pill {
+  background: #eef2ff;
+  color: #3730a3;
+  border-color: #c7d2fe;
 }
 
 .header-left {
@@ -192,4 +238,75 @@ h1 {
   color: #ffffff;
   box-shadow: 0 6px 16px rgba(0, 200, 150, 0.3);
   transform: translateY(-2px);
+}
+
+.alert-card.sev-danger {
+  border-color: rgba(240, 84, 84, 0.45);
+}
+
+.alert-card.sev-warning {
+  border-color: rgba(246, 166, 35, 0.35);
+}
+
+.icon-calm {
+  background: rgba(99, 102, 241, 0.12);
+  color: #818cf8;
+}
+
+.badge-calm {
+  background: rgba(99, 102, 241, 0.14);
+  color: #818cf8;
+  border: 1px solid rgba(99, 102, 241, 0.3);
+}
+
+.alert-btns-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.btn-done-inline,
+.btn-snooze-inline {
+  border-radius: 8px;
+  padding: 9px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-done-inline {
+  background: var(--tos-teal-soft);
+  color: var(--tos-teal);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+}
+
+.btn-snooze-inline {
+  background: var(--tos-surface-elevated);
+  color: var(--tos-text);
+  border: 1px solid var(--tos-border-strong);
+}
+
+.urgent-clear-banner {
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--tos-teal-soft);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  color: var(--tos-teal);
+  font-size: 13.5px;
+  font-weight: 600;
+  margin-bottom: 18px;
+}
+
+.upcoming-section {
+  margin-top: 26px;
+}
+
+.upcoming-heading {
+  font-size: 14px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary);
+  margin: 0 0 12px;
 }

@@ -7,7 +7,16 @@
   backdrop-filter: blur(15px);
   display: flex;
   flex-direction: column;
+}
+
+/* Inline Mode */
+.document-preview-inline {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
+  background: transparent;
 }
 
 /* Control Bar */
@@ -19,6 +28,20 @@
   justify-content: space-between;
   align-items: center;
   flex-shrink: 0;
+}
+
+.historical-archive-banner {
+  background: rgba(245, 158, 11, 0.15);
+  border-bottom: 1px solid rgba(245, 158, 11, 0.3);
+  color: #fbbf24;
+  padding: 0.6rem 2rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  letter-spacing: 0.02em;
 }
 
 .controls-left {
@@ -50,22 +73,59 @@
   font-size: 0.8rem;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background 0.2s, transform 0.1s;
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  border: 1px solid transparent;
 }
 
 .btn-close {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: var(--text-primary);
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.1), rgba(220, 38, 38, 0.2));
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  color: #fca5a5;
+  box-shadow: 0 0 10px rgba(239, 68, 68, 0.1);
 }
 
 .btn-close:hover {
-  background: rgba(239, 68, 68, 0.1);
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.2), rgba(220, 38, 38, 0.4));
   border-color: #ef4444;
-  color: #ef4444;
+  color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 0 15px rgba(239, 68, 68, 0.3);
+}
+
+/* Edit Mode Button (Normal & Active 'Done Editing' States) */
+.btn-edit-mode {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.15), rgba(217, 119, 6, 0.28));
+  border: 1px solid rgba(245, 158, 11, 0.5);
+  color: #fbbf24;
+  box-shadow: 0 2px 10px rgba(245, 158, 11, 0.2);
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.btn-edit-mode:hover {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.3), rgba(217, 119, 6, 0.45));
+  border-color: #f59e0b;
+  color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 16px rgba(245, 158, 11, 0.35);
+}
+
+.btn-edit-mode.active {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  border: 1px solid #34d399;
+  color: #ffffff;
+  box-shadow: 0 0 16px rgba(16, 185, 129, 0.45), 0 2px 8px rgba(0, 0, 0, 0.2);
+  letter-spacing: 0.3px;
+}
+
+.btn-edit-mode.active:hover {
+  background: linear-gradient(135deg, #34d399 0%, #10b981 100%);
+  border-color: #6ee7b7;
+  color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 0 22px rgba(16, 185, 129, 0.65), 0 4px 12px rgba(0, 0, 0, 0.3);
 }
 
 .btn-print {
@@ -79,14 +139,88 @@
   transform: translateY(-1px);
 }
 
+.btn-toolbar-subtle {
+  background: rgba(148, 163, 184, 0.14);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: #e2e8f0;
+}
+
+.btn-toolbar-subtle:hover {
+  background: rgba(148, 163, 184, 0.25);
+  border-color: rgba(226, 232, 240, 0.55);
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.btn-toolbar-library {
+  background: rgba(37, 99, 235, 0.18);
+  border: 1px solid rgba(96, 165, 250, 0.5);
+  color: #93c5fd;
+}
+
+.btn-toolbar-library:hover {
+  background: rgba(37, 99, 235, 0.32);
+  border-color: #60a5fa;
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.inline-save-badge {
+  display: flex;
+  align-items: center;
+}
+
+.save-pill {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.save-pill.hint {
+  color: #93c5fd;
+  background: rgba(59, 130, 246, 0.14);
+  border: 1px solid rgba(59, 130, 246, 0.28);
+}
+
+.save-pill.saving {
+  color: #fcd34d;
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
+.save-pill.saved {
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.18);
+  border: 1px solid rgba(16, 185, 129, 0.38);
+}
+
+.save-pill.error {
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.18);
+  border: 1px solid rgba(239, 68, 68, 0.38);
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% center; }
+  100% { background-position: 200% center; }
+}
+
 .btn-download {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  color: var(--text-primary);
+  background: linear-gradient(90deg, #0ea5e9 0%, #3b82f6 50%, #0ea5e9 100%);
+  background-size: 200% auto;
+  border: 1px solid rgba(56, 189, 248, 0.5);
+  color: #ffffff;
+  box-shadow: 0 4px 15px rgba(14, 165, 233, 0.3);
+  animation: shimmer 3s linear infinite;
 }
 
 .btn-download:hover {
-  background: rgba(255, 255, 255, 0.1);
+  animation: shimmer 1.5s linear infinite;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(14, 165, 233, 0.5);
+  border-color: rgba(56, 189, 248, 0.8);
 }
 
 /* Scrollable Document Wrapper */
@@ -326,7 +460,8 @@
     overflow: visible !important;
   }
   
-  .preview-controls {
+  .preview-controls,
+  .no-print {
     display: none !important;
   }
   
@@ -360,8 +495,22 @@
   }
 }
 
-.field-empty {
-  background: rgba(255, 200, 0, 0.15);
-  border-radius: 2px;
-  padding: 0 2px;
+/* ============================================
+   SPA / Sales Contract – Flat Single-Page Doc
+   ============================================ */
+
+/* Outer scroll wrapper: shown in screen preview as dark-bg card */
+.document-scroll-viewport:has(.spa-pdf-doc) {
+  padding: 2rem 1rem;
 }
+
+.preview-bank-warn {
+  padding: 0.6rem 1.25rem;
+  background: #fef3c7;
+  border-bottom: 1px solid #f59e0b;
+  color: #92400e;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  text-align: center;
+}
+

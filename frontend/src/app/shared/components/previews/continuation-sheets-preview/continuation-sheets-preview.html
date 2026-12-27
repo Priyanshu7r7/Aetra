@@ -1,0 +1,85 @@
+<!-- Signed PDF Annex Info Strip when an external government PDF is linked -->
+<div *ngIf="annexPdfName && pages.length === 0" class="annex-pdf-banner">
+  <div class="annex-pdf-info">
+    <span class="annex-pdf-ico">📎</span>
+    <div>
+      <strong>Official PDF Annex Bundled:</strong> {{ annexPdfName }}
+      <div class="annex-pdf-sub">
+        All pages of this signed schedule will be automatically appended to the end of this {{ parentDocLabel }} when downloaded as PDF.
+      </div>
+    </div>
+  </div>
+  <a *ngIf="annexPdfUrl" [href]="annexPdfUrl" target="_blank" rel="noopener noreferrer" class="annex-pdf-link">
+    Open Annex PDF ↗
+  </a>
+</div>
+
+<!-- Tabular Continuation Sheets (Page 2..N) for CSV / XLSX / Sequential Ranges -->
+<div *ngFor="let page of pages" class="annex-a4-preview" [class.watermarked]="isDraft">
+  <div class="annex-hdr">
+    <div>
+      <div class="annex-title">{{ cols.title }}</div>
+      <div class="annex-sub">
+        Attachment to {{ parentDocLabel }} <strong>{{ docNumber || parsedData?.doc_number }}</strong>
+        <ng-container *ngIf="parsedData?.date"> • Dated {{ parsedData.date }}</ng-container>
+        <ng-container *ngIf="parsedData?.buyer_name"> • Buyer: {{ parsedData.buyer_name }}</ng-container>
+      </div>
+      <div class="annex-sub">
+        Commodity: <strong>{{ parsedData?.product_name }}</strong>
+        <ng-container *ngIf="parsedData?.hs_code"> (HS {{ parsedData.hs_code }})</ng-container>
+        <ng-container *ngIf="parsedData?.vessel_name"> • Vessel: {{ parsedData.vessel_name }}</ng-container>
+      </div>
+    </div>
+    <div class="annex-meta-right">
+      <div style="font-weight: 800;">Sheet {{ page.page_number }} of {{ page.total_pages }}</div>
+      <div>Doc Page {{ page.display_page }} of {{ page.total_doc_pages }}</div>
+      <div style="font-weight: 700; color: #1e3a8a;">{{ sellerName || parsedData?.seller_name }}</div>
+    </div>
+  </div>
+
+  <table class="annex-table">
+    <thead>
+      <tr>
+        <th style="width: 8%; text-align: center;">#</th>
+        <th style="width: 28%;">{{ cols.primary_col }}</th>
+        <th style="width: 26%;">{{ cols.secondary_col }}</th>
+        <th style="width: 20%;">{{ cols.group_col }}</th>
+        <th style="width: 18%;">{{ cols.notes_col }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr *ngFor="let row of page.rows">
+        <td style="text-align: center; font-weight: 600; color: #475569;">{{ row.seq }}</td>
+        <td style="font-family: monospace; font-weight: 700;">{{ row.id }}</td>
+        <td style="font-family: monospace;">{{ row.secondary_id || '—' }}</td>
+        <td>{{ row.group || '—' }}</td>
+        <td>{{ row.notes || '—' }}</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="annex-footer">
+    <div>
+      <div><strong>Sheet Subtotal:</strong> {{ page.subtotal_count }} {{ cols.unit_label }}</div>
+      <div *ngIf="page.is_last_page" style="margin-top: 2px; font-weight: 800; color: #0f172a;">
+        CONSIGNMENT SCHEDULE TOTAL: {{ totalItems }} {{ cols.unit_label }}
+      </div>
+      <div *ngIf="!page.is_last_page" style="margin-top: 2px; color: #64748b;">
+        Continued on Sheet {{ page.display_page }}… (Grand total on final page)
+      </div>
+    </div>
+
+    <div *ngIf="page.is_last_page" style="text-align: right;">
+      <div style="display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-height: 26px;">
+        <img *ngIf="stampUrl" [src]="stampUrl" style="max-height: 26px;">
+        <img *ngIf="signatureUrl" [src]="signatureUrl" style="max-height: 22px;">
+      </div>
+      <div style="border-top: 1px solid #0f172a; padding-top: 2px; font-weight: 700;">
+        {{ sellerName || parsedData?.seller_name }} • Authorized Signatory
+      </div>
+    </div>
+    <div *ngIf="!page.is_last_page" style="color: #64748b; font-style: italic;">
+      Ref: {{ docNumber || parsedData?.doc_number }}
+    </div>
+  </div>
+</div>

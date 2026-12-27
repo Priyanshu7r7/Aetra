@@ -69,7 +69,7 @@ func TestTraverseOwnership(t *testing.T) {
 	// Initialize Sanctions Client pointing to mock server
 	client := NewOpenSanctionsClient()
 	client.BaseURL = server.URL
-	
+
 	db := setupTestDB(t)
 
 	t.Run("Match with >=50% ownership by sanctioned entity", func(t *testing.T) {
@@ -83,12 +83,12 @@ func TestTraverseOwnership(t *testing.T) {
 		TraverseOwnershipAsync(client, "shell-company", logEntry.ID, db)
 
 		// Async means we should probably just run TraverseOwnership synchronously for testing or wait
-		// Let's sleep a little bit since the test is small and TraverseOwnershipAsync doesn't actually launch a goroutine inside itself, 
+		// Let's sleep a little bit since the test is small and TraverseOwnershipAsync doesn't actually launch a goroutine inside itself,
 		// it is meant to be called as a goroutine, but we call it synchronously here!
-		
+
 		var updated models.SanctionsScreeningLog
 		db.First(&updated, logEntry.ID)
-		
+
 		if updated.OFAC50Status == nil || *updated.OFAC50Status != "OFAC50_MATCH" {
 			t.Errorf("Expected status OFAC50_MATCH, got %v", updated.OFAC50Status)
 		}
@@ -118,7 +118,7 @@ func TestTraverseOwnership(t *testing.T) {
 
 		var updated models.SanctionsScreeningLog
 		db.First(&updated, logEntry.ID)
-		
+
 		if updated.OFAC50Status == nil || *updated.OFAC50Status != "CLEAR" {
 			t.Errorf("Expected status CLEAR, got %v", updated.OFAC50Status)
 		}

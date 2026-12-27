@@ -1,0 +1,214 @@
+<div class="coc-cert-wrapper">
+  <!-- Exporter Friendly Quick Guide Banner -->
+  <div class="quick-guide-banner">
+    <div class="guide-header">
+      <div class="guide-badge">💡 Exporter's Quick Guide</div>
+      <div class="guide-tag">ISO/IEC 17050-1 &bull; ICC UCP 600 Compliant</div>
+    </div>
+    <div class="guide-content">
+      <strong>What is this document?</strong> This is your factory's official guarantee letter certifying that your shipment was tested and conforms to international quality and safety standards.
+      <strong>Who needs it?</strong> Your buyer's bank checks this to release your payment under a Letter of Credit (L/C), and destination customs uses it to release your cargo into the port.
+    </div>
+  </div>
+
+  <div class="a4-sheet" [class.watermarked]="isDraft()">
+    <!-- Top Content Area -->
+    <div>
+      <!-- Letterhead -->
+      <div class="letterhead-bar">
+        <div class="firm-logo-wrapper">
+          <img *ngIf="parsedData?.firm_logo_path || parsedData?.seller_logo"
+            [src]="getImageUrl(parsedData?.firm_logo_path || parsedData?.seller_logo)" class="firm-logo"
+            alt="Logo" />
+          <div *ngIf="!parsedData?.firm_logo_path && !parsedData?.seller_logo" class="firm-text-logo">
+            {{ getValue('shipper_name', getValue('seller_name', 'REVOXIM')) }}
+          </div>
+        </div>
+        <div class="firm-meta">
+          <div class="firm-name">{{ getValue('shipper_name', getValue('seller_name')) }}</div>
+          <div class="firm-sub">{{ getValue('shipper_address', getValue('seller_address')) }}</div>
+          <div class="firm-sub">
+            {{ parsedData?.tax_label || 'TAX ID' }}: <strong>{{ parsedData?.tax_id || '—' }}</strong> &bull; Origin: {{ parsedData?.shipper_country || 'GLOBAL' }}
+          </div>
+        </div>
+      </div>
+
+      <!-- Document Title & Meta Box -->
+      <div class="doc-title-box">
+        <div>
+          <div class="doc-heading-title">Certificate of Conformity</div>
+          <div class="doc-heading-sub">Manufacturer's Quality, Safety & Specifications Guarantee &bull; ISO/IEC 17050-1 &bull; ICC UCP 600 Compliant</div>
+        </div>
+        <div class="meta-badges">
+          <div class="doc-no-pill">CERT NO: {{ getValue('doc_number') }}</div>
+          <div class="doc-date-text">DATE OF ISSUE: {{ getValue('date', getValue('doc_date', getValue('today_str', '—'))) }}</div>
+        </div>
+      </div>
+
+      <!-- 2-Column Parties Grid (SSOT) -->
+      <div class="grid-2col">
+        <div class="card-box">
+          <div class="card-title">
+            <span>1. Manufacturer / Exporter (Shipper)</span>
+            <span>ISSUING FACTORY</span>
+          </div>
+          <div class="party-name">{{ getValue('shipper_name', getValue('seller_name')) }}</div>
+          <div class="party-desc">{{ getValue('shipper_address', getValue('seller_address')) }}</div>
+          <div class="party-tag">{{ parsedData?.tax_label || 'TAX ID' }}: {{ parsedData?.tax_id || '—' }}</div>
+        </div>
+        <div class="card-box">
+          <div class="card-title">
+            <span>2. Buyer / Importer (Consignee)</span>
+            <span>DESTINATION: {{ parsedData?.destination_country_name ? parsedData.destination_country_name + ' (' + parsedData.destination_country + ')' : (parsedData?.destination_country || 'GLOBAL') }}</span>
+          </div>
+          <div class="party-name">{{ getValue('consignee_name', getValue('buyer_name')) }}</div>
+          <div class="party-desc">{{ getValue('consignee_address', getValue('buyer_address')) }}</div>
+          <div class="party-tag">Destination Port: {{ getValue('port_of_discharge', '—') }}</div>
+        </div>
+      </div>
+
+      <!-- Shipment Traceability Bar -->
+      <div class="trace-bar">
+        <div class="trace-item">
+          <div class="trace-label">Commercial Invoice</div>
+          <div class="trace-val">{{ getValue('commercial_invoice_no', '—') }}</div>
+        </div>
+        <div class="trace-item">
+          <div class="trace-label">Transport Doc (B/L or AWB)</div>
+          <div class="trace-val">{{ getValue('bl_awb_no', '—') }}</div>
+        </div>
+        <div class="trace-item">
+          <div class="trace-label">Port of Loading</div>
+          <div class="trace-val">{{ getValue('port_of_loading', '—') }}</div>
+        </div>
+        <div class="trace-item">
+          <div class="trace-label">Container / Seal</div>
+          <div class="trace-val">{{ getValue('container_no', '—') }} / {{ getValue('seal_no', '—') }}</div>
+        </div>
+      </div>
+
+      <!-- Object of Declaration (Product) -->
+      <div class="object-box">
+        <div class="card-title" style="margin-bottom: 2px;">
+          <span>3. Certified Product & Consignment Batch</span>
+          <span>QUALITY AUDITED</span>
+        </div>
+        <table class="prod-table">
+          <thead>
+            <tr>
+              <th style="width: 40%;">Product Description & Technical Specification</th>
+              <th style="width: 15%;">HS Tariff Code</th>
+              <th style="width: 15%;">Quantity Shipped</th>
+              <th style="width: 15%;">Packaging Units</th>
+              <th style="width: 15%;">Production Batch / Lot No</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                <div class="prod-name">{{ getValue('product_name', '—') }}</div>
+                <div style="font-size: 6pt; color: #475569;">{{ getValue('product_description', '—') }}</div>
+              </td>
+              <td><strong style="color: #1e3a8a;">{{ getValue('hs_code', '—') }}</strong></td>
+              <td>{{ getValue('quantity', '—') }}</td>
+              <td>{{ getValue('packages', '—') }}</td>
+              <td><span class="batch-pill">{{ getValue('batch_lot_no', '—') }}</span></td>
+            </tr>
+          </tbody>
+        </table>
+        <div style="display: flex; gap: 15px; margin-top: 4px; font-size: 6.2pt; color: #475569;">
+          <span>Production Date: <strong>{{ getValue('production_date', '—') }}</strong></span>
+          <span>Expiry Date: <strong>{{ getValue('expiry_date', '—') }}</strong></span>
+        </div>
+      </div>
+
+      <!-- Normative Standards Cited (Trie Output) -->
+      <div class="standards-box">
+        <div class="card-title" style="color: #0369a1; border-color: #bae6fd; margin-bottom: 2px;">
+          <span>4. International Quality & Safety Standards Applied ({{ parsedData?.standards_category || 'General International Standards' }})</span>
+          <span>VERIFIED STANDARDS</span>
+        </div>
+        <ul class="standards-list">
+          <li *ngFor="let s of standardsList">&bull; {{ s }}</li>
+        </ul>
+      </div>
+
+      <!-- Formally Binding Conformity Statement -->
+      <div class="statement-box">
+        <div class="statement-title">5. Manufacturer's Quality Guarantee & Conformity Warranty</div>
+        <div class="statement-text">{{ getValue('conformity_statement', '—') }}</div>
+      </div>
+
+      <!-- Layer 2: Testing & Third-Party Regulatory Linkage -->
+      <div class="layer2-box">
+        <div class="card-title" style="color: #b45309; border-color: #fde68a; margin-bottom: 2px;">
+          <span>6. Inspection, Laboratory Testing & Import Compliance</span>
+          <span>{{ hasThirdPartyRef ? '3RD-PARTY ACCREDITED' : 'IN-HOUSE QA CERTIFIED' }}</span>
+        </div>
+        <div class="layer2-grid">
+          <div>
+            <div class="layer2-item-title">Compliance Scheme & Authority</div>
+            <div class="layer2-item-val">{{ parsedData?.reg_program_name || 'ISO/IEC 17050-1 Standard' }}</div>
+            <div style="font-size: 5.6pt; color: #78350f; margin-top: 2px;">{{ parsedData?.third_party_body || (hasThirdPartyRef ? 'National Conformity Authority' : 'Self-Declaration Scheme') }}</div>
+          </div>
+          <div>
+            <div class="layer2-item-title">Certificate / License No</div>
+            <div class="layer2-item-val" style="margin-top: 2px;">
+              <span *ngIf="hasThirdPartyRef" style="display: inline-block; background: #fef3c7; border: 1px solid #f59e0b; color: #92400e; padding: 2px 7px; border-radius: 3px; font-weight: 800; font-size: 7.5pt; letter-spacing: 0.02em;">
+                {{ getValue('third_party_cert_no') }}
+              </span>
+              <span *ngIf="!hasThirdPartyRef" style="color: #64748b; font-weight: 600;">
+                Self-Certified (SDoC)
+              </span>
+            </div>
+          </div>
+          <div>
+            <div class="layer2-item-title">Testing Laboratory & Audit Report</div>
+            <div class="layer2-item-val">
+              <div style="font-weight: 700; color: #0f172a; font-size: 6.8pt; margin-bottom: 2px;">{{ getValue('lab_name', 'Manufacturer QA & Quality Inspection Laboratory') }}</div>
+              <div style="font-weight: 800; color: #1e3a8a;">{{ getValue('lab_report_no', 'TR-PENDING') }}</div>
+              <div style="font-size: 5.8pt; color: #475569; font-weight: 600; margin-top: 1px;">Audit Date: {{ getValue('lab_test_date', '—') }}</div>
+            </div>
+          </div>
+        </div>
+        <div *ngIf="parsedData?.reg_alert_message" style="font-size: 5.8pt; color: #92400e; margin-top: 3px; font-weight: 500;">
+          &#x2139;&#xFE0F; Compliance Note: {{ parsedData.reg_alert_message }}
+        </div>
+      </div>
+    </div>
+
+    <!-- Signatures & Tamper-Proof Audit Seal -->
+    <div>
+      <div class="sign-grid">
+        <!-- Left: Cryptographic Verification -->
+        <div class="hash-box">
+          <img class="qr-img" [src]="'https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=' + verificationQrUrl" alt="QR" />
+          <div class="hash-details">
+            <div class="hash-label">Cryptographic Tamper-Proof Audit Seal</div>
+            <div class="hash-hex">{{ verificationHash }}</div>
+            <a class="hash-link" [href]="verificationQrUrl" target="_blank">Verify Online: app.revoxim.com/verify/coc</a>
+          </div>
+        </div>
+
+        <!-- Right: Authorized Signatory -->
+        <div class="signature-card">
+          <div *ngIf="parsedData?.firm_stamp_path || parsedData?.seller_stamp" class="stamp-box">
+            <img [src]="getImageUrl(parsedData?.firm_stamp_path || parsedData?.seller_stamp)" class="stamp-img" alt="Stamp" />
+          </div>
+          <div *ngIf="parsedData?.firm_signature_path || parsedData?.seller_signature">
+            <img [src]="getImageUrl(parsedData?.firm_signature_path || parsedData?.seller_signature)" class="sig-img" alt="Signature" />
+          </div>
+          <div class="sign-name">{{ getValue('signatory_name', 'AUTHORIZED SIGNATORY') }}</div>
+          <div class="sign-title">{{ getValue('signatory_designation', getValue('signatory_title', 'Director of Quality & Compliance')) }}</div>
+          <div class="sign-place">{{ getValue('shipper_name', getValue('seller_name')) }} &bull; {{ getValue('signatory_place', 'Export Terminal') }}, {{ getValue('date', '—') }}</div>
+        </div>
+      </div>
+
+      <!-- Legal Compliance Citation Footer -->
+      <div class="footer-audit">
+        This document constitutes a Supplier's Declaration of Conformity issued in compliance with ISO/IEC 17050-1:2004 and ISO/IEC 17050-2:2004 under the WTO TBT Agreement.
+        Valid for documentary credit presentation under ICC UCP 600 Article 14 and international customs commercial entry packs.
+      </div>
+    </div>
+  </div>
+</div>

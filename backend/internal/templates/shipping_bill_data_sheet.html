@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>{{ if .doc_title }}{{ .doc_title }}{{ else }}Customs Export Declaration & Data Sheet{{ end }}</title>
+<style>
+  @page { size: A4 portrait; margin: 0; }
+  @media print {
+    html, body { width: 210mm; height: 297mm; margin: 0; padding: 0; }
+    .a4-container { page-break-inside: avoid; }
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: #0f172a;
+    font-size: 7.5pt;
+    line-height: 1.25;
+    background: #ffffff;
+    -webkit-font-smoothing: antialiased;
+  }
+  
+  .a4-container {
+    width: 210mm;
+    min-height: 297mm;
+    max-height: 297mm;
+    margin: 0 auto;
+    background: #ffffff; 
+    position: relative; 
+    box-sizing: border-box; 
+    padding: 8mm 12mm 6mm 12mm;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  
+  .watermarked::after {
+    content: "DRAFT";
+    position: absolute; 
+    top: 50%; 
+    left: 50%; 
+    transform: translate(-50%, -50%) rotate(-45deg); 
+    font-size: 11rem; 
+    font-weight: 950; 
+    color: rgba(0, 0, 0, 0.04); 
+    pointer-events: none; 
+    white-space: nowrap; 
+    letter-spacing: 0.1em; 
+    z-index: 100;
+  }
+
+  /* National / Authority Ribbon */
+  .tricolor-stripe {
+    height: 3.5px;
+    width: 100%;
+    display: flex;
+    margin-bottom: 6px;
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .stripe-primary { flex: 1; background: {{ if .ribbon_color_1 }}{{ .ribbon_color_1 }}{{ else }}#FF9933{{ end }}; }
+  .stripe-secondary { flex: 1; background: {{ if .ribbon_color_2 }}{{ .ribbon_color_2 }}{{ else }}#cbd5e1{{ end }}; }
+  .stripe-accent { flex: 1; background: {{ if .ribbon_color_3 }}{{ .ribbon_color_3 }}{{ else }}#138808{{ end }}; }
+
+  /* Header Bar */
+  .header-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    border-bottom: 2px solid #1e3a8a;
+    padding-bottom: 6px;
+    margin-bottom: 6px;
+    gap: 12px;
+  }
+  .header-left {
+    flex: 1.05;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .firm-logo-img {
+    max-height: 42px;
+    max-width: 140px;
+    object-fit: contain;
+    margin-bottom: 2px;
+  }
+  .firm-name {
+    font-size: 11pt;
+    font-weight: 900;
+    color: #0f172a;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+  }
+  .firm-address {
+    font-size: 7pt;
+    color: #475569;
+    line-height: 1.2;
+  }
+  .firm-contacts {
+    font-size: 7pt;
+    color: #334155;
+    font-weight: 500;
+  }
+
+  .header-right {
+    flex: 1.25;
+    text-align: right;
+  }
+  .doc-title-main {
+    font-size: 12.5pt;
+    font-weight: 950;
+    color: #1e3a8a;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+  .doc-subtitle {
+    font-size: 6.8pt;
+    font-weight: 700;
+    color: #0284c7;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-top: 1px;
+  }
+  .doc-statute {
+    font-size: 6.5pt;
+    color: #64748b;
+    font-style: italic;
+    margin-bottom: 4px;
+  }
+
+  .meta-pills-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 3px 6px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    padding: 4px 8px;
+    text-align: left;
+    font-size: 6.8pt;
+  }
+  .meta-item {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .meta-item.meta-full-width {
+    grid-column: span 2;
+  }
+  .meta-item strong {
+    color: #475569;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .meta-item span {
+    color: #0f172a;
+    font-weight: 800;
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+
+  /* Notice Box */
+  .advisory-box {
+    background: #fffbeb;
+    border: 1px solid #f59e0b;
+    border-left: 4px solid #d97706;
+    border-radius: 3px;
+    padding: 4px 8px;
+    margin-bottom: 6px;
+    font-size: 6.6pt;
+    line-height: 1.25;
+    color: #92400e;
+  }
+  .advisory-box strong {
+    font-weight: 800;
+    color: #b45309;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  /* Section Styles */
+  .section-block {
+    margin-bottom: 5px;
+  }
+  .section-header {
+    background: #1e293b;
+    color: #ffffff;
+    font-size: 6.8pt;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 2.5px 6px;
+    border-radius: 2px 2px 0 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .section-tag {
+    font-size: 6pt;
+    font-weight: 600;
+    color: #94a3b8;
+  }
+
+  /* Tables */
+  .customs-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 7pt;
+    border: 1px solid #cbd5e1;
+  }
+  .customs-table td {
+    border: 1px solid #e2e8f0;
+    padding: 2.5px 5px;
+    vertical-align: middle;
+  }
+  .lbl {
+    width: 18%;
+    background: #f8fafc;
+    color: #475569;
+    font-weight: 700;
+    font-size: 6.8pt;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+  }
+  .val {
+    width: 32%;
+    color: #0f172a;
+    font-weight: 600;
+  }
+  .val-bold {
+    font-weight: 800;
+    color: #0f172a;
+  }
+  .val-highlight {
+    font-weight: 800;
+    color: #1e3a8a;
+  }
+  .val-hsn {
+    font-family: 'SF Mono', Consolas, Monaco, monospace;
+    font-weight: 800;
+    color: #0f172a;
+  }
+
+  /* Item Cargo Table */
+  .item-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 7pt;
+    border: 1px solid #cbd5e1;
+  }
+  .item-table th {
+    background: #0f172a;
+    color: #f8fafc;
+    font-size: 6.5pt;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 3px 5px;
+    border: 1px solid #1e293b;
+    text-align: left;
+  }
+  .item-table td {
+    border: 1px solid #e2e8f0;
+    padding: 3px 5px;
+    color: #0f172a;
+    vertical-align: middle;
+  }
+  .item-table tr:nth-child(even) {
+    background: #f8fafc;
+  }
+  .item-total-row {
+    background: #f1f5f9 !important;
+    font-weight: 800;
+    border-top: 1.5px solid #94a3b8;
+  }
+
+  /* Declaration Text */
+  .legal-declaration-box {
+    background: #f8fafc;
+    border: 1px dashed #cbd5e1;
+    border-radius: 3px;
+    padding: 4px 7px;
+    margin-bottom: 5px;
+    font-size: 6.5pt;
+    line-height: 1.25;
+    color: #334155;
+    text-align: justify;
+  }
+  .legal-declaration-box strong {
+    color: #0f172a;
+  }
+
+  /* Signature Block */
+  .signatures-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 2px;
+  }
+  .signature-card {
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    padding: 5px 8px;
+    background: #ffffff;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 72px;
+  }
+  .sig-card-title {
+    font-size: 6.6pt;
+    font-weight: 800;
+    text-transform: uppercase;
+    color: #1e3a8a;
+    border-bottom: 1px solid #e2e8f0;
+    padding-bottom: 2px;
+    margin-bottom: 2px;
+    display: flex;
+    justify-content: space-between;
+  }
+  .sig-body {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+  }
+  .sig-img {
+    max-height: 34px;
+    max-width: 90px;
+    object-fit: contain;
+  }
+  .stamp-img {
+    max-height: 36px;
+    max-width: 70px;
+    object-fit: contain;
+  }
+  .sig-info {
+    font-size: 6.5pt;
+    color: #334155;
+    line-height: 1.15;
+  }
+  .sig-info strong {
+    color: #0f172a;
+    font-weight: 800;
+  }
+
+  /* Footer Note */
+  .page-bottom-line {
+    border-top: 1px solid #e2e8f0;
+    padding-top: 3px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 6.2pt;
+    color: #64748b;
+  }
+</style>
+</head>
+<body>
+
+<div class="a4-container {{ if eq .status "draft" }}watermarked{{ end }}">
+  <div>
+    <!-- Top Authority Ribbon -->
+    <div class="tricolor-stripe">
+      <div class="stripe-primary"></div>
+      <div class="stripe-secondary"></div>
+      <div class="stripe-accent"></div>
+    </div>
+
+    <!-- Header Section -->
+    <div class="header-bar">
+      <div class="header-left">
+        {{ if .firm_logo_path }}
+          <img src="{{ .firm_logo_path }}" class="firm-logo-img" alt="Logo">
+        {{ end }}
+        <div class="firm-name">{{ if .firm_company_name }}{{ .firm_company_name }}{{ else }}{{ .exporter_name }}{{ end }}</div>
+        <div class="firm-address">{{ .exporter_address }}</div>
+        <div class="firm-contacts">
+          {{ if .firm_phone }}Tel: {{ .firm_phone }} &nbsp;|&nbsp; {{ end }}
+          {{ if .firm_email }}Email: {{ .firm_email }}{{ end }}
+        </div>
+      </div>
+      <div class="header-right">
+        <div class="doc-title-main">{{ if .doc_title }}{{ .doc_title }}{{ else }}SHIPPING BILL DATA SHEET{{ end }}</div>
+        <div class="doc-subtitle">{{ if .doc_subtitle }}{{ .doc_subtitle }}{{ else }}Electronic Customs Filing Schedule • Broker Reference{{ end }}</div>
+        <div class="doc-statute">{{ if .statutory_authority }}{{ .statutory_authority }}{{ else }}Section 50, Customs Act, 1962 • Customs EDI System{{ end }}</div>
+        <div class="meta-pills-grid">
+          <div class="meta-item meta-full-width"><strong>Filing Ref:</strong> <span>{{ .doc_number }}</span></div>
+          <div class="meta-item"><strong>Filing Date:</strong> <span>{{ .date }}</span></div>
+          <div class="meta-item"><strong>Status:</strong> <span style="color:#0284c7;">{{ .status }}</span></div>
+          <div class="meta-item"><strong>Port (POL):</strong> <span>{{ .port_code }}</span></div>
+          <div class="meta-item"><strong>Destination:</strong> <span>{{ .destination_country }}</span></div>
+          <div class="meta-item meta-full-width"><strong>EDI Job / Filer:</strong> <span>{{ .icegate_job_no }}</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Official Advisory Box -->
+    <div class="advisory-box">
+      <strong>⚠️ Statutory Customs Advisory:</strong> {{ if .advisory_notice }}{{ .advisory_notice }}{{ else }}This document is a structured customs data declaration schedule prepared by the exporter for the licensed Customs Broker to generate and file the electronic checklist on the official customs portal. The official legal clearance is issued upon Customs assessment and grant of departure authorization.{{ end }}
+    </div>
+
+    <!-- Section 1: Exporter & Statutory Identifiers -->
+    <div class="section-block">
+      <div class="section-header">
+        <span>1. Exporter & Tax Registration Particulars</span>
+        <span class="section-tag">Customs Header Profile</span>
+      </div>
+      <table class="customs-table">
+        <tr>
+          <td class="lbl">{{ if .tax_label_1 }}{{ .tax_label_1 }}{{ else }}IEC / Exporter Code{{ end }}</td>
+          <td class="val val-highlight">{{ if .tax_val_1 }}{{ .tax_val_1 }}{{ else if .iec_code }}{{ .iec_code }}{{ else }}—{{ end }}</td>
+          <td class="lbl">{{ if .tax_label_2 }}{{ .tax_label_2 }}{{ else }}Bank AD / Tax ID{{ end }}</td>
+          <td class="val val-highlight">{{ if .tax_val_2 }}{{ .tax_val_2 }}{{ else if .ad_code }}{{ .ad_code }}{{ else }}—{{ end }}</td>
+        </tr>
+        {{ if not .is_two_box_tax_layout }}
+        <tr>
+          <td class="lbl">{{ if .tax_label_3 }}{{ .tax_label_3 }}{{ else }}GSTIN / VAT ID{{ end }}</td>
+          <td class="val val-hsn">{{ if .tax_val_3 }}{{ .tax_val_3 }}{{ else if .gstin }}{{ .gstin }}{{ else }}—{{ end }}</td>
+          <td class="lbl">{{ if .tax_label_4 }}{{ .tax_label_4 }}{{ else if eq .origin_country "IN" }}Exporter PAN / Reg No{{ else }}State / Registration No{{ end }}</td>
+          <td class="val val-hsn">{{ if .tax_val_4 }}{{ .tax_val_4 }}{{ else if .exporter_pan }}{{ .exporter_pan }}{{ else }}—{{ end }}</td>
+        </tr>
+        {{ end }}
+        <tr>
+          <td class="lbl">Exporter Legal Name</td>
+          <td class="val val-bold" colspan="3">{{ .exporter_name }} &nbsp;<span style="color:#64748b; font-weight:normal;">({{ if .exporter_type }}{{ .exporter_type }}{{ else }}Registered Exporter{{ end }} • State/Region: {{ if .state_name }}{{ .state_name }}{{ else }}Origin Jurisdiction{{ end }})</span></td>
+        </tr>
+        <tr>
+          <td class="lbl">Registered Address</td>
+          <td class="val" colspan="3">{{ .exporter_address }}</td>
+        </tr>
+        <tr>
+          <td class="lbl">Authorized Dealer Bank</td>
+          <td class="val" colspan="3">
+            {{ if .seller_bank_name }}{{ .seller_bank_name }}{{ else if .firm_bank_name }}{{ .firm_bank_name }}{{ else }}—{{ end }}
+            {{ if .seller_bank_branch }}&nbsp;•&nbsp; Branch: {{ .seller_bank_branch }}{{ end }}
+            {{ if .seller_bank_account_no }}&nbsp;•&nbsp; A/C: {{ .seller_bank_account_no }}{{ end }}
+            {{ if .seller_bank_swift }}&nbsp;•&nbsp; SWIFT: {{ .seller_bank_swift }}{{ end }}
+          </td>
+        </tr>
+      </table>
+    </div>
+
+    <!-- Section 2: Consignee & Shipment Logistics -->
+    <div class="section-block">
+      <div class="section-header">
+        <span>2. Consignee & Shipment Logistics</span>
+        <span class="section-tag">Destination & Routing</span>
+      </div>
+      <table class="customs-table">
+        <tr>
+          <td class="lbl">Buyer / Consignee</td>
+          <td class="val val-bold" colspan="3">{{ if .buyer_name }}{{ .buyer_name }}{{ else }}—{{ end }}</td>
+        </tr>
+        <tr>
+          <td class="lbl">Consignee Address</td>
+          <td class="val" colspan="3">{{ if .buyer_address }}{{ .buyer_address }}{{ else }}—{{ end }}</td>
+        </tr>
+        <tr>
+          <td class="lbl">Country of Export</td>
+          <td class="val">{{ if .origin_country }}{{ .origin_country }}{{ else }}India (IN){{ end }}</td>
+          <td class="lbl">Country of Destination</td>
+          <td class="val val-bold">{{ if .country_of_destination }}{{ .country_of_destination }}{{ else if .destination_country }}{{ .destination_country }}{{ else }}—{{ end }} ({{ .destination_country }})</td>
+        </tr>
+        <tr>
+          <td class="lbl">Customs Port of Loading</td>
+          <td class="val val-highlight">{{ if .port_of_loading_display }}{{ .port_of_loading_display }}{{ else }}{{ .port_of_loading }} ({{ .port_code }}){{ end }}</td>
+          <td class="lbl">Port of Discharge (POD)</td>
+          <td class="val">{{ if .port_of_destination }}{{ .port_of_destination }}{{ else if .destination_port }}{{ .destination_port }}{{ else }}—{{ end }}</td>
+        </tr>
+        <tr>
+          <td class="lbl">Nature of Cargo</td>
+          <td class="val">{{ if .container_type }}{{ .container_type }}{{ else }}Containerized (FCL){{ end }}</td>
+          <td class="lbl">Transport Mode</td>
+          <td class="val">Sea / Maritime Freight</td>
+        </tr>
+        <tr>
+          <td class="lbl">Vessel & Voyage</td>
+          <td class="val">{{ if .vessel_name }}{{ .vessel_name }}{{ if .voyage_number }} / {{ .voyage_number }}{{ end }}{{ else }}To Be Advised / Nominated Carrier{{ end }}</td>
+          <td class="lbl">B/L / Booking Ref</td>
+          <td class="val">{{ if .bl_number }}{{ .bl_number }}{{ else if .booking_ref }}{{ .booking_ref }}{{ else }}TBC / Post-Gate-In{{ end }}</td>
+        </tr>
+        <tr>
+          <td class="lbl">Total Packages</td>
+          <td class="val val-bold">{{ if .package_count }}{{ .package_count }}{{ else if .total_packages }}{{ .total_packages }}{{ else }}—{{ end }} {{ if .package_type }}{{ .package_type }}{{ else }}Packages{{ end }}</td>
+          <td class="lbl">Gross / Net Weight</td>
+          <td class="val val-bold">{{ if .gross_weight }}{{ .gross_weight }}{{ else }}—{{ end }} &nbsp;/&nbsp; {{ if .net_weight }}{{ .net_weight }}{{ else }}—{{ end }}</td>
+        </tr>
+        {{ if .container_no }}
+        <tr>
+          <td class="lbl">Container / Seal No</td>
+          <td class="val" colspan="3">{{ .container_no }} {{ if .seal_no }}&nbsp;•&nbsp; Seal: {{ .seal_no }}{{ end }}</td>
+        </tr>
+        {{ end }}
+      </table>
+    </div>
+
+    <!-- Section 3: Commercial Invoice & Customs Valuation -->
+    <div class="section-block">
+      <div class="section-header">
+        <span>3. Commercial Invoice & Valuation Details</span>
+        <span class="section-tag">Foreign Currency & Local Valuation</span>
+      </div>
+      <table class="customs-table">
+        <tr>
+          <td class="lbl">Export Invoice No</td>
+          <td class="val val-bold">{{ if .export_invoice_no }}{{ .export_invoice_no }}{{ else if .invoice_no }}{{ .invoice_no }}{{ else }}—{{ end }}</td>
+          <td class="lbl">Invoice Date</td>
+          <td class="val">{{ .date }}</td>
+        </tr>
+        <tr>
+          <td class="lbl">Incoterms</td>
+          <td class="val val-highlight">{{ if .incoterm }}{{ .incoterm }}{{ else }}FOB{{ end }}</td>
+          <td class="lbl">Invoice Currency</td>
+          <td class="val val-bold">{{ if .currency }}{{ .currency }}{{ else if .target_currency }}{{ .target_currency }}{{ else }}USD{{ end }}</td>
+        </tr>
+        {{ if .has_deductions }}
+        <tr>
+          <td class="lbl">Commercial Invoice Total</td>
+          <td class="val">{{ .invoice_value_fc }}</td>
+          <td class="lbl">Freight / Insurance Deducted</td>
+          <td class="val" style="color:#b91c1c; font-size:7pt;">
+            {{ if .freight_deducted_fc }}- {{ .freight_deducted_fc }} freight {{ end }}
+            {{ if .insurance_deducted_fc }}/ - {{ .insurance_deducted_fc }} ins{{ end }}
+          </td>
+        </tr>
+        {{ end }}
+        <tr>
+          <td class="lbl">Total FOB Value (FC)</td>
+          <td class="val val-highlight" style="font-size:8pt;">{{ if .fob_value_fc }}{{ .fob_value_fc }}{{ else }}{{ .fob_value }}{{ end }}</td>
+          <td class="lbl">Customs FX Benchmark</td>
+          <td class="val" style="font-size:6.8pt; color:#475569;">{{ if .fx_conversion_rate }}{{ .fx_conversion_rate }}{{ else }}1 USD = 84.50 INR{{ end }}</td>
+        </tr>
+        <tr>
+          <td class="lbl">Customs Assessed Value</td>
+          <td class="val val-highlight" colspan="3" style="font-size:8pt; color:#1e3a8a;">
+            {{ if .fob_value_local }}{{ .fob_value_local }}{{ else if .fob_value_inr }}{{ .fob_value_inr }}{{ else }}—{{ end }} &nbsp;<span style="font-size:6.5pt; color:#64748b; font-weight:normal;">(For customs entry valuation; convert at prevailing national customs notified exchange rate)</span>
+            {{ if .customs_valuation_note }}
+            <div style="font-size:6.5pt; color:#475569; margin-top:2px; font-weight:normal; border-top:1px dashed #cbd5e1; padding-top:2px;">
+              <strong>Valuation Note:</strong> {{ .customs_valuation_note }}
+            </div>
+            {{ end }}
+          </td>
+        </tr>
+      </table>
+    </div>
+
+    <!-- Section 4: Item-Wise Cargo Table -->
+    <div class="section-block">
+      <div class="section-header">
+        <span>4. Item-Wise Cargo Specification & Tariff HSN</span>
+        <span class="section-tag">Commodity Classification</span>
+      </div>
+      <table class="item-table">
+        <thead>
+          <tr>
+            <th style="width: 5%; text-align:center;">#</th>
+            <th style="width: 45%;">Commercial Description of Goods</th>
+            <th style="width: 16%;">HSN / Tariff Code</th>
+            <th style="width: 12%; text-align:right;">Quantity / UQC</th>
+            <th style="width: 10%; text-align:right;">Unit FOB</th>
+            <th style="width: 12%; text-align:right;">Total FOB</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td style="text-align:center; font-weight:bold;">01</td>
+            <td>
+              <strong>{{ .product_name }}</strong>
+              {{ if .specifications }}<div style="font-size:6.5pt; color:#475569;">{{ .specifications }}</div>{{ end }}
+            </td>
+            <td class="val-hsn">
+              <strong>{{ if .hs_code_8digit }}{{ .hs_code_8digit }}{{ else }}{{ .hs_code }}{{ end }}</strong>
+            </td>
+            <td style="text-align:right; font-weight:bold;">{{ if .quantity_with_unit }}{{ .quantity_with_unit }}{{ else }}{{ .quantity }} {{ .qty_unit }}{{ end }}</td>
+            <td style="text-align:right;">{{ if .fob_unit_price }}{{ .fob_unit_price }}{{ else }}{{ .target_price }} {{ .currency }}{{ end }}</td>
+            <td style="text-align:right; font-weight:800; color:#1e3a8a;">{{ if .fob_value_fc }}{{ .fob_value_fc }}{{ else }}{{ .fob_value }}{{ end }}</td>
+          </tr>
+          <tr class="item-total-row">
+            <td colspan="3" style="text-align:right; text-transform:uppercase; font-size:6.5pt; color:#334155;">Consignment Totals:</td>
+            <td style="text-align:right; font-weight:800;">{{ if .quantity_with_unit }}{{ .quantity_with_unit }}{{ else }}{{ .quantity }} {{ .qty_unit }}{{ end }}</td>
+            <td></td>
+            <td style="text-align:right; font-weight:900; color:#1e3a8a;">{{ if .fob_value_fc }}{{ .fob_value_fc }}{{ else }}{{ .fob_value }}{{ end }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Section 5: Export Incentive Schemes & Tax Declaration -->
+    <div class="section-block">
+      <div class="section-header">
+        <span>5. Export Incentive Schemes & Tax Treatment</span>
+        <span class="section-tag">Statutory Trade Benefits</span>
+      </div>
+      <table class="customs-table">
+        <tr>
+          <td class="lbl">GST / VAT Export Status</td>
+          <td class="val" colspan="3"><strong>{{ if .gst_export_status }}{{ .gst_export_status }}{{ else }}Zero-Rated Supply / Exempt{{ end }}</strong></td>
+        </tr>
+        <tr>
+          <td class="lbl">LUT / Exemption Ref</td>
+          <td class="val val-hsn">{{ if .lut_number }}{{ .lut_number }}{{ else }}ARN/ADIN20265432F{{ end }}</td>
+          <td class="lbl">Duty Drawback / Relief</td>
+          <td class="val">{{ if .duty_drawback_applicable }}{{ .duty_drawback_applicable }}{{ else }}Standard Drawback Scheme{{ end }}</td>
+        </tr>
+        <tr>
+          <td class="lbl">Remission / Scheme</td>
+          <td class="val"><strong>{{ if .rodtep_applicable }}{{ .rodtep_applicable }}{{ else }}Applicable{{ end }}</strong></td>
+          <td class="lbl">Tariff Benefit Rate</td>
+          <td class="val val-highlight">{{ if .rodtep_rate }}{{ .rodtep_rate }}{{ else }}—{{ end }}{{ if .rodtep_cap_label }} <span style="font-size:6.5pt; font-weight:normal; color:#475569;">({{ .rodtep_cap_label }})</span>{{ end }}</td>
+        </tr>
+        <tr>
+          <td class="lbl">Estimated Benefit Claim</td>
+          <td class="val val-highlight" colspan="3">
+            {{ if .rodtep_benefit_inr }}{{ .rodtep_benefit_inr }}{{ else }}—{{ end }}
+            {{ if .rodtep_benefit_fc }}&nbsp; <span style="font-size:6.5pt; color:#475569; font-weight:normal;">(Approx {{ .rodtep_benefit_fc }} equivalent)</span>{{ end }}
+          </td>
+        </tr>
+      </table>
+    </div>
+
+    <!-- Legal Undertaking / Declaration -->
+    <div class="legal-declaration-box">
+      {{ if .legal_undertaking }}
+        {{ .legal_undertaking }}
+      {{ else }}
+        <strong>EXPORTER'S STATUTORY UNDERTAKING TO CUSTOMS BROKER:</strong> We hereby declare that the particulars given in this export declaration schedule are true, correct, and complete to the best of our knowledge and belief, and accurately correspond with our Commercial Invoice, Packing List, and physical cargo being exported. We confirm compliance with applicable national customs legislation and authorize our customs broker to file on our behalf.
+      {{ end }}
+    </div>
+
+    <!-- Dual Signature Cards -->
+    <div class="signatures-grid">
+      <!-- Exporter Box -->
+      <div class="signature-card">
+        <div class="sig-card-title">
+          <span>{{ if .broker_desk_title }}{{ .broker_desk_title }}{{ else }}For and on behalf of Exporter{{ end }}</span>
+          <span style="font-weight:normal; color:#64748b;">Applicant Signature & Stamp</span>
+        </div>
+        <div class="sig-body">
+          {{ if .seller_signature }}
+            <img src="{{ .seller_signature }}" class="sig-img" alt="Signature">
+          {{ else if .firm_signature_path }}
+            <img src="{{ .firm_signature_path }}" class="sig-img" alt="Signature">
+          {{ end }}
+          {{ if .seller_stamp }}
+            <img src="{{ .seller_stamp }}" class="stamp-img" alt="Stamp">
+          {{ else if .firm_stamp_path }}
+            <img src="{{ .firm_stamp_path }}" class="stamp-img" alt="Stamp">
+          {{ end }}
+          <div class="sig-info">
+            <div><strong>{{ if .authorized_signatory }}{{ .authorized_signatory }}{{ else }}{{ .exporter_name }} Authorized Signatory{{ end }}</strong></div>
+            <div>{{ if .authorized_designation }}{{ .authorized_designation }}{{ else }}Export Manager / Officer{{ end }}</div>
+            <div style="color:#64748b; font-size:6pt;">Date: {{ .date }} • Port of Loading</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Customs Broker Box -->
+      <div class="signature-card">
+        <div class="sig-card-title">
+          <span>{{ if .broker_desk_sub }}{{ .broker_desk_sub }}{{ else }}Customs Broker Acknowledgment{{ end }}</span>
+          <span style="font-weight:normal; color:#64748b;">Customs Processing Desk</span>
+        </div>
+        <div class="sig-body">
+          <div class="sig-info" style="line-height:1.35; width:100%;">
+            <div><strong>Clearance Desk / Agency:</strong> {{ if .forwarder_name }}{{ .forwarder_name }}{{ else }}Local Port Customs Documentation Desk{{ end }}</div>
+            <div><strong>Broker License / Filer ID:</strong> {{ .port_code }}-BROKER &nbsp;|&nbsp; <strong>Job / Filing Ref:</strong> {{ .icegate_job_no }}</div>
+            <div style="margin-top:2px; border-top:1px dashed #cbd5e1; padding-top:2px; color:#64748b;">
+              Checklist Generated By: __________________ &nbsp; Seal: [ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ]
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Page Line -->
+  <div class="page-bottom-line">
+    <span>{{ if .doc_title }}{{ .doc_title }}{{ else }}Customs Declaration{{ end }} Reference • Generated via Revoxim Enterprise Customs Engine</span>
+    <span>Page 1 of 1 • Strict Confidential Trade Record</span>
+  </div>
+</div>
+
+</body>
+</html>

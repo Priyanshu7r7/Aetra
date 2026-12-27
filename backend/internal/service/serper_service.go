@@ -12,13 +12,18 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 )
+
+const defaultSerperURL = "https://google.serper.dev/search"
 
 // SerperService provides round-robin API key rotation for Serper.dev calls.
 type SerperService struct {
-	keys    []string
-	counter uint64
-	mu      sync.Mutex
+	keys       []string
+	counter    uint64
+	searchURL  string
+	httpClient *http.Client
+	mu         sync.Mutex
 }
 
 func NewSerperService() *SerperService {
@@ -36,7 +41,25 @@ func NewSerperService() *SerperService {
 	}
 
 	log.Printf("SerperService initialized with %d API key(s)", len(keys))
-	return &SerperService{keys: keys}
+	return &SerperService{
+		keys:       keys,
+		searchURL:  defaultSerperURL,
+		httpClient: &http.Client{Timeout: 15 * time.Second},
+	}
+}
+
+func NewSerperServiceWithConfig(keys []string, searchURL string, httpClient *http.Client) *SerperService {
+	if searchURL == "" {
+		searchURL = defaultSerperURL
+	}
+	if httpClient == nil {
+		httpClient = &http.Client{Timeout: 15 * time.Second}
+	}
+	return &SerperService{
+		keys:       keys,
+		searchURL:  searchURL,
+		httpClient: httpClient,
+	}
 }
 
 func (s *SerperService) nextKey() (string, error) {
@@ -71,14 +94,22 @@ func (s *SerperService) Search(query string, maxResults int) ([]SerperOrganicRes
 	reqBody := serperRequest{Q: query}
 	jsonData, _ := json.Marshal(reqBody)
 
-	req, err := http.NewRequest("POST", "https://google.serper.dev/search", bytes.NewBuffer(jsonData))
+	url := s.searchURL
+	if url == "" {
+		url = defaultSerperURL
+	}
+
+	req, err := http.NewRequest("POST", url, bytes.NewBuffer(jsonData))
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("X-API-KEY", apiKey)
 	req.Header.Set("Content-Type", "application/json")
 
-	client := &http.Client{}
+	client := s.httpClient
+	if client == nil {
+		client = &http.Client{Timeout: 15 * time.Second}
+	}
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err
@@ -86,7 +117,7 @@ func (s *SerperService) Search(query string, maxResults int) ([]SerperOrganicRes
 	defer resp.Body.Close()
 
 	bodyBytes, _ := io.ReadAll(resp.Body)
-	
+
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("serper API error (status %d): %s", resp.StatusCode, string(bodyBytes))
 	}

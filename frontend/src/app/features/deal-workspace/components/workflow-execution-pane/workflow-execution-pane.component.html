@@ -1,0 +1,411 @@
+<div class="guided-stack" *ngIf="product && viewingStageId <= 7">
+
+  <!-- 1. "YOUR NEXT STEP RIGHT NOW" SPOTLIGHT CARD -->
+  <section class="spotlight-card"
+           *ngIf="canActOnViewedPhase && stageChecklist.nextAction as next"
+           [class.is-pending]="next.status === 'pending'">
+    <div class="spotlight-copy">
+      <div class="spotlight-eyebrow">
+        Your Next Step Right Now · Step 1 of {{ stageChecklist.counts.remainingMandatory }} Left
+      </div>
+      <h2 class="spotlight-title">{{ next.title }}</h2>
+      <p class="spotlight-desc">{{ next.plainSubtitle }}</p>
+    </div>
+
+    <div class="spotlight-actions">
+      <button type="button"
+              class="btn-spotlight"
+              [disabled]="isStepUploading(next) || isStepVerifying(next)"
+              (click)="onPrimaryStepAction(next, $event)">
+        <span *ngIf="isStepUploading(next)">Uploading…</span>
+        <span *ngIf="isStepVerifying(next)">Verifying…</span>
+        <span *ngIf="!isStepUploading(next) && !isStepVerifying(next)">{{ next.primaryCtaLabel }}</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- Celebratory Ready Spotlight when active stage has 0 blockers left -->
+  <section class="spotlight-card is-ready"
+           *ngIf="canActOnViewedPhase && !stageChecklist.nextAction && viewingStageId === activePipelineStage">
+    <div class="spotlight-copy">
+      <div class="spotlight-eyebrow ok">Stage {{ viewingStageId }} Complete · Ready to Advance</div>
+      <h2 class="spotlight-title">All Required Steps for {{ phaseLabels[viewingStageId] }} Are Done</h2>
+      <p class="spotlight-desc">Everything needed for this stage is verified. Click the button to move your deal forward.</p>
+    </div>
+    <div class="spotlight-actions">
+      <button type="button"
+              class="btn-spotlight ok"
+              [disabled]="isUpdatingProduct"
+              (click)="advanceStage.emit(activePipelineStage + 1)">
+        {{ isUpdatingProduct ? 'Moving…' : (advanceLabels[activePipelineStage] || ('Move to ' + nextStageShortName + ' →')) }}
+      </button>
+    </div>
+  </section>
+
+  <!-- 2. SINGLE NUMBERED STAGE CHECKLIST CARD -->
+  <section class="checklist-card" id="documents-hub-section">
+
+    <!-- Header + Friendly Shipment Switcher -->
+    <div class="checklist-head">
+      <div class="head-text">
+        <div class="title-line">
+          <h2 class="checklist-title">Stage {{ viewingStageId }} Checklist: {{ phaseLabels[viewingStageId] }}</h2>
+          <button type="button" class="quiet-link" (click)="openHelp.emit()">Stage Guide →</button>
+        </div>
+        <p class="checklist-sub">{{ phaseDescriptions[viewingStageId] }}</p>
+      </div>
+
+      <!-- Shipment Selector (Stage 3+) -->
+      <div class="ship-pills" *ngIf="workspaceDocState?.has_shipments && workspaceDocState?.shipment_vaults?.length && viewingStageId >= 3">
+        <button type="button"
+                *ngFor="let vault of workspaceDocState?.shipment_vaults; let i = index"
+                class="ship-pill"
+                [class.active]="selectedShipmentId === vault.shipment.id"
+                (click)="selectShipment.emit(vault.shipment.id)">
+          <span>{{ vault.shipment.shipment_code || ('Shipment ' + (i + 1)) }}</span>
+          <span class="ship-qty" *ngIf="vault.shipment.shipment_qty">
+            ({{ vault.shipment.shipment_qty | number:'1.0-2' }} {{ product.estimated_qty_unit || 'KG' }})
+          </span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Empty Mandatory Special Notices (DP/DA Stage 2 or 100% TT Stage 7) -->
+    <div class="special-notice"
+         *ngIf="stageChecklist.mandatorySteps.length === 0 && (stageChecklist.optionalSteps.length === 0 || (viewingStageId === 2 && (product.payment_method === 'DP' || product.payment_method === 'DA')) || (viewingStageId === 7 && product.payment_method === 'TT Advance' && (product.payment_deposit_percent ?? 100) >= 100))">
+      <ng-container *ngIf="viewingStageId === 2 && (product.payment_method === 'DP' || product.payment_method === 'DA'); else checkFullTt">
+        <strong>ICC URC 522 Collection:</strong> No extra bank documents are needed here in Stage 2. Just select your payment terms and save the buyer's collecting bank above.
+      </ng-container>
+      <ng-template #checkFullTt>
+        <ng-container *ngIf="viewingStageId === 7 && product.payment_method === 'TT Advance' && (product.payment_deposit_percent ?? 100) >= 100; else plainEmpty">
+          <strong>100% Upfront Payment Complete:</strong> Advance wire was settled in Stage 2. You can send original commercial documents directly to your buyer via courier.
+        </ng-container>
+        <ng-template #plainEmpty>
+          No mandatory documents or steps remain in this stage.
+        </ng-template>
+      </ng-template>
+    </div>
+
+    <!-- REQUIRED STEPS SECTION -->
+    <div class="section-label-bar" *ngIf="stageChecklist.mandatorySteps.length > 0">
+      <span class="section-label">Required to Move Forward ({{ stageChecklist.counts.totalMandatory }})</span>
+      <span class="section-hint" *ngIf="stageChecklist.counts.remainingMandatory > 0">{{ stageChecklist.counts.remainingMandatory }} left to complete</span>
+      <span class="section-hint ok" *ngIf="stageChecklist.counts.remainingMandatory === 0">✓ All done</span>
+    </div>
+
+    <div class="steps-list" *ngIf="stageChecklist.mandatorySteps.length > 0">
+      <div class="step-row"
+           *ngFor="let step of stageChecklist.mandatorySteps; trackBy: trackByKey"
+           [class.is-complete]="step.status === 'complete'"
+           [class.is-pending]="step.status === 'pending'"
+           [class.is-missing]="step.status === 'missing'"
+           [class.drag-over]="dragOverKey && dragOverKey === step.dragDropSlotKey"
+           (dragover)="onDragOver($event, step.dragDropSlotKey)"
+           (dragleave)="onDragLeave($event, step.dragDropSlotKey)"
+           (drop)="onDrop($event, step.dragDropSlotKey)">
+
+        <div class="step-left">
+          <!-- Clear Number / Check Circle -->
+          <span class="step-badge"
+                [class.missing]="step.status === 'missing'"
+                [class.pending]="step.status === 'pending'"
+                [class.complete]="step.status === 'complete'">
+            <svg *ngIf="step.status === 'complete'" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+            <span *ngIf="step.status !== 'complete'">{{ step.stepNumber }}</span>
+          </span>
+
+          <div class="step-body">
+            <div class="step-title">{{ step.title }}</div>
+            <div class="step-sub">
+              <span>{{ step.plainSubtitle }}</span>
+              <button *ngIf="step.whyNeeded || step.statute"
+                      type="button"
+                      class="why-toggle"
+                      (click)="toggleWhy(step.key)">
+                ⓘ {{ expandedWhyKey === step.key ? 'Hide reason' : 'Why needed?' }}
+              </button>
+              <button *ngIf="canActOnViewedPhase && step.status === 'pending' && step.dragDropSlotKey"
+                      type="button"
+                      class="why-toggle"
+                      (click)="triggerUpload.emit({ slotKey: step.dragDropSlotKey!, event: $event })">
+                Replace file
+              </button>
+            </div>
+
+            <!-- Inline Collapsible Explanation (Only opened on demand) -->
+            <div class="why-box" *ngIf="expandedWhyKey === step.key && (step.whyNeeded || step.statute)">
+              <div *ngIf="step.statute"><strong>Rule:</strong> {{ step.statute }}</div>
+              <div *ngIf="step.whyNeeded"><strong>Why this matters:</strong> {{ step.whyNeeded }}</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Clean Right Actions (Max 1 Primary + 1 Quiet Secondary) -->
+        <div class="step-actions" *ngIf="canActOnViewedPhase || step.status === 'complete'">
+          <button *ngIf="step.secondaryCtaLabel"
+                  type="button"
+                  class="btn-step-secondary"
+                  [disabled]="!canActOnViewedPhase && step.status !== 'complete'"
+                  (click)="onSecondaryStepAction(step, $event)">
+            {{ step.secondaryCtaLabel }}
+          </button>
+
+          <button *ngIf="step.status !== 'complete' || step.docCard?.vault_doc?.file_path || step.docCard?.generated_doc"
+                  type="button"
+                  [ngClass]="step.status === 'complete' ? 'btn-step-secondary' : (step.status === 'pending' ? 'btn-step-amber' : 'btn-step-primary')"
+                  [disabled]="(!canActOnViewedPhase && step.status !== 'complete') || isStepUploading(step) || isStepVerifying(step)"
+                  (click)="onPrimaryStepAction(step, $event)">
+            <span *ngIf="isStepUploading(step)">Uploading…</span>
+            <span *ngIf="isStepVerifying(step)">Verifying…</span>
+            <span *ngIf="!isStepUploading(step) && !isStepVerifying(step)">{{ step.primaryCtaLabel }}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- OPTIONAL STAGE DOCUMENTS & CHECKS + BUYER-REQUESTED DOC PICKER -->
+    <div class="optional-section" *ngIf="stageChecklist.optionalSteps.length > 0 || availableOptionalCatalog.length > 0 || (customDocSlots || []).length > 0">
+      <div class="section-label-bar">
+        <div class="section-label-left">
+          <span class="section-label">Optional Documents &amp; Checks ({{ stageChecklist.optionalSteps.length }})</span>
+          <span class="section-hint">Only needed if requested by buyer — does not block moving forward</span>
+        </div>
+        <div class="section-right-actions">
+          <button *ngIf="canActOnViewedPhase && (availableOptionalCatalog.length > 0 || (customDocSlots || []).length > 0)"
+                  type="button"
+                  class="btn-add-extra"
+                  (click)="showCustomPicker = !showCustomPicker">
+            + Add Buyer / LC Certificate
+          </button>
+          <button *ngIf="stageChecklist.optionalSteps.length > 0"
+                  type="button"
+                  class="quiet-drawer-btn"
+                  (click)="showOptionalDrawer = !showOptionalDrawer">
+            {{ showOptionalDrawer ? 'Hide optional ▴' : 'Show optional ▾' }}
+          </button>
+        </div>
+      </div>
+
+      <!-- Inline Buyer-Requested Certificate Picker -->
+      <div class="custom-picker-box" *ngIf="showCustomPicker">
+        <div class="added-custom-bar" *ngIf="addedCustomSlotChips.length > 0">
+          <span class="added-custom-label">Added by you (click to remove):</span>
+          <button type="button"
+                  class="added-custom-chip"
+                  *ngFor="let chip of addedCustomSlotChips"
+                  (click)="removeCustomSlot.emit(chip.key)">
+            <span>{{ chip.label }}</span>
+            <span class="chip-stage" *ngIf="chip.phase">Stage {{ chip.phase }}</span>
+            <span class="chip-x">✕</span>
+          </button>
+        </div>
+        <div class="picker-top">
+          <input type="text"
+                 class="picker-search"
+                 [(ngModel)]="customSlotSearch"
+                 placeholder="Search any certificate (e.g. Halal, SGS Inspection, CoA, Insurance)..." />
+          <div class="picker-filter-tabs" role="tablist" aria-label="Filter optional documents by type">
+            <button type="button" class="picker-filter-tab" [class.active]="pickerTypeFilter === 'all'"
+                    (click)="pickerTypeFilter = 'all'">
+              All ({{ generatedCatalogCount + uploadCatalogCount }})
+            </button>
+            <button type="button" class="picker-filter-tab gen" [class.active]="pickerTypeFilter === 'generated'"
+                    (click)="pickerTypeFilter = 'generated'">
+              Generate ({{ generatedCatalogCount }})
+            </button>
+            <button type="button" class="picker-filter-tab upl" [class.active]="pickerTypeFilter === 'upload'"
+                    (click)="pickerTypeFilter = 'upload'">
+              Upload ({{ uploadCatalogCount }})
+            </button>
+          </div>
+          <button type="button" class="quiet-drawer-btn" (click)="showCustomPicker = false">Close ✕</button>
+        </div>
+
+        <ng-template #catalogPickerCard let-item>
+          <button type="button"
+                  class="picker-item"
+                  [class.is-generated]="item.source_type === 'generated'"
+                  [class.is-upload]="item.source_type !== 'generated'"
+                  (click)="addCustomSlot.emit(item.key); showCustomPicker = false">
+            <div class="picker-item-badges">
+              <span class="picker-tag" [class.generated]="item.source_type === 'generated'" [class.upload]="item.source_type !== 'generated'">
+                {{ item.source_type === 'generated' ? 'Generate in Studio' : 'Upload PDF' }}
+              </span>
+              <span class="picker-stage">Stage {{ item.phase }}</span>
+            </div>
+            <div class="picker-item-title">+ {{ item.name }}</div>
+            <div class="picker-item-sub">{{ item.description }}</div>
+          </button>
+        </ng-template>
+
+        <div class="picker-sections-scroll" *ngIf="availableOptionalCatalog.length > 0">
+          <div class="picker-group" *ngIf="generatedCatalogItems.length > 0">
+            <div class="picker-group-header">
+              <span class="picker-group-title gen">Generate Documents in Studio</span>
+              <span class="picker-group-count">{{ generatedCatalogItems.length }} templates</span>
+            </div>
+            <div class="picker-grid">
+              <ng-container *ngFor="let item of generatedCatalogItems; trackBy: trackByCatalogKey">
+                <ng-container *ngTemplateOutlet="catalogPickerCard; context: { $implicit: item }"></ng-container>
+              </ng-container>
+            </div>
+          </div>
+
+          <div class="picker-group" *ngIf="uploadCatalogItems.length > 0">
+            <div class="picker-group-header">
+              <span class="picker-group-title upl">Upload External Certificates &amp; Permits</span>
+              <span class="picker-group-count">{{ uploadCatalogItems.length }} upload slots</span>
+            </div>
+            <div class="picker-grid">
+              <ng-container *ngFor="let item of uploadCatalogItems; trackBy: trackByCatalogKey">
+                <ng-container *ngTemplateOutlet="catalogPickerCard; context: { $implicit: item }"></ng-container>
+              </ng-container>
+            </div>
+          </div>
+
+          <div class="picker-empty" *ngIf="generatedCatalogItems.length === 0 && uploadCatalogItems.length === 0">
+            No matching optional certificates found.
+          </div>
+        </div>
+      </div>
+
+      <div class="optional-drawer" *ngIf="showOptionalDrawer && stageChecklist.optionalSteps.length > 0">
+        <div class="opt-row"
+             *ngFor="let opt of stageChecklist.optionalSteps; trackBy: trackByKey"
+             [class.is-pending]="opt.status === 'pending'"
+             [class.is-complete]="opt.status === 'complete'"
+             [class.drag-over]="dragOverKey && dragOverKey === opt.dragDropSlotKey"
+             (dragover)="onDragOver($event, opt.dragDropSlotKey)"
+             (dragleave)="onDragLeave($event, opt.dragDropSlotKey)"
+             (drop)="onDrop($event, opt.dragDropSlotKey)">
+          <div class="opt-info">
+            <div class="opt-title">
+              <span class="opt-dot" [class.done]="opt.status === 'complete'" [class.pending]="opt.status === 'pending'"></span>
+              <span>{{ opt.title }}</span>
+            </div>
+            <div class="opt-sub">{{ opt.plainSubtitle }}</div>
+          </div>
+          <div class="opt-actions" *ngIf="canActOnViewedPhase || opt.status === 'complete'">
+            <button *ngIf="isBuyerCustomSlot(opt.key)"
+                    type="button"
+                    class="btn-opt-remove"
+                    title="Remove optional certificate from deal"
+                    (click)="removeCustomSlot.emit(opt.key)">
+              Remove ✕
+            </button>
+            <button *ngIf="opt.secondaryCtaLabel" type="button" class="btn-opt" (click)="onSecondaryStepAction(opt, $event)">{{ opt.secondaryCtaLabel }}</button>
+            <button type="button"
+                    class="btn-opt"
+                    [class.amber]="opt.status === 'pending'"
+                    [class.primary]="opt.status === 'missing'"
+                    [disabled]="isStepUploading(opt) || isStepVerifying(opt)"
+                    (click)="onPrimaryStepAction(opt, $event)">
+              {{ opt.primaryCtaLabel }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LIVE WTO ePING OFFICIAL ADVISORIES (Non-Blocking Regulatory Intelligence) -->
+    <div class="wto-section" *ngIf="advisories.length > 0">
+      <div class="section-label-bar">
+        <div class="section-label-left">
+          <span class="section-label wto">Live WTO Trade Notices ({{ advisories.length }})</span>
+          <span class="section-hint">Official WTO ePing SPS/TBT alerts for destination &amp; HS code (advisory only)</span>
+        </div>
+        <button type="button" class="quiet-drawer-btn" (click)="showWtoDrawer = !showWtoDrawer">
+          {{ showWtoDrawer ? 'Hide notices ▴' : 'View notices ▾' }}
+        </button>
+      </div>
+
+      <div class="wto-list" *ngIf="showWtoDrawer">
+        <div class="wto-row" *ngFor="let view of sortedAdvisoryViews">
+          <div class="wto-body">
+            <div class="wto-title-line">
+              <span class="wto-badge">{{ view.advisory.area }}</span>
+              <span class="wto-symbol" *ngIf="view.advisory.document_symbol">{{ view.advisory.document_symbol }}</span>
+              <span class="wto-symbol">{{ getWtoScopeLabel(view) }}</span>
+              <strong class="wto-title">{{ view.advisory.title }}</strong>
+            </div>
+            <div class="wto-summary" *ngIf="view.advisory.summary">{{ view.advisory.summary }}</div>
+            <div class="wto-meta" *ngIf="view.advisory.published_date || view.advisory.hs_code_text">
+              <span *ngIf="view.advisory.published_date">Published: {{ view.advisory.published_date }}</span>
+              <span *ngIf="view.advisory.hs_code_text"> · HS: {{ view.advisory.hs_code_text }}</span>
+            </div>
+          </div>
+          <div class="wto-actions">
+            <a *ngIf="getSafeWtoUrl(view.advisory) as safeUrl" [href]="safeUrl" target="_blank" rel="noopener noreferrer" class="btn-opt">
+              Official WTO Doc ↗
+            </a>
+            <button type="button" class="btn-opt" (click)="dismissAdvisory.emit(view.advisory.id)">
+              Not Applicable
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- QUIET ALL-UPLOADS LINK + STAGE ADVANCE FOOTER -->
+    <div class="checklist-footer">
+      <div class="footer-links">
+        <button *ngIf="allUploadCards.length > 0"
+                type="button"
+                class="quiet-drawer-btn"
+                (click)="showAllUploadsDrawer = !showAllUploadsDrawer">
+          All upload document slots across deal ({{ allUploadCards.length }}) {{ showAllUploadsDrawer ? '▴' : '▾' }}
+        </button>
+      </div>
+
+      <!-- Stage Back / Move Forward Controls -->
+      <div class="stage-nav-actions" *ngIf="viewingStageId === activePipelineStage">
+        <button *ngIf="activePipelineStage >= 2 && !showRevertConfirm"
+                type="button"
+                class="btn-step-secondary"
+                (click)="showRevertConfirm = true">
+          ← Back to {{ prevStageShortName }}
+        </button>
+
+        <div class="revert-confirm" *ngIf="showRevertConfirm">
+          <span>Move back to Stage {{ activePipelineStage - 1 }}?</span>
+          <button type="button" class="btn-danger-sm" (click)="onConfirmRevert()">Confirm</button>
+          <button type="button" class="btn-step-secondary" (click)="showRevertConfirm = false">Cancel</button>
+        </div>
+
+        <button type="button"
+                class="btn-advance-footer"
+                [class.ready]="activePhaseGate.canAdvance"
+                [disabled]="!activePhaseGate.canAdvance || isUpdatingProduct"
+                (click)="advanceStage.emit(activePipelineStage + 1)">
+          <ng-container *ngIf="isUpdatingProduct">Updating…</ng-container>
+          <ng-container *ngIf="!isUpdatingProduct">
+            {{ activePhaseGate.canAdvance
+              ? (advanceLabels[activePipelineStage] || ('Move to ' + nextStageShortName + ' →'))
+              : ('Finish ' + activePhaseGate.blockerCount + (activePhaseGate.blockerCount === 1 ? ' Step' : ' Steps') + ' to Move to ' + nextStageShortName + ' →') }}
+          </ng-container>
+        </button>
+      </div>
+    </div>
+
+    <!-- EXPANDABLE ALL UPLOADED VAULT FILES ACROSS STAGES -->
+    <div class="optional-drawer" *ngIf="showAllUploadsDrawer && allUploadCards.length > 0">
+      <div class="opt-row" *ngFor="let card of allUploadCards; trackBy: trackByKey">
+        <div class="opt-info">
+          <div class="opt-title">
+            <span class="opt-dot" [class.done]="card.status === 'verified' || !!card.vault_doc?.is_verified" [class.pending]="!!card.vault_doc && !card.vault_doc.is_verified"></span>
+            <span>{{ card.name }}</span>
+          </div>
+          <div class="opt-sub">
+            Stage {{ card.phase }} · {{ card.vault_doc?.file_name || 'No file uploaded yet' }}
+          </div>
+        </div>
+        <div class="opt-actions">
+          <button type="button" class="btn-opt primary" (click)="executeCardPrimary(card, undefined, $event)">
+            {{ card.vault_doc ? (card.vault_doc.is_verified ? 'Open PDF' : '✓ Verify') : '↑ Upload' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </section>
+</div>

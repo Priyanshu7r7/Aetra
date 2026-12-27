@@ -1,0 +1,3 @@
+ALTER TABLE leads DROP COLUMN IF EXISTS organization_name;
+ALTER TABLE leads DROP COLUMN IF EXISTS buyer_country;
+ALTER TABLE leads DROP COLUMN IF EXISTS tax_id;

@@ -13,7 +13,7 @@
           <label>Exporter Country *</label>
           <app-premium-country-select 
             [(ngModel)]="firmProfile.firm_country" 
-            (ngModelChange)="updateDynamicFields()"
+            (ngModelChange)="onCountryChange($event)"
             name="exporter_country"
             label="Select your nation"
             placeholder="Search 195 UN member states..."
@@ -22,7 +22,28 @@
 
         <div class="form-field">
           <label>Company Name *</label>
-          <input type="text" [(ngModel)]="firmProfile.company_name" placeholder="E.g. Revoxim Global Exports Ltd.">
+          <input type="text" [(ngModel)]="firmProfile.company_name" appNormalizeInput="entity" placeholder="E.g. Revoxim Global Exports Ltd.">
+        </div>
+
+        <div class="form-field">
+          <label>Company Email</label>
+          <input type="email" [(ngModel)]="firmProfile.email" appNormalizeInput="email" placeholder="sales@yourcompany.com">
+        </div>
+
+        <div class="form-field">
+          <label>Company Phone</label>
+          <div style="display: flex; gap: 0.5rem; align-items: flex-start;">
+            <div style="flex: 0 0 120px;">
+              <app-country-select 
+                [(ngModel)]="phoneCountryCode" 
+                [countryCode]="firmProfile.firm_country" 
+                name="phoneCountryCode">
+              </app-country-select>
+            </div>
+            <div style="flex: 1;">
+              <input type="tel" [(ngModel)]="phoneNumber" placeholder="1234567890">
+            </div>
+          </div>
         </div>
 
         <div class="form-field">
@@ -36,13 +57,52 @@
         <ng-container *ngFor="let field of dynamicFields">
            <div class="form-field">
               <label>{{ field.label }}</label>
-              <input type="text" [(ngModel)]="firmProfile[field.key]" [placeholder]="field.placeholder">
+              <input type="text" [(ngModel)]="firmProfile[field.key]" appNormalizeInput="compact_code" style="text-transform: uppercase;" [placeholder]="field.placeholder">
            </div>
         </ng-container>
 
         <div class="form-field full">
           <label>Registered address</label>
-          <textarea [(ngModel)]="firmProfile.company_address" rows="3" placeholder="Enter the full legal address as it appears on official documents"></textarea>
+          <textarea [(ngModel)]="firmProfile.company_address" appNormalizeInput="sentence" rows="3" placeholder="Enter the full legal address as it appears on official documents"></textarea>
+        </div>
+
+        <!-- Compact Auto-Learned Sector & Export Licenses -->
+        <div class="form-field full sector-licenses-box">
+          <div class="sl-hdr">
+            <div>
+              <label style="margin-bottom: 2px;">Saved Sector &amp; Export Licenses (Optional)</label>
+              <p class="sl-sub">Auto-learned on first Food, Livestock, or Pharma deal and pre-filled on future deals (with per-deal override).</p>
+            </div>
+            <button type="button" class="btn-secondary-glass sl-add-btn" *ngIf="!showAddSectorLicense && availableSectorLicenseOptions.length > 0" (click)="openAddSectorLicense()">
+              + Add License
+            </button>
+          </div>
+
+          <div *ngIf="savedSectorLicenseKeys.length === 0 && !showAddSectorLicense" class="sl-empty">
+            No sector licenses stored yet — keeps Firm Profile clean unless you trade regulated Food, Meat, Livestock, or Pharma goods.
+          </div>
+
+          <div *ngIf="savedSectorLicenseKeys.length > 0" class="sl-list">
+            <div *ngFor="let k of savedSectorLicenseKeys" class="sl-item">
+              <div class="sl-item-meta">
+                <span class="sl-item-label">{{ getSectorLicenseLabel(k) }}</span>
+                <input type="text" [(ngModel)]="firmProfile.sector_licenses[k]" [name]="'sl_' + k" appNormalizeInput="code" style="text-transform: uppercase;" class="sl-item-input" />
+              </div>
+              <button type="button" class="sl-del-btn" (click)="removeSectorLicense(k)" title="Remove default license">×</button>
+            </div>
+          </div>
+
+          <div *ngIf="showAddSectorLicense" class="sl-adder">
+            <app-custom-select
+              name="new_sl_key"
+              [options]="availableSectorLicenseSelectOptions"
+              [(ngModel)]="selectedNewLicenseKey"
+              placeholder="Select license type…">
+            </app-custom-select>
+            <input type="text" [(ngModel)]="newLicenseValue" name="new_sl_val" appNormalizeInput="code" style="text-transform: uppercase;" placeholder="Enter registration / license number" />
+            <button type="button" class="btn-secondary-glass sl-confirm-btn" (click)="confirmAddSectorLicense()">Add</button>
+            <button type="button" class="sl-del-btn" (click)="showAddSectorLicense = false" title="Cancel">×</button>
+          </div>
         </div>
       </div>
     </section>
@@ -50,26 +110,39 @@
     <!-- Section: Banking -->
     <section class="form-section" style="margin-top: 5rem;">
       <h3 class="section-indicator">Banking & Settlement</h3>
+
+      <div *ngIf="firmProfile.has_pending_bank_change" style="margin-bottom: 1rem; padding: 12px 16px; border-radius: 12px; background: rgba(99,102,241,0.12); border: 1px solid rgba(99,102,241,0.35); color: var(--text-primary); display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; font-size:0.84rem;">
+        <span>⏳ <strong>Pending Bank Update:</strong> A bank detail change awaits Four-Eyes approval. Live PDFs continue using your verified bank account.</span>
+        <a routerLink="/firm/approvals" style="color:#a5b4fc;font-weight:700;text-decoration:none;">Review in Approvals →</a>
+      </div>
+
+      <div *ngIf="firmProfile.bank_changed_unacked" style="margin-bottom: 1rem; padding: 12px 16px; border-radius: 12px; background: rgba(245,158,11,0.14); border: 1px solid rgba(245,158,11,0.45); color: #f59e0b; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; font-size:0.84rem;">
+        <span>⚠️ <strong>Bank Details Changed:</strong> Outbound document emails are paused until you verify this change or revert.</span>
+        <div style="display:flex;gap:8px;">
+          <button type="button" [disabled]="bankActionBusy" (click)="revertBankDetails()" style="padding:6px 12px;border-radius:8px;border:none;background:#ef4444;color:#fff;font-weight:700;cursor:pointer;font-size:0.78rem;">Revert to Previous</button>
+          <button type="button" [disabled]="bankActionBusy" (click)="acknowledgeBankDetails()" style="padding:6px 12px;border-radius:8px;border:1px solid rgba(245,158,11,0.5);background:transparent;color:#f59e0b;font-weight:700;cursor:pointer;font-size:0.78rem;">Acknowledge &amp; Resume</button>
+        </div>
+      </div>
       <div class="form-grid">
         <div class="form-field">
           <label>Beneficiary Bank Name</label>
-          <input type="text" [(ngModel)]="firmProfile.bank_name" placeholder="E.g. HSBC Middle East">
+          <input type="text" [(ngModel)]="firmProfile.bank_name" appNormalizeInput="entity" placeholder="E.g. HSBC Middle East">
         </div>
         <div class="form-field">
           <label>Branch / Office Details</label>
-          <input type="text" [(ngModel)]="firmProfile.bank_branch" placeholder="E.g. DIFC Main Branch, Dubai">
+          <input type="text" [(ngModel)]="firmProfile.bank_branch" appNormalizeInput="title" placeholder="E.g. DIFC Main Branch, Dubai">
         </div>
         <div class="form-field">
           <label>Financial Account Number</label>
-          <input type="text" [(ngModel)]="firmProfile.bank_account_no" placeholder="E.g. 000-000000-000">
+          <input type="text" [(ngModel)]="firmProfile.bank_account_no" appNormalizeInput="compact_code" style="text-transform: uppercase;" placeholder="E.g. 000-000000-000">
         </div>
         <div class="form-field">
           <label>SWIFT / BIC Code <app-help-tooltip fieldKey="swift_code"></app-help-tooltip></label>
-          <input type="text" [(ngModel)]="firmProfile.bank_swift" placeholder="E.g. HSBCAEASXXXX">
+          <input type="text" [(ngModel)]="firmProfile.bank_swift" appNormalizeInput="compact_code" style="text-transform: uppercase;" placeholder="E.g. HSBCAEASXXXX">
         </div>
         <div class="form-field full">
           <label>IBAN (International Bank Account Number) <app-help-tooltip fieldKey="swift_code"></app-help-tooltip></label>
-          <input type="text" [(ngModel)]="firmProfile.bank_iban" placeholder="E.g. AE12 0400 0001 2345 6789 012">
+          <input type="text" [(ngModel)]="firmProfile.bank_iban" appNormalizeInput="compact_code" style="text-transform: uppercase;" placeholder="E.g. AE12 0400 0001 2345 6789 012">
         </div>
       </div>
     </section>

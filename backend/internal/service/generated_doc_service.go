@@ -4,13 +4,23 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
+	"exim-backend/internal/cargo"
+	"exim-backend/internal/compliance"
+	"exim-backend/internal/doccatalog"
+	"exim-backend/internal/governance"
 	"exim-backend/internal/models"
 	"exim-backend/internal/repository"
+	"exim-backend/internal/service/generators"
+	"exim-backend/internal/tariff"
 	"exim-backend/internal/utils"
+
+	"gorm.io/gorm"
 )
 
 type GeneratedDocService struct {
@@ -24,34 +34,29 @@ func NewGeneratedDocService(docRepo *repository.GeneratedDocRepository, leadRepo
 	return &GeneratedDocService{docRepo: docRepo, leadRepo: leadRepo, firmRepo: firmRepo, leadService: leadService}
 }
 
-// generateDocNumberFormats creates the formatted doc_number string.
+// DB exposes the underlying gorm.DB for governance checks.
+func (s *GeneratedDocService) DB() *gorm.DB {
+	return s.leadRepo.GetDB()
+}
+
+// formatShipmentSuffix scales safely across arbitrary partial shipments (A, B, C... Z, AA, AB, etc.)
+func formatShipmentSuffix(index int) string {
+	if index < 26 {
+		return string(rune('A' + index))
+	}
+	firstChar := 'A' + (index / 26) - 1
+	secondChar := 'A' + (index % 26)
+	return fmt.Sprintf("%c%c", firstChar, secondChar)
+}
+
+// generateDocNumberFormats creates the formatted doc_number string using doccatalog SSOT.
 func (s *GeneratedDocService) generateDocNumberFormat(firmID uint, docType, firmCountry, firmName string) (string, error) {
-	// prefix mappings
-	prefixes := map[string]string{
-		"Quotation":             "QT",
-		"ProformaInvoice":       "PI",
-		"SPA":                   "SC",
-		"SalesContract":         "SC",
-		"PackingList":           "PL",
-		"ShippingInstructions":  "SI",
-		"CommercialInvoice":     "CI",
-		"CertificateOfOrigin":   "CO",
-		"BillOfExchange":        "BE",
-		"BankCoverLetter":       "BC",
-		"NonDgDeclaration":      "ND",
-		"ShippingBillDataSheet": "SB",
-		"RodtepClaimSheet":      "RD",
-	}
-
-	prefix, ok := prefixes[docType]
-	if !ok {
-		prefix = "DOC"
-	}
-
 	countryCode := "XX"
 	if len(firmCountry) >= 2 {
 		countryCode = strings.ToUpper(firmCountry[:2])
 	}
+
+	prefix := doccatalog.ResolveNumberPrefix(docType, countryCode)
 
 	// Firm Code: first 4 letters, uppercase, spaces removed
 	firmCode := "COMP"
@@ -76,6 +81,10 @@ func (s *GeneratedDocService) generateDocNumberFormat(firmID uint, docType, firm
 	return fmt.Sprintf("%s-%s-%s-%d-%04d", prefix, countryCode, firmCode, year, seq), nil
 }
 
+func (s *GeneratedDocService) isMasterDocType(docType string) bool {
+	return !doccatalog.IsShipmentScoped(docType)
+}
+
 // GenerateDocument creates a new document for a deal by assembling data from the lead, product, and firm profile.
 func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docType string, extraData map[string]string) (*models.GeneratedDocument, error) {
 	product, err := s.leadRepo.FindProductByID(productID)
@@ -93,13 +102,70 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 		firmProfile = &models.FirmProfile{} // Fallback to avoid nil pointers
 	}
 
-	// 0. Pre-Generation Validation
-	valErrs := ValidateForGeneration(docType, *product, *lead, *firmProfile, extraData)
+	// 0. Shipment Integration
+	var shipment *models.Shipment
+	if s.isMasterDocType(docType) {
+		delete(extraData, "shipment_id")
+	} else {
+		var shipmentCount int64
+		s.leadService.DB().Model(&models.Shipment{}).Where("product_id = ?", productID).Count(&shipmentCount)
+
+		if shipmentIDStr, ok := extraData["shipment_id"]; ok && shipmentIDStr != "" {
+			if shipmentID, err := strconv.ParseUint(shipmentIDStr, 10, 32); err == nil {
+				var shp models.Shipment
+				if s.leadService.DB().Preload("LineItems").Preload("Containers").First(&shp, shipmentID).Error == nil {
+					if shp.ProductID != nil && *shp.ProductID == productID {
+						shipment = &shp
+					}
+				}
+			}
+			if shipment == nil {
+				return nil, fmt.Errorf("shipment '%s' not found for deal #%d", shipmentIDStr, productID)
+			}
+		}
+
+		// Fail-Closed Guard: If multiple shipments exist and none was specified, fail closed
+		if shipment == nil && shipmentCount > 1 {
+			return nil, errors.New("shipment_id is required for multi-shipment deals on consignment documents")
+		}
+
+		// Single shipment deal fallback: load the one shipment
+		if shipment == nil && shipmentCount == 1 {
+			var shp models.Shipment
+			if s.leadService.DB().Preload("LineItems").Preload("Containers").Where("product_id = ?", productID).First(&shp).Error == nil {
+				shipment = &shp
+			}
+		}
+	}
+
+	// 0.5 Pre-Generation Normalization & Validation
+	NormalizeDocExtraData(extraData)
+	valErrs := ValidateForGeneration(docType, *product, *lead, *firmProfile, extraData, shipment)
 	if len(valErrs) > 0 {
 		return nil, models.ValidationErrors{Errors: valErrs}
 	}
 
-	// 0.5. COMPLIANCE GATE
+	// Persist any new buyer details so they are pre-filled next time
+	updateLeadWithExtraData(s.leadService.DB(), lead, extraData)
+
+	if validity, ok := extraData["validity"]; ok && validity != "" {
+		formatted := validity
+		if !strings.Contains(strings.ToLower(formatted), "day") {
+			formatted += " Days"
+		}
+		if product.ValidityPeriod != formatted {
+			product.ValidityPeriod = formatted
+			product.RfqDuration = formatted
+			s.leadService.DB().Save(product)
+		}
+	}
+
+	// Clear SPA overrides on regeneration so the new version starts with default clauses
+	if docType == "SPA" || docType == "SalesContract" {
+		s.leadService.DB().Where("product_id = ?", productID).Delete(&models.SpaClauseOverride{})
+	}
+
+	// 0.6. COMPLIANCE GATE
 	gateDocs := map[string]bool{
 		"CommercialInvoice":    true,
 		"ShippingInstructions": true,
@@ -128,8 +194,12 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 	}
 
 	// TRIGGER 4: NOTIFY PARTY (Synchronous)
-	if docType == "ShippingInstructions" && product.NotifyPartyName != "" {
-		result, err := ScreenEntity(s.leadService.osClient, product.NotifyPartyName, "NOTIFY_PARTY", product.DestinationCountry)
+	notifyName := product.NotifyPartyName
+	if shipment != nil && shipment.NotifyPartyName != "" {
+		notifyName = shipment.NotifyPartyName
+	}
+	if docType == "ShippingInstructions" && notifyName != "" {
+		result, err := ScreenEntityLocalOnly(s.leadService.osClient, notifyName, "NOTIFY_PARTY", product.DestinationCountry)
 		if err != nil {
 			fmt.Printf("Notify party screening error: %v\n", err)
 		} else {
@@ -140,12 +210,23 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 		}
 	}
 
-	country := firmProfile.FirmCountry
+	firmCountry := strings.ToUpper(strings.TrimSpace(firmProfile.FirmCountry))
+	country := firmCountry
 	if country == "" {
 		country = "XX"
 	}
 
-	// 1. Generate Transactional Doc Number
+	activePort := product.LoadingPort
+	if shipment != nil && strings.TrimSpace(shipment.PortOfLoading) != "" {
+		activePort = shipment.PortOfLoading
+	}
+	dispatchCountry := compliance.ResolveEffectiveDispatchCountry(product.DispatchCountry, activePort, product.OriginCountry, firmCountry)
+
+	// 1. Generate Transactional Doc Number (use dispatchCountry for Export Declaration prefixes like SB/EEI/EAD)
+	seqCountry := country
+	if docType == "ShippingBillDataSheet" && dispatchCountry != "" {
+		seqCountry = dispatchCountry
+	}
 	firmID := lead.FirmID
 	if firmID == 0 {
 		firmID = firmProfile.ID
@@ -154,34 +235,49 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 	if companyName == "" {
 		companyName = "UNKN"
 	}
-	docNumber, err := s.generateDocNumberFormat(firmID, docType, country, companyName)
+	docNumber, err := s.generateDocNumberFormat(firmID, docType, seqCountry, companyName)
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate doc sequence: %w", err)
 	}
 
-	// 1. Spaced Title for UI and PDF
-	docTitle := docType
-	switch docType {
-	case "ProformaInvoice":
-		docTitle = "PROFORMA INVOICE"
-	case "SalesContract", "SPA":
-		docTitle = "SALES CONTRACT"
-	case "PackingList":
-		docTitle = "PACKING LIST"
-	case "ShippingInstructions":
-		docTitle = "SHIPPING INSTRUCTIONS"
-	case "CommercialInvoice":
-		docTitle = "COMMERCIAL INVOICE"
-	case "CertificateOfOrigin":
-		docTitle = "CERTIFICATE OF ORIGIN"
-	case "BillOfExchange":
-		docTitle = "BILL OF EXCHANGE"
-	case "BankCoverLetter":
-		docTitle = "BANK COVER LETTER"
-	case "NonDgDeclaration":
-		docTitle = "NON-DANGEROUS GOODS DECLARATION"
-	default:
-		docTitle = strings.ToUpper(docType)
+	if shipment != nil {
+		// Automated Suffixing using immutable DB columns shipment_code & shipment_seq
+		code := shipment.ShipmentCode
+		if code == "" {
+			code = models.FormatShipmentCode(shipment.ShipmentSeq)
+		}
+		if code == "" {
+			code = "A"
+		}
+
+		var allShipmentsCount int64
+		s.leadService.DB().Model(&models.Shipment{}).Where("product_id = ?", productID).Count(&allShipmentsCount)
+		if allShipmentsCount > 1 || shipment.ShipmentSeq > 1 {
+			docNumber = fmt.Sprintf("%s-%s", docNumber, code)
+		}
+		// "Shipment X of Y" Label
+		extraData["partial_shipment_label"] = fmt.Sprintf("Shipment %d of %d", shipment.ShipmentSeq, allShipmentsCount)
+	}
+
+	// 1. Spaced Title for UI and PDF via doccatalog SSOT
+	docTitle := doccatalog.ResolveTitle(docType)
+	if docType == "ShippingBillDataSheet" {
+		c := strings.ToUpper(strings.TrimSpace(dispatchCountry))
+		if c == "IN" || c == "INDIA" {
+			docTitle = "SHIPPING BILL DATA SHEET"
+		} else if c == "US" {
+			docTitle = "EEI / AES FILING WORKSHEET"
+		} else if c == "GB" {
+			docTitle = "CDS EXPORT DECLARATION SHEET"
+		} else if c == "AE" {
+			docTitle = "MIRSAL 2 EXPORT DECLARATION"
+		} else if c == "CN" {
+			docTitle = "CUSTOMS EXPORT DECLARATION SHEET"
+		} else if c == "AU" {
+			docTitle = "EDN CUSTOMS FILING SHEET"
+		} else if compliance.IsEU27Country(c) {
+			docTitle = "EXPORT DECLARATION (EAD) DATA SHEET"
+		}
 	}
 
 	// 2. Identity Block (Fix 2 Implementation)
@@ -205,597 +301,130 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 
 	// Helpers for standard mappings
 	todayStr := time.Now().Format("02 January 2006") // "18 April 2026" format
-	qtyWithUnit := fmt.Sprintf("%v %s", product.EstimatedQty, product.EstimatedQtyUnit)
 
-	// 3. Document Specific Mappings
-	docData := make(map[string]interface{})
-	docData["doc_type"] = docType
-	docData["doc_type_display"] = docTitle
-	docData["doc_number"] = docNumber
-	docData["identity_block"] = identityBlock
+	// Compute Authoritative Consignment Metrics via Base-SI Metrology Engine
+	metrics := cargo.ResolveConsignmentMetrics(product, shipment)
+	qtyWithUnit := metrics.QuantityWithUnit
 
-	// Firm Properties
-	docData["firm_company_name"] = firmProfile.CompanyName
-	docData["firm_company_address"] = firmProfile.CompanyAddress
-	docData["firm_bank_name"] = firmProfile.BankName
-	docData["firm_bank_branch"] = firmProfile.BankBranch
-	docData["firm_bank_account_no"] = firmProfile.BankAccountNo
-	docData["firm_bank_swift"] = firmProfile.BankSWIFT
-	docData["firm_iec_code"] = firmProfile.IECCode
-	docData["firm_tax_id_1"] = firmProfile.TaxId1
-	docData["firm_tax_id_2"] = firmProfile.TaxId2
-	docData["firm_country"] = firmProfile.FirmCountry
+	// 3. Document Specific Mappings via Universal Canonical Trade Kernel
+	docData := BuildCanonicalTradeData(firmProfile, lead, product, shipment, docType, docTitle, docNumber, extraData)
 
-	// Visual Assets for PDF Immutability
-	docData["firm_logo_path"] = firmProfile.CompanyLogoPath
-	docData["firm_stamp_path"] = firmProfile.CompanyStampPath
-	docData["firm_signature_path"] = firmProfile.SignaturePath
-
-	docData["vessel_name"] = product.VesselName
-	docData["voyage_number"] = product.VoyageNumber
-	docData["container_number"] = product.ContainerNumber
-	docData["seal_no"] = product.SealNo
-	docData["container_type"] = product.ContainerType
-	docData["bl_awb_number"] = product.BlAwbNumber
-	docData["notify_party_name"] = product.NotifyPartyName
-	docData["notify_party_address"] = product.NotifyPartyAddress
-
-	gw := ""
-	if product.GrossWeight > 0 {
-		gw = fmt.Sprintf("%.3f %s", product.GrossWeight, product.WeightUnit)
+	// Inject Authoritative Consignment Metrics into Canonical Envelope
+	docData["weight_unit"] = metrics.DeclaredUnit
+	if metrics.DeclaredQty > 0 {
+		docData["quantity"] = fmt.Sprintf("%.3f", metrics.DeclaredQty)
+		docData["quantity_unit"] = metrics.DeclaredUnit
+		docData["quantity_with_unit"] = metrics.QuantityWithUnit
 	}
-	docData["gross_weight"] = gw
-
-	nw := ""
-	if product.NetWeight > 0 {
-		nw = fmt.Sprintf("%.3f %s", product.NetWeight, product.WeightUnit)
+	if metrics.TotalNetKg > 0 {
+		docData["net_weight"] = metrics.NetWeightStr
+		docData["net_weight_kg"] = fmt.Sprintf("%.3f", metrics.TotalNetKg)
+		docData["net_weight_mt"] = fmt.Sprintf("%.3f", metrics.TotalNetMt)
 	}
-	docData["net_weight"] = nw
-
-	tp := ""
-	if product.TotalPackages > 0 {
-		tp = fmt.Sprintf("%d", product.TotalPackages)
+	if metrics.TotalGrossKg > 0 {
+		docData["gross_weight"] = metrics.GrossWeightStr
+		docData["gross_weight_kg"] = fmt.Sprintf("%.3f", metrics.TotalGrossKg)
+		docData["gross_weight_mt"] = fmt.Sprintf("%.3f", metrics.TotalGrossMt)
 	}
-	docData["total_packages"] = tp
-
-	docData["package_type"] = product.PackageType
-	docData["shipping_marks"] = product.ShippingMarks
-
-	cbmStr := ""
-	if product.Cbm > 0 {
-		cbmStr = fmt.Sprintf("%.3f", product.Cbm)
+	if metrics.TotalTareKg > 0 {
+		docData["tare_weight"] = metrics.TareWeightStr
+		docData["tare_weight_kg"] = fmt.Sprintf("%.3f", metrics.TotalTareKg)
+		docData["tare_weight_mt"] = fmt.Sprintf("%.3f", metrics.TotalTareKg/1000.0)
 	}
-	docData["cbm"] = cbmStr
-	docData["dimensions_cm"] = product.DimensionsCm
-
-	// Explicitly assign root level tax identities
-	for i := 1; i <= 3; i++ {
-		labelKey := fmt.Sprintf("seller_tax_slot%d_label", i)
-		valueKey := fmt.Sprintf("seller_tax_slot%d_value", i)
-		if i-1 < len(labels) {
-			docData[labelKey] = labels[i-1]
-		} else {
-			docData[labelKey] = ""
-		}
-		if i-1 < len(values) {
-			docData[valueKey] = values[i-1]
-		} else {
-			docData[valueKey] = ""
-		}
+	if metrics.TotalPackages > 0 {
+		docData["total_packages"] = fmt.Sprintf("%d", metrics.TotalPackages)
+		docData["number_of_packages"] = fmt.Sprintf("%d", metrics.TotalPackages)
+		docData["package_count"] = fmt.Sprintf("%d", metrics.TotalPackages)
+		docData["total_packages_str"] = metrics.TotalPackagesStr
+	}
+	if metrics.TotalValue > 0 {
+		docData["total_value"] = metrics.TotalValueStr
+		docData["total_value_amount"] = fmt.Sprintf("%.2f", metrics.TotalValue)
+		docData["total_amount"] = fmt.Sprintf("%.2f", metrics.TotalValue)
+		docData["total_amount_formatted"] = fmt.Sprintf("%.2f %s", metrics.TotalValue, metrics.Currency)
+	}
+	if metrics.UnitPrice > 0 {
+		docData["unit_price"] = fmt.Sprintf("%.2f", metrics.UnitPrice)
+		docData["unit_price_formatted"] = fmt.Sprintf("%.2f %s", metrics.UnitPrice, metrics.Currency)
+	}
+	if metrics.ContainerSummary != "" {
+		docData["container_numbers"] = metrics.ContainerSummary
+		docData["container_summary"] = metrics.ContainerSummary
+		docData["container_seal_numbers"] = metrics.ContainerSummary
+	}
+	if metrics.BlNumber != "" {
+		docData["bl_number"] = metrics.BlNumber
+		docData["bill_of_lading_no"] = metrics.BlNumber
+	}
+	if shipment != nil {
+		docData["shipment_id"] = fmt.Sprintf("%d", shipment.ID)
+		docData["shipment_seq"] = shipment.ShipmentSeq
+		docData["shipment_code"] = shipment.ShipmentCode
 	}
 
 	var userMustFill []string
 
-	switch docType {
-	case "Quotation":
-		docData["date"] = todayStr
-		docData["validity"] = product.ValidityPeriod
-		docData["seller_name"] = firmProfile.CompanyName
-		docData["seller_address"] = firmProfile.CompanyAddress
-		docData["seller_bank_swift"] = firmProfile.BankSWIFT
-		docData["seller_logo"] = firmProfile.CompanyLogoPath
-		docData["seller_signature"] = firmProfile.SignaturePath
-		docData["seller_stamp"] = firmProfile.CompanyStampPath
-		docData["buyer_name"] = lead.ContactName
-		docData["buyer_country"] = product.DestinationCountry
-		{
-			addr := lead.BuyerAddress
-			if addr == "" {
-				addr = getCountryName(product.DestinationCountry)
-			}
-			docData["buyer_address"] = addr
-		}
-		docData["product_name"] = product.ProductName
-		docData["hs_code"] = product.HsCode
-		docData["quantity_with_unit"] = qtyWithUnit
+	var dbInstance *gorm.DB
+	if s.docRepo != nil {
+		dbInstance = s.docRepo.DB()
+	}
 
-		docData["unit_price"] = fmt.Sprintf("%.2f", product.TargetPrice)
-		docData["currency"] = product.TargetCurrency
-		docData["total_value"] = fmt.Sprintf("%.2f", product.TargetPrice*product.EstimatedQty)
-		docData["origin_country"] = getCountryName(product.OriginCountry)
-		docData["quality_grade"] = product.RfqQuality
-		docData["estimated_qty"] = fmt.Sprintf("%g", product.EstimatedQty)
-		docData["estimated_qty_unit"] = product.EstimatedQtyUnit
-		docData["payment_terms"] = product.PaymentMethod
-		docData["vessel_etd"] = time.Now().AddDate(0, 0, 30).Format("02 January 2006") // Default Delivery Time
+	ctx := &generators.GenerationContext{
+		Product:       *product,
+		Lead:          *lead,
+		FirmProfile:   *firmProfile,
+		ExtraData:     extraData,
+		DocData:       docData,
+		TodayStr:      todayStr,
+		QtyWithUnit:   qtyWithUnit,
+		DocNumber:     docNumber,
+		DocType:       docType,
+		IdentityBlock: identityBlock,
+		Shipment:      shipment,
+		Metrics:       metrics,
+		DB:            dbInstance,
+		TariffSvc:     tariff.GetGlobalTariffScheduleService(dbInstance),
+	}
 
-		docData["incoterm"] = product.Incoterm
-		docData["port_of_loading"] = product.LoadingPort
-		docData["port_of_destination"] = product.DestinationPort
-		docData["specifications"] = product.Specifications
-		docData["notes"] = ""
-
-	case "ProformaInvoice":
-		fPrice, fQty := product.TargetPrice, product.EstimatedQty
-
-		totalVal := fPrice * fQty
-		totalValStr := "To be confirmed"
-		if fPrice > 0 && fQty > 0 {
-			totalValStr = fmt.Sprintf("%.2f %s", totalVal, product.TargetCurrency)
-			docData["total_amount_words"] = utils.FloatToWords(totalVal, product.TargetCurrency)
-		}
-
-		docData["date"] = todayStr
-		docData["validity"] = product.ValidityPeriod
-		validDays := 30
-		fmt.Sscanf(product.ValidityPeriod, "%d", &validDays)
-		if validDays == 0 {
-			validDays = 30
-		}
-		docData["valid_until_date"] = time.Now().AddDate(0, 0, validDays).Format("02 January 2006")
-
-		docData["seller_name"] = firmProfile.CompanyName
-		docData["seller_address"] = firmProfile.CompanyAddress
-		docData["seller_bank_swift"] = firmProfile.BankSWIFT
-		docData["seller_logo"] = firmProfile.CompanyLogoPath
-		docData["seller_signature"] = firmProfile.SignaturePath
-		docData["seller_stamp"] = firmProfile.CompanyStampPath
-		docData["buyer_name"] = lead.ContactName
-		docData["buyer_country"] = product.DestinationCountry
-		{
-			addr := lead.BuyerAddress
-			if addr == "" {
-				addr = getCountryName(product.DestinationCountry)
-			}
-			docData["buyer_address"] = addr
-		}
-		docData["origin_country"] = product.OriginCountry
-		docData["product_name"] = product.ProductName
-		docData["hs_code"] = product.HsCode
-		docData["quantity_with_unit"] = qtyWithUnit
-		docData["unit_price"] = fmt.Sprintf("%v %s", product.TargetPrice, product.TargetCurrency)
-		docData["total_value"] = totalValStr
-		docData["incoterm"] = product.Incoterm
-		docData["payment_method"] = product.PaymentMethod
-		docData["port_of_loading"] = product.LoadingPort
-		docData["port_of_destination"] = product.DestinationPort
-		docData["specifications"] = product.Specifications
-		docData["notes"] = ""
-		docData["bank_name"] = firmProfile.BankName
-		docData["bank_branch"] = firmProfile.BankBranch
-		docData["bank_account_no"] = firmProfile.BankAccountNo
-		docData["bank_swift"] = firmProfile.BankSWIFT
-		docData["bank_iban"] = firmProfile.BankIBAN
-		docData["estimated_shipment_date"] = time.Now().AddDate(0, 0, 30).Format("02 January 2006")
-
-		// Fix 7 - Payment Schedule
-		schedule := []map[string]string{}
-		pm := strings.ToUpper(product.PaymentMethod)
-		if strings.Contains(pm, "TT") || strings.Contains(pm, "TELEGRAPHIC") {
-			schedule = append(schedule, map[string]string{"stage": "Advance payment before production", "amount": "30% of total invoice value"})
-			schedule = append(schedule, map[string]string{"stage": "Balance payment before shipment", "amount": "70% of total invoice value"})
-		} else if strings.Contains(pm, "LC") || strings.Contains(pm, "LETTER OF CREDIT") {
-			schedule = append(schedule, map[string]string{"stage": "Letter of Credit to be opened in favour of seller within 7 days", "amount": "100% of total invoice value"})
-		} else if strings.Contains(pm, "DP") {
-			schedule = append(schedule, map[string]string{"stage": "Payment upon presentation of documents at buyer's bank", "amount": "100% of total invoice value"})
-		} else {
-			schedule = append(schedule, map[string]string{"stage": "As per agreed payment terms", "amount": "100% of total invoice value"})
-		}
-		docData["payment_schedule"] = schedule
-
-	case "SPA", "SalesContract":
-		docType = "SalesContract" // normalize
-		docData["doc_type"] = docType
-
-		// 1. Calculations
-		fPrice, fQty := product.TargetPrice, product.EstimatedQty
-		totalVal := fPrice * fQty
-		totalValStr := fmt.Sprintf("%.2f %s", totalVal, product.TargetCurrency)
-
-		// 2. Dates
-		docData["date"] = todayStr
-		docData["contract_date"] = todayStr
-		docData["latest_shipment_date"] = time.Now().AddDate(0, 0, 90).Format("02 January 2006")
-
-		// 3. Parties (Preamble)
-		docData["seller_full_name"] = firmProfile.CompanyName
-		docData["seller_address"] = firmProfile.CompanyAddress
-		docData["seller_country"] = getCountryName(firmProfile.FirmCountry)
-		docData["seller_logo"] = firmProfile.CompanyLogoPath
-		docData["seller_signature"] = firmProfile.SignaturePath
-		docData["seller_stamp"] = firmProfile.CompanyStampPath
-
-		taxLabels := getTaxLabelsByCountry(firmProfile.FirmCountry)
-		if len(taxLabels) > 0 {
-			docData["seller_tax_id_label"] = taxLabels[0]
-		} else {
-			docData["seller_tax_id_label"] = "Tax ID"
-		}
-		docData["seller_tax_id_value"] = firmProfile.TaxId1
-		docData["seller_registration"] = firmProfile.TaxId2
-
-		docData["buyer_full_name"] = lead.ContactName
-		docData["buyer_name"] = lead.ContactName
-		// Buyer address: use stored address if available, else fallback to contact info
-		buyerAddr := lead.BuyerAddress
-		if buyerAddr == "" {
-			buyerAddr = fmt.Sprintf("%s, %s", getCountryName(product.DestinationCountry), lead.Email)
-		}
-		docData["buyer_address"] = buyerAddr
-		docData["buyer_country"] = getCountryName(product.DestinationCountry)
-
-		// 4. Article 1: Goods
-		docData["product_name"] = product.ProductName
-		docData["product_description"] = product.ProductName
-		docData["product_specifications"] = product.Specifications
-		docData["hs_code"] = product.HsCode
-		docData["quantity"] = qtyWithUnit
-		docData["unit_price"] = fmt.Sprintf("%v %s", product.TargetPrice, product.TargetCurrency)
-		docData["total_contract_value"] = totalValStr
-		docData["incoterm"] = product.Incoterm
-		docData["port_of_loading"] = product.LoadingPort
-		docData["port_of_discharge"] = product.DestinationPort
-		docData["packaging"] = product.PackagingType
-		docData["origin_country"] = getCountryName(product.OriginCountry)
-
-		// 5. Article 2: Payment Clause
-		pm := strings.ToUpper(product.PaymentMethod)
-		paymentClause := "Payment shall be made as per the agreed terms between the Buyer and the Seller."
-		if strings.Contains(pm, "TT") || strings.Contains(pm, "TELEGRAPHIC") {
-			paymentClause = "The Buyer shall pay 30% of the total contract value as an advance payment within 7 days of signing this Contract, and the remaining 70% balance shall be paid prior to shipment against presentation of the pre-shipment inspection certificate."
-		} else if strings.Contains(pm, "LC") || strings.Contains(pm, "LETTER OF CREDIT") {
-			paymentClause = "The Buyer shall cause an irrevocable Documentary Letter of Credit to be issued in favour of the Seller within 14 days of signing this Contract. The LC shall be issued by a first-class bank acceptable to the Seller, shall be valid for at least 45 days after the latest shipment date, and shall be issued on terms and conditions consistent with this Contract."
-		} else if strings.Contains(pm, "DP") {
-			paymentClause = "Payment shall be made by the Buyer on a Documents Against Payment (D/P) basis. The Seller shall present documents through the banking channel. Documents will be released to the Buyer against payment at sight."
-		} else if strings.Contains(pm, "DA") {
-			paymentClause = "Payment shall be made by the Buyer on a Documents Against Acceptance (D/A) basis. The Buyer shall accept the draft presented by the Seller and make payment on the due date as specified in the draft."
-		}
-		docData["payment_clause"] = paymentClause
-		docData["payment_method"] = product.PaymentMethod
-
-		// 6. Fixed Clauses
-		docData["governing_law"] = "English Law and the United Nations Convention on Contracts for the International Sale of Goods (CISG)"
-		docData["arbitration_city"] = "Singapore"
-		docData["arbitration_institution"] = "Singapore International Arbitration Centre (SIAC)"
-
-		docData["force_majeure_clause"] = "Neither party shall be liable for any failure or delay in performing its obligations under this Contract where such failure or delay results from any cause beyond the reasonable control of that party including but not limited to acts of God, war, terrorism, civil unrest, government action, labour disputes, fire, flood, earthquake, epidemic, pandemic, or any other cause beyond the reasonable control of the affected party. The affected party shall notify the other party within 5 business days of the occurrence of such event."
-
-		docData["penalty_clause"] = "In the event that the Seller fails to deliver the goods within the agreed delivery period, the Seller shall pay to the Buyer liquidated damages at the rate of 0.5% of the total contract value for each week of delay, up to a maximum of 5% of the total contract value. Payment of such damages shall be the Buyer's sole remedy for late delivery."
-
-		docData["quality_inspection_clause"] = "The Buyer shall have the right to appoint an internationally recognised independent inspection agency, such as SGS, Intertek, or Bureau Veritas, to inspect and verify the quality and quantity of the goods at the port of loading prior to shipment. The cost of such inspection shall be borne by the Buyer. The inspection certificate issued by the appointed agency shall be final and binding on both parties as to the quality and quantity of the goods inspected."
-
-		docData["warranty_clause"] = "The Seller warrants that the goods delivered under this Contract shall conform to the specifications set out in this Contract, shall be free from defects in materials and workmanship, and shall comply with all applicable laws and regulations of the country of origin. Any claim for non-conformity must be made in writing within 30 days of the date of arrival of the goods at the port of destination."
-
-		// 7. Signature placeholders
-		docData["seller_stamp"] = firmProfile.CompanyStampPath
-		docData["seller_signature"] = firmProfile.SignaturePath
-		docData["inspection_rights_clause"] = "Buyer reserves the right to appoint an independent inspection agency at the port of loading prior to shipment at buyer's cost."
-		docData["special_clauses"] = ""
-
-		// 8. Bank Details from Firm Profile
-		docData["seller_bank_name"] = firmProfile.BankName
-		docData["bank_name"] = firmProfile.BankName
-		docData["bank_branch"] = firmProfile.BankBranch
-		docData["bank_account_no"] = firmProfile.BankAccountNo
-		docData["bank_swift"] = firmProfile.BankSWIFT
-		docData["seller_bank_swift"] = firmProfile.BankSWIFT
-		docData["bank_iban"] = firmProfile.BankIBAN
-
-	case "CommercialInvoice", "PackingList", "CertificateOfOrigin":
-		fPrice, fQty := product.TargetPrice, product.EstimatedQty
-
-		totalVal := fPrice * fQty
-		totalValStr := "To be confirmed"
-		if fPrice > 0 && fQty > 0 {
-			totalValStr = fmt.Sprintf("%.2f %s", totalVal, product.TargetCurrency)
-			docData["total_amount_words"] = utils.FloatToWords(totalVal, product.TargetCurrency)
-		}
-
-		docData["date"] = todayStr
-		docData["validity"] = product.ValidityPeriod
-		docData["seller_name"] = firmProfile.CompanyName
-		docData["seller_address"] = firmProfile.CompanyAddress
-		docData["seller_bank_swift"] = firmProfile.BankSWIFT
-		docData["buyer_name"] = lead.ContactName
-		docData["buyer_country"] = product.DestinationCountry
-		{
-			addr := lead.BuyerAddress
-			if addr == "" {
-				addr = getCountryName(product.DestinationCountry)
-			}
-			docData["buyer_address"] = addr
-		}
-		docData["product_name"] = product.ProductName
-		docData["hs_code"] = product.HsCode
-		docData["quantity_with_unit"] = qtyWithUnit
-		docData["unit_price"] = fmt.Sprintf("%v %s", product.TargetPrice, product.TargetCurrency)
-		docData["total_value"] = totalValStr
-		docData["incoterm"] = product.Incoterm
-		docData["port_of_loading"] = product.LoadingPort
-		docData["port_of_destination"] = product.DestinationPort
-		docData["origin_country"] = getCountryName(product.OriginCountry)
-		docData["specifications"] = product.Specifications
-		docData["notes"] = ""
-		docData["bank_name"] = firmProfile.BankName
-		docData["bank_branch"] = firmProfile.BankBranch
-		docData["bank_account_no"] = firmProfile.BankAccountNo
-		docData["bank_iban"] = firmProfile.BankIBAN
-		docData["payment_method"] = product.PaymentMethod
-		docData["estimated_shipment_date"] = time.Now().AddDate(0, 0, 30).Format("02 January 2006")
-
-		docData["bl_number"] = ""
-		docData["bl_date"] = ""
-		docData["vessel_name"] = ""
-		docData["actual_ship_date"] = ""
-		userMustFill = []string{"bl_number", "bl_date", "vessel_name", "actual_ship_date"}
-
-	case "BillOfExchange":
-		fPrice, fQty := product.TargetPrice, product.EstimatedQty
-		totalVal := fPrice * fQty
-
-		docData["date"] = todayStr
-		docData["city"] = firmProfile.BankBranch // fallback
-		docData["amount_figures"] = fmt.Sprintf("%.2f %s", totalVal, product.TargetCurrency)
-		docData["amount_words"] = utils.FloatToWords(totalVal, product.TargetCurrency)
-		docData["tenor"] = "At Sight"
-		docData["payable_at_bank"] = firmProfile.BankName + ", " + firmProfile.BankBranch
-		docData["firm_bank_name"] = firmProfile.BankName + ", " + firmProfile.BankBranch
-		docData["buyer_name"] = lead.ContactName
-		docData["buyer_country"] = getCountryName(product.DestinationCountry)
-		// Buyer address: use stored address if available
-		beAddr := lead.BuyerAddress
-		if beAddr == "" {
-			beAddr = fmt.Sprintf("%s — %s", lead.Email, lead.MobileNo)
-		}
-		docData["buyer_address"] = beAddr
-		docData["lc_reference"] = "—"
-		docData["drawer_name"] = firmProfile.CompanyName
-		docData["seller_signature"] = firmProfile.SignaturePath
-		userMustFill = []string{"tenor"}
-
-	case "BankCoverLetter":
-		docData["date"] = todayStr
-		docData["bank_name"] = "THE MANAGER / TRADE FINANCE DEPARTMENT\n" + firmProfile.BankName
-		docData["bank_address"] = firmProfile.BankBranch
-		docData["lc_number"] = "TBA"
-		docData["buyer_name"] = lead.ContactName
-
-		shipSummary := map[string]interface{}{
-			"product":        product.ProductName,
-			"quantity":       qtyWithUnit,
-			"value":          fmt.Sprintf("%v %s", product.TargetPrice, product.TargetCurrency),
-			"invoice_no":     "PI-" + docNumber[2:],
-			"bl_no":          "TBA",
-			"port_loading":   product.LoadingPort,
-			"port_discharge": product.DestinationPort,
-		}
-		docData["shipment_summary"] = shipSummary
-		docData["documents_enclosed"] = []string{
-			"Original Bill of Lading (3/3)",
-			"Signed Commercial Invoice",
-			"Detailed Packing List",
-			"Certificate of Origin",
-			"Pre-Shipment Inspection Certificate",
-		}
-
-		docData["bank_details"] = map[string]string{
-			"name":       firmProfile.BankName,
-			"branch":     firmProfile.BankBranch,
-			"account_no": firmProfile.BankAccountNo,
-			"swift":      firmProfile.BankSWIFT,
-		}
-		docData["seller_signature"] = firmProfile.SignaturePath
-
-	case "ShippingInstructions":
-		docData["date"] = todayStr
-		docData["forwarder_name"] = "TO: OUR FREIGHT FORWARDER"
-		docData["shipper_name"] = firmProfile.CompanyName
-		docData["shipper_address"] = firmProfile.CompanyAddress
-		docData["shipper_tax_id"] = identityBlock
-		docData["consignee_name"] = lead.ContactName + " / " + getCountryName(product.DestinationCountry)
-		docData["notify_party"] = lead.ContactName + " / " + getCountryName(product.DestinationCountry)
-
-		docData["product_name"] = product.ProductName
-		docData["hs_code"] = product.HsCode
-		docData["quantity"] = qtyWithUnit
-		docData["packaging"] = product.PackagingType
-
-		docData["port_loading"] = product.LoadingPort
-		docData["port_discharge"] = product.DestinationPort
-		docData["incoterm"] = product.Incoterm
-		docData["freight_terms"] = "FREIGHT PREPAID"
-
-		docData["container_no"] = product.ContainerNumber
-		// seal_no is already set in the top-level mappings as product.SealNo
-		docData["special_instructions"] = "PLN: SHIPMENT WITHIN VALIDITY PERIOD. ALL DOCUMENTS TO BE SENT TO BANK FOR NEGOTIATION."
-
-		blInstructions := fmt.Sprintf("Shipper: %s, Consignee: %s, Notify Party: %s, Description: %s, Freight: PREPAID",
-			firmProfile.CompanyName, lead.ContactName, lead.ContactName, product.ProductName)
-		docData["bl_instructions"] = blInstructions
-		docData["seller_signature"] = firmProfile.SignaturePath
-		userMustFill = []string{"forwarder_name", "freight_terms"}
-
-	case "NonDgDeclaration":
-		docData["date"] = todayStr
-		docData["shipper_name"] = firmProfile.CompanyName
-		docData["shipper_address"] = firmProfile.CompanyAddress
-		docData["forwarder_name"] = extraData["forwarder_name"]
-		docData["buyer_name"] = lead.ContactName
-		buyerAddr := lead.BuyerAddress
-		if buyerAddr == "" {
-			buyerAddr = fmt.Sprintf("%s, %s", getCountryName(product.DestinationCountry), lead.Email)
-		}
-		docData["buyer_address"] = buyerAddr
-		docData["commodity"] = product.ProductName
-		docData["hs_code"] = product.HsCode
-		docData["quantity"] = qtyWithUnit
-		docData["port_of_loading"] = product.LoadingPort
-		docData["port_of_discharge"] = product.DestinationPort
-		docData["vessel_flight_no"] = extraData["vessel_flight_no"]
-		docData["container_no"] = extraData["container_no"]
-		docData["declaration_text"] = "We hereby declare that the goods described above are NOT classified as Dangerous Goods under the IMDG Code, ICAO Technical Instructions, or IATA Dangerous Goods Regulations. The goods present no hazard to persons, property, or the environment during transport."
-		docData["seller_signature"] = firmProfile.SignaturePath
-
-	case "ShippingBillDataSheet":
-		// India-specific customs filing data for CHA to file on ICEGATE
-		fobValueINR := product.TargetPrice * product.EstimatedQty
-		// Note: price is in target_currency; if not INR, flag as indicative
-		fobLabel := fmt.Sprintf("%.2f %s (Indicative — convert to INR at prevailing RBI rate)", fobValueINR, product.TargetCurrency)
-		if product.TargetCurrency == "INR" {
-			fobLabel = fmt.Sprintf("INR %.2f", fobValueINR)
-		}
-
-		docData["date"] = todayStr
-		docData["exporter_name"] = firmProfile.CompanyName
-		docData["exporter_address"] = firmProfile.CompanyAddress
-		docData["iec_code"] = firmProfile.IECCode
-		docData["ad_code"] = firmProfile.ADCode
-		docData["gstin"] = firmProfile.GSTIN
-		docData["buyer_name"] = lead.ContactName
-		docData["buyer_country"] = getCountryName(product.DestinationCountry)
-		docData["hs_code"] = product.HsCode
-		docData["product_name"] = product.ProductName
-		docData["quantity_with_unit"] = qtyWithUnit
-		docData["fob_value"] = fobLabel
-		docData["port_of_loading"] = product.LoadingPort
-		docData["port_of_destination"] = product.DestinationPort
-		docData["destination_country"] = getCountryName(product.DestinationCountry)
-		docData["incoterm"] = product.Incoterm
-		docData["drawback_claim"] = "Yes — subject to eligibility"
-		docData["note"] = "This data sheet is for your CHA to file the Shipping Bill on ICEGATE. It is not the official Shipping Bill. Your CHA will generate the official Shipping Bill using this data."
-
-	case "RodtepClaimSheet":
-		// India-specific RoDTEP / Duty Drawback calculation sheet
-		fobValue := product.TargetPrice * product.EstimatedQty
-		fobStr := fmt.Sprintf("%.2f %s", fobValue, product.TargetCurrency)
-
-		rodtepRate := firmProfile.RodtepRate
-		if rodtepRate == "" {
-			rodtepRate = "0.00%"
-		}
-
-		// Parse rate as float for calculation
-		var rateFloat float64
-		fmt.Sscanf(strings.TrimSuffix(rodtepRate, "%"), "%f", &rateFloat)
-		claimableAmt := (fobValue * rateFloat) / 100.0
-		claimStr := fmt.Sprintf("%.2f %s", claimableAmt, product.TargetCurrency)
-
-		docData["date"] = todayStr
-		docData["exporter_name"] = firmProfile.CompanyName
-		docData["iec_code"] = firmProfile.IECCode
-		docData["gstin"] = firmProfile.GSTIN
-		docData["product_name"] = product.ProductName
-		docData["hs_code"] = product.HsCode
-		docData["fob_value"] = fobStr
-		docData["rodtep_rate"] = rodtepRate
-		docData["claimable_amount"] = claimStr
-		docData["shipping_bill_number"] = extraData["shipping_bill_number"]
-		docData["shipping_bill_date"] = extraData["shipping_bill_date"]
-		docData["let_export_order_date"] = extraData["let_export_order_date"]
-		docData["bank_name"] = firmProfile.BankName
-		docData["bank_account_no"] = firmProfile.BankAccountNo
-		docData["bank_swift"] = firmProfile.BankSWIFT
-		userMustFill = []string{"shipping_bill_number", "shipping_bill_date", "let_export_order_date"}
-
-	case "LcComplianceReport":
-		docData["date"] = todayStr
-		docData["seller_name"] = firmProfile.CompanyName
-		docData["buyer_name"] = lead.ContactName
-		docData["product_name"] = product.ProductName
-		docData["hs_code"] = product.HsCode
-		docData["quantity"] = qtyWithUnit
-		docData["payment_method"] = product.PaymentMethod
-		docData["incoterm"] = product.Incoterm
-		docData["port_of_loading"] = product.LoadingPort
-		docData["port_of_destination"] = product.DestinationPort
-		docData["origin_country"] = product.OriginCountry
-		docData["destination_country"] = product.DestinationCountry
-		docData["unit_price"] = fmt.Sprintf("%v %s", product.TargetPrice, product.TargetCurrency)
-		docData["validity_period"] = product.ValidityPeriod
-		docData["packaging"] = product.PackagingType
-		docData["specifications"] = product.Specifications
-
-		// LC Compliance checklist — auto-derived from deal data
-		checklist := []map[string]interface{}{}
-		addCheck := func(item string, ok bool, note string) {
-			checklist = append(checklist, map[string]interface{}{"item": item, "ok": ok, "note": note})
-		}
-		addCheck("Product Name Matches", product.ProductName != "", "Product name is set")
-		addCheck("HS Code Present", product.HsCode != "", "HS Code must match the LC exactly")
-		addCheck("Quantity & Unit Specified", product.EstimatedQty > 0, fmt.Sprintf("%v %s", product.EstimatedQty, product.EstimatedQtyUnit))
-		addCheck("Price & Currency Set", product.TargetPrice > 0, fmt.Sprintf("%v %s", product.TargetPrice, product.TargetCurrency))
-		addCheck("Incoterm Specified", product.Incoterm != "", product.Incoterm)
-		addCheck("Port of Loading Set", product.LoadingPort != "", product.LoadingPort)
-		addCheck("Port of Destination Set", product.DestinationPort != "", product.DestinationPort)
-		addCheck("Payment Method Set", product.PaymentMethod != "", product.PaymentMethod)
-		addCheck("Packaging Specified", product.PackagingType != "", product.PackagingType)
-		addCheck("Specifications Detailed", len(product.Specifications) > 20, "Technical specs help match LC requirements")
-		addCheck("Seller Bank Details", firmProfile.BankSWIFT != "", "SWIFT code required for LC negotiation")
-		addCheck("Seller Address Complete", firmProfile.CompanyAddress != "", "Address must match LC exactly")
-		docData["lc_checklist"] = checklist
-
-		// Inject the completed verification checklist data
-		if product.LcComplianceRecord != nil {
-			docData["lc_compliance_status"] = product.LcComplianceRecord.Status
-			docData["lc_compliance_decision"] = product.LcComplianceRecord.OverallDecision
-			docData["lc_compliance_bank_action"] = product.LcComplianceRecord.BankAction
-			docData["lc_compliance_discrepancies_notes"] = product.LcComplianceRecord.DiscrepanciesNotes
-
-			var ciData, tdData, insData, coData map[string]interface{}
-			if len(product.LcComplianceRecord.CommercialInvoiceData) > 0 {
-				json.Unmarshal(product.LcComplianceRecord.CommercialInvoiceData, &ciData)
-				docData["lc_compliance_ci"] = ciData
-			}
-			if len(product.LcComplianceRecord.TransportDocData) > 0 {
-				json.Unmarshal(product.LcComplianceRecord.TransportDocData, &tdData)
-				docData["lc_compliance_td"] = tdData
-			}
-			if len(product.LcComplianceRecord.InsuranceData) > 0 {
-				json.Unmarshal(product.LcComplianceRecord.InsuranceData, &insData)
-				docData["lc_compliance_ins"] = insData
-			}
-			if len(product.LcComplianceRecord.OriginData) > 0 {
-				json.Unmarshal(product.LcComplianceRecord.OriginData, &coData)
-				docData["lc_compliance_co"] = coData
-			}
-		}
-
-	default:
-		// Fallback
-		docData["date"] = todayStr
+	gen := generators.GetGenerator(docType)
+	if gen != nil {
+		docData, userMustFill = gen.GenerateData(ctx)
 	}
 
 	if userMustFill != nil {
 		docData["user_must_fill"] = userMustFill
 	}
 
-	// 3.5 Inherit operational data from previous documents in the deal
+	// 3.5 Inherit operational data from previous documents in the deal (O(1) Set lookup)
 	existingDocs, err := s.docRepo.FindByProductID(productID)
 	if err == nil {
-		inheritableFields := []string{
-			"container_no", "seal_no", "number_of_packages",
-			"gross_weight_kg", "net_weight_kg", "bl_number",
-			"bl_date", "vessel_name", "actual_ship_date",
-			"gross_weight", "invoice_reference", "freight_terms",
-			"forwarder_name", "vessel_flight_no", "hs_code",
-		}
 		for _, exDoc := range existingDocs {
+			if exDoc.Status == "superseded" || exDoc.Status == "superseded_draft" || exDoc.Status == "void" || exDoc.Status == "deleted" {
+				continue
+			}
+			// Cross-shipment isolation: If generating for a specific shipment, ONLY inherit from documents belonging to that SAME shipment!
+			if shipment != nil {
+				if exDoc.ShipmentID == nil || *exDoc.ShipmentID != shipment.ID {
+					continue
+				}
+			}
 			var parsed map[string]interface{}
 			if err := json.Unmarshal([]byte(exDoc.DocData), &parsed); err == nil {
-				for _, f := range inheritableFields {
-					if v, ok := parsed[f].(string); ok && v != "" {
-						if existingVal, exists := docData[f]; !exists || existingVal == "" {
-							docData[f] = v
+				for fieldKey, val := range parsed {
+					if aliasKey, isInheritable := InheritableFieldAliases[fieldKey]; isInheritable {
+						str, ok := val.(string)
+						if !ok || str == "" || str == "—" || str == "<nil>" {
+							continue
+						}
+						existingVal, exists := docData[fieldKey]
+						if !exists || existingVal == "" || existingVal == "—" || existingVal == "<nil>" {
+							docData[fieldKey] = str
+						}
+						if aliasKey != "" {
+							aliasVal, aliasExists := docData[aliasKey]
+							if !aliasExists || aliasVal == "" || aliasVal == "—" || aliasVal == "<nil>" {
+								docData[aliasKey] = str
+							}
 						}
 					}
 				}
@@ -806,7 +435,131 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 	// 4. Merge extraData filled by User (only non-empty values to avoid overwriting product data)
 	for k, v := range extraData {
 		if v != "" {
+			// Guard: never let echoed stale lead.buyer_country overwrite authoritative Deal destination_country
+			if k == "buyer_country" && product.DestinationCountry != "" {
+				continue
+			}
 			docData[k] = v
+		}
+	}
+
+	// Improvement 3: Auto-Link Invoice Reference
+	if (docType == "PackingList" || docType == "CertificateOfOrigin" || docType == "SLI" || docType == "WarehouseRelease" || docType == "ShippingAdvice" || docType == "RexStatement") && existingDocs != nil {
+		for _, exDoc := range existingDocs {
+			if exDoc.DocType == "CommercialInvoice" && exDoc.Status != "superseded" && exDoc.Status != "superseded_draft" && exDoc.Status != "void" && exDoc.Status != "deleted" {
+				var parsed map[string]interface{}
+				if err := json.Unmarshal([]byte(exDoc.DocData), &parsed); err == nil {
+					exShipID := ""
+					if v, ok := parsed["shipment_id"].(string); ok {
+						exShipID = v
+					} else if v, ok := parsed["shipment_id"].(float64); ok {
+						exShipID = fmt.Sprintf("%.0f", v)
+					}
+					match := false
+					if shipment != nil {
+						if exShipID == fmt.Sprintf("%d", shipment.ID) {
+							match = true
+						}
+					} else {
+						match = true
+					}
+					if match {
+						docData["invoice_reference"] = exDoc.DocNumber
+						docData["export_invoice_no"] = exDoc.DocNumber
+						docData["commercial_invoice_ref"] = exDoc.DocNumber
+						if d, ok := parsed["date"].(string); ok && d != "" {
+							docData["invoice_date"] = d
+							docData["export_invoice_date"] = d
+						}
+						break
+					}
+				}
+			}
+		}
+
+		// Auto-Link Sales Contract Reference
+		if docData["contract_reference"] == nil || docData["contract_reference"] == "" || docData["contract_reference"] == "—" {
+			for _, exDoc := range existingDocs {
+				if (exDoc.DocType == "SalesContract" || exDoc.DocType == "SPA") && exDoc.Status != "superseded" && exDoc.Status != "superseded_draft" && exDoc.Status != "void" && exDoc.Status != "deleted" {
+					docData["contract_reference"] = exDoc.DocNumber
+					break
+				}
+			}
+		}
+	}
+
+	// Improvement 1: Cross-Document Mismatch Warning
+	if shipment != nil && (docType == "CommercialInvoice" || docType == "PackingList") && existingDocs != nil {
+		for _, exDoc := range existingDocs {
+			if exDoc.Status == "superseded" || exDoc.Status == "superseded_draft" || exDoc.Status == "void" || exDoc.Status == "deleted" {
+				continue
+			}
+			// Cross-shipment isolation: If generating for a specific shipment, ONLY inherit from documents belonging to that SAME shipment!
+			if shipment != nil {
+				if exDoc.ShipmentID == nil || *exDoc.ShipmentID != shipment.ID {
+					continue
+				}
+			}
+			if (exDoc.DocType == "CommercialInvoice" || exDoc.DocType == "PackingList") && exDoc.DocType != docType {
+				var parsed map[string]interface{}
+				if err := json.Unmarshal([]byte(exDoc.DocData), &parsed); err == nil {
+					exShipID := ""
+					if v, ok := parsed["shipment_id"].(string); ok {
+						exShipID = v
+					} else if v, ok := parsed["shipment_id"].(float64); ok {
+						exShipID = fmt.Sprintf("%.0f", v)
+					}
+
+					if exShipID == fmt.Sprintf("%d", shipment.ID) {
+						// Compare key fields with numeric and unit normalization
+						fieldsToCheck := []string{"gross_weight", "net_weight", "total_packages"}
+						for _, f := range fieldsToCheck {
+							newVal := fmt.Sprintf("%v", docData[f])
+							oldVal := fmt.Sprintf("%v", parsed[f])
+							if newVal != "" && oldVal != "" && oldVal != "<nil>" {
+								// Normalize numeric values to avoid false alarms like "50100.000 KG" vs "50100.000"
+								cleanVal := func(s string) (float64, bool) {
+									c := strings.ToUpper(s)
+									c = strings.ReplaceAll(c, "KG", "")
+									c = strings.ReplaceAll(c, "MT", "")
+									c = strings.ReplaceAll(c, "LBS", "")
+									c = strings.ReplaceAll(c, "PACKAGES", "")
+									c = strings.ReplaceAll(c, "PKGS", "")
+									c = strings.ReplaceAll(c, ",", "")
+									c = strings.TrimSpace(c)
+									fVal, err := strconv.ParseFloat(c, 64)
+									return fVal, err == nil
+								}
+
+								fNew, okNew := cleanVal(newVal)
+								fOld, okOld := cleanVal(oldVal)
+
+								isMismatch := false
+								if okNew && okOld {
+									if math.Abs(fNew-fOld) > 0.001 {
+										isMismatch = true
+									}
+								} else if newVal != oldVal {
+									isMismatch = true
+								}
+
+								if isMismatch {
+									prettyField := strings.Title(strings.ReplaceAll(f, "_", " "))
+									msg := fmt.Sprintf("Mismatch detected. The existing %s has '%s' but current shipment data shows '%s'. To fix this, please re-generate the %s first to sync it with current shipment data.", exDoc.DocType, oldVal, newVal, exDoc.DocType)
+									return nil, models.ValidationErrors{Errors: []models.ValidationError{
+										{
+											FieldName:    prettyField,
+											CurrentValue: newVal,
+											FixLocation:  "Cross-Document Check",
+											Message:      msg,
+										},
+									}}
+								}
+							}
+						}
+					}
+				}
+			}
 		}
 	}
 
@@ -831,6 +584,12 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 		"locked_at":          time.Now().Format(time.RFC3339),
 	}
 
+	// 4.2 Attach live SSOT Continuation Sheets / Signed PDF Annex reference (PackingList / opt-in CommercialInvoice)
+	if docType == "PackingList" || docType == "CommercialInvoice" {
+		bundle := ResolveShipmentContinuationBundle(s.leadRepo.GetDB(), product, shipment, docType, docData)
+		ApplyContinuationBundleToDocData(docData, product, shipment, bundle)
+	}
+
 	// 5. Serialize
 	jsonBytes, err := json.Marshal(docData)
 	if err != nil {
@@ -838,8 +597,14 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 	}
 	jsonStr := string(jsonBytes)
 
-	// Step 1: Find the most recent active document
-	existingDoc, err := s.docRepo.FindMostRecentActive(productID, docType)
+	// Compute shipment ID pointer for scoped queries
+	var shipmentIDPtr *uint
+	if !s.isMasterDocType(docType) && shipment != nil {
+		shipmentIDPtr = &shipment.ID
+	}
+
+	// Step 1: Find the most recent active document (scoped to this shipment)
+	existingDoc, err := s.docRepo.FindMostRecentActive(productID, docType, shipmentIDPtr)
 	if err != nil && err.Error() != "record not found" {
 		return nil, err
 	}
@@ -847,56 +612,49 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 	var doc *models.GeneratedDocument
 
 	if existingDoc != nil {
+		now := time.Now()
+
+		// Regardless of whether the existing doc is draft or finalized,
+		// always supersede it and create a new version.
+		// This ensures full, browsable version history is preserved.
+		supStatus := "superseded"
 		if existingDoc.Status == "draft" {
-			// Step 2: Overwrite draft in place
-			updates := map[string]interface{}{
-				"doc_data":      jsonStr,
-				"snapshot_data": jsonStr,
-				"generated_at":  time.Now(),
-			}
-			if err := s.docRepo.Updates(existingDoc.ID, updates); err != nil {
-				return nil, err
-			}
-			existingDoc.DocData = jsonStr
-			existingDoc.SnapshotData = jsonStr
-			existingDoc.GeneratedAt = time.Now()
-			doc = existingDoc
-		} else if existingDoc.Status == "finalized" {
-			// Step 3: Transition finalized to superseded
-			now := time.Now()
-			supUpdates := map[string]interface{}{
-				"status":        "superseded",
-				"superseded_at": &now,
-			}
-			if err := s.docRepo.Updates(existingDoc.ID, supUpdates); err != nil {
-				return nil, err
-			}
+			supStatus = "superseded_draft"
+		}
+		supUpdates := map[string]interface{}{
+			"status":        supStatus,
+			"superseded_at": &now,
+		}
+		if err := s.docRepo.Updates(existingDoc.ID, supUpdates); err != nil {
+			return nil, err
+		}
 
-			// Create new version (Step 4 & 5)
-			newVersion := existingDoc.Version + 1
-			doc = &models.GeneratedDocument{
-				ProductID:    productID,
-				DocType:      docType,
-				DocNumber:    docNumber,
-				Version:      newVersion,
-				Status:       "draft",
-				DocData:      jsonStr,
-				SnapshotData: jsonStr,
-				GeneratedAt:  time.Now(),
-			}
-			if err := s.docRepo.Create(doc); err != nil {
-				return nil, err
-			}
+		// Create new version
+		newVersion := existingDoc.Version + 1
+		doc = &models.GeneratedDocument{
+			ProductID:    productID,
+			ShipmentID:   shipmentIDPtr,
+			DocType:      docType,
+			DocNumber:    docNumber,
+			Version:      newVersion,
+			Status:       "draft",
+			DocData:      jsonStr,
+			SnapshotData: jsonStr,
+			GeneratedAt:  time.Now(),
+		}
+		if err := s.docRepo.Create(doc); err != nil {
+			return nil, err
+		}
 
-			// Set the superseded document's superseded_by = new document's ID
-			if err := s.docRepo.Updates(existingDoc.ID, map[string]interface{}{"superseded_by": doc.ID}); err != nil {
-				return nil, err
-			}
+		// Link: old doc's superseded_by = new doc's ID
+		if err := s.docRepo.Updates(existingDoc.ID, map[string]interface{}{"superseded_by": doc.ID}); err != nil {
+			return nil, err
 		}
 	} else {
 		// First time creation (Step 4 & 5)
 		doc = &models.GeneratedDocument{
 			ProductID:    productID,
+			ShipmentID:   shipmentIDPtr,
 			DocType:      docType,
 			DocNumber:    docNumber,
 			Version:      1,
@@ -924,32 +682,228 @@ func (s *GeneratedDocService) GetDocument(id uint) (*models.GeneratedDocument, e
 	return s.docRepo.FindByID(id)
 }
 
-// GetDocumentVersions returns all versions of a document.
+// isAuthorizedForProduct validates that the requesting user/firm owns the deal or is super_admin.
+func (s *GeneratedDocService) isAuthorizedForProduct(productID uint, userID uint, firmID uint, role string) bool {
+	if role == "super_admin" {
+		return true
+	}
+
+	var lead struct {
+		ID     uint
+		FirmID uint
+		UserID uint
+	}
+	err := s.leadRepo.GetDB().Table("leads").
+		Select("leads.id, leads.firm_id, leads.user_id").
+		Joins("JOIN lead_products ON leads.id = lead_products.lead_id").
+		Where("lead_products.id = ?", productID).
+		Scan(&lead).Error
+	if err != nil || lead.ID == 0 {
+		return false
+	}
+
+	// 1. Direct match on firm_id from JWT (e.g. employee/manager with firm_id claim)
+	if firmID > 0 && lead.FirmID == firmID {
+		return true
+	}
+
+	// 2. Direct match on user_id (leads.firm_id or leads.user_id equals the logged-in user's ID)
+	if userID > 0 && (lead.FirmID == userID || lead.UserID == userID) {
+		return true
+	}
+
+	// 3. Match via firm_profiles: either firm_profiles.id or firm_profiles.user_id matches lead.FirmID
+	if userID > 0 {
+		if firm, err := s.firmRepo.FindByUserID(userID); err == nil && firm != nil {
+			if lead.FirmID == firm.ID || lead.FirmID == firm.UserID {
+				return true
+			}
+		}
+	}
+
+	// 4. Match via user.FirmID for sub-users
+	if userID > 0 {
+		var subUserFirmID *uint
+		if err := s.leadRepo.GetDB().Table("users").Select("firm_id").Where("id = ?", userID).Scan(&subUserFirmID).Error; err == nil && subUserFirmID != nil {
+			if lead.FirmID == *subUserFirmID {
+				return true
+			}
+		}
+	}
+
+	return false
+}
+
+// GetDocumentScoped returns a single generated document by ID with tenant verification.
+func (s *GeneratedDocService) GetDocumentScoped(id uint, userID uint, firmID uint, role string) (*models.GeneratedDocument, error) {
+	doc, err := s.docRepo.FindByID(id)
+	if err != nil {
+		return nil, err
+	}
+
+	if !s.isAuthorizedForProduct(doc.ProductID, userID, firmID, role) {
+		return nil, errors.New("access denied: document belongs to another firm")
+	}
+
+	return doc, nil
+}
+
+// GetDocumentVersions returns all versions of a document scoped to its specific shipment batch.
 func (s *GeneratedDocService) GetDocumentVersions(id uint) ([]repository.DocumentVersionDTO, error) {
 	doc, err := s.docRepo.FindByID(id)
 	if err != nil {
 		return nil, fmt.Errorf("document not found: %w", err)
 	}
-	return s.docRepo.FindVersionsByDealAndType(doc.ProductID, doc.DocType)
+	return s.docRepo.FindVersionsByDealAndType(doc.ProductID, doc.DocType, doc.ShipmentID)
+}
+
+// GetDocumentVersionsScoped returns all versions of a document scoped to its specific shipment and verified for tenant access.
+func (s *GeneratedDocService) GetDocumentVersionsScoped(id uint, userID uint, firmID uint, role string) ([]repository.DocumentVersionDTO, error) {
+	doc, err := s.docRepo.FindByID(id)
+	if err != nil {
+		return nil, fmt.Errorf("document not found: %w", err)
+	}
+
+	if !s.isAuthorizedForProduct(doc.ProductID, userID, firmID, role) {
+		return nil, errors.New("access denied: document belongs to another firm")
+	}
+
+	return s.docRepo.FindVersionsByDealAndType(doc.ProductID, doc.DocType, doc.ShipmentID)
 }
 
 // DeleteDocument removes a generated document.
+// DeleteDocument soft-deletes a draft generated document atomically.
+// Finalized, void, or superseded records cannot be deleted.
 func (s *GeneratedDocService) DeleteDocument(id uint) error {
-	doc, _ := s.docRepo.FindByID(id)
-	if err := s.docRepo.Delete(id); err != nil {
+	doc, err := s.docRepo.FindByID(id)
+	if err != nil || doc == nil {
+		return fmt.Errorf("document not found")
+	}
+	if strings.ToLower(strings.TrimSpace(doc.Status)) != "draft" {
+		return fmt.Errorf("only draft documents can be deleted (current status: %s)", doc.Status)
+	}
+	err = s.leadRepo.GetDB().Transaction(func(tx *gorm.DB) error {
+		res := tx.Where("id = ? AND LOWER(status) = 'draft'", id).Delete(&models.GeneratedDocument{})
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			return fmt.Errorf("only draft documents can be deleted")
+		}
+		_, _ = governance.VoidPendingForEntityTx(tx, 0, models.ApprovalEntityGeneratedDoc, id, 0, "", "Draft document was deleted")
+		return nil
+	})
+	if err != nil {
 		return err
 	}
-	if doc != nil {
-		s.leadService.RecalculateHealth(doc.ProductID)
-	}
+	s.leadService.RecalculateHealth(doc.ProductID)
 	return nil
 }
 
-// FinalizeDocument marks a document as final.
+// UpdateDocumentDataScoped merges inline user edits into a draft document's doc_data JSON.
+// Only active draft documents may be edited; finalized or superseded records remain immutable.
+func (s *GeneratedDocService) UpdateDocumentDataScoped(id, userID, firmID uint, role string, fields map[string]interface{}) (*models.GeneratedDocument, error) {
+	if len(fields) == 0 {
+		return nil, fmt.Errorf("no fields provided to update")
+	}
+
+	doc, err := s.GetDocumentScoped(id, userID, firmID, role)
+	if err != nil {
+		return nil, err
+	}
+	if strings.ToLower(strings.TrimSpace(doc.Status)) != "draft" {
+		return nil, fmt.Errorf("only draft documents can be edited inline (current status: %s)", doc.Status)
+	}
+
+	docMap := make(map[string]interface{})
+	if strings.TrimSpace(doc.DocData) != "" && doc.DocData != "null" {
+		if err := json.Unmarshal([]byte(doc.DocData), &docMap); err != nil {
+			return nil, fmt.Errorf("failed to parse existing document data: %w", err)
+		}
+	}
+
+	immutableKeys := map[string]bool{
+		"doc_type": true, "doc_number": true, "shipment_id": true,
+		"shipment_seq": true, "shipment_code": true, "verification_hash": true,
+		"locked_fx_rate": true,
+	}
+
+	for key, val := range fields {
+		cleanKey := strings.TrimSpace(key)
+		if cleanKey == "" || immutableKeys[cleanKey] {
+			continue
+		}
+		if strVal, ok := val.(string); ok {
+			docMap[cleanKey] = strings.TrimSpace(strVal)
+		} else {
+			docMap[cleanKey] = val
+		}
+	}
+
+	// Keep Annex 22-07 verbatim REX statement synced when REX No. or Criterion is edited inline
+	if (doc.DocType == "RexStatement" || doc.DocType == "rex_statement") && fields["statement_text"] == nil && (fields["rex_number"] != nil || fields["origin_criterion"] != nil) {
+		seller, _ := docMap["seller_name"].(string)
+		rex, _ := docMap["rex_number"].(string)
+		origin, _ := docMap["origin_country"].(string)
+		crit, _ := docMap["origin_criterion"].(string)
+		docMap["statement_text"] = generators.FormatRexAnnexStatement(seller, rex, origin, crit)
+	}
+
+	var updatedJSON string
+	err = s.leadRepo.GetDB().Transaction(func(tx *gorm.DB) error {
+		b, mErr := json.Marshal(docMap)
+		if mErr != nil {
+			return fmt.Errorf("failed to serialize document data: %w", mErr)
+		}
+		updatedJSON = string(b)
+
+		updates := map[string]interface{}{
+			"doc_data":      updatedJSON,
+			"snapshot_data": updatedJSON,
+		}
+		if userID > 0 {
+			updates["last_edited_by_user_id"] = userID
+		}
+		voided, _ := governance.VoidPendingForEntityTx(tx, firmID, models.ApprovalEntityGeneratedDoc, doc.ID, userID, role, "Draft edited inline after submission")
+		if voided > 0 {
+			updates["approval_status"] = "voided_stale"
+			doc.ApprovalStatus = "voided_stale"
+		}
+
+		res := tx.Model(&models.GeneratedDocument{}).
+			Where("id = ? AND LOWER(status) = 'draft'", doc.ID).
+			Updates(updates)
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			return fmt.Errorf("only draft documents can be edited inline")
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	if userID > 0 {
+		uid := userID
+		doc.LastEditedByUserID = &uid
+	}
+	doc.DocData = updatedJSON
+	doc.SnapshotData = updatedJSON
+	return doc, nil
+}
+
+// FinalizeDocument marks a draft document as final atomically.
+// Documents in void, superseded, or finalized states cannot be re-finalized.
 func (s *GeneratedDocService) FinalizeDocument(id uint) error {
 	doc, err := s.docRepo.FindByID(id)
 	if err != nil || doc == nil {
 		return fmt.Errorf("document not found")
+	}
+
+	if strings.ToLower(strings.TrimSpace(doc.Status)) != "draft" {
+		return fmt.Errorf("only draft documents can be finalized (current status: %s)", doc.Status)
 	}
 
 	if doc.DocData == "" || doc.DocData == "null" {
@@ -957,12 +911,17 @@ func (s *GeneratedDocService) FinalizeDocument(id uint) error {
 	}
 
 	now := time.Now()
-	updates := map[string]interface{}{
-		"status":       "finalized",
-		"finalized_at": &now,
+	res := s.leadRepo.GetDB().Model(&models.GeneratedDocument{}).
+		Where("id = ? AND LOWER(status) = 'draft'", id).
+		Updates(map[string]interface{}{
+			"status":       "finalized",
+			"finalized_at": &now,
+		})
+	if res.Error != nil {
+		return res.Error
 	}
-	if err := s.docRepo.Updates(id, updates); err != nil {
-		return err
+	if res.RowsAffected == 0 {
+		return fmt.Errorf("only draft documents can be finalized")
 	}
 
 	s.leadService.RecalculateHealth(doc.ProductID)
@@ -978,12 +937,158 @@ func (s *GeneratedDocService) GeneratePDF(userID uint, docID uint) ([]byte, stri
 
 	firmProfile, _ := s.firmRepo.FindByUserID(userID)
 	if firmProfile == nil {
-		firmProfile = &models.FirmProfile{} // Fallback to avoid nil pointers
+		// If the user doesn't have a firm (e.g. buyer), get the firm that owns the document
+		var firmID uint
+		s.leadRepo.GetDB().Table("leads").
+			Select("leads.firm_id").
+			Joins("JOIN lead_products ON leads.id = lead_products.lead_id").
+			Where("lead_products.id = ?", doc.ProductID).
+			Scan(&firmID)
+		if firmID > 0 {
+			firmProfile, _ = s.firmRepo.FindByID(firmID)
+		}
+		if firmProfile == nil {
+			firmProfile = &models.FirmProfile{} // Fallback
+		}
 	}
 
-	pdfBytes, err := RenderDocumentPDF(doc, firmProfile)
-	if err != nil {
-		return nil, "", fmt.Errorf("PDF rendering failed: %w", err)
+	var pdfBytes []byte
+
+	// For Quotation documents, use the pixel-perfect headless Chrome renderer
+	// For Quotation and SPA documents, use the pixel-perfect headless Chrome renderer
+	// which mirrors the exact Angular frontend design.
+	if doc.DocType == "Quotation" || doc.DocType == "ProformaInvoice" || doc.DocType == "SPAContract" || doc.DocType == "SalesContract" || doc.DocType == "PackingList" || doc.DocType == "ShippingInstructions" || doc.DocType == "SLI" || doc.DocType == "DangerousGoodsDeclaration" || doc.DocType == "CertificateOfOrigin" || doc.DocType == "CommercialInvoice" || doc.DocType == "NonDgDeclaration" || doc.DocType == "ShippingBillDataSheet" || doc.DocType == "shipping_bill_data_sheet" || doc.DocType == "SolasVgmDeclaration" || doc.DocType == "solas_vgm_declaration" || doc.DocType == "SolasVGM" || doc.DocType == "VgmDeclaration" || doc.DocType == "BeneficiaryCertificate" || doc.DocType == "beneficiary_certificate" || doc.DocType == "BeneficiaryStatement" || doc.DocType == "beneficiary_statement" || doc.DocType == "WoodPackagingDeclaration" || doc.DocType == "wood_packaging_declaration" || doc.DocType == "ISPM15Declaration" || doc.DocType == "ispm15_declaration" || doc.DocType == "PackingDeclaration" || doc.DocType == "packing_declaration" || doc.DocType == "WeightCertificate" || doc.DocType == "weight_certificate" || doc.DocType == "WeightMeasurementCertificate" || doc.DocType == "weight_measurement_certificate" || doc.DocType == "WeightList" || doc.DocType == "weight_list" || doc.DocType == "CertificateOfConformity" || doc.DocType == "certificate_of_conformity" || doc.DocType == "CoC" || doc.DocType == "SDoC" || doc.DocType == "SupplierDeclarationOfConformity" || doc.DocType == "NonAsbestosDeclaration" || doc.DocType == "non_asbestos_declaration" || doc.DocType == "AsbestosFreeDeclaration" || doc.DocType == "asbestos_free_declaration" || doc.DocType == "nad" || doc.DocType == "WarehouseRelease" || doc.DocType == "warehouse_release" || doc.DocType == "ShippingAdvice" || doc.DocType == "shipping_advice" || doc.DocType == "notice_of_shipment" || doc.DocType == "RexStatement" || doc.DocType == "rex_statement" {
+		var rawData map[string]interface{}
+		// Use DocData (current, enriched data) — same source as the Angular preview.
+		// SnapshotData uses older key names (seller_logo vs firm_logo_path) which
+		// would cause logo/stamp/details to be missing in the PDF.
+		sourceData := doc.DocData
+		if sourceData == "" {
+			sourceData = doc.SnapshotData
+		}
+		if err := json.Unmarshal([]byte(sourceData), &rawData); err != nil {
+			return nil, "", fmt.Errorf("failed to parse document data: %w", err)
+		}
+
+		// In-Memory Alias Normalization for Backward Compatibility with Historical Documents
+		if strVal(rawData, "seller_phone") == "" && firmProfile.Phone != "" {
+			rawData["seller_phone"] = firmProfile.Phone
+		}
+		if strVal(rawData, "firm_phone") == "" && rawData["seller_phone"] != nil {
+			rawData["firm_phone"] = rawData["seller_phone"]
+		}
+		if strVal(rawData, "seller_email") == "" && firmProfile.Email != "" {
+			rawData["seller_email"] = firmProfile.Email
+		}
+		if strVal(rawData, "firm_email") == "" && rawData["seller_email"] != nil {
+			rawData["firm_email"] = rawData["seller_email"]
+		}
+		if strVal(rawData, "buyer_address") == "" && strVal(rawData, "consignee_address") != "" {
+			rawData["buyer_address"] = rawData["consignee_address"]
+		}
+		if strVal(rawData, "consignee_address") == "" && strVal(rawData, "buyer_address") != "" {
+			rawData["consignee_address"] = rawData["buyer_address"]
+		}
+		if strVal(rawData, "port_of_loading") == "" && strVal(rawData, "port_loading") != "" {
+			rawData["port_of_loading"] = rawData["port_loading"]
+		}
+		if strVal(rawData, "port_loading") == "" && strVal(rawData, "port_of_loading") != "" {
+			rawData["port_loading"] = rawData["port_of_loading"]
+		}
+		if strVal(rawData, "total_quantity") == "" || strVal(rawData, "total_quantity") == "0.00" || strVal(rawData, "total_quantity") == "—" {
+			if pkgs := strVal(rawData, "total_packages"); pkgs != "" && pkgs != "—" && pkgs != "0" {
+				rawData["total_quantity"] = pkgs
+			} else if nw := strVal(rawData, "net_weight"); nw != "" && nw != "—" {
+				rawData["total_quantity"] = nw
+			}
+		}
+
+		var annexPDFPathToAppend string
+		if doc.DocType == "PackingList" || doc.DocType == "CommercialInvoice" {
+			var liveProd *models.LeadProduct
+			if p, pErr := s.leadRepo.FindProductByID(doc.ProductID); pErr == nil {
+				liveProd = p
+			}
+			var liveShip *models.Shipment
+			if doc.ShipmentID != nil && *doc.ShipmentID > 0 {
+				var sh models.Shipment
+				if sErr := s.leadRepo.GetDB().Where("id = ?", *doc.ShipmentID).First(&sh).Error; sErr == nil {
+					liveShip = &sh
+				}
+			}
+			bundle := ResolveShipmentContinuationBundle(s.leadRepo.GetDB(), liveProd, liveShip, doc.DocType, rawData)
+			ApplyContinuationBundleToDocData(rawData, liveProd, liveShip, bundle)
+			annexPDFPathToAppend = bundle.AnnexPDFPath
+		}
+
+		if doc.DocType == "Quotation" {
+			pdfBytes, err = GenerateQuotationPDFWithChrome(doc.DocNumber, doc.Status, rawData)
+		} else if doc.DocType == "ProformaInvoice" {
+			pdfBytes, err = GenerateProformaInvoicePDFWithChrome(doc.DocNumber, doc.Status, rawData)
+		} else if doc.DocType == "PackingList" {
+			pdfBytes, err = GeneratePackingListPDFWithChrome(doc.DocNumber, doc.Status, rawData)
+		} else if doc.DocType == "ShippingInstructions" {
+			pdfBytes, err = GenerateShippingInstructionsPDFWithChrome(doc.DocNumber, doc.Status, rawData)
+		} else if doc.DocType == "SLI" {
+			pdfBytes, err = GenerateSLIPDFWithChrome(doc.DocNumber, doc.Status, rawData)
+		} else if doc.DocType == "CertificateOfOrigin" {
+			pdfBytes, err = GenerateCoOPDFWithChrome(doc.DocNumber, doc.Status, rawData)
+		} else if doc.DocType == "DangerousGoodsDeclaration" {
+			pdfBytes, err = GenerateDangerousGoodsDeclarationPDFWithChrome(doc.DocNumber, doc.Status, rawData)
+		} else if doc.DocType == "CommercialInvoice" {
+			pdfBytes, err = GenerateCommercialInvoicePDFWithChrome(doc.DocNumber, doc.Status, rawData)
+		} else if doc.DocType == "NonDgDeclaration" {
+			pdfBytes, err = GenerateNonDgDeclarationPDFWithChrome(doc.DocNumber, doc.Status, rawData)
+		} else if doc.DocType == "ShippingBillDataSheet" || doc.DocType == "shipping_bill_data_sheet" {
+			pdfBytes, err = GenerateShippingBillDataSheetPDFWithChrome(doc.DocNumber, doc.Status, rawData)
+		} else if doc.DocType == "SolasVgmDeclaration" || doc.DocType == "solas_vgm_declaration" || doc.DocType == "SolasVGM" || doc.DocType == "VgmDeclaration" {
+			pdfBytes, err = GenerateSolasVgmPDFWithChrome(doc.DocNumber, doc.Status, rawData)
+		} else if doc.DocType == "BeneficiaryCertificate" || doc.DocType == "beneficiary_certificate" || doc.DocType == "BeneficiaryStatement" || doc.DocType == "beneficiary_statement" {
+			pdfBytes, err = GenerateBeneficiaryCertificatePDFWithChrome(doc.DocNumber, doc.Status, rawData)
+		} else if doc.DocType == "WoodPackagingDeclaration" || doc.DocType == "wood_packaging_declaration" || doc.DocType == "ISPM15Declaration" || doc.DocType == "ispm15_declaration" || doc.DocType == "PackingDeclaration" || doc.DocType == "packing_declaration" {
+			pdfBytes, err = GenerateISPM15PDFWithChrome(doc.DocNumber, doc.Status, rawData)
+		} else if doc.DocType == "WeightCertificate" || doc.DocType == "weight_certificate" || doc.DocType == "WeightMeasurementCertificate" || doc.DocType == "weight_measurement_certificate" || doc.DocType == "WeightList" || doc.DocType == "weight_list" {
+			pdfBytes, err = GenerateWeightCertificatePDFWithChrome(doc.DocNumber, doc.Status, rawData)
+		} else if doc.DocType == "CertificateOfConformity" || doc.DocType == "certificate_of_conformity" || doc.DocType == "CoC" || doc.DocType == "SDoC" || doc.DocType == "SupplierDeclarationOfConformity" {
+			pdfBytes, err = GenerateCertificateOfConformityPDFWithChrome(doc.DocNumber, doc.Status, rawData)
+		} else if doc.DocType == "NonAsbestosDeclaration" || doc.DocType == "non_asbestos_declaration" || doc.DocType == "AsbestosFreeDeclaration" || doc.DocType == "asbestos_free_declaration" || doc.DocType == "nad" {
+			pdfBytes, err = GenerateNonAsbestosDeclarationPDFWithChrome(doc.DocNumber, doc.Status, rawData)
+		} else if doc.DocType == "WarehouseRelease" || doc.DocType == "warehouse_release" {
+			pdfBytes, err = GenerateWarehouseReleasePDFWithChrome(doc.DocNumber, doc.Status, rawData)
+		} else if doc.DocType == "ShippingAdvice" || doc.DocType == "shipping_advice" || doc.DocType == "notice_of_shipment" {
+			pdfBytes, err = GenerateShippingAdvicePDFWithChrome(doc.DocNumber, doc.Status, rawData)
+		} else if doc.DocType == "RexStatement" || doc.DocType == "rex_statement" {
+			pdfBytes, err = GenerateRexStatementPDFWithChrome(doc.DocNumber, doc.Status, rawData)
+		} else {
+			// Fetch SPA clauses
+			var overrides []models.SpaClauseOverride
+			s.leadRepo.GetDB().Where("product_id = ?", doc.ProductID).Find(&overrides)
+
+			// Separate custom clauses from regular overrides
+			var additionalClauses []models.SpaClauseOverride
+			for _, o := range overrides {
+				if strings.HasPrefix(o.ClauseKey, "custom_") {
+					additionalClauses = append(additionalClauses, o)
+				} else {
+					rawData[o.ClauseKey] = o.ContentHTML
+				}
+			}
+			rawData["AdditionalClauses"] = additionalClauses
+
+			pdfBytes, err = GenerateSPAPDFWithChrome(doc.DocNumber, doc.Status, rawData)
+		}
+
+		if err != nil {
+			return nil, "", fmt.Errorf("Chrome PDF rendering failed: %w", err)
+		}
+		if annexPDFPathToAppend != "" {
+			pdfBytes, _ = MergeAnnexPDFIfPresent(pdfBytes, annexPDFPathToAppend)
+		}
+	} else {
+		pdfBytes, err = RenderDocumentPDF(doc, firmProfile)
+		if err != nil {
+			return nil, "", fmt.Errorf("PDF rendering failed: %w", err)
+		}
 	}
 
 	// Save to disk
@@ -1229,140 +1334,48 @@ func getCountryName(code string) string {
 }
 
 // ValidateForGeneration checks required fields across models for a specific document type.
-func ValidateForGeneration(docType string, product models.LeadProduct, lead models.Lead, firm models.FirmProfile, extraData map[string]string) []models.ValidationError {
-	var errors []models.ValidationError
-
-	addErr := func(field, curr, fixLoc, msg string) {
-		errors = append(errors, models.ValidationError{
-			FieldName:    field,
-			CurrentValue: curr,
-			FixLocation:  fixLoc,
-			Message:      msg,
-		})
+func ValidateForGeneration(docType string, product models.LeadProduct, lead models.Lead, firm models.FirmProfile, extraData map[string]string, shipment *models.Shipment) []models.ValidationError {
+	gen := generators.GetGenerator(docType)
+	if gen != nil {
+		ctx := &generators.GenerationContext{
+			Product:     product,
+			Lead:        lead,
+			FirmProfile: firm,
+			ExtraData:   extraData,
+			DocType:     docType,
+			Shipment:    shipment,
+		}
+		return gen.Validate(ctx)
 	}
 
-	// ALL documents
-	if firm.CompanyName == "" {
-		addErr("Company Name", "", "Firm Profile → Company Name", "Cannot be empty")
-	}
-	if firm.CompanyAddress == "" {
-		addErr("Company Address", "", "Firm Profile → Address", "Cannot be empty")
-	}
-	if product.OriginCountry == "" {
-		addErr("Origin Country", "", "Deal → Origin Country", "Cannot be empty")
-	}
-	if product.DestinationCountry == "" {
-		addErr("Destination Country", "", "Deal → Destination Country", "Cannot be empty")
-	}
+	return generators.ValidateCommon(product, lead, firm)
+}
 
-	// Proforma Invoice rules
-	if docType == "ProformaInvoice" {
-		if product.TargetPrice <= 0 {
-			addErr("Target Price", fmt.Sprintf("%.2f", product.TargetPrice), "Deal → Target Price", "Must be greater than 0")
-		}
-		if product.EstimatedQty <= 0 {
-			addErr("Quantity", fmt.Sprintf("%.2f", product.EstimatedQty), "Deal → Quantity", "Must be greater than 0")
-		}
-		if product.Incoterm == "" {
-			addErr("Incoterm", "", "Deal → Incoterm", "Cannot be empty")
-		}
-		if product.LoadingPort == "" {
-			addErr("Port of Loading", "", "Deal → Port of Loading", "Cannot be empty")
-		}
-		if product.DestinationPort == "" {
-			addErr("Port of Destination", "", "Deal → Port of Destination", "Cannot be empty")
-		}
-		if product.TargetCurrency == "" {
-			addErr("Currency", "", "Deal → Currency", "Cannot be empty")
-		}
-		if firm.BankSWIFT == "" {
-			addErr("Bank SWIFT", "", "Firm Profile → SWIFT Code", "Cannot be empty")
-		}
-		if lead.ContactName == "" {
-			addErr("Contact Name", "", "Lead → Contact Name", "Cannot be empty")
-		}
+func updateLeadWithExtraData(db *gorm.DB, lead *models.Lead, extraData map[string]string) {
+	changed := false
+	if name, ok := extraData["buyer_contact_name"]; ok && name != "" && lead.ContactName != name {
+		lead.ContactName = name
+		changed = true
 	}
-
-	// Commercial Invoice rules
-	if docType == "CommercialInvoice" {
-		if v := extraData["bl_number"]; v == "" {
-			addErr("BL Number", "", "Form Input", "Cannot be empty")
-		}
-		if v := extraData["bl_date"]; v == "" {
-			addErr("BL Date", "", "Form Input", "Must be a valid date")
-		}
-		if v := extraData["vessel_name"]; v == "" {
-			addErr("Vessel Name", "", "Form Input", "Cannot be empty")
-		}
-		if v := extraData["actual_ship_date"]; v == "" {
-			addErr("Actual Ship Date", "", "Form Input", "Must be a valid date")
-		}
+	if phone, ok := extraData["buyer_phone"]; ok && phone != "" && lead.MobileNo != phone {
+		lead.MobileNo = phone
+		changed = true
 	}
-
-	// Packing List rules
-	if docType == "PackingList" {
-		if product.EstimatedQty <= 0 {
-			addErr("Estimated Quantity", fmt.Sprintf("%.2f", product.EstimatedQty), "Deal → Quantity", "Must be greater than 0")
-		}
-		if product.EstimatedQtyUnit == "" {
-			addErr("Quantity Unit", "", "Deal → Unit", "Cannot be empty")
-		}
-
-		// extraData checks
-		for _, key := range []string{"container_no", "seal_no"} {
-			if v := extraData[key]; v == "" {
-				addErr(key, "", "Form Input", "Cannot be empty")
-			}
-		}
-		for _, key := range []string{"gross_weight_kg", "net_weight_kg", "number_of_packages"} {
-			if v := extraData[key]; v == "" {
-				addErr(key, "", "Form Input", "Must be a valid number")
-			}
-		}
+	if email, ok := extraData["buyer_email"]; ok && email != "" && lead.Email != email {
+		lead.Email = email
+		changed = true
 	}
-
-	// Shipping Instructions rules
-	if docType == "ShippingInstructions" {
-		if v := extraData["forwarder_name"]; v == "" {
-			addErr("Forwarder Name", "", "Form Input", "Cannot be empty")
-		}
+	if taxId, ok := extraData["buyer_tax_id"]; ok && taxId != "" && lead.TaxID != taxId {
+		lead.TaxID = taxId
+		changed = true
 	}
-
-	// Certificate of Origin rules
-	if docType == "CertificateOfOrigin" {
-		if product.OriginCountry == "" {
-			addErr("Origin Country", "", "Deal → Origin Country", "Cannot be empty")
-		}
+	if country, ok := extraData["buyer_country"]; ok && country != "" && lead.BuyerCountry != country {
+		// Only persist buyer_country from extraData if the deal doesn't already specify destination_country,
+		// or if it matches the deal's destination_country.
+		lead.BuyerCountry = country
+		changed = true
 	}
-
-	// Bill of Exchange rules
-	if docType == "BillOfExchange" {
-		if firm.BankName == "" || firm.BankBranch == "" {
-			addErr("Bank Name / Branch", "", "Firm Profile → Bank Details", "Cannot be empty")
-		}
-		if v := extraData["tenor"]; v == "" {
-			addErr("Tenor", "", "Form Input", "Cannot be empty")
-		} else {
-			validTenors := map[string]bool{
-				"At Sight":             true,
-				"30 days from BL date": true,
-				"60 days from BL date": true,
-				"90 days from BL date": true,
-			}
-			if !validTenors[v] {
-				addErr("Tenor", v, "Form Input", "Must be a valid tenor option")
-			}
-		}
+	if changed {
+		db.Save(lead)
 	}
-
-	// Bank Cover Letter rules
-	if docType == "BankCoverLetter" {
-		for _, key := range []string{"bank_name", "bank_address", "lc_number"} {
-			if v := extraData[key]; v == "" {
-				addErr(key, "", "Form Input", "Cannot be empty")
-			}
-		}
-	}
-
-	return errors
 }

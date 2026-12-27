@@ -1,0 +1,295 @@
+<div class="comp-wrap" *ngIf="product">
+
+  <!-- SUB-VIEW SWITCHER (Underline Tabs matching modern enterprise workspace) -->
+  <div class="comp-subtabs">
+    <button type="button" class="comp-subtab" [class.active]="complianceView === 'COMPLIANCE'" (click)="complianceView = 'COMPLIANCE'">
+      Sanctions &amp; Country Trade Rules
+    </button>
+    <button type="button" class="comp-subtab" [class.active]="complianceView === 'TRADE_INTELLIGENCE'" (click)="complianceView = 'TRADE_INTELLIGENCE'">
+      Trade Intelligence &amp; Tariffs
+    </button>
+  </div>
+
+  <!-- TRADE INTELLIGENCE VIEW -->
+  <div *ngIf="complianceView === 'TRADE_INTELLIGENCE'">
+    <app-trade-intelligence-panel
+      [productId]="product.id || 0"
+      [canViewCosts]="canViewCosts"
+      [originISO]="product.origin_country || ''"
+      [destISO]="product.destination_country || ''"
+      [hsCode]="product.hs_code || ''"
+      [shipmentValue]="(product.estimated_qty || 0) * ((product.target_price || product.estimated_unit_cost) || 0)"
+      [currency]="(product.target_price ? product.target_currency : product.unit_cost_currency) || 'USD'"
+      [savedCustomsFees]="savedCustomsFees"
+      [savedCostsCurrency]="savedCostsCurrency"
+      [cooInChecklist]="hasCooInChecklist"
+      (pnlUpdated)="pnlUpdated.emit()"
+      (hsCodeUpdated)="hsCodeUpdated.emit($event)"
+      (checklistUpdated)="checklistUpdated.emit()">
+    </app-trade-intelligence-panel>
+  </div>
+
+  <!-- UNIFIED COMPLIANCE VIEW: FULL-WIDTH VERDICT BANNER + BALANCED 2-COLUMN BODY -->
+  <ng-container *ngIf="complianceView === 'COMPLIANCE'">
+
+    <!-- Loading state -->
+    <div class="comp-card" *ngIf="!complianceStatus?.entities?.BUYER">
+      <span class="comp-eyebrow">Buyer Watchlist &amp; Fraud Check</span>
+      <p class="comp-sub">Loading live sanctions, UBO, and adverse-media screening status…</p>
+    </div>
+
+    <!-- 1. FULL-WIDTH EXECUTIVE VERDICT BANNER (RED = Match/High Risk, YELLOW = Human Review, GREEN = Cleared) -->
+    <app-buyer-sanctions-card
+      *ngIf="complianceStatus?.entities?.BUYER as buyer"
+      sectionMode="banner"
+      [buyer]="buyer"
+      [person]="complianceStatus?.entities?.PERSON"
+      [bank]="complianceStatus?.entities?.BANK"
+      [vessel]="complianceStatus?.entities?.VESSEL"
+      [notifyParty]="complianceStatus?.entities?.NOTIFY_PARTY"
+      [kybSummary]="complianceStatus?.kyb_summary"
+      [tokenPolicy]="complianceStatus?.token_policy"
+      [watchlistHealth]="complianceStatus?.watchlist_health"
+      [ofac50Enabled]="!!complianceStatus?.ofac50_enabled"
+      [osintResult]="buyer?.osint_result || complianceStatus?.entities?.PERSON?.osint_result"
+      [engineMode]="complianceStatus?.engine_mode || ''"
+      [buyerName]="lead?.organization_name || lead?.contact_name || ''"
+      [overallStatus]="complianceStatus?.overall_status || ''"
+      [redFlagCount]="complianceStatus?.red_flag_count || 0"
+      [hasHighSeverityRedFlag]="hasHighSeverityRedFlag"
+      [ofac50MatchEntities]="ofac50MatchEntities"
+      [hasPendingOfac50]="hasPendingOfac50"
+      [showDealFields]="true"
+      [showReportButtons]="true"
+      [isScreening]="isScreening"
+      [isRefreshingNews]="isRefreshingNews"
+      [isViewingCompliancePdf]="isViewingCompliancePdf"
+      [isDownloadingCompliancePdf]="isDownloadingCompliancePdf"
+      (runScreening)="runScreening.emit()"
+      (refreshNews)="refreshNews.emit()"
+      (reviewMatch)="reviewMatch.emit($event)"
+      (requestOverride)="requestOverride.emit($event)"
+      (viewReport)="viewReport.emit()"
+      (downloadReport)="downloadReport.emit()"
+    >
+      <!-- OFAC Country Alert (Red — Deal Corridor) -->
+      <div class="detail-box bad" *ngIf="complianceStatus?.country_alert">
+        <strong>{{ complianceStatus.country_alert.title }} ({{ complianceStatus.country_alert.date }})</strong>
+        <p>{{ complianceStatus.country_alert.message }}</p>
+        <p *ngIf="complianceStatus.country_alert.rule_change" class="rule-extract">{{ complianceStatus.country_alert.rule_change }}</p>
+      </div>
+    </app-buyer-sanctions-card>
+
+    <!-- 2. BALANCED 2-COLUMN BODY -->
+    <div class="comp-grid">
+
+      <!-- LEFT COLUMN: Unified Screening Breakdown + Review Callouts + Collapsed Quick Guide -->
+      <div class="comp-main">
+        <app-buyer-sanctions-card
+          *ngIf="complianceStatus?.entities?.BUYER as buyer"
+          sectionMode="breakdown"
+          [buyer]="buyer"
+          [person]="complianceStatus?.entities?.PERSON"
+          [bank]="complianceStatus?.entities?.BANK"
+          [vessel]="complianceStatus?.entities?.VESSEL"
+          [notifyParty]="complianceStatus?.entities?.NOTIFY_PARTY"
+          [kybSummary]="complianceStatus?.kyb_summary"
+          [tokenPolicy]="complianceStatus?.token_policy"
+          [watchlistHealth]="complianceStatus?.watchlist_health"
+          [ofac50Enabled]="!!complianceStatus?.ofac50_enabled"
+          [osintResult]="buyer?.osint_result || complianceStatus?.entities?.PERSON?.osint_result"
+          [engineMode]="complianceStatus?.engine_mode || ''"
+          [buyerName]="lead?.organization_name || lead?.contact_name || ''"
+          [overallStatus]="complianceStatus?.overall_status || ''"
+          [redFlagCount]="complianceStatus?.red_flag_count || 0"
+          [hasHighSeverityRedFlag]="hasHighSeverityRedFlag"
+          [ofac50MatchEntities]="ofac50MatchEntities"
+          [hasPendingOfac50]="hasPendingOfac50"
+          [showDealFields]="true"
+          [showReportButtons]="false"
+          [isScreening]="isScreening"
+          [isRefreshingNews]="isRefreshingNews"
+          (refreshNews)="refreshNews.emit()"
+        ></app-buyer-sanctions-card>
+
+        <!-- Behavioral Risk Callouts (RED left border = High, YELLOW left border = Medium/Review, GREEN = Verified) -->
+        <ng-container *ngIf="complianceStatus?.red_flags?.length > 0">
+          <div class="flag-callout"
+               *ngFor="let flag of complianceStatus.red_flags"
+               [class.high]="!flag.acknowledged && isHighSeverityFlag(flag)"
+               [class.warn]="!flag.acknowledged && !isHighSeverityFlag(flag)"
+               [class.verified]="flag.acknowledged">
+            <div class="flag-top">
+              <span class="flag-sev-pill"
+                    [class.high]="!flag.acknowledged && isHighSeverityFlag(flag)"
+                    [class.warn]="!flag.acknowledged && !isHighSeverityFlag(flag)"
+                    [class.verified]="flag.acknowledged">
+                {{ flag.acknowledged ? '✓ Verified' : (isHighSeverityFlag(flag) ? 'High Risk' : 'Review') }}
+              </span>
+              <strong class="flag-name">{{ flag.pattern_name }}</strong>
+            </div>
+            <p class="flag-desc">{{ flag.explanation }}</p>
+            <p class="flag-plain-tip" *ngIf="!flag.acknowledged && getFlagPlainTip(flag) as tip">{{ tip }}</p>
+            <p class="flag-act" *ngIf="!flag.acknowledged"><strong>Action:</strong> {{ flag.action_required }}</p>
+
+            <div class="flag-verified-meta" *ngIf="flag.acknowledged">
+              <strong>Verified by {{ flag.acknowledged_by || 'Authorized User' }}:</strong> {{ flag.acknowledged_note }}
+            </div>
+
+            <div class="flag-actions" *ngIf="!flag.acknowledged && !isHighSeverityFlag(flag)">
+              <button type="button" class="btn-verify-flag" *ngIf="verifyingFlagCode !== flag.pattern_code" [disabled]="isAcknowledgingFlag" (click)="openFlagVerify(flag)">
+                Mark Verified ✓
+              </button>
+              <div class="verify-inline-box" *ngIf="verifyingFlagCode === flag.pattern_code">
+                <input type="text" [(ngModel)]="flagVerificationNote" placeholder="Document verification note (min 5 chars)...">
+                <div class="verify-btns">
+                  <button type="button" class="btn-verify-confirm" [disabled]="isAcknowledgingFlag || flagVerificationNote.trim().length < 5" (click)="submitFlagVerify(flag)">
+                    {{ isAcknowledgingFlag ? 'Saving...' : 'Save Verification' }}
+                  </button>
+                  <button type="button" class="btn-verify-cancel" [disabled]="isAcknowledgingFlag" (click)="verifyingFlagCode = null">Cancel</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </ng-container>
+
+        <!-- Compact Collapsed-by-Default Quick Guide -->
+        <div class="comp-card comp-guide-card">
+          <button type="button" class="comp-guide-head" (click)="toggleQuickGuide()">
+            <span class="comp-guide-inline">
+              <span class="comp-guide-q">?</span>
+              <strong>Quick Guide: What do these checks mean?</strong>
+            </span>
+            <span class="comp-guide-cta">{{ showQuickGuide ? 'Hide ▴' : 'Show ▾' }}</span>
+          </button>
+          <div class="comp-guide-list" *ngIf="showQuickGuide">
+            <div class="comp-guide-row">
+              <span class="comp-guide-term">Global Watchlists</span>
+              <span class="comp-guide-desc">Checks buyer, contact, bank, ship &amp; broker against 8 official government blacklists (US OFAC, US BIS/CSL, UK, EU, UN, Canada, Switzerland, Australia).</span>
+            </div>
+            <div class="comp-guide-row">
+              <span class="comp-guide-term">Adverse News</span>
+              <span class="comp-guide-desc">Searches public news for fraud, smuggling, or enforcement stories about the buyer.</span>
+            </div>
+            <div class="comp-guide-row">
+              <span class="comp-guide-term">Ownership / UBO</span>
+              <span class="comp-guide-desc">“UBO” means the real hidden owner behind a company. Direct blacklist checks run free; multi-layer 50% ownership trees need a paid OpenSanctions key.</span>
+            </div>
+            <div class="comp-guide-row">
+              <span class="comp-guide-term">MMSI / Ship Flag</span>
+              <span class="comp-guide-desc">A 9-digit tracking ID on cargo ships. Enter it in <em>Shipments &amp; Containers</em> for automatic flag-risk checks.</span>
+            </div>
+            <div class="comp-guide-row">
+              <span class="comp-guide-term">Colors Guide</span>
+              <span class="comp-guide-desc"><strong>Red</strong> = confirmed match or high risk (stop). <strong>Yellow</strong> = human review needed. <strong>Green</strong> = cleared.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT COLUMN: Compact Live Trade Notices + Unified Lane Documents Card -->
+      <div class="comp-side">
+
+        <!-- Live WTO ePing SPS/TBT Notices (Clean hairline rows, zero repeated green boxes) -->
+        <div class="comp-card wto-notices-panel" *ngIf="totalNoticeCount > 0 || advisoriesPending || highlightedAlert">
+          <div class="wto-panel-head">
+            <div>
+              <div class="wto-title-line">
+                <h4 class="wto-panel-title">
+                  Live Trade Notices
+                  <ng-container *ngIf="advisoriesPending && totalNoticeCount === 0; else noticeCountTpl">
+                    <span class="wto-muted-count">· Syncing…</span>
+                  </ng-container>
+                  <ng-template #noticeCountTpl>
+                    ({{ primaryNoticeViews.length }})
+                  </ng-template>
+                </h4>
+                <span class="wto-advisory-pill">{{ advisoriesPending ? 'Syncing' : 'Advisory Only' }}</span>
+              </div>
+              <p class="wto-panel-sub">Buyer country rules — won’t block your deal.</p>
+            </div>
+          </div>
+
+          <div *ngIf="advisoriesPending && totalNoticeCount === 0" class="wto-syncing-note">
+            <span class="wto-sync-dot"></span>
+            Fetching live WTO ePing notices for <strong>{{ destinationFullName || product.destination_country }}</strong> (HS {{ product.hs_code || 'N/A' }})…
+          </div>
+
+          <div *ngIf="!advisoriesPending && totalNoticeCount === 0" class="wto-empty-note">
+            No active unreviewed WTO notices match HS <strong>{{ product.hs_code || 'N/A' }}</strong> for {{ destinationFullName || product.destination_country }}.
+          </div>
+
+          <div *ngIf="totalNoticeCount > 0 && primaryNoticeViews.length === 0" class="wto-empty-note">
+            No active notices target <strong>{{ originDisplayName }}</strong> or general imports. {{ otherOriginNoticeViews.length }} other-origin notice{{ otherOriginNoticeViews.length > 1 ? 's' : '' }} collapsed below.
+          </div>
+
+          <div class="wto-flat-list" *ngIf="primaryNoticeViews.length > 0">
+            <ng-container *ngFor="let view of primaryNoticeViews; trackBy: trackByAdvisory">
+              <ng-container *ngTemplateOutlet="wtoNoticeCard; context: { $implicit: view }"></ng-container>
+            </ng-container>
+          </div>
+
+          <button
+            *ngIf="otherOriginNoticeViews.length > 0"
+            type="button"
+            class="wto-other-toggle"
+            (click)="showOtherOriginNotices = !showOtherOriginNotices">
+            <span>
+              {{ showOtherOriginNotices ? 'Hide' : 'Show' }} {{ otherOriginNoticeViews.length }} notice{{ otherOriginNoticeViews.length > 1 ? 's' : '' }} targeting other origins
+              <span class="wto-other-countries" *ngIf="otherOriginSummaryLabel">({{ otherOriginSummaryLabel }})</span>
+            </span>
+            <span class="wto-toggle-cta">{{ showOtherOriginNotices ? '▴' : '▾' }}</span>
+          </button>
+
+          <div class="wto-flat-list wto-other-list" *ngIf="showOtherOriginNotices && otherOriginNoticeViews.length > 0">
+            <ng-container *ngFor="let view of otherOriginNoticeViews; trackBy: trackByAdvisory">
+              <ng-container *ngTemplateOutlet="wtoNoticeCard; context: { $implicit: view }"></ng-container>
+            </ng-container>
+          </div>
+
+          <ng-template #wtoNoticeCard let-view>
+            <div class="wto-flat-row"
+                 [class.highlighted]="isHighlightedAlert(view.advisory)"
+                 [class.other-origin]="view.isOtherOrigin">
+              <div class="wto-row-meta">
+                <span class="wto-area-inline" [class.sps]="(view.advisory.area || '').toUpperCase() === 'SPS'">
+                  {{ (view.advisory.area || 'TBT').toUpperCase() }}
+                </span>
+                <span class="wto-symbol-inline" *ngIf="view.advisory.document_symbol" [title]="view.advisory.document_symbol">
+                  {{ getPrimaryWtoSymbol(view.advisory.document_symbol) }}
+                  <span *ngIf="getExtraWtoSymbolCount(view.advisory.document_symbol) > 0">+{{ getExtraWtoSymbolCount(view.advisory.document_symbol) }}</span>
+                </span>
+                <span class="wto-date-inline" *ngIf="view.advisory.published_date">· {{ view.advisory.published_date | date:'d MMM yyyy' }}</span>
+                <span class="wto-scope-inline" *ngIf="view.scope === 'match'">· Origin Match</span>
+              </div>
+              <div class="wto-item-title">{{ view.advisory.title }}</div>
+              <div class="wto-row-actions">
+                <a *ngIf="getSafeWtoUrl(view.advisory) as safeUrl" [href]="safeUrl" target="_blank" rel="noopener noreferrer" class="wto-ext-link">
+                  <span>Official Notice</span>
+                  <span aria-hidden="true">↗</span>
+                </a>
+                <button type="button" class="wto-dismiss-btn" (click)="dismissAdvisory.emit(view.advisory.id)">
+                  <span aria-hidden="true">✓</span>
+                  <span>Mark Reviewed</span>
+                </button>
+              </div>
+            </div>
+          </ng-template>
+        </div>
+
+        <!-- Unified Documents Card (matches slate/indigo system, zero legacy teal box) -->
+        <app-compliance-accordion
+          [isExpanded]="true"
+          [product]="product"
+          [complianceRule]="complianceRule"
+          [complianceMatrix]="complianceMatrix"
+          [originFullName]="originFullName"
+          [destinationFullName]="destinationFullName"
+          [isFetchingCompliance]="isFetchingCompliance"
+          [complianceMessage]="complianceMessage">
+        </app-compliance-accordion>
+      </div>
+
+    </div>
+  </ng-container>
+</div>

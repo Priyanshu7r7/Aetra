@@ -199,11 +199,27 @@ func renderCommercialInvoicePDF(pdf *RevoximPdf, data map[string]interface{}, fi
 	pdf.SetFont("Arial", "B", 8.5)
 	pdf.MultiCell(colW, 4, safeStr(data, "buyer_country", ""), "", "L", false)
 
+	if contact := safeStr(data, "buyer_contact_name", ""); contact != "" {
+		pdf.SetX(18 + colW + gap)
+		pdf.SetFont("Arial", "", 8.5)
+		pdf.MultiCell(colW, 4, "Attn: "+contact, "", "L", false)
+	}
+	if phone := safeStr(data, "buyer_phone", ""); phone != "" {
+		pdf.SetX(18 + colW + gap)
+		pdf.SetFont("Arial", "", 8.5)
+		pdf.MultiCell(colW, 4, "Phone: "+phone, "", "L", false)
+	}
 	email := safeStr(data, "buyer_email", "")
 	if email != "" {
 		pdf.SetX(18 + colW + gap)
 		pdf.SetFont("Arial", "", 8.5)
-		pdf.MultiCell(colW, 4, email, "", "L", false)
+		pdf.MultiCell(colW, 4, "Email: "+email, "", "L", false)
+	}
+	if tax := safeStr(data, "buyer_tax_id", ""); tax != "" {
+		label := safeStr(data, "buyer_tax_label", "Tax ID")
+		pdf.SetX(18 + colW + gap)
+		pdf.SetFont("Arial", "B", 8.5)
+		pdf.MultiCell(colW, 4, label+": "+tax, "", "L", false)
 	}
 
 	// CONSIGNEE AND NOTIFY PARTY
@@ -237,9 +253,27 @@ func renderCommercialInvoicePDF(pdf *RevoximPdf, data map[string]interface{}, fi
 		notifyPartyName = "Same as Buyer"
 	}
 	pdf.MultiCell(colW, 4, notifyPartyName, "", "L", false)
-	if notifyPartyAddr != "—" {
+	if notifyPartyAddr != "—" && notifyPartyAddr != "" {
 		pdf.SetX(18 + colW + gap)
 		pdf.MultiCell(colW, 4, notifyPartyAddr, "", "L", false)
+	}
+
+	alsoNotifyName := safeStr(data, "also_notify_name", "")
+	alsoNotifyAddr := safeStr(data, "also_notify_address", "")
+	if alsoNotifyName != "" && alsoNotifyName != "—" && alsoNotifyName != "SAME AS NOTIFY PARTY" {
+		pdf.Ln(1)
+		pdf.SetX(18 + colW + gap)
+		pdf.SetFont("Arial", "B", 7)
+		pdf.SetTextColor(100, 116, 139)
+		pdf.CellFormat(colW, 4, "ALSO NOTIFY (CUSTOMS BROKER):", "", 1, "L", false, 0, "")
+		pdf.SetX(18 + colW + gap)
+		pdf.SetFont("Arial", "", 8.5)
+		pdf.SetTextColor(15, 23, 42)
+		pdf.MultiCell(colW, 4, alsoNotifyName, "", "L", false)
+		if alsoNotifyAddr != "" && alsoNotifyAddr != "—" {
+			pdf.SetX(18 + colW + gap)
+			pdf.MultiCell(colW, 4, alsoNotifyAddr, "", "L", false)
+		}
 	}
 
 	rightY := pdf.GetY()
@@ -442,7 +476,12 @@ func renderCommercialInvoicePDF(pdf *RevoximPdf, data map[string]interface{}, fi
 	pdf.CellFormat(w4, 6, " Quantity", "1", 0, "C", true, 0, "")
 	pdf.CellFormat(w5, 6, " Unit", "1", 0, "C", true, 0, "")
 	curr := safeStr(data, "currency", "USD")
-	pdf.CellFormat(w6, 6, " Unit Price ("+curr+")", "1", 0, "R", true, 0, "")
+	unitHeader := safeStr(data, "unit_header", "Unit Price")
+	// Make sure only the first letter is capitalized for Commercial Invoice to match its styling
+	if strings.HasPrefix(unitHeader, "RATE PER ") {
+		unitHeader = "Rate per " + unitHeader[9:]
+	}
+	pdf.CellFormat(w6, 6, " " + unitHeader + " ("+curr+")", "1", 0, "R", true, 0, "")
 	pdf.CellFormat(w7, 6, " Amount ("+curr+")", "1", 1, "R", true, 0, "")
 
 	// Data Row
@@ -528,6 +567,33 @@ func renderCommercialInvoicePDF(pdf *RevoximPdf, data map[string]interface{}, fi
 	pdf.CellFormat(w1+w2+w3+w4, 7, " "+grandTotalTxt, "1", 0, "L", true, 0, "")
 	pdf.SetFont("Arial", "I", 8)
 	pdf.CellFormat(w5+w6+w7, 7, words+" ", "1", 1, "R", true, 0, "")
+
+	// Split TT (Advance Deducted + Net Balance Due)
+	isSplitTT, _ := data["is_split_tt"].(bool)
+	if !isSplitTT && safeStr(data, "is_split_tt", "") == "true" {
+		isSplitTT = true
+	}
+	if isSplitTT {
+		pdf.SetFillColor(254, 242, 242)
+		pdf.SetTextColor(185, 28, 28)
+		pdf.SetFont("Arial", "B", 8)
+		depRef := safeStr(data, "deposit_ref", "")
+		depPct := safeStr(data, "deposit_percent", "30%")
+		depLabel := fmt.Sprintf("Less: Advance Payment Received (%s)", depPct)
+		if depRef != "" {
+			depLabel += fmt.Sprintf(" [UTR: %s]", depRef)
+		}
+		pdf.CellFormat(w1+w2+w3+w4+w5+w6, 6, depLabel+" ", "1", 0, "R", true, 0, "")
+		pdf.CellFormat(w7, 6, "-"+safeStr(data, "deposit_amount_formatted", "")+" ", "1", 1, "R", true, 0, "")
+
+		// Net Balance Due
+		pdf.SetFillColor(240, 253, 244)
+		pdf.SetTextColor(22, 101, 52)
+		pdf.SetFont("Arial", "B", 8.5)
+		balPct := safeStr(data, "balance_percent", "70%")
+		pdf.CellFormat(w1+w2+w3+w4+w5+w6, 6, fmt.Sprintf("NET BALANCE PAYABLE AGAINST B/L COPY (%s): ", balPct), "1", 0, "R", true, 0, "")
+		pdf.CellFormat(w7, 6, safeStr(data, "balance_amount_formatted", "")+" ", "1", 1, "R", true, 0, "")
+	}
 
 	// Weight rows
 	pdf.SetTextColor(15, 23, 42)

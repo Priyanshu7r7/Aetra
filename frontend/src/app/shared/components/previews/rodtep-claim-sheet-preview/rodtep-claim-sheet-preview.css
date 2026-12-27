@@ -1,0 +1,426 @@
+:host {
+  display: block;
+  margin: 0 auto;
+}
+
+.rodtep-preview-wrapper {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  color: #0f172a;
+  font-size: 7.5pt;
+  line-height: 1.25;
+  background: #ffffff;
+  -webkit-font-smoothing: antialiased;
+}
+
+.a4-container {
+  width: 210mm;
+  min-height: 297mm;
+  max-height: 297mm;
+  margin: 0 auto;
+  background: #ffffff;
+  position: relative;
+  box-sizing: border-box;
+  padding: 8mm 12mm 6mm 12mm;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+}
+
+.watermarked::after {
+  content: "DRAFT";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-45deg);
+  font-size: 11rem;
+  font-weight: 950;
+  color: rgba(0, 0, 0, 0.04);
+  pointer-events: none;
+  white-space: nowrap;
+  letter-spacing: 0.1em;
+  z-index: 100;
+}
+
+/* Tricolor Authority Ribbon */
+.tricolor-stripe {
+  height: 3px;
+  width: 100%;
+  display: flex;
+  margin-bottom: 6px;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.stripe-saffron {
+  flex: 1;
+  background: #FF9933;
+}
+
+.stripe-white {
+  flex: 1;
+  background: #cbd5e1;
+}
+
+.stripe-green {
+  flex: 1;
+  background: #138808;
+}
+
+/* Header Bar */
+.header-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  border-bottom: 2px solid #1e3a8a;
+  padding-bottom: 6px;
+  margin-bottom: 6px;
+  gap: 14px;
+}
+
+.header-left {
+  flex: 1.05;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.firm-logo-img {
+  max-height: 42px;
+  max-width: 140px;
+  object-fit: contain;
+  margin-bottom: 2px;
+}
+
+.firm-name {
+  font-size: 11pt;
+  font-weight: 900;
+  color: #0f172a;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.firm-address {
+  font-size: 7pt;
+  color: #475569;
+  line-height: 1.2;
+}
+
+.firm-contacts {
+  font-size: 7pt;
+  color: #334155;
+  font-weight: 500;
+}
+
+.header-right {
+  flex: 1.25;
+  text-align: right;
+}
+
+.doc-title-main {
+  font-size: 11.5pt;
+  font-weight: 950;
+  color: #1e3a8a;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.doc-subtitle {
+  font-size: 6.8pt;
+  font-weight: 700;
+  color: #0284c7;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  margin-top: 1px;
+}
+
+.doc-statute {
+  font-size: 6.5pt;
+  color: #64748b;
+  font-style: italic;
+  margin-bottom: 4px;
+}
+
+.meta-pills-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2.5px 8px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  padding: 4px 8px;
+  text-align: left;
+  font-size: 6.8pt;
+}
+
+.meta-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.meta-item.meta-item-full {
+  grid-column: span 2;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px dotted #cbd5e1;
+  padding-bottom: 2px;
+  margin-bottom: 1px;
+}
+
+.meta-item strong {
+  color: #475569;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.meta-item span {
+  color: #0f172a;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.meta-ref-badge {
+  font-family: 'SF Mono', Consolas, Monaco, monospace;
+  font-size: 7.2pt;
+  font-weight: 900;
+  color: #1e3a8a;
+  letter-spacing: 0.02em;
+}
+
+/* Advisory Box */
+.advisory-box {
+  background: #fffbeb;
+  border: 1px solid #f59e0b;
+  border-left: 4px solid #d97706;
+  border-radius: 3px;
+  padding: 4px 8px;
+  margin-bottom: 5px;
+  font-size: 6.6pt;
+  line-height: 1.25;
+  color: #92400e;
+}
+
+.advisory-box strong {
+  font-weight: 800;
+  color: #b45309;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+/* Section Block Styles */
+.section-block {
+  margin-bottom: 5px;
+}
+
+.section-header {
+  background: #1e293b;
+  color: #ffffff;
+  font-size: 6.8pt;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 2.5px 6px;
+  border-radius: 2px 2px 0 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.section-tag {
+  font-size: 6pt;
+  font-weight: 600;
+  color: #94a3b8;
+}
+
+/* Customs Tables */
+.customs-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 7pt;
+  border: 1px solid #cbd5e1;
+}
+
+.customs-table td {
+  border: 1px solid #e2e8f0;
+  padding: 2.5px 5px;
+  vertical-align: middle;
+}
+
+.lbl {
+  width: 18%;
+  background: #f8fafc;
+  color: #475569;
+  font-weight: 700;
+  font-size: 6.8pt;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.val {
+  width: 32%;
+  color: #0f172a;
+  font-weight: 600;
+}
+
+.val-bold {
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.val-highlight {
+  font-weight: 800;
+  color: #1e3a8a;
+}
+
+.val-hsn {
+  font-family: 'SF Mono', Consolas, Monaco, monospace;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.val-green {
+  font-weight: 900;
+  color: #15803d;
+}
+
+.val-rate {
+  font-family: 'SF Mono', Consolas, Monaco, monospace;
+  font-weight: 800;
+  color: #0284c7;
+}
+
+/* Cargo & Computation Item Table */
+.item-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 7pt;
+  border: 1px solid #cbd5e1;
+}
+
+.item-table th {
+  background: #0f172a;
+  color: #f8fafc;
+  font-size: 6.4pt;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 3px 5px;
+  border: 1px solid #1e293b;
+  text-align: left;
+}
+
+.item-table td {
+  border: 1px solid #e2e8f0;
+  padding: 3px 5px;
+  color: #0f172a;
+  vertical-align: middle;
+}
+
+.item-table tr:nth-child(even) {
+  background: #f8fafc;
+}
+
+.item-total-row {
+  background: #f0fdf4 !important;
+  font-weight: 800;
+  border-top: 1.5px solid #16a34a;
+}
+
+.total-green-val {
+  font-size: 8.5pt;
+  font-weight: 900;
+  color: #15803d;
+  font-family: 'SF Mono', Consolas, Monaco, monospace;
+}
+
+/* Declaration Text */
+.legal-declaration-box {
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  border-radius: 3px;
+  padding: 4px 7px;
+  margin-bottom: 5px;
+  font-size: 6.4pt;
+  line-height: 1.25;
+  color: #334155;
+  text-align: justify;
+}
+
+.legal-declaration-box ol {
+  margin: 2px 0 0 14px;
+  padding: 0;
+}
+
+.legal-declaration-box li {
+  margin-bottom: 1.5px;
+}
+
+.legal-declaration-box strong {
+  color: #0f172a;
+}
+
+/* Signature Cards */
+.signatures-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.signature-card {
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  padding: 5px 8px;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 72px;
+}
+
+.sig-card-title {
+  font-size: 6.6pt;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: #1e3a8a;
+  border-bottom: 1px solid #e2e8f0;
+  padding-bottom: 2px;
+  margin-bottom: 2px;
+  display: flex;
+  justify-content: space-between;
+}
+
+.sig-body {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+}
+
+.sig-img {
+  max-height: 34px;
+  max-width: 100px;
+  object-fit: contain;
+}
+
+.stamp-img {
+  max-height: 34px;
+  max-width: 65px;
+  object-fit: contain;
+}
+
+.sig-meta {
+  font-size: 6.6pt;
+  color: #475569;
+  line-height: 1.2;
+}
+
+.sig-meta strong {
+  color: #0f172a;
+}

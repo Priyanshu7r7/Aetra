@@ -1,20 +1,38 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, throwError } from 'rxjs';
+import { catchError, shareReplay, tap } from 'rxjs/operators';
 import { Lead } from '../models/lead.interface';
-import { LeadProduct } from '../models/lead-product.interface';
-import { ComplianceResult } from '../models/compliance-rule.interface';
+import { LeadNoteCategory, LeadNoteEntry } from '../models/lead-note.interface';
+import { LeadProduct, LeadDealsPageResult, LeadMinimalItem, ResolvedDealRef } from '../models/lead-product.interface';
+import { ComplianceResult, ComplianceMatrix } from '../models/compliance-rule.interface';
 import { DealCosts } from '../models/deal-costs.interface';
 import { DealPhaseConfirmation } from '../models/deal-phase-confirmation.interface';
 import { AuthService } from './auth.service';
+
+import { DocumentService } from './document.service';
+import { DealHealthService } from './deal-health.service';
+import { ProductService } from './product.service';
+import { DealShareService } from './deal-share.service';
 
 @Injectable({
   providedIn: 'root'
 })
 export class ApiService {
-  private apiUrl = 'http://localhost:8080/api';
+  public apiUrl = 'http://localhost:8080/api';
+  private cachedAuthToken = '';
+  private dealRefCache = new Map<string, Observable<ResolvedDealRef>>();
+  private firmProfileCache$: Observable<any> | null = null;
+  private contactsLeadsSnapshot: Lead[] | null = null;
 
-  constructor(private http: HttpClient, private authService: AuthService) {}
+  constructor(
+    private http: HttpClient,
+    private authService: AuthService,
+    private documentService: DocumentService,
+    private dealHealthService: DealHealthService,
+    private productService: ProductService,
+    private dealShareService: DealShareService
+  ) { }
 
   private getHeaders(): { headers: HttpHeaders } {
     return { headers: new HttpHeaders({ 'Authorization': `Bearer ${this.authService.getToken()}` }) };
@@ -24,15 +42,33 @@ export class ApiService {
     return this.apiUrl.replace('/api', '');
   }
 
+  getDocumentUrl(filePath: string): string {
+    if (!filePath) return '';
+    if (filePath.startsWith('http://') || filePath.startsWith('https://')) {
+      return encodeURI(filePath);
+    }
+    const cleanPath = filePath.startsWith('/') ? filePath.substring(1) : filePath;
+    return encodeURI(`${this.getBaseUrl()}/${cleanPath}`);
+  }
+
+  downloadUploadedFile(filePath: string): Observable<Blob> {
+    const url = this.getDocumentUrl(filePath);
+    return this.http.get(`${url}?cb=${new Date().getTime()}`, { responseType: 'blob' });
+  }
+
   getPlatformTenants(): Observable<any[]> {
     return this.http.get<any[]>(`${this.apiUrl}/users/platform-tenants`, this.getHeaders());
+  }
+
+  getBuyers(): Observable<any[]> {
+    return this.http.get<any[]>(`${this.apiUrl}/admin/buyers`, this.getHeaders());
   }
 
   deleteUser(id: number): Observable<any> {
     return this.http.delete(`${this.apiUrl}/users/${id}`, this.getHeaders());
   }
 
-  updateUser(id: number, data: {name: string, email: string}): Observable<any> {
+  updateUser(id: number, data: { name: string, email: string }): Observable<any> {
     return this.http.put(`${this.apiUrl}/users/${id}`, data, this.getHeaders());
   }
 
@@ -40,8 +76,73 @@ export class ApiService {
     return this.http.get<Lead[]>(`${this.apiUrl}/leads`, this.getHeaders());
   }
 
-  getLead(id: number): Observable<Lead> {
+  getCachedContactsLeads(): Lead[] | null {
+    this.syncSessionCaches();
+    return this.contactsLeadsSnapshot;
+  }
+
+  getContactsLeads(): Observable<Lead[]> {
+    this.syncSessionCaches();
+    return this.http.get<Lead[]>(`${this.apiUrl}/leads?view=contacts`, this.getHeaders()).pipe(
+      tap(leads => {
+        this.contactsLeadsSnapshot = leads || [];
+      })
+    );
+  }
+
+  getMinimalLeads(): Observable<LeadMinimalItem[]> {
+    return this.http.get<LeadMinimalItem[]>(`${this.apiUrl}/leads?fields=minimal`, this.getHeaders());
+  }
+
+  getLead(id: number | string): Observable<Lead> {
     return this.http.get<Lead>(`${this.apiUrl}/leads/${id}`, this.getHeaders());
+  }
+
+  getLeadSummary(id: number | string): Observable<Lead> {
+    return this.http.get<Lead>(`${this.apiUrl}/leads/${id}?view=summary`, this.getHeaders());
+  }
+
+  private syncSessionCaches(): void {
+    const token = this.authService.getToken() || '';
+    if (token !== this.cachedAuthToken) {
+      this.cachedAuthToken = token;
+      this.dealRefCache.clear();
+      this.firmProfileCache$ = null;
+      this.contactsLeadsSnapshot = null;
+    }
+  }
+
+  invalidateFirmProfileCache(): void {
+    this.firmProfileCache$ = null;
+  }
+
+  resolveDealRef(dealRef: number | string): Observable<ResolvedDealRef> {
+    this.syncSessionCaches();
+    const key = String(dealRef).trim();
+    const cached = this.dealRefCache.get(key);
+    if (cached) return cached;
+
+    const req$ = this.http.get<ResolvedDealRef>(`${this.apiUrl}/leads/deals/${key}/resolve`, this.getHeaders()).pipe(
+      shareReplay(1),
+      catchError(err => {
+        this.dealRefCache.delete(key);
+        return throwError(() => err);
+      })
+    );
+    this.dealRefCache.set(key, req$);
+    return req$;
+  }
+
+  getLeadDealsPage(
+    leadId: number | string,
+    params: { status?: 'all' | 'running' | 'closed'; q?: string; page?: number; limit?: number }
+  ): Observable<LeadDealsPageResult> {
+    const query = new URLSearchParams();
+    if (params.status) query.set('status', params.status);
+    if (params.q && params.q.trim()) query.set('q', params.q.trim());
+    query.set('page', String(params.page ?? 1));
+    query.set('limit', String(params.limit ?? 8));
+    return this.http.get<LeadDealsPageResult>(`${this.apiUrl}/leads/${leadId}/deals?${query.toString()}`, this.getHeaders());
   }
 
   createLead(data: Partial<Lead>): Observable<Lead> {
@@ -57,35 +158,51 @@ export class ApiService {
   }
 
   addLeadProduct(leadId: number, productDetails: any): Observable<any> {
-    return this.http.post(`${this.apiUrl}/leads/${leadId}/products`, productDetails, this.getHeaders());
+    return this.productService.addLeadProduct(leadId, productDetails);
   }
 
   updateLeadProduct(productId: number, productDetails: any): Observable<any> {
-    return this.http.put(`${this.apiUrl}/leads/products/${productId}`, productDetails, this.getHeaders());
+    return this.productService.updateLeadProduct(productId, productDetails);
+  }
+
+  getProductShipments(leadId: number, productId: number): Observable<any[]> {
+    return this.productService.getProductShipments(leadId, productId);
+  }
+
+  createProductShipment(leadId: number, productId: number, shipment: any): Observable<any> {
+    return this.productService.createProductShipment(leadId, productId, shipment);
+  }
+
+  updateProductShipment(leadId: number, productId: number, shipmentId: number, data: any): Observable<any> {
+    return this.productService.updateProductShipment(leadId, productId, shipmentId, data);
+  }
+
+  deleteProductShipment(leadId: number, productId: number, shipmentId: number): Observable<any> {
+    return this.productService.deleteProductShipment(leadId, productId, shipmentId);
   }
 
   copyShipmentDetails(sourceProductId: number, targetProductId: number): Observable<any> {
-    return this.http.post(`${this.apiUrl}/leads/products/${sourceProductId}/copy-shipment-to/${targetProductId}`, {}, this.getHeaders());
+    return this.productService.copyShipmentDetails(sourceProductId, targetProductId);
   }
 
   duplicateDeal(productId: number, targetLeadId: number): Observable<LeadProduct> {
-    return this.http.post<LeadProduct>(`${this.apiUrl}/leads/products/${productId}/duplicate`, { lead_id: targetLeadId }, this.getHeaders());
+    return this.productService.duplicateDeal(productId, targetLeadId);
   }
 
-  removeLeadProduct(productId: number): Observable<any> {
-    return this.http.delete(`${this.apiUrl}/leads/products/${productId}`, this.getHeaders());
+  removeLeadProduct(productId: number, reason?: string): Observable<any> {
+    return this.productService.removeLeadProduct(productId, reason);
   }
 
   permanentDeleteLeadProduct(productId: number): Observable<any> {
-    return this.http.delete(`${this.apiUrl}/leads/products/${productId}/permanent`, this.getHeaders());
+    return this.productService.permanentDeleteLeadProduct(productId);
   }
 
   getDeletedLeads(): Observable<Lead[]> {
     return this.http.get<Lead[]>(`${this.apiUrl}/leads/deleted`, this.getHeaders());
   }
 
-  bulkDeleteLeads(ids: number[]): Observable<any> {
-    return this.http.post(`${this.apiUrl}/leads/bulk-delete`, { ids }, this.getHeaders());
+  bulkDeleteLeads(ids: number[], reason?: string): Observable<any> {
+    return this.http.post(`${this.apiUrl}/leads/bulk-delete`, { ids, reason: reason || '' }, this.getHeaders());
   }
 
   restoreLead(id: number): Observable<any> {
@@ -93,7 +210,7 @@ export class ApiService {
   }
 
   restoreProduct(id: number): Observable<any> {
-    return this.http.put(`${this.apiUrl}/leads/products/${id}/restore`, {}, this.getHeaders());
+    return this.productService.restoreProduct(id);
   }
 
   getArchivedItems(): Observable<any[]> {
@@ -116,81 +233,104 @@ export class ApiService {
     return this.http.put<Lead>(`${this.apiUrl}/leads/${id}`, lead, this.getHeaders());
   }
 
+  getDealShipments(leadId: number, productId: number): Observable<any[]> {
+    return this.http.get<any[]>(`${this.apiUrl}/leads/${leadId}/products/${productId}/shipments`, this.getHeaders());
+  }
+
   updateProductStage(productId: number, stage: number): Observable<any> {
-    return this.http.patch(`${this.apiUrl}/leads/products/${productId}/stage`, { stage }, this.getHeaders());
+    return this.productService.updateProductStage(productId, stage);
   }
 
   updatePaymentMethod(productId: number, method: string): Observable<any> {
-    return this.http.patch(`${this.apiUrl}/leads/products/${productId}/payment-method`, { payment_method: method }, this.getHeaders());
+    return this.productService.updatePaymentMethod(productId, method);
   }
 
   updateProductRFQ(productId: number, data: { quantity: string, quality: string, duration: string }): Observable<any> {
-    return this.http.patch(`${this.apiUrl}/leads/products/${productId}/rfq`, data, this.getHeaders());
+    return this.productService.updateProductRFQ(productId, data);
   }
 
   uploadProductDocument(productId: number, formData: FormData): Observable<any> {
-    return this.http.post(`${this.apiUrl}/leads/products/${productId}/documents`, formData, this.getHeaders());
+    return this.documentService.uploadProductDocument(productId, formData);
   }
 
   getVaultDocuments(productId: number): Observable<any> {
-    return this.http.get<any>(`${this.apiUrl}/leads/products/${productId}/documents/vault`, this.getHeaders());
+    return this.documentService.getVaultDocuments(productId);
   }
 
   getProductComplianceRules(productId: number): Observable<any> {
-    return this.http.get<any>(`${this.apiUrl}/leads/products/${productId}/compliance-rules`, this.getHeaders());
+    return this.productService.getProductComplianceRules(productId);
   }
 
   verifyDocument(docId: number): Observable<any> {
-    return this.http.post(`${this.apiUrl}/leads/documents/${docId}/verify`, {}, this.getHeaders());
+    return this.documentService.verifyDocument(docId);
   }
 
   verifyDocumentAI(docId: number): Observable<any> {
-    return this.http.post(`${this.apiUrl}/leads/documents/${docId}/verify-ai`, {}, this.getHeaders());
+    return this.documentService.verifyDocumentAI(docId);
+  }
+
+  overrideDocumentAI(docId: number, justification: string): Observable<any> {
+    return this.documentService.overrideDocumentAI(docId, justification);
   }
 
   bulkDownloadDocuments(productId: number): Observable<Blob> {
-    return this.http.get(`${this.apiUrl}/leads/products/${productId}/documents/bulk`, {
-      headers: new HttpHeaders({ 'Authorization': `Bearer ${this.authService.getToken()}` }),
-      responseType: 'blob'
-    });
+    return this.documentService.bulkDownloadDocuments(productId);
   }
 
   deleteProductDocument(productId: number, stage: number): Observable<any> {
-    return this.http.delete(`${this.apiUrl}/leads/products/${productId}/documents/${stage}`, this.getHeaders());
+    return this.documentService.deleteProductDocument(productId, stage);
   }
 
   // Deal Activity endpoints (per product)
   addDealActivity(productId: number, data: any): Observable<any> {
-    return this.http.post(`${this.apiUrl}/leads/products/${productId}/activities`, data, this.getHeaders());
+    return this.productService.addDealActivity(productId, data);
   }
 
   getDealActivities(productId: number): Observable<any[]> {
-    return this.http.get<any[]>(`${this.apiUrl}/leads/products/${productId}/activities`, this.getHeaders());
+    return this.productService.getDealActivities(productId);
   }
 
   deleteDealActivity(activityId: number): Observable<any> {
-    return this.http.delete(`${this.apiUrl}/leads/activities/${activityId}`, this.getHeaders());
+    return this.productService.deleteDealActivity(activityId);
   }
 
   // ── Firm Profile ──────────────────────────────────────────
-  getFirmProfile(): Observable<any> {
-    return this.http.get(`${this.apiUrl}/firm/profile`, this.getHeaders());
+  getFirmProfile(forceRefresh = false): Observable<any> {
+    this.syncSessionCaches();
+    if (forceRefresh || !this.firmProfileCache$) {
+      this.firmProfileCache$ = this.http.get(`${this.apiUrl}/firm/profile`, this.getHeaders()).pipe(
+        shareReplay(1),
+        catchError(err => {
+          this.firmProfileCache$ = null;
+          return throwError(() => err);
+        })
+      );
+    }
+    return this.firmProfileCache$;
   }
 
   saveFirmProfile(data: any): Observable<any> {
-    return this.http.put(`${this.apiUrl}/firm/profile`, data, this.getHeaders());
+    return this.http.put(`${this.apiUrl}/firm/profile`, data, this.getHeaders()).pipe(
+      tap(() => this.invalidateFirmProfileCache())
+    );
   }
 
   uploadFirmStamp(formData: FormData): Observable<any> {
-    return this.http.post(`${this.apiUrl}/firm/profile/stamp`, formData, this.getHeaders());
+    return this.http.post(`${this.apiUrl}/firm/profile/stamp`, formData, this.getHeaders()).pipe(
+      tap(() => this.invalidateFirmProfileCache())
+    );
   }
 
   uploadFirmSignature(formData: FormData): Observable<any> {
-    return this.http.post(`${this.apiUrl}/firm/profile/signature`, formData, this.getHeaders());
+    return this.http.post(`${this.apiUrl}/firm/profile/signature`, formData, this.getHeaders()).pipe(
+      tap(() => this.invalidateFirmProfileCache())
+    );
   }
 
   uploadFirmLogo(formData: FormData): Observable<any> {
-    return this.http.post(`${this.apiUrl}/firm/profile/logo`, formData, this.getHeaders());
+    return this.http.post(`${this.apiUrl}/firm/profile/logo`, formData, this.getHeaders()).pipe(
+      tap(() => this.invalidateFirmProfileCache())
+    );
   }
 
   // ── Document Generation ───────────────────────────────────
@@ -198,8 +338,8 @@ export class ApiService {
     return this.http.post(`${this.apiUrl}/leads/products/${productId}/generate/${docType}`, extraData || {}, this.getHeaders());
   }
 
-  getDocumentReadiness(productId: number, docType: string): Observable<any> {
-    return this.http.get<any>(`${this.apiUrl}/leads/products/${productId}/readiness/${docType}`, this.getHeaders());
+  getDocumentReadiness(productId: number, docType: string, shipmentId?: number | null): Observable<any> {
+    return this.dealHealthService.getDocumentReadiness(productId, docType, shipmentId);
   }
 
   getGeneratedDocs(productId: number): Observable<any[]> {
@@ -216,6 +356,10 @@ export class ApiService {
 
   deleteGeneratedDoc(docId: number): Observable<any> {
     return this.http.delete(`${this.apiUrl}/leads/products/generated/${docId}`, this.getHeaders());
+  }
+
+  updateGeneratedDocData(docId: number, fields: Record<string, any>): Observable<any> {
+    return this.http.patch(`${this.apiUrl}/leads/products/generated/${docId}/data`, { fields }, this.getHeaders());
   }
 
   finalizeDocument(docId: number): Observable<any> {
@@ -239,7 +383,7 @@ export class ApiService {
   }
 
   restoreLeadProduct(productId: number): Observable<any> {
-    return this.http.post(`${this.apiUrl}/leads/products/${productId}/restore`, {}, this.getHeaders());
+    return this.productService.restoreProduct(productId);
   }
 
   restoreAllLeadProducts(leadId: number): Observable<any> {
@@ -269,80 +413,117 @@ export class ApiService {
     });
   }
 
-  generateShareToken(productId: number): Observable<{token: string}> {
-    return this.http.post<{token: string}>(`${this.apiUrl}/leads/products/${productId}/share-token`, {}, this.getHeaders());
+  generateShareToken(productId: number): Observable<{ token: string }> {
+    return this.dealShareService.generateShareToken(productId);
   }
 
-  generateDataPackToken(productId: number): Observable<{token: string}> {
-    return this.http.post<{token: string}>(`${this.apiUrl}/leads/products/${productId}/data-pack-token`, {}, this.getHeaders());
+  generateDataPackToken(productId: number): Observable<{ token: string }> {
+    return this.dealShareService.generateDataPackToken(productId);
   }
 
   getSharedDeal(token: string): Observable<any> {
-    return this.http.get<any>(`${this.apiUrl}/share/${token}`);
+    return this.dealShareService.getSharedDeal(token);
+  }
+
+  acknowledgeSharedDeal(token: string): Observable<any> {
+    return this.dealShareService.acknowledgeSharedDeal(token);
   }
 
   getDataPack(token: string): Observable<any> {
-    return this.http.get<any>(`${this.apiUrl}/public/datapack/${token}`);
+    return this.dealShareService.getDataPack(token);
   }
 
-	getDealComplianceStatus(dealId: number): Observable<any> {
-		return this.http.get<any>(`${this.apiUrl}/compliance/deal/${dealId}/status`, this.getHeaders());
-	}
+  getDealComplianceStatus(dealId: number): Observable<any> {
+    return this.productService.getDealComplianceStatus(dealId);
+  }
 
-	getComplianceCertificatePdf(dealId: number): Observable<Blob> {
-		const headers = this.getHeaders().headers;
-		return this.http.get(`${this.apiUrl}/compliance/deal/${dealId}/certificate`, {
-			headers,
-			responseType: 'blob'
-		});
-	}
+  getComplianceCertificatePdf(dealId: number): Observable<Blob> {
+    return this.productService.getComplianceCertificatePdf(dealId);
+  }
 
-  runManualScreening(dealId: number): Observable<any> {
-    return this.http.post<any>(`${this.apiUrl}/compliance/deal/${dealId}/screen/manual`, {}, this.getHeaders());
+  runManualScreening(dealId: number, entityType?: string): Observable<any> {
+    return this.productService.runManualScreening(dealId, entityType);
   }
 
   createComplianceOverride(payload: any): Observable<any> {
-    return this.http.post<any>(`${this.apiUrl}/compliance/override`, payload, this.getHeaders());
+    return this.productService.createComplianceOverride(payload);
   }
 
   updateLeadNotes(leadId: number, notes: string): Observable<any> {
     return this.http.patch(`${this.apiUrl}/leads/${leadId}/notes`, { notes }, this.getHeaders());
   }
 
+  getBuyerNotes(leadId: number): Observable<LeadNoteEntry[]> {
+    return this.http.get<LeadNoteEntry[]>(`${this.apiUrl}/leads/${leadId}/notes`, this.getHeaders());
+  }
+
+  createBuyerNote(
+    leadId: number,
+    payload: { category: LeadNoteCategory; body: string; is_pinned: boolean }
+  ): Observable<LeadNoteEntry> {
+    return this.http.post<LeadNoteEntry>(`${this.apiUrl}/leads/${leadId}/notes`, payload, this.getHeaders());
+  }
+
+  updateBuyerNote(
+    noteId: number,
+    payload: { category?: LeadNoteCategory; body?: string; is_pinned?: boolean; version: number }
+  ): Observable<LeadNoteEntry> {
+    return this.http.patch<LeadNoteEntry>(`${this.apiUrl}/leads/buyer-notes/${noteId}`, payload, this.getHeaders());
+  }
+
+  deleteBuyerNote(noteId: number): Observable<void> {
+    return this.http.delete<void>(`${this.apiUrl}/leads/buyer-notes/${noteId}`, this.getHeaders());
+  }
+
   updateProductNotes(productId: number, notes: string): Observable<any> {
-    return this.http.patch(`${this.apiUrl}/leads/products/${productId}/notes`, { notes }, this.getHeaders());
+    return this.productService.updateProductNotes(productId, notes);
   }
 
   getComplianceRule(originCountry: string, destinationCountry: string): Observable<ComplianceResult> {
     return this.http.get<ComplianceResult>(`${this.apiUrl}/compliance/rules?origin_country=${originCountry}&destination_country=${destinationCountry}`, this.getHeaders());
   }
 
-  getProductSchema(hsCode: string, destination?: string): Observable<any> {
+  getDealComplianceMatrix(dealId: number): Observable<ComplianceMatrix> {
+    return this.http.get<ComplianceMatrix>(`${this.apiUrl}/leads/products/${dealId}/compliance-matrix`, this.getHeaders());
+  }
+
+  getProductSchema(hsCode: string, destination?: string, origin?: string, dispatch?: string): Observable<any> {
     let url = `${this.apiUrl}/products/schema?hs_code=${hsCode}`;
     if (destination) {
-      url += `&destination=${destination}`;
+      url += `&destination=${encodeURIComponent(destination)}`;
+    }
+    if (origin) {
+      url += `&origin=${encodeURIComponent(origin)}`;
+    }
+    if (dispatch) {
+      url += `&dispatch=${encodeURIComponent(dispatch)}`;
     }
     return this.http.get<any>(url, this.getHeaders());
   }
 
+  getProductSectorLicenses(country?: string): Observable<any> {
+    const q = country ? `?country=${encodeURIComponent(country)}` : '';
+    return this.http.get<any>(`${this.apiUrl}/products/sector-licenses${q}`, this.getHeaders());
+  }
+
   getLcCompliance(productId: number): Observable<any> {
-    return this.http.get<any>(`${this.apiUrl}/leads/products/${productId}/lc-compliance`, this.getHeaders());
+    return this.productService.getLcCompliance(productId);
   }
 
   updateLcCompliance(productId: number, data: any): Observable<any> {
-    return this.http.put(`${this.apiUrl}/leads/products/${productId}/lc-compliance`, data, this.getHeaders());
+    return this.productService.updateLcCompliance(productId, data);
   }
 
   getProductHealth(id: number): Observable<any> {
-    return this.http.get(`${this.apiUrl}/leads/products/${id}/health`, this.getHeaders());
+    return this.dealHealthService.getProductHealth(id);
   }
 
   getDealCosts(productId: number): Observable<DealCosts> {
-    return this.http.get<DealCosts>(`${this.apiUrl}/leads/products/${productId}/costs`, this.getHeaders());
+    return this.productService.getDealCosts(productId);
   }
 
   updateDealCosts(productId: number, costs: DealCosts): Observable<DealCosts> {
-    return this.http.put<DealCosts>(`${this.apiUrl}/leads/products/${productId}/costs`, costs, this.getHeaders());
+    return this.productService.updateDealCosts(productId, costs);
   }
 
   getDealConfirmations(productId: number): Observable<DealPhaseConfirmation[]> {
@@ -359,15 +540,15 @@ export class ApiService {
 
   // ── India Compliance (IN firms only — backend enforces 403 for others) ───
   markPaymentReceived(productId: number): Observable<any> {
-    return this.http.post(`${this.apiUrl}/compliance/products/${productId}/mark-payment`, {}, this.getHeaders());
+    return this.productService.markPaymentReceived(productId);
   }
 
   updateExportDeclarationStatus(productId: number, status: string): Observable<any> {
-    return this.http.put(`${this.apiUrl}/compliance/products/${productId}/export-declaration-status`, { status }, this.getHeaders());
+    return this.productService.updateExportDeclarationStatus(productId, status);
   }
 
   getExportDeclarations(): Observable<any> {
-    return this.http.get<any>(`${this.apiUrl}/compliance/export-declarations`, this.getHeaders());
+    return this.productService.getExportDeclarations();
   }
 
   // ── System Configuration ───
@@ -395,5 +576,61 @@ export class ApiService {
   // ── Live Exchange Rates ───
   getLiveExchangeRate(baseCurrency: string): Observable<any> {
     return this.http.get<any>(`https://open.er-api.com/v6/latest/${baseCurrency}`);
+  }
+
+  acknowledgeRedFlag(dealId: number, patternCode: string, note: string): Observable<any> {
+    return this.http.post<any>(
+      `${this.apiUrl}/compliance/deal/${dealId}/red-flag/acknowledge`,
+      { pattern_code: patternCode, note },
+      this.getHeaders()
+    );
+  }
+
+  getLeadComplianceStatus(leadId: number): Observable<any> {
+    return this.http.get<any>(`${this.apiUrl}/compliance/lead/${leadId}/status`, this.getHeaders());
+  }
+
+  screenLeadBuyer(leadId: number): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}/compliance/lead/${leadId}/screen`, {}, this.getHeaders());
+  }
+
+  refreshLeadOSINT(leadId: number): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}/compliance/lead/${leadId}/osint/refresh`, {}, this.getHeaders());
+  }
+
+  getLeadKYB(leadId: number): Observable<any> {
+    return this.http.get<any>(`${this.apiUrl}/compliance/lead/${leadId}/kyb`, this.getHeaders());
+  }
+
+  getLeadComplianceHistory(leadId: number): Observable<any[]> {
+    return this.http.get<any[]>(`${this.apiUrl}/compliance/lead/${leadId}/history`, this.getHeaders());
+  }
+
+  uploadKybDocument(leadId: number, docType: string, file: File, notes = '', expiresAt = ''): Observable<any> {
+    const formData = new FormData();
+    formData.append('document', file);
+    formData.append('doc_type', docType);
+    if (notes) formData.append('notes', notes);
+    if (expiresAt) formData.append('expires_at', expiresAt);
+    return this.http.post<any>(`${this.apiUrl}/compliance/lead/${leadId}/kyb/documents`, formData, this.getHeaders());
+  }
+
+  verifyKybDocument(docId: number, verified = true, notes = ''): Observable<any> {
+    return this.http.post<any>(
+      `${this.apiUrl}/compliance/lead/kyb/documents/${docId}/verify`,
+      { verified, notes },
+      this.getHeaders()
+    );
+  }
+
+  deleteKybDocument(docId: number): Observable<any> {
+    return this.http.delete<any>(`${this.apiUrl}/compliance/lead/kyb/documents/${docId}`, this.getHeaders());
+  }
+
+  downloadKybDocumentBlob(docId: number): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/compliance/lead/kyb/documents/${docId}/download`, {
+      ...this.getHeaders(),
+      responseType: 'blob',
+    });
   }
 }

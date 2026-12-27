@@ -68,17 +68,40 @@
                   <span class="field-label-2060">{{ field.field_label }}</span>
                 </div>
                 <div class="editor-input-group">
-                  <!-- Normal input for everything EXCEPT standalone currency -->
-                  <input *ngIf="field.field_key !== 'currency'" 
+                  <!-- Normal input for everything EXCEPT currency, payment method, and country -->
+                  <input *ngIf="field.field_key !== 'currency' && field.field_key !== 'payment_method' && field.field_key !== 'destination_country' && field.field_key !== 'origin_country'" 
                          [type]="getFieldType(field.field_key)" 
                          [(ngModel)]="field.inlineValue" 
+                         [appNormalizeInput]="getFieldNormalizeMode(field.field_key)"
                          [placeholder]="field.is_combined_price ? 'Amount' : 'Enter ' + field.field_label"
                          class="premium-input"
                          (keyup.enter)="saveField(field)">
+
+                  <!-- Dropdown for destination / origin country -->
+                  <div class="select-wrapper" *ngIf="field.field_key === 'destination_country' || field.field_key === 'origin_country'" style="position: relative; flex: 1;">
+                    <select [(ngModel)]="field.inlineValue"
+                            class="premium-input" style="width: 100%; padding-right: 32px; appearance: none; -webkit-appearance: none;">
+                       <option value="" disabled selected>Select Country</option>
+                       <option *ngFor="let c of COUNTRY_OPTIONS" [value]="c.value">{{ c.label }}</option>
+                    </select>
+                    <svg style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); pointer-events: none; color: #a1a1aa;" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                  </div>
+                  
+                  <!-- Dropdown for payment method -->
+                  <div class="select-wrapper" *ngIf="field.field_key === 'payment_method'" style="position: relative; flex: 1;">
+                    <select [(ngModel)]="field.inlineValue"
+                            (change)="saveField(field)"
+                            class="premium-input" style="width: 100%; padding-right: 32px; appearance: none; -webkit-appearance: none;">
+                       <option value="" disabled selected>Select Payment Method</option>
+                       <option *ngFor="let pm of PAYMENT_METHODS" [value]="pm.key">{{ pm.label }}</option>
+                    </select>
+                    <svg style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); pointer-events: none; color: #a1a1aa;" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                  </div>
                   
                   <!-- Dropdown for combined currency -->
                   <div class="select-wrapper" *ngIf="field.is_combined_price" style="position: relative; max-width: 110px;">
                     <select [(ngModel)]="field.currencyValue"
+                            (change)="saveField(field)"
                             class="premium-input" style="width: 100%; padding-right: 32px; appearance: none; -webkit-appearance: none;">
                        <option value="" disabled selected>Currency</option>
                        <option value="USD">USD</option>
@@ -97,6 +120,7 @@
                   <!-- Dropdown for standalone currency -->
                   <div class="select-wrapper" *ngIf="field.field_key === 'currency'" style="position: relative; flex: 1;">
                     <select [(ngModel)]="field.inlineValue"
+                            (change)="saveField(field)"
                             class="premium-input" style="width: 100%; padding-right: 32px; appearance: none; -webkit-appearance: none;">
                        <option value="" disabled selected>Select Currency</option>
                        <option value="USD">USD</option>
@@ -135,8 +159,12 @@
         </div>
 
         <!-- Missing Recommended (Non-blocking) -->
-        <div *ngIf="report.missing_critical?.length === 0 && report.missing_recommended?.length > 0" class="missing-section recommended">
-          <div class="premium-alert-banner warning">
+        <div *ngIf="report.missing_recommended?.length > 0" class="missing-section recommended" style="margin-top: 24px;">
+          <div class="section-header-2060" *ngIf="report.missing_critical?.length > 0" style="margin-bottom: 12px;">
+            <h4 style="color: #f59e0b;">Recommended Logistics Data</h4>
+            <p>These fields enhance shipping instruction accuracy. You can complete them now or add them later.</p>
+          </div>
+          <div class="premium-alert-banner warning" *ngIf="report.missing_critical?.length === 0">
             <svg class="alert-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
             <div class="alert-content">
               <strong>Advisory Notice</strong>
@@ -146,10 +174,170 @@
 
           <div class="premium-list simple">
             <div class="premium-list-item" *ngFor="let field of report.missing_recommended">
-              <div class="item-info">
-                <span class="badge-tag advisory">{{ field.section }}</span>
-                <span class="field-label-2060">{{ field.field_label }}</span>
+              
+              <div class="item-display" *ngIf="!field.isEditing && !field.saved">
+                <div class="item-info">
+                  <span class="badge-tag advisory">{{ field.section }}</span>
+                  <span class="field-label-2060">{{ field.field_label }}</span>
+                </div>
+                <button class="btn-text-action" (click)="openInlineEditor(field)">
+                  Fill Field
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+                </button>
               </div>
+
+              <!-- Inline Editor -->
+              <div class="item-editor-2060" *ngIf="field.isEditing">
+                <div class="item-info">
+                  <span class="field-label-2060">{{ field.field_label }}</span>
+                </div>
+                <div class="editor-input-group">
+                  <!-- Normal input for everything EXCEPT standalone currency, payment method, and country -->
+                  <input *ngIf="field.field_key !== 'currency' && field.field_key !== 'payment_method' && field.field_key !== 'destination_country' && field.field_key !== 'origin_country'" 
+                         [type]="getFieldType(field.field_key)" 
+                         [(ngModel)]="field.inlineValue" 
+                         [appNormalizeInput]="getFieldNormalizeMode(field.field_key)"
+                         [placeholder]="'Enter ' + field.field_label"
+                         class="premium-input"
+                         (keyup.enter)="saveField(field)">
+
+                  <!-- Dropdown for destination / origin country -->
+                  <div class="select-wrapper" *ngIf="field.field_key === 'destination_country' || field.field_key === 'origin_country'" style="position: relative; flex: 1;">
+                    <select [(ngModel)]="field.inlineValue"
+                            class="premium-input" style="width: 100%; padding-right: 32px; appearance: none; -webkit-appearance: none;">
+                       <option value="" disabled selected>Select Country</option>
+                       <option *ngFor="let c of COUNTRY_OPTIONS" [value]="c.value">{{ c.label }}</option>
+                    </select>
+                    <svg style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); pointer-events: none; color: #a1a1aa;" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                  </div>
+                  
+                  <!-- Dropdown for payment method -->
+                  <div class="select-wrapper" *ngIf="field.field_key === 'payment_method'" style="position: relative; flex: 1;">
+                    <select [(ngModel)]="field.inlineValue"
+                            class="premium-input" style="width: 100%; padding-right: 32px; appearance: none; -webkit-appearance: none;">
+                       <option value="" disabled selected>Select Payment Method</option>
+                       <option *ngFor="let pm of PAYMENT_METHODS" [value]="pm.key">{{ pm.label }}</option>
+                    </select>
+                    <svg style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); pointer-events: none; color: #a1a1aa;" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                  </div>
+                  
+                  <button class="btn-action-small save" (click)="saveField(field)" [disabled]="field.saving">
+                    {{ field.saving ? 'Saving' : 'Confirm' }}
+                  </button>
+                  <button class="btn-action-small cancel" (click)="cancelInlineEditor(field)" [disabled]="field.saving">Cancel</button>
+                </div>
+              </div>
+
+              <!-- Saved State -->
+              <div class="item-display success-state" *ngIf="field.saved">
+                <div class="item-info">
+                  <span class="badge-tag success">{{ field.section }}</span>
+                  <span class="field-label-2060">{{ field.field_label }}</span>
+                </div>
+                <div class="success-indicator">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+
+        <!-- Pre-filled Fields -->
+        <div *ngIf="report.filled_fields?.length > 0" class="missing-section perfect" style="margin-top: 24px;">
+          <div class="section-header-2060">
+            <h4>Pre-filled Data</h4>
+            <p>These fields are already completed and will be automatically inserted into your document.</p>
+          </div>
+
+          <div class="premium-list">
+            <div class="premium-list-item" *ngFor="let field of report.filled_fields">
+              
+              <!-- Default state (Not editing) -->
+              <div class="item-display success-state" style="opacity: 0.9;" *ngIf="!field.isEditing">
+                <div class="item-info">
+                  <span class="badge-tag success">{{ field.section }}</span>
+                  <div style="display: flex; flex-direction: column; gap: 4px;">
+                    <span class="field-label-2060">{{ field.field_label }}</span>
+                    <span style="font-size: 13px; color: var(--revoxim-teal); font-weight: 500;">{{ field.value }}</span>
+                  </div>
+                </div>
+                <button class="btn-text-action" (click)="openInlineEditor(field)">
+                  Edit
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                </button>
+              </div>
+
+              <!-- Inline Editor -->
+              <div class="item-editor-2060" *ngIf="field.isEditing">
+                <div class="item-info">
+                  <span class="field-label-2060">{{ field.field_label }}</span>
+                </div>
+                <div class="editor-input-group">
+                  <!-- Normal input for everything EXCEPT standalone currency, payment method, and country -->
+                  <input *ngIf="field.field_key !== 'currency' && field.field_key !== 'payment_method' && field.field_key !== 'destination_country' && field.field_key !== 'origin_country'" 
+                         [type]="getFieldType(field.field_key)" 
+                         [(ngModel)]="field.inlineValue" 
+                         [appNormalizeInput]="getFieldNormalizeMode(field.field_key)"
+                         [placeholder]="'Enter ' + field.field_label"
+                         class="premium-input"
+                         (keyup.enter)="saveField(field)">
+
+                  <!-- Dropdown for destination / origin country -->
+                  <div class="select-wrapper" *ngIf="field.field_key === 'destination_country' || field.field_key === 'origin_country'" style="position: relative; flex: 1;">
+                    <select [(ngModel)]="field.inlineValue"
+                            class="premium-input" style="width: 100%; padding-right: 32px; appearance: none; -webkit-appearance: none;">
+                       <option value="" disabled selected>Select Country</option>
+                       <option *ngFor="let c of COUNTRY_OPTIONS" [value]="c.value">{{ c.label }}</option>
+                    </select>
+                    <svg style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); pointer-events: none; color: #a1a1aa;" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                  </div>
+                  
+                  <!-- Dropdown for payment method -->
+                  <div class="select-wrapper" *ngIf="field.field_key === 'payment_method'" style="position: relative; flex: 1;">
+                    <select [(ngModel)]="field.inlineValue"
+                            class="premium-input" style="width: 100%; padding-right: 32px; appearance: none; -webkit-appearance: none;">
+                       <option value="" disabled selected>Select Payment Method</option>
+                       <option *ngFor="let pm of PAYMENT_METHODS" [value]="pm.key">{{ pm.label }}</option>
+                    </select>
+                    <svg style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); pointer-events: none; color: #a1a1aa;" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                  </div>
+                  
+                  <!-- Dropdown for standalone currency -->
+                  <div class="select-wrapper" *ngIf="field.field_key === 'currency'" style="position: relative; flex: 1;">
+                    <select [(ngModel)]="field.inlineValue"
+                            class="premium-input" style="width: 100%; padding-right: 32px; appearance: none; -webkit-appearance: none;">
+                       <option value="" disabled>Select Currency</option>
+                       <option value="USD">USD</option>
+                       <option value="EUR">EUR</option>
+                       <option value="GBP">GBP</option>
+                       <option value="INR">INR</option>
+                       <option value="AED">AED</option>
+                       <option value="SGD">SGD</option>
+                       <option value="AUD">AUD</option>
+                       <option value="JPY">JPY</option>
+                       <option value="CNY">CNY</option>
+                    </select>
+                    <svg style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); pointer-events: none; color: #a1a1aa;" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                  </div>
+                  
+                  <button class="btn-action-small save" (click)="saveField(field)" [disabled]="field.saving">
+                    {{ field.saving ? 'Saving' : 'Save' }}
+                  </button>
+                  <button class="btn-action-small cancel" (click)="cancelInlineEditor(field)" [disabled]="field.saving">Cancel</button>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+        <!-- Perfect Readiness (100% Ready) -->
+        <div *ngIf="report.missing_critical?.length === 0 && report.missing_recommended?.length === 0" class="missing-section perfect">
+          <div class="premium-alert-banner success" style="margin-top: 16px; border: 1px solid #10b981; background: rgba(16,185,129,0.05);">
+            <svg class="alert-icon" style="color: #10b981;" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+            <div class="alert-content">
+              <strong style="color: #059669;">100% Ready</strong>
+              <p style="color: #064e3b;">All required and recommended fields are completely filled. Your document is ready to be generated with the highest accuracy.</p>
             </div>
           </div>
         </div>

@@ -2,11 +2,13 @@
   <div class="header-bar">
     <div>
       <h1 class="title-gradient" style="font-size: 1.5rem; margin-bottom: 0.25rem;">Revoxim Gateway</h1>
-      <p style="color: var(--text-tertiary); font-size: 0.8125rem;">Welcome back, {{ userName }} • Individual Workspace</p>
+      <p style="color: var(--text-tertiary); font-size: 0.8125rem;">Welcome back, {{ userName }} • Individual Workspace
+      </p>
     </div>
     <div style="display: flex; gap: 0.75rem; align-items: center;">
       <app-notification-bell></app-notification-bell>
-      <button class="btn btn-secondary btn-recycle" [class.has-items]="deletedLeads.length > 0" (click)="openRecycleBin()" style="display: flex; align-items: center; gap: 0.5rem; position: relative;">
+      <button class="btn btn-secondary btn-recycle" [class.has-items]="deletedLeads.length > 0"
+        (click)="openRecycleBin()" style="display: flex; align-items: center; gap: 0.5rem; position: relative;">
         <span class="icon">🗑️</span> Recycle Bin
         <span class="hover-count" *ngIf="deletedLeads.length > 0">{{ deletedLeads.length }}</span>
       </button>
@@ -22,7 +24,8 @@
         <tr>
           <th style="width: 40px; text-align: center;">
             <label class="checkbox-container">
-              <input type="checkbox" (change)="toggleSelectAll()" [checked]="selectedIds.size === leads.length && leads.length > 0">
+              <input type="checkbox" (change)="toggleSelectAll()"
+                [checked]="selectedIds.size === leads.length && leads.length > 0">
               <span class="checkmark"></span>
             </label>
           </th>
@@ -52,23 +55,28 @@
           <td style="color: var(--text-secondary); font-size: 0.8125rem;">{{ lead.email || '—' }}</td>
           <td>
             <span *ngFor="let p of lead.products; let last = last">{{ p.product_name }}{{ !last ? ', ' : '' }}</span>
-            <span *ngIf="!lead.products || lead.products.length === 0" style="color: var(--text-tertiary); font-style: italic;">—</span>
+            <span *ngIf="!lead.products || lead.products.length === 0"
+              style="color: var(--text-tertiary); font-style: italic;">—</span>
           </td>
           <td>
             <span class="badge" [ngClass]="getRoleBadgeClass(lead.lead_role)">{{ lead.lead_role || 'Exporter' }}</span>
           </td>
           <td>
-            <span class="badge" [ngClass]="getPlatformBadgeClass(lead.current_platform)">{{ lead.current_platform }}</span>
+            <span class="badge" [ngClass]="getPlatformBadgeClass(lead.current_platform)">{{ lead.current_platform
+              }}</span>
           </td>
           <td>
-            <span class="badge" [ngClass]="getStatusBadgeClass(lead.status)">{{ lead.status === 'potential' ? 'Pending' : lead.status }}</span>
+            <span class="badge" [ngClass]="getStatusBadgeClass(lead.status)">{{ lead.status === 'potential' ? 'Pending'
+              : lead.status }}</span>
           </td>
           <td>
             <div style="display: flex; gap: 0.5rem;">
-              <button (click)="openEditModal(lead)" class="btn btn-secondary" style="padding: 0.3rem 0.5rem; font-size: 0.75rem;" title="Edit Lead">
+              <button (click)="openEditModal(lead)" class="btn btn-secondary"
+                style="padding: 0.3rem 0.5rem; font-size: 0.75rem;" title="Edit Lead">
                 ✏️
               </button>
-              <a [routerLink]="['/individual/lead', lead.id]" class="btn btn-secondary" style="padding: 0.3rem 0.625rem; font-size: 0.75rem;">
+              <a [routerLink]="['/individual/lead', lead.public_id || lead.id]" class="btn btn-secondary"
+                style="padding: 0.3rem 0.625rem; font-size: 0.75rem;">
                 View
               </a>
             </div>
@@ -86,11 +94,13 @@
   <!-- Lead Modal -->
   <div *ngIf="showModal" class="modal-overlay">
     <div class="glass-panel modal-content" style="padding: 2rem;">
-      <h2 style="font-size: 1.125rem; margin-bottom: 0.25rem;">{{ isEditMode ? 'Update Contact' : 'New EXIM Track' }}</h2>
+      <h2 style="font-size: 1.125rem; margin-bottom: 0.25rem;">{{ isEditMode ? 'Update Contact' : 'New EXIM Track' }}
+      </h2>
       <p style="color: var(--text-tertiary); font-size: 0.8125rem; margin-bottom: 1.5rem;">
-        {{ isEditMode ? 'Update data for ' + newContactName : 'Initialize a new trade lead in your individual workspace.' }}
+        {{ isEditMode ? 'Update data for ' + newContactName : 'Initialize a new trade lead in your individual
+        workspace.' }}
       </p>
-      
+
       <div class="form-group">
         <label class="form-label">Contact / Company Name</label>
         <input type="text" class="form-input" [(ngModel)]="newContactName" placeholder="e.g. Acme Corp / John Doe">
@@ -110,7 +120,8 @@
         <div class="form-col">
           <div class="form-group">
             <label class="form-label">Platform</label>
-            <input type="text" class="form-input" [(ngModel)]="newCurrentPlatform" placeholder="LinkedIn, WhatsApp, etc">
+            <input type="text" class="form-input" [(ngModel)]="newCurrentPlatform"
+              placeholder="LinkedIn, WhatsApp, etc">
           </div>
         </div>
         <div class="form-col">
@@ -143,7 +154,8 @@
         </div>
       </div>
 
-      <div style="display: flex; gap: 0.75rem; margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--border);">
+      <div
+        style="display: flex; gap: 0.75rem; margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--border);">
         <button class="btn btn-primary" style="flex: 2;" (click)="saveLead()" [disabled]="isSaving">
           {{ isSaving ? 'Processing...' : (isEditMode ? 'Update' : 'Create') }}
         </button>

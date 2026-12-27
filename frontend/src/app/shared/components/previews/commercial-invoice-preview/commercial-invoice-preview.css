@@ -1,0 +1,538 @@
+/* UN/ECE Layout Key (IncoDocs Standard) Commercial Invoice */
+
+:host {
+  display: block;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  color: #000000;
+  font-size: 7.2pt;
+  line-height: 1.25;
+}
+
+.unece-ci-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  width: 100%;
+}
+
+.unece-a4-sheet {
+  width: 210mm;
+  height: 297mm;
+  min-height: 297mm;
+  max-height: 297mm;
+  padding: 10mm 12mm 8mm 12mm;
+  background: #ffffff;
+  box-shadow: 0 4px 25px rgba(0, 0, 0, 0.4);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  page-break-after: always;
+  page-break-inside: avoid;
+  overflow: hidden;
+}
+
+.watermarked::after {
+  content: "DRAFT";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-45deg);
+  font-size: 14rem;
+  font-weight: 950;
+  color: rgba(0, 0, 0, 0.04);
+  pointer-events: none;
+  white-space: nowrap;
+  letter-spacing: 0.1em;
+  z-index: 100;
+}
+
+/* Document Top Header */
+.unece-title-bar {
+  text-align: center;
+  margin-bottom: 5px;
+  flex-shrink: 0;
+}
+
+.doc-main-title {
+  font-size: 13pt;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #000000;
+  margin: 0;
+  text-transform: uppercase;
+}
+
+/* Pages Strip inside Tier 1 right col */
+.cell-pages-strip {
+  height: 20px;
+  padding: 2px 6px;
+  box-sizing: border-box;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  text-align: right;
+}
+
+.pages-text {
+  font-size: 6.2pt;
+  font-weight: 600;
+  color: #000000;
+  margin-right: 4px;
+}
+
+.pages-val {
+  font-size: 6.8pt;
+  font-weight: 700;
+  color: #000000;
+}
+
+/* The Outer UN/ECE Grid Frame: fills the entire remaining sheet height! */
+.unece-grid {
+  border: 1.5px solid #000000;
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+/* Common Layout Primitives */
+.grid-row {
+  display: flex;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.sub-grid-row {
+  display: flex;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.grid-col {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+
+.col-100 { width: 100%; flex: 0 0 100%; }
+.col-60  { width: 60%; flex: 0 0 60%; }
+.col-50  { width: 50%; flex: 0 0 50%; }
+.col-25  { width: 25%; flex: 0 0 25%; }
+.col-20  { width: 20%; flex: 0 0 20%; }
+
+.col-border-right {
+  border-right: 1px solid #000000;
+}
+
+.cell-border-top {
+  border-top: 1px solid #000000;
+}
+
+/* Box Cells */
+.box-cell {
+  padding: 3.5px 5px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+
+.cell-exporter {
+  min-height: 85px;
+}
+
+.exporter-body {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.exporter-text {
+  flex: 1;
+}
+
+.exporter-logo-wrap {
+  flex-shrink: 0;
+}
+
+.ci-brand-logo {
+  max-height: 40px;
+  max-width: 110px;
+  object-fit: contain;
+}
+
+.cell-meta {
+  min-height: 42px;
+}
+
+.cell-consignee {
+  min-height: 72px;
+}
+
+.cell-buyer {
+  min-height: 72px;
+}
+
+.cell-payment {
+  min-height: 52px;
+  justify-content: flex-start;
+}
+
+.cell-label {
+  font-size: 6.2pt;
+  font-weight: 700;
+  color: #000000;
+  margin-bottom: 1.5px;
+  text-transform: capitalize;
+}
+
+.cell-sublabel {
+  font-size: 5.6pt;
+  font-weight: 800;
+  color: #475569;
+  letter-spacing: 0.03em;
+  margin-top: 3px;
+}
+
+.entity-name {
+  font-weight: 700;
+  font-size: 7.6pt;
+  color: #000000;
+  margin-bottom: 1px;
+}
+
+.entity-address {
+  font-size: 6.8pt;
+  color: #1e293b;
+  line-height: 1.25;
+}
+
+.entity-meta, .entity-contact {
+  font-size: 6.5pt;
+  color: #334155;
+  margin-top: 1px;
+}
+
+.ref-value {
+  font-weight: 700;
+  font-size: 7.4pt;
+  color: #000000;
+}
+
+.ref-sub {
+  font-size: 6.5pt;
+  color: #334155;
+}
+
+.same-as-consignee {
+  font-size: 6.8pt;
+  font-weight: 600;
+  color: #64748b;
+  letter-spacing: 0.05em;
+  padding-top: 4px;
+}
+
+.notify-block {
+  margin-top: 3px;
+  padding-top: 2px;
+  border-top: 1px dashed #cbd5e1;
+  font-size: 6.2pt;
+  line-height: 1.2;
+}
+
+.notify-lbl {
+  font-weight: 700;
+  color: #475569;
+}
+
+.notify-val {
+  font-weight: 600;
+  color: #000000;
+}
+
+.notify-addr {
+  color: #64748b;
+}
+
+/* Transport Matrix Values */
+.transport-val {
+  font-size: 6.8pt;
+  color: #000000;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.payment-terms-val {
+  font-size: 7.2pt;
+  color: #000000;
+  line-height: 1.25;
+}
+
+.payment-delivery-sub {
+  font-size: 6.4pt;
+  color: #334155;
+  margin-top: 2px;
+}
+
+/* Tier 4: Cargo Table */
+.tier-cargo {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.unece-cargo-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 6.8pt;
+}
+
+.unece-cargo-table thead tr {
+  border-bottom: 1px solid #000000;
+}
+
+.unece-cargo-table th {
+  padding: 3px 5px;
+  font-size: 6.2pt;
+  font-weight: 700;
+  text-transform: capitalize;
+  color: #000000;
+  background: #ffffff;
+}
+
+.unece-cargo-table tbody td {
+  padding: 4px 5px;
+  vertical-align: top;
+  color: #000000;
+}
+
+.col-prod-code {
+  font-size: 6.8pt;
+}
+
+.code-sub {
+  font-size: 5.8pt;
+  color: #475569;
+  font-weight: normal;
+}
+
+.item-name {
+  font-size: 7.5pt;
+  color: #000000;
+  margin-bottom: 1px;
+}
+
+.item-meta {
+  font-size: 6.2pt;
+  color: #334155;
+}
+
+.item-specs {
+  font-size: 6.2pt;
+  color: #475569;
+  font-style: italic;
+  margin: 1px 0;
+  line-height: 1.2;
+}
+
+/* Subtotals Strip */
+.tier-subtotals {
+  display: flex;
+  flex-direction: column;
+  font-size: 6.8pt;
+  background: #ffffff;
+  border-bottom: 1px solid #000000;
+}
+
+.subtot-row {
+  display: flex;
+  padding: 2.5px 6px;
+  align-items: center;
+  box-sizing: border-box;
+}
+
+.subtot-row-total {
+  border-top: 1px solid #000000;
+}
+
+.subtot-label {
+  font-size: 6.8pt;
+  color: #000000;
+}
+
+.subtot-val {
+  font-size: 6.8pt;
+  color: #000000;
+}
+
+/* Tier 5: Bottom Tier */
+.tier-bottom {
+  display: flex;
+}
+
+.cell-additional {
+  min-height: 54px;
+  padding: 3px 6px;
+}
+
+.additional-body {
+  font-size: 6pt;
+  color: #334155;
+  line-height: 1.25;
+}
+
+.amount-words-text {
+  margin-bottom: 2px;
+}
+
+.split-tt-text {
+  margin-bottom: 2px;
+  color: #1e3a8a;
+}
+
+.statutory-note {
+  font-style: italic;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+.fta-statutory-box {
+  margin-top: 3px;
+  padding: 4px 6px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-left: 3px solid #059669;
+  border-radius: 2px;
+}
+
+.fta-badge {
+  font-size: 6.5pt;
+  font-weight: 700;
+  color: #047857;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+  margin-bottom: 2px;
+}
+
+.fta-text {
+  font-size: 6.5pt;
+  line-height: 1.25;
+  color: #1e293b;
+  font-style: italic;
+}
+
+.fta-meta {
+  font-size: 6pt;
+  color: #475569;
+  margin-top: 2px;
+}
+
+.cell-bank {
+  min-height: 60px;
+  padding: 3px 6px;
+}
+
+.bank-details-body {
+  font-size: 6pt;
+  line-height: 1.25;
+  color: #000000;
+}
+
+/* Total box with vertical split for Currency */
+.cell-total-split {
+  min-height: 32px;
+  display: flex;
+  background: #ffffff;
+}
+
+.total-left-pane {
+  flex: 1;
+  padding: 3px 6px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.total-right-pane {
+  width: 34%;
+  border-left: 1px solid #000000;
+  padding: 3px 6px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: right;
+}
+
+.total-hdr {
+  font-size: 7.5pt;
+  font-weight: 900;
+  color: #000000;
+}
+
+.incoterms-sub {
+  font-size: 6.5pt;
+  color: #000000;
+}
+
+.grand-total-val {
+  font-size: 8.5pt;
+  font-weight: 900;
+  color: #000000;
+}
+
+.curr-label {
+  font-size: 6pt;
+  font-weight: 700;
+  color: #000000;
+  text-transform: capitalize;
+}
+
+.cell-signatory-company {
+  min-height: 22px;
+  padding: 2.5px 6px;
+}
+
+.cell-signatory-name {
+  min-height: 22px;
+  padding: 2.5px 6px;
+}
+
+.sig-company-name, .sig-person-name {
+  font-size: 6.8pt;
+  color: #000000;
+}
+
+.cell-signature-box {
+  min-height: 38px;
+  padding: 2px 6px;
+  position: relative;
+}
+
+.sig-stamp-container {
+  height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.official-stamp-img {
+  max-height: 34px;
+  max-width: 60px;
+  object-fit: contain;
+}
+
+.official-signature-img {
+  max-height: 32px;
+  max-width: 90px;
+  object-fit: contain;
+}
+
+/* Utilities */
+.text-center { text-align: center; }
+.text-right { text-align: right; }
+.font-bold { font-weight: 700; }
+.font-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }

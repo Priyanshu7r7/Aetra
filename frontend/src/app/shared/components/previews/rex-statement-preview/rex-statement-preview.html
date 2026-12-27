@@ -1,0 +1,250 @@
+<div class="a4-preview-wrapper">
+  <div class="a4-sheet" [class.watermarked]="isDraft()">
+
+    <!-- BLOCK 1-3: UNLK / EU ANNEX 22-07 HEADER GRID -->
+    <table class="unlk-grid">
+      <colgroup>
+        <col style="width: 48%;" />
+        <col style="width: 52%;" />
+      </colgroup>
+      <tr>
+        <td class="unlk-cell">
+          <span class="cell-lbl">1. Exporter (Name, Full Address &amp; Registration)</span>
+          <div class="shipper-brand-row">
+            <img *ngIf="parsedData?.firm_logo_path || parsedData?.seller_logo"
+              [src]="getImageUrl(parsedData?.firm_logo_path || parsedData?.seller_logo)" class="firm-logo" alt="Logo" />
+            <div *ngIf="!parsedData?.firm_logo_path && !parsedData?.seller_logo" class="firm-name-lg">
+              {{ getValue('seller_name', 'EXPORTER') }}
+            </div>
+          </div>
+          <div class="cell-val-bold">{{ getValue('seller_name') }}</div>
+          <div class="cell-val-sub">{{ getValue('seller_address') }}</div>
+          <div class="cell-val-sub">Tel: {{ getValue('seller_phone', '—') }} • Email: {{ getValue('seller_email', '—') }}</div>
+          <div class="cell-val-sub" *ngIf="parsedData?.shipper_tax_id">
+            EORI / IEC / Tax ID: <strong>{{ parsedData.shipper_tax_id }}</strong>
+          </div>
+        </td>
+
+        <td class="unlk-cell" style="padding: 0;">
+          <div class="title-strip">
+            <div>
+              <div class="doc-title">STATEMENT ON ORIGIN</div>
+              <div class="doc-subtitle">EU Registered Exporter (REX) • Reg. (EU) 2015/2447 Annex 22-07</div>
+            </div>
+            <div><span class="badge-indigo">ANNEX 22-07 EU UCC</span></div>
+          </div>
+          <table class="nested-meta">
+            <tr>
+              <td class="nm-cell br bb">
+                <span class="cell-lbl">Statement Reference No.</span>
+                <div class="cell-val-bold" style="color: #1e3a8a;">{{ doc?.doc_number || getValue('doc_number') }}</div>
+              </td>
+              <td class="nm-cell bb">
+                <span class="cell-lbl">Date of Issue</span>
+                <div class="cell-val-bold">{{ getValue('date', getValue('today_str')) }}</div>
+              </td>
+            </tr>
+            <tr>
+              <td class="nm-cell br bb" colspan="2">
+                <span class="cell-lbl">Registered Exporter (REX) Number (2)(3)(4)</span>
+                <div class="cell-val-bold">
+                  <app-inline-doc-field
+                    [value]="parsedData?.rex_number ? parsedData.rex_number : 'Pending Entry (Required > EUR 6,000)'"
+                    [rawValue]="parsedData?.rex_number" placeholder="Enter REX Registration No. (e.g. INREX123456)"
+                    [editable]="inlineEditable" [editAll]="isFieldEditMode" [bold]="true"
+                    (commit)="commitField('rex_number', $event)"></app-inline-doc-field>
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <td class="nm-cell br">
+                <span class="cell-lbl">Commercial Invoice Ref</span>
+                <div class="cell-val">
+                  <app-inline-doc-field [value]="getCommercialInvoiceRef()"
+                    [rawValue]="parsedData?.commercial_invoice_ref" placeholder="Enter Invoice Ref"
+                    [editable]="inlineEditable" [editAll]="isFieldEditMode" [bold]="true"
+                    (commit)="commitField('commercial_invoice_ref', $event)"></app-inline-doc-field>
+                </div>
+              </td>
+              <td class="nm-cell">
+                <span class="cell-lbl">PO / Contract Ref</span>
+                <div class="cell-val">
+                  <app-inline-doc-field [value]="getValue('po_reference')" [rawValue]="parsedData?.po_reference"
+                    placeholder="Enter PO / Contract Ref" [editable]="inlineEditable" [editAll]="isFieldEditMode"
+                    [bold]="true" (commit)="commitField('po_reference', $event)"></app-inline-doc-field>
+                </div>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+
+    <!-- BLOCK 2-3: CONSIGNEE & PREFERENTIAL ORIGIN SCHEME -->
+    <table class="unlk-grid" style="border-top: none;">
+      <colgroup>
+        <col style="width: 50%;" />
+        <col style="width: 50%;" />
+      </colgroup>
+      <tr>
+        <td class="unlk-cell">
+          <span class="cell-lbl">2. Consignee / Importer (Name, Full Address &amp; Country)</span>
+          <div class="cell-val-bold">{{ getValue('buyer_name', getValue('consignee_name')) }}</div>
+          <div class="cell-val-sub">{{ getValue('buyer_address', getValue('consignee_address')) }}</div>
+          <div class="cell-val-sub">
+            Destination Country: <strong>{{ getValue('destination_country_name', getValue('destination_country')) }}</strong>
+            <span *ngIf="parsedData?.destination_country && parsedData?.destination_country_name">({{ parsedData.destination_country }})</span>
+          </div>
+          <div class="cell-val-sub" *ngIf="parsedData?.buyer_tax_id">
+            Importer Tax / EORI: <strong>{{ parsedData.buyer_tax_id }}</strong>
+          </div>
+        </td>
+        <td class="unlk-cell" style="padding: 0;">
+          <table class="nested-meta">
+            <tr>
+              <td class="nm-cell bb" colspan="2">
+                <span class="cell-lbl">3. Preferential Origin Scheme</span>
+                <div class="cell-val-bold">{{ getValue('origin_scheme', 'European Union GSP / Bilateral FTA Preferential Origin') }}</div>
+              </td>
+            </tr>
+            <tr>
+              <td class="nm-cell br">
+                <span class="cell-lbl">Country of Origin (5)</span>
+                <div class="cell-val-bold">{{ getValue('origin_country') }}</div>
+              </td>
+              <td class="nm-cell">
+                <span class="cell-lbl">Validity (Art. 103)</span>
+                <div class="cell-val-bold">12 Months from Issue</div>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+
+    <!-- BLOCK 4: OFFICIAL VERBATIM EU ANNEX 22-07 STATEMENT -->
+    <div class="statement-box">
+      <div class="statement-header-row">
+        <span class="statement-label">4. Official Statement on Origin — Commission Implementing Regulation (EU) 2015/2447, Annex 22-07 (English Text)</span>
+        <span class="criterion-pill">
+          Criterion (6):
+          <app-inline-doc-field [value]="getCompactCriterion()" [rawValue]="parsedData?.origin_criterion"
+            placeholder='"P" or "W" HS4' [editable]="inlineEditable" [editAll]="isFieldEditMode" [bold]="true"
+            (commit)="commitField('origin_criterion', $event)"></app-inline-doc-field>
+        </span>
+      </div>
+      <div class="statement-quote">
+        <app-inline-doc-field [value]="getEffectiveStatementText()" [rawValue]="parsedData?.statement_text"
+          placeholder="Official Annex 22-07 statement on origin" [editable]="inlineEditable"
+          [editAll]="isFieldEditMode" [multiline]="true"
+          (commit)="commitField('statement_text', $event)"></app-inline-doc-field>
+      </div>
+    </div>
+
+    <!-- BLOCK 5: SCHEDULE OF ORIGINATING GOODS -->
+    <table class="unlk-grid cargo-table" style="border-top: none;">
+      <thead>
+        <tr>
+          <th style="width: 15%;">Marks &amp; Numbers</th>
+          <th style="width: 35%;">Originating Goods Description &amp; HS Tariff</th>
+          <th style="width: 16%;">Origin Criterion (6)</th>
+          <th style="width: 18%;">Quantity &amp; Weights</th>
+          <th style="width: 16%; text-align: right;">Declared Value</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>
+            <app-inline-doc-field [value]="getValue('shipping_marks', 'N/M')" [rawValue]="parsedData?.shipping_marks"
+              placeholder="Shipping Marks" [editable]="inlineEditable" [editAll]="isFieldEditMode"
+              (commit)="commitField('shipping_marks', $event)"></app-inline-doc-field>
+          </td>
+          <td>
+            <strong>{{ getValue('product_name') }}</strong><br />
+            <span class="hs-sub">HS Code: <code>{{ getValue('hs_code') }}</code></span>
+          </td>
+          <td>
+            <strong>{{ getCompactCriterion() }}</strong><br />
+            <span class="hs-sub">{{ getCriterionDetail() }}</span>
+          </td>
+          <td>
+            <strong>{{ getValue('quantity') }} {{ getValue('quantity_unit', '') }}</strong><br />
+            Gross: {{ getValue('gross_weight') }}<br />
+            Net: {{ getValue('net_weight') }}
+          </td>
+          <td style="text-align: right;">
+            <strong>{{ getDeclaredValueDisplay() }}</strong>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <!-- BLOCK 6: ANNEX 22-07 EXPLANATORY FOOTNOTES & COMPLIANCE RULES -->
+    <div class="footnotes-box">
+      <div class="footnotes-title">5. Official Annex 22-07 Explanatory Footnotes &amp; EU Customs Rules (Reg. (EU) 2015/2447)</div>
+      <div class="footnotes-grid">
+        <div>
+          <strong>(1) Commercial Document Scope:</strong> To be made out on any commercial document showing full name and address of exporter and consignee, goods description, and issue date. For split consignments under Art. 101, indicate replacement tracking.<br />
+          <strong>(2)(3)(4) REX Registration &amp; €6,000 Threshold:</strong> Mandatory REX number when originating goods value exceeds <strong>EUR 6,000</strong>; consignments &le; EUR 6,000 may declare without a REX number.
+        </div>
+        <div>
+          <strong>(5) Origin Designation:</strong> Country of preferential origin of the goods (or "EU" / "CM" where applicable). Valid for <strong>12 months</strong> from date of issue (Art. 103).<br />
+          <strong>(6) Origin Criterion:</strong> Indicate <strong>"P"</strong> for wholly obtained products or <strong>"W"</strong> followed by the 4-digit HS heading for sufficiently worked/processed products.<br />
+          <strong>Signature Waiver (Art. 92(3)):</strong> Exporter signature is legally waived where the REX number identifies the registered exporter.
+        </div>
+      </div>
+    </div>
+
+    <!-- BLOCK 7: PLACE, DATE & COMMERCIAL ASSURANCE AUTHENTICATION -->
+    <table class="unlk-grid" style="border-top: none;">
+      <colgroup>
+        <col style="width: 56%;" />
+        <col style="width: 44%;" />
+      </colgroup>
+      <tr>
+        <td class="unlk-cell" style="vertical-align: bottom;">
+          <span class="cell-lbl">6. Place &amp; Date of Declaration</span>
+          <div class="cell-val-bold" style="margin-bottom: 4px;">
+            Place:
+            <app-inline-doc-field [value]="getValue('place_of_issue', getValue('origin_country', 'Origin'))"
+              [rawValue]="parsedData?.place_of_issue" placeholder="City / Country of Issue"
+              [editable]="inlineEditable" [editAll]="isFieldEditMode" [bold]="true"
+              (commit)="commitField('place_of_issue', $event)"></app-inline-doc-field>
+            &nbsp;|&nbsp; Date: {{ getValue('date', getValue('today_str')) }}
+          </div>
+          <div class="legal-note">
+            {{ getValue('signature_rule_note', 'Pursuant to Art. 92(3) of Reg. (EU) 2015/2447, a handwritten signature is legally waived where the REX number identifies the registered exporter.') }}
+          </div>
+          <div class="hash-line">Ref: {{ doc?.doc_number || getValue('doc_number') }} • Hash: {{ getValue('verification_hash', 'REV-VERIFIED') }}</div>
+        </td>
+        <td class="unlk-cell sig-cell">
+          <span class="cell-lbl">7. Exporter Authentication (Optional under Art. 92(3))</span>
+          <div class="gate-auth-media">
+            <div>
+              <img *ngIf="parsedData?.firm_signature_path || parsedData?.seller_signature"
+                [src]="getImageUrl(parsedData?.firm_signature_path || parsedData?.seller_signature)" class="sig-img" alt="Signature" />
+            </div>
+            <div>
+              <img *ngIf="parsedData?.firm_stamp_path || parsedData?.seller_stamp"
+                [src]="getImageUrl(parsedData?.firm_stamp_path || parsedData?.seller_stamp)" class="stamp-img" alt="Stamp" />
+            </div>
+          </div>
+          <div class="sig-title">
+            <app-inline-doc-field [value]="getValue('signatory_name', 'AUTHORIZED SIGNATORY')"
+              [rawValue]="parsedData?.signatory_name" placeholder="Signatory Name"
+              [editable]="inlineEditable" [editAll]="isFieldEditMode" [bold]="true"
+              (commit)="commitField('signatory_name', $event)"></app-inline-doc-field>
+          </div>
+          <div class="sig-sub">
+            <app-inline-doc-field [value]="getValue('signatory_title', 'Registered Exporter Representative')"
+              [rawValue]="parsedData?.signatory_title" placeholder="Role / Title"
+              [editable]="inlineEditable" [editAll]="isFieldEditMode"
+              (commit)="commitField('signatory_title', $event)"></app-inline-doc-field>
+          </div>
+          <div class="sig-sub">For <strong>{{ getValue('seller_name') }}</strong> • {{ getValue('date', getValue('today_str')) }}</div>
+        </td>
+      </tr>
+    </table>
+
+  </div>
+</div>

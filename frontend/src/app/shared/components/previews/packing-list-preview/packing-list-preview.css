@@ -1,0 +1,217 @@
+/* UNLK Unified 1px Border Box-Grid System */
+.pi-wrapper {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color: #0f172a;
+  font-size: 9.5px;
+  line-height: 1.35;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  width: 100%;
+}
+
+.a4-container {
+  width: 210mm;
+  min-height: 297mm;
+  padding: 20px 24px;
+  background: #ffffff;
+  position: relative;
+  box-sizing: border-box;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+  border-radius: 2px;
+}
+
+.watermarked::after {
+  content: "DRAFT";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-45deg);
+  font-size: 13rem;
+  font-weight: 900;
+  color: rgba(220, 53, 69, 0.06);
+  pointer-events: none;
+  white-space: nowrap;
+  letter-spacing: 0.1em;
+  z-index: 100;
+}
+
+.unlk-grid {
+  width: 100%;
+  border-collapse: collapse;
+  border: 1.5px solid #0f172a;
+  table-layout: fixed;
+}
+
+.unlk-cell {
+  border: 1px solid #0f172a;
+  padding: 4px 6px;
+  vertical-align: top;
+  box-sizing: border-box;
+}
+
+.cell-lbl {
+  font-size: 7.5px;
+  font-weight: 700;
+  color: #475569;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 2px;
+  display: block;
+}
+
+.cell-val {
+  font-size: 9.5px;
+  color: #0f172a;
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.cell-val-bold {
+  font-size: 10.5px;
+  color: #0f172a;
+  font-weight: 800;
+}
+
+.cell-val-sub {
+  font-size: 8.5px;
+  color: #334155;
+  line-height: 1.3;
+  margin-top: 1px;
+}
+
+/* Document Title & Brand Header */
+.doc-title-main {
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #0f172a;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.doc-title-sub {
+  font-size: 8.5px;
+  font-weight: 600;
+  color: #64748b;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-top: 1px;
+}
+
+.partial-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  background: #fef2f2;
+  border: 1px solid #f87171;
+  color: #b91c1c;
+  font-weight: 800;
+  font-size: 8.5px;
+  border-radius: 3px;
+  margin-top: 3px;
+}
+
+/* Cargo Manifest Table */
+.cargo-table {
+  width: 100%;
+  border-collapse: collapse;
+  border-left: 1.5px solid #0f172a;
+  border-right: 1.5px solid #0f172a;
+  border-bottom: 1.5px solid #0f172a;
+  table-layout: fixed;
+}
+
+.cargo-table th {
+  background: #f8fafc;
+  color: #0f172a;
+  font-size: 7.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  padding: 4px 3px;
+  border: 1px solid #0f172a;
+  text-align: center;
+  word-break: break-word;
+  overflow-wrap: break-word;
+  white-space: normal;
+  line-height: 1.25;
+}
+
+.cargo-table td {
+  border: 1px solid #cbd5e1;
+  border-left: 1px solid #0f172a;
+  border-right: 1px solid #0f172a;
+  padding: 4px 6px;
+  font-size: 9px;
+  vertical-align: top;
+}
+
+.container-hdr-row td {
+  background: #f1f5f9;
+  border-top: 1.5px solid #0f172a;
+  border-bottom: 1px solid #0f172a;
+  font-size: 8.5px;
+  font-weight: 700;
+  color: #0f172a;
+  padding: 3px 6px;
+}
+
+.totals-row td {
+  background: #f8fafc;
+  border-top: 1.5px solid #0f172a;
+  border-bottom: 1px solid #0f172a;
+  font-size: 9px;
+  font-weight: 800;
+  color: #0f172a;
+  padding: 4px 6px;
+}
+
+.grand-totals-row td {
+  background: #0f172a;
+  color: #ffffff;
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 4px 6px;
+  border: 1px solid #0f172a;
+}
+
+/* Signatures */
+.signatory-box {
+  position: relative;
+  height: 75px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.stamp-img {
+  position: absolute;
+  right: 25px;
+  bottom: -5px;
+  max-height: 80px;
+  max-width: 80px;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+  opacity: 0.85;
+  z-index: 1;
+}
+
+.sig-img {
+  position: absolute;
+  right: 15px;
+  bottom: 5px;
+  max-height: 55px;
+  max-width: 140px;
+  object-fit: contain;
+  z-index: 2;
+}
+
+.field-waiting {
+  color: #d97706 !important;
+  background-color: #fef3c7 !important;
+  padding: 0 4px;
+  border-radius: 2px;
+}

@@ -1,0 +1,1427 @@
+{
+  "country_aliases": {
+    "UK": "GB",
+    "GREAT BRITAIN": "GB",
+    "UNITED KINGDOM": "GB",
+    "ENGLAND": "GB",
+    "USA": "US",
+    "UNITED STATES": "US",
+    "UNITED STATES OF AMERICA": "US",
+    "UAE": "AE",
+    "DUBAI": "AE",
+    "ABU DHABI": "AE",
+    "UNITED ARAB EMIRATES": "AE",
+    "KSA": "SA",
+    "SAUDI ARABIA": "SA",
+    "KOREA": "KR",
+    "SOUTH KOREA": "KR",
+    "TURKIYE": "TR",
+    "TURKEY": "TR",
+    "RUSSIA": "RU",
+    "VIETNAM": "VN",
+    "HOLLAND": "NL",
+    "NETHERLANDS": "NL",
+    "EUROPEAN UNION": "EU"
+  },
+  "chapter_buckets": {
+    "01": "LIVE_ANIMAL",
+    "02": "MEAT",
+    "03": "SEAFOOD",
+    "04": "FOOD_AGRI",
+    "05": "FOOD_AGRI",
+    "06": "FOOD_AGRI",
+    "07": "FOOD_AGRI",
+    "08": "FOOD_AGRI",
+    "09": "FOOD_AGRI",
+    "10": "FOOD_AGRI",
+    "11": "FOOD_AGRI",
+    "12": "FOOD_AGRI",
+    "13": "FOOD_AGRI",
+    "14": "FOOD_AGRI",
+    "15": "FOOD_AGRI",
+    "16": "FOOD_AGRI",
+    "17": "FOOD_AGRI",
+    "18": "FOOD_AGRI",
+    "19": "FOOD_AGRI",
+    "20": "FOOD_AGRI",
+    "21": "FOOD_AGRI",
+    "22": "FOOD_AGRI",
+    "23": "FOOD_AGRI",
+    "24": "FOOD_AGRI",
+    "25": "MINERALS_FUEL",
+    "26": "MINERALS_FUEL",
+    "27": "MINERALS_FUEL",
+    "28": "CHEMICALS",
+    "29": "CHEMICALS",
+    "30": "PHARMA",
+    "31": "CHEMICALS",
+    "32": "CHEMICALS",
+    "33": "CHEMICALS",
+    "34": "CHEMICALS",
+    "35": "CHEMICALS",
+    "36": "CHEMICALS",
+    "37": "CHEMICALS",
+    "38": "CHEMICALS",
+    "39": "POLYMER_RUBBER",
+    "40": "POLYMER_RUBBER",
+    "41": "HIDES_LEATHER",
+    "42": "HIDES_LEATHER",
+    "43": "HIDES_LEATHER",
+    "44": "WOOD_TIMBER",
+    "45": "PAPER_PULP",
+    "46": "PAPER_PULP",
+    "47": "PAPER_PULP",
+    "48": "PAPER_PULP",
+    "49": "PAPER_PULP",
+    "50": "TEXTILES_APPAREL",
+    "51": "TEXTILES_APPAREL",
+    "52": "TEXTILES_APPAREL",
+    "53": "TEXTILES_APPAREL",
+    "54": "TEXTILES_APPAREL",
+    "55": "TEXTILES_APPAREL",
+    "56": "TEXTILES_APPAREL",
+    "57": "TEXTILES_APPAREL",
+    "58": "TEXTILES_APPAREL",
+    "59": "TEXTILES_APPAREL",
+    "60": "TEXTILES_APPAREL",
+    "61": "TEXTILES_APPAREL",
+    "62": "TEXTILES_APPAREL",
+    "63": "TEXTILES_APPAREL",
+    "64": "TEXTILES_APPAREL",
+    "65": "TEXTILES_APPAREL",
+    "66": "TEXTILES_APPAREL",
+    "67": "TEXTILES_APPAREL",
+    "68": "CERAMICS_GLASS",
+    "69": "CERAMICS_GLASS",
+    "70": "CERAMICS_GLASS",
+    "71": "PRECIOUS_GEMS",
+    "72": "METALS",
+    "73": "METALS",
+    "74": "METALS",
+    "75": "METALS",
+    "76": "METALS",
+    "77": "METALS",
+    "78": "METALS",
+    "79": "METALS",
+    "80": "METALS",
+    "81": "METALS",
+    "82": "METALS",
+    "83": "METALS",
+    "84": "MACHINERY_TECH",
+    "85": "MACHINERY_TECH",
+    "86": "VEHICLES",
+    "87": "VEHICLES",
+    "88": "VEHICLES",
+    "89": "VEHICLES",
+    "90": "MEDICAL_PRECISION",
+    "91": "MEDICAL_PRECISION",
+    "92": "CONSUMER_ART",
+    "93": "ARMS_DEFENSE",
+    "94": "CONSUMER_ART",
+    "95": "CONSUMER_ART",
+    "96": "CONSUMER_ART",
+    "97": "CONSUMER_ART"
+  },
+  "origin_country_rules": [
+    {
+      "codes": [
+        "IN"
+      ],
+      "buckets": [
+        "MEAT",
+        "SEAFOOD",
+        "FOOD_AGRI"
+      ],
+      "field": {
+        "key": "fssai_license_no",
+        "semantic_slot": "origin_food_authority",
+        "type": "string",
+        "label": "FSSAI Food Safety License No.",
+        "placeholder": "14-digit FSSAI Central Export License",
+        "scope": "exporter",
+        "firm_default_eligible": true
+      }
+    },
+    {
+      "codes": [
+        "IN"
+      ],
+      "buckets": [
+        "LIVE_ANIMAL",
+        "MEAT"
+      ],
+      "field": {
+        "key": "apeda_reg_no",
+        "semantic_slot": "origin_livestock_authority",
+        "type": "string",
+        "label": "APEDA Livestock Registration No.",
+        "placeholder": "APEDA RCMC / Abattoir Reg No.",
+        "scope": "exporter",
+        "firm_default_eligible": true
+      }
+    },
+    {
+      "codes": [
+        "IN"
+      ],
+      "buckets": [
+        "PHARMA",
+        "MEDICAL_PRECISION"
+      ],
+      "field": {
+        "key": "cdsco_mfg_license",
+        "semantic_slot": "origin_pharma_authority",
+        "type": "string",
+        "label": "CDSCO / State Drug & Medical Export License No.",
+        "placeholder": "Form 25/28 or MD Mfg License No.",
+        "scope": "exporter",
+        "firm_default_eligible": true
+      }
+    },
+    {
+      "codes": [
+        "US"
+      ],
+      "buckets": [
+        "LIVE_ANIMAL",
+        "MEAT",
+        "SEAFOOD",
+        "FOOD_AGRI"
+      ],
+      "field": {
+        "key": "fda_registration_no",
+        "semantic_slot": "origin_food_authority",
+        "type": "string",
+        "label": "US FDA Food Facility Registration No.",
+        "placeholder": "11-digit FDA Facility Reg No.",
+        "scope": "exporter",
+        "firm_default_eligible": true
+      }
+    },
+    {
+      "codes": [
+        "US"
+      ],
+      "buckets": [
+        "PHARMA",
+        "MEDICAL_PRECISION"
+      ],
+      "field": {
+        "key": "us_fda_est_id",
+        "semantic_slot": "origin_pharma_authority",
+        "type": "string",
+        "label": "US FDA Establishment / FEI No.",
+        "placeholder": "FEI or NDC Labeler Code",
+        "scope": "exporter",
+        "firm_default_eligible": true
+      }
+    },
+    {
+      "codes": [
+        "AZ"
+      ],
+      "buckets": [
+        "LIVE_ANIMAL",
+        "MEAT",
+        "SEAFOOD",
+        "FOOD_AGRI"
+      ],
+      "field": {
+        "key": "aqta_license_no",
+        "semantic_slot": "origin_food_authority",
+        "type": "string",
+        "label": "AQTA Food Safety Register No.",
+        "placeholder": "AQTA Exporter Facility ID",
+        "scope": "exporter",
+        "firm_default_eligible": true
+      }
+    },
+    {
+      "codes": [
+        "CN"
+      ],
+      "buckets": [
+        "LIVE_ANIMAL",
+        "MEAT",
+        "SEAFOOD",
+        "FOOD_AGRI"
+      ],
+      "field": {
+        "key": "cn_exporter_reg_no",
+        "semantic_slot": "origin_food_authority",
+        "type": "string",
+        "label": "China Customs (GACC) Exporter Reg No.",
+        "placeholder": "GACC / CIQ Export Facility Code",
+        "scope": "exporter",
+        "firm_default_eligible": true
+      }
+    },
+    {
+      "codes": [
+        "GB"
+      ],
+      "buckets": [
+        "LIVE_ANIMAL",
+        "MEAT",
+        "SEAFOOD",
+        "FOOD_AGRI"
+      ],
+      "field": {
+        "key": "uk_fsa_fbo_no",
+        "semantic_slot": "origin_food_authority",
+        "type": "string",
+        "label": "UK FSA / DEFRA Export Approval No.",
+        "placeholder": "UK Approval / FBO Reference",
+        "scope": "exporter",
+        "firm_default_eligible": true
+      }
+    },
+    {
+      "codes": [
+        "BR"
+      ],
+      "buckets": [
+        "LIVE_ANIMAL",
+        "MEAT",
+        "SEAFOOD",
+        "FOOD_AGRI"
+      ],
+      "field": {
+        "key": "br_mapa_sif_no",
+        "semantic_slot": "origin_food_authority",
+        "type": "string",
+        "label": "Brazil MAPA / SIF Establishment No.",
+        "placeholder": "SIF / DIPOA Federal Inspection No.",
+        "scope": "exporter",
+        "firm_default_eligible": true
+      }
+    },
+    {
+      "codes": [
+        "AU"
+      ],
+      "buckets": [
+        "LIVE_ANIMAL",
+        "MEAT",
+        "SEAFOOD",
+        "FOOD_AGRI"
+      ],
+      "field": {
+        "key": "au_daff_est_no",
+        "semantic_slot": "origin_food_authority",
+        "type": "string",
+        "label": "Australia DAFF Export Establishment No.",
+        "placeholder": "DAFF Registered Establishment ID",
+        "scope": "exporter",
+        "firm_default_eligible": true
+      }
+    },
+    {
+      "codes": [
+        "CA"
+      ],
+      "buckets": [
+        "MEAT",
+        "SEAFOOD",
+        "FOOD_AGRI"
+      ],
+      "field": {
+        "key": "ca_sfcr_license_no",
+        "semantic_slot": "origin_food_authority",
+        "type": "string",
+        "label": "CFIA SFCR Export License No.",
+        "placeholder": "8-character SFCR License ID",
+        "scope": "exporter",
+        "firm_default_eligible": true
+      }
+    },
+    {
+      "codes": [
+        "JP"
+      ],
+      "buckets": [
+        "MEAT",
+        "SEAFOOD",
+        "FOOD_AGRI"
+      ],
+      "field": {
+        "key": "jp_maff_exporter_id",
+        "semantic_slot": "origin_food_authority",
+        "type": "string",
+        "label": "Japan MAFF / MHLW Export Facility ID",
+        "placeholder": "MHLW Approved Establishment No.",
+        "scope": "exporter",
+        "firm_default_eligible": true
+      }
+    },
+    {
+      "codes": [
+        "KR"
+      ],
+      "buckets": [
+        "MEAT",
+        "SEAFOOD",
+        "FOOD_AGRI"
+      ],
+      "field": {
+        "key": "kr_mfds_exporter_id",
+        "semantic_slot": "origin_food_authority",
+        "type": "string",
+        "label": "Korea MFDS / APQA Export Facility ID",
+        "placeholder": "MFDS Approved Facility No.",
+        "scope": "exporter",
+        "firm_default_eligible": true
+      }
+    },
+    {
+      "codes": [
+        "ID"
+      ],
+      "buckets": [
+        "LIVE_ANIMAL",
+        "MEAT",
+        "SEAFOOD",
+        "FOOD_AGRI",
+        "PHARMA"
+      ],
+      "field": {
+        "key": "id_bpom_exporter_id",
+        "semantic_slot": "origin_food_authority",
+        "type": "string",
+        "label": "Indonesia BPOM / Kementan Exporter ID",
+        "placeholder": "BPOM MD / PSAT Export Registration",
+        "scope": "exporter",
+        "firm_default_eligible": true
+      }
+    },
+    {
+      "codes": [
+        "US"
+      ],
+      "buckets": [
+        "CHEMICALS"
+      ],
+      "field": {
+        "key": "us_epa_reg_no",
+        "semantic_slot": "origin_chemical_authority",
+        "type": "string",
+        "label": "US EPA TSCA / FIFRA Exporter Reg No.",
+        "placeholder": "EPA Establishment / TSCA Notification ID",
+        "scope": "exporter",
+        "firm_default_eligible": true
+      }
+    },
+    {
+      "codes": [
+        "GB"
+      ],
+      "buckets": [
+        "PHARMA",
+        "MEDICAL_PRECISION"
+      ],
+      "field": {
+        "key": "gb_mhra_mfg_license",
+        "semantic_slot": "origin_pharma_authority",
+        "type": "string",
+        "label": "UK MHRA Mfg / Medical Export License No.",
+        "placeholder": "MIA / WDA / MHRA Registration ID",
+        "scope": "exporter",
+        "firm_default_eligible": true
+      }
+    },
+    {
+      "codes": [
+        "CN"
+      ],
+      "buckets": [
+        "PHARMA",
+        "MEDICAL_PRECISION"
+      ],
+      "field": {
+        "key": "cn_nmpa_reg_no",
+        "semantic_slot": "origin_pharma_authority",
+        "type": "string",
+        "label": "China NMPA Drug / Medical Export License No.",
+        "placeholder": "NMPA Mfg / Export Sales Cert No.",
+        "scope": "exporter",
+        "firm_default_eligible": true
+      }
+    }
+  ],
+  "origin_bloc_rules": [
+    {
+      "blocs": [
+        "EU27",
+        "EFTA"
+      ],
+      "buckets": [
+        "LIVE_ANIMAL",
+        "MEAT",
+        "SEAFOOD",
+        "FOOD_AGRI"
+      ],
+      "field": {
+        "key": "eu_plant_approval_no",
+        "semantic_slot": "origin_food_authority",
+        "type": "string",
+        "label": "EU Approved Establishment / TRACES Exporter ID",
+        "placeholder": "e.g. DE NI 10023 EG",
+        "scope": "exporter",
+        "firm_default_eligible": true
+      }
+    },
+    {
+      "blocs": [
+        "GCC"
+      ],
+      "buckets": [
+        "LIVE_ANIMAL",
+        "MEAT",
+        "SEAFOOD",
+        "FOOD_AGRI"
+      ],
+      "field": {
+        "key": "gcc_food_authority_no",
+        "semantic_slot": "origin_food_authority",
+        "type": "string",
+        "label": "GCC Municipal / Food Safety Reg No.",
+        "placeholder": "Food Authority Export Reg No.",
+        "scope": "exporter",
+        "firm_default_eligible": true
+      }
+    },
+    {
+      "blocs": [
+        "EU27",
+        "EFTA"
+      ],
+      "buckets": [
+        "CHEMICALS"
+      ],
+      "field": {
+        "key": "eu_reach_reg_no",
+        "semantic_slot": "origin_chemical_authority",
+        "type": "string",
+        "label": "EU REACH / ECHA Registration Ref",
+        "placeholder": "REACH Registration / Only Representative No.",
+        "scope": "exporter",
+        "firm_default_eligible": true
+      }
+    },
+    {
+      "blocs": [
+        "EU27",
+        "EFTA"
+      ],
+      "buckets": [
+        "PHARMA",
+        "MEDICAL_PRECISION"
+      ],
+      "field": {
+        "key": "eu_mdr_eudamed_id",
+        "semantic_slot": "origin_pharma_authority",
+        "type": "string",
+        "label": "EU GMP / EUDAMED Actor Registration ID",
+        "placeholder": "EUDAMED SRN / EudraGMDP MIA No.",
+        "scope": "exporter",
+        "firm_default_eligible": true
+      }
+    },
+    {
+      "blocs": [
+        "ASEAN"
+      ],
+      "buckets": [
+        "LIVE_ANIMAL",
+        "MEAT",
+        "SEAFOOD",
+        "FOOD_AGRI"
+      ],
+      "field": {
+        "key": "asean_food_authority_no",
+        "semantic_slot": "origin_food_authority",
+        "type": "string",
+        "label": "Exporter National Food / Sanitary Authority ID",
+        "placeholder": "e.g. BPOM / NAFIQAD / Thai FDA Reg No.",
+        "scope": "exporter",
+        "firm_default_eligible": true
+      }
+    }
+  ],
+  "origin_global_rules": [
+    {
+      "buckets": [
+        "LIVE_ANIMAL"
+      ],
+      "field": {
+        "key": "origin_vet_quarantine_id",
+        "semantic_slot": "origin_livestock_authority",
+        "type": "string",
+        "label": "Exporter Veterinary / Quarantine Establishment ID",
+        "placeholder": "Export Quarantine Facility Reg No.",
+        "scope": "exporter",
+        "firm_default_eligible": true
+      }
+    },
+    {
+      "buckets": [
+        "MEAT",
+        "SEAFOOD",
+        "FOOD_AGRI"
+      ],
+      "field": {
+        "key": "origin_food_authority_no",
+        "semantic_slot": "origin_food_authority",
+        "type": "string",
+        "label": "Exporter Food Safety / Sanitary License No.",
+        "placeholder": "National Food Authority Reg No.",
+        "scope": "exporter",
+        "firm_default_eligible": true
+      }
+    },
+    {
+      "buckets": [
+        "PHARMA",
+        "MEDICAL_PRECISION"
+      ],
+      "field": {
+        "key": "origin_pharma_gmp_no",
+        "semantic_slot": "origin_pharma_authority",
+        "type": "string",
+        "label": "Exporter GMP / Medical Device License No.",
+        "placeholder": "WHO-GMP / ISO 13485 Regulatory ID",
+        "scope": "exporter",
+        "firm_default_eligible": true
+      }
+    },
+    {
+      "buckets": [
+        "CHEMICALS"
+      ],
+      "field": {
+        "key": "origin_chemical_mfg_license",
+        "semantic_slot": "origin_chemical_authority",
+        "type": "string",
+        "label": "Exporter Chemical / Hazmat Mfg License No.",
+        "placeholder": "National Chemical / Hazardous Export Permit No.",
+        "scope": "exporter",
+        "firm_default_eligible": true
+      }
+    },
+    {
+      "buckets": [
+        "WOOD_TIMBER"
+      ],
+      "field": {
+        "key": "origin_forestry_exporter_id",
+        "semantic_slot": "origin_forestry_authority",
+        "type": "string",
+        "label": "Exporter Forestry / ISPM-15 Facility ID",
+        "placeholder": "Timber Export / Kiln Treatment Facility Reg No.",
+        "scope": "exporter",
+        "firm_default_eligible": true
+      }
+    },
+    {
+      "buckets": [
+        "PRECIOUS_GEMS"
+      ],
+      "field": {
+        "key": "origin_precious_metals_license",
+        "semantic_slot": "origin_precious_authority",
+        "type": "string",
+        "label": "Exporter Bullion / Kimberley / Jewellery License No.",
+        "placeholder": "Precious Metals / Kimberley Authority Permit No.",
+        "scope": "exporter",
+        "firm_default_eligible": true
+      }
+    },
+    {
+      "buckets": [
+        "MINERALS_FUEL"
+      ],
+      "field": {
+        "key": "origin_minerals_export_license",
+        "semantic_slot": "origin_minerals_authority",
+        "type": "string",
+        "label": "Exporter Mining / Petroleum Export License No.",
+        "placeholder": "Ministry of Mines / Hydrocarbon Export Concession No.",
+        "scope": "exporter",
+        "firm_default_eligible": true
+      }
+    },
+    {
+      "buckets": [
+        "METALS"
+      ],
+      "field": {
+        "key": "origin_steel_mill_iso_no",
+        "semantic_slot": "origin_metals_authority",
+        "type": "string",
+        "label": "Exporter Mill / ISO 9001 Quality Registration No.",
+        "placeholder": "Mill / ISO / BIS Metal Producer Reg No.",
+        "scope": "exporter",
+        "firm_default_eligible": true
+      }
+    },
+    {
+      "buckets": [
+        "MACHINERY_TECH",
+        "VEHICLES"
+      ],
+      "field": {
+        "key": "origin_oem_mfg_license",
+        "semantic_slot": "origin_oem_authority",
+        "type": "string",
+        "label": "Exporter OEM / ISO / WMI Manufacturing ID",
+        "placeholder": "Manufacturer WMI / ISO / Export Authorization ID",
+        "scope": "exporter",
+        "firm_default_eligible": true
+      }
+    },
+    {
+      "buckets": [
+        "POLYMER_RUBBER"
+      ],
+      "field": {
+        "key": "origin_polymer_mfg_license",
+        "semantic_slot": "origin_polymer_authority",
+        "type": "string",
+        "label": "Exporter Polymer / Plastics & Tyre Reg No.",
+        "placeholder": "Polymer / EPR / Tyre Mfg Export ID",
+        "scope": "exporter",
+        "firm_default_eligible": true
+      }
+    },
+    {
+      "buckets": [
+        "HIDES_LEATHER"
+      ],
+      "field": {
+        "key": "origin_leather_export_license",
+        "semantic_slot": "origin_leather_authority",
+        "type": "string",
+        "label": "Exporter Leather / Tannery & CITES Permit ID",
+        "placeholder": "Tannery / Veterinary Hide Export Permit No.",
+        "scope": "exporter",
+        "firm_default_eligible": true
+      }
+    },
+    {
+      "buckets": [
+        "PAPER_PULP"
+      ],
+      "field": {
+        "key": "origin_paper_forestry_license",
+        "semantic_slot": "origin_paper_authority",
+        "type": "string",
+        "label": "Exporter Pulp / Paper & FSC Mill Reg No.",
+        "placeholder": "Mill / FSC Chain-of-Custody Export ID",
+        "scope": "exporter",
+        "firm_default_eligible": true
+      }
+    },
+    {
+      "buckets": [
+        "TEXTILES_APPAREL"
+      ],
+      "field": {
+        "key": "origin_textile_mfg_license",
+        "semantic_slot": "origin_textiles_authority",
+        "type": "string",
+        "label": "Exporter Textile / Apparel & Footwear Reg No.",
+        "placeholder": "Textile Export Council / Factory Reg No.",
+        "scope": "exporter",
+        "firm_default_eligible": true
+      }
+    },
+    {
+      "buckets": [
+        "CERAMICS_GLASS"
+      ],
+      "field": {
+        "key": "origin_ceramics_export_license",
+        "semantic_slot": "origin_ceramics_authority",
+        "type": "string",
+        "label": "Exporter Stone / Ceramics & Glass Quality ID",
+        "placeholder": "Quarry / Ceramic Export Quality Reg No.",
+        "scope": "exporter",
+        "firm_default_eligible": true
+      }
+    },
+    {
+      "buckets": [
+        "ARMS_DEFENSE"
+      ],
+      "field": {
+        "key": "origin_defense_export_license",
+        "semantic_slot": "origin_defense_authority",
+        "type": "string",
+        "label": "Exporter Defense / Controlled Goods License No.",
+        "placeholder": "National Arms / Dual-Use Export License No.",
+        "scope": "exporter",
+        "firm_default_eligible": true
+      }
+    },
+    {
+      "buckets": [
+        "CONSUMER_ART",
+        "GENERAL"
+      ],
+      "field": {
+        "key": "origin_consumer_mfg_license",
+        "semantic_slot": "origin_general_authority",
+        "type": "string",
+        "label": "Exporter Chamber / Product Conformity License No.",
+        "placeholder": "Sector Manufacturing / Export Registration ID",
+        "scope": "exporter",
+        "firm_default_eligible": true
+      }
+    }
+  ],
+  "dest_country_rules": [
+    {
+      "codes": [
+        "US"
+      ],
+      "buckets": [
+        "LIVE_ANIMAL",
+        "MEAT",
+        "SEAFOOD",
+        "FOOD_AGRI"
+      ],
+      "field": {
+        "key": "fda_prior_notice_confirmation",
+        "semantic_slot": "dest_food_permit",
+        "type": "string",
+        "label": "FDA Prior Notice (PN) Confirmation No.",
+        "placeholder": "12-digit PNSI Web Confirmation No.",
+        "scope": "deal_cert",
+        "firm_default_eligible": false
+      }
+    },
+    {
+      "codes": [
+        "AU"
+      ],
+      "buckets": [
+        "WOOD_TIMBER",
+        "FOOD_AGRI"
+      ],
+      "field": {
+        "key": "bmsb_treatment_provider",
+        "semantic_slot": "dest_biosecurity_provider",
+        "type": "string",
+        "label": "DAFF BMSB Treatment Provider ID",
+        "placeholder": "AEI / Offshore Treatment Provider ID",
+        "scope": "deal_cert",
+        "firm_default_eligible": false
+      }
+    },
+    {
+      "codes": [
+        "SA"
+      ],
+      "buckets": [
+        "*"
+      ],
+      "field": {
+        "key": "saber_cr_number",
+        "semantic_slot": "dest_customs_portal",
+        "type": "string",
+        "label": "SABER / SASO Account No.",
+        "placeholder": "Buyer Saudi SABER / PCoC Ref",
+        "scope": "importer",
+        "firm_default_eligible": false
+      }
+    },
+    {
+      "codes": [
+        "EG"
+      ],
+      "buckets": [
+        "*"
+      ],
+      "field": {
+        "key": "nafeza_acid_number",
+        "semantic_slot": "dest_customs_portal",
+        "type": "string",
+        "label": "NAFEZA ACID (19-Digit Blockchain Pre-Entry)",
+        "placeholder": "19-digit Egypt ACID Tracking No.",
+        "scope": "deal_cert",
+        "firm_default_eligible": false
+      }
+    },
+    {
+      "codes": [
+        "AE"
+      ],
+      "buckets": [
+        "LIVE_ANIMAL",
+        "MEAT"
+      ],
+      "field": {
+        "key": "moccae_import_permit_no",
+        "semantic_slot": "dest_livestock_permit",
+        "type": "string",
+        "label": "UAE MOCCAE Livestock Import Permit No.",
+        "placeholder": "Buyer UAE MOCCAE Permit No.",
+        "scope": "importer",
+        "firm_default_eligible": false
+      }
+    },
+    {
+      "codes": [
+        "AE"
+      ],
+      "buckets": [
+        "SEAFOOD",
+        "FOOD_AGRI"
+      ],
+      "field": {
+        "key": "uae_food_import_ref",
+        "semantic_slot": "dest_food_permit",
+        "type": "string",
+        "label": "UAE Municipality / FIRS Food Import Ref",
+        "placeholder": "Dubai Municipality / ADAFSA Import Ref",
+        "scope": "importer",
+        "firm_default_eligible": false
+      }
+    },
+    {
+      "codes": [
+        "CN"
+      ],
+      "buckets": [
+        "LIVE_ANIMAL",
+        "MEAT",
+        "SEAFOOD",
+        "FOOD_AGRI"
+      ],
+      "field": {
+        "key": "cn_gacc_cifer_no",
+        "semantic_slot": "dest_food_permit",
+        "type": "string",
+        "label": "China GACC CIFER Facility Reg No.",
+        "placeholder": "18-character GACC CIFER Registration",
+        "scope": "deal_cert",
+        "firm_default_eligible": false
+      }
+    },
+    {
+      "codes": [
+        "GB"
+      ],
+      "buckets": [
+        "LIVE_ANIMAL",
+        "MEAT",
+        "SEAFOOD",
+        "FOOD_AGRI"
+      ],
+      "field": {
+        "key": "uk_ipaffs_ched_ref",
+        "semantic_slot": "dest_food_permit",
+        "type": "string",
+        "label": "UK IPAFFS / CHED Import Notification Ref",
+        "placeholder": "CHED.GB.2026.XXXXXXX",
+        "scope": "deal_cert",
+        "firm_default_eligible": false
+      }
+    },
+    {
+      "codes": [
+        "IN"
+      ],
+      "buckets": [
+        "MEAT",
+        "SEAFOOD",
+        "FOOD_AGRI"
+      ],
+      "field": {
+        "key": "in_fics_import_noc",
+        "semantic_slot": "dest_food_permit",
+        "type": "string",
+        "label": "Importer FSSAI / FICS Import License No.",
+        "placeholder": "Indian Importer FSSAI Central License",
+        "scope": "importer",
+        "firm_default_eligible": false
+      }
+    },
+    {
+      "codes": [
+        "NG"
+      ],
+      "buckets": [
+        "MEAT",
+        "SEAFOOD",
+        "FOOD_AGRI",
+        "PHARMA",
+        "CHEMICALS"
+      ],
+      "field": {
+        "key": "ng_nafdac_permit_no",
+        "semantic_slot": "dest_food_permit",
+        "type": "string",
+        "label": "Nigeria NAFDAC Product Registration / Permit No.",
+        "placeholder": "NAFDAC Import Permit / Reg No.",
+        "scope": "deal_cert",
+        "firm_default_eligible": false
+      }
+    },
+    {
+      "codes": [
+        "NG"
+      ],
+      "buckets": [
+        "MACHINERY_TECH",
+        "VEHICLES",
+        "POLYMER_RUBBER",
+        "METALS"
+      ],
+      "field": {
+        "key": "ng_soncap_cert_no",
+        "semantic_slot": "dest_conformity_cert",
+        "type": "string",
+        "label": "Nigeria SONCAP Product / SC Certificate No.",
+        "placeholder": "SONCAP PC / SC Certificate No.",
+        "scope": "deal_cert",
+        "firm_default_eligible": false
+      }
+    },
+    {
+      "codes": [
+        "CN"
+      ],
+      "buckets": [
+        "MACHINERY_TECH",
+        "VEHICLES",
+        "MEDICAL_PRECISION"
+      ],
+      "field": {
+        "key": "cn_ccc_cert_no",
+        "semantic_slot": "dest_conformity_cert",
+        "type": "string",
+        "label": "China Compulsory Certification (CCC) No.",
+        "placeholder": "CNCA / CCC Certificate No.",
+        "scope": "deal_cert",
+        "firm_default_eligible": false
+      }
+    },
+    {
+      "codes": [
+        "GB"
+      ],
+      "buckets": [
+        "MACHINERY_TECH",
+        "VEHICLES",
+        "MEDICAL_PRECISION"
+      ],
+      "field": {
+        "key": "gb_ukca_mark_ref",
+        "semantic_slot": "dest_conformity_cert",
+        "type": "string",
+        "label": "UKCA / UK Conformity Assessment Ref",
+        "placeholder": "UK Declaration of Conformity / Approved Body Ref",
+        "scope": "deal_cert",
+        "firm_default_eligible": false
+      }
+    },
+    {
+      "codes": [
+        "SA"
+      ],
+      "buckets": [
+        "LIVE_ANIMAL",
+        "MEAT",
+        "SEAFOOD",
+        "FOOD_AGRI",
+        "PHARMA"
+      ],
+      "field": {
+        "key": "sa_sfda_reg_no",
+        "semantic_slot": "dest_food_permit",
+        "type": "string",
+        "label": "Saudi SFDA Import / Facility Reg No.",
+        "placeholder": "SFDA FSI / MDMA Approval No.",
+        "scope": "importer",
+        "firm_default_eligible": false
+      }
+    },
+    {
+      "codes": [
+        "ID"
+      ],
+      "buckets": [
+        "MEAT",
+        "SEAFOOD",
+        "FOOD_AGRI",
+        "PHARMA"
+      ],
+      "field": {
+        "key": "id_bpom_reg_no",
+        "semantic_slot": "dest_food_permit",
+        "type": "string",
+        "label": "Indonesia BPOM ML / SKI Import Permit",
+        "placeholder": "BPOM ML / SKI Border Release ID",
+        "scope": "deal_cert",
+        "firm_default_eligible": false
+      }
+    }
+  ],
+  "dest_bloc_rules": [
+    {
+      "blocs": [
+        "EU27"
+      ],
+      "buckets": [
+        "LIVE_ANIMAL",
+        "MEAT",
+        "SEAFOOD",
+        "FOOD_AGRI"
+      ],
+      "field": {
+        "key": "traces_nt_operator_id",
+        "semantic_slot": "dest_food_permit",
+        "type": "string",
+        "label": "TRACES NT Import Operator ID",
+        "placeholder": "EU Importer TRACES Operator ID",
+        "scope": "importer",
+        "firm_default_eligible": false
+      }
+    },
+    {
+      "blocs": [
+        "EU27"
+      ],
+      "buckets": [
+        "METALS"
+      ],
+      "field": {
+        "key": "cbam_account_id",
+        "semantic_slot": "dest_carbon_registry",
+        "type": "string",
+        "label": "EU CBAM Declarant Account ID",
+        "placeholder": "Authorized CBAM Declarant No.",
+        "scope": "importer",
+        "firm_default_eligible": false
+      }
+    },
+    {
+      "blocs": [
+        "EAC_PVOC"
+      ],
+      "buckets": [
+        "MEAT",
+        "FOOD_AGRI",
+        "PHARMA",
+        "CHEMICALS",
+        "METALS",
+        "MACHINERY_TECH",
+        "VEHICLES",
+        "MEDICAL_PRECISION"
+      ],
+      "field": {
+        "key": "pvoc_coc_ref",
+        "semantic_slot": "dest_conformity_cert",
+        "type": "string",
+        "label": "EAC PVoC Certificate of Conformity No.",
+        "placeholder": "SGS / Bureau Veritas / Intertek CoC No.",
+        "scope": "deal_cert",
+        "firm_default_eligible": false
+      }
+    },
+    {
+      "blocs": [
+        "EAEU"
+      ],
+      "buckets": [
+        "FOOD_AGRI",
+        "CHEMICALS",
+        "METALS",
+        "MACHINERY_TECH",
+        "VEHICLES",
+        "MEDICAL_PRECISION"
+      ],
+      "field": {
+        "key": "eaeu_eac_declaration_no",
+        "semantic_slot": "dest_conformity_cert",
+        "type": "string",
+        "label": "EAEU EAC Conformity Declaration Ref",
+        "placeholder": "TR CU / EAC Certificate Reference",
+        "scope": "deal_cert",
+        "firm_default_eligible": false
+      }
+    },
+    {
+      "blocs": [
+        "ECOWAS",
+        "CEMAC"
+      ],
+      "buckets": [
+        "FOOD_AGRI",
+        "PHARMA",
+        "MACHINERY_TECH",
+        "VEHICLES"
+      ],
+      "field": {
+        "key": "ecowas_ctn_coc_ref",
+        "semantic_slot": "dest_conformity_cert",
+        "type": "string",
+        "label": "Destination Conformity / CTN-BESC Ref",
+        "placeholder": "SONCAP / Cargo Tracking Note (CTN/BESC) ID",
+        "scope": "deal_cert",
+        "firm_default_eligible": false
+      }
+    }
+  ],
+  "dest_global_rules": [
+    {
+      "buckets": [
+        "LIVE_ANIMAL"
+      ],
+      "field": {
+        "key": "dest_livestock_import_permit",
+        "semantic_slot": "dest_livestock_permit",
+        "type": "string",
+        "label": "Importer Veterinary Import Permit No.",
+        "placeholder": "Destination Ministry Animal Import Permit",
+        "scope": "importer",
+        "firm_default_eligible": false
+      }
+    },
+    {
+      "buckets": [
+        "MEAT",
+        "SEAFOOD",
+        "FOOD_AGRI"
+      ],
+      "field": {
+        "key": "dest_sanitary_import_permit",
+        "semantic_slot": "dest_food_permit",
+        "type": "string",
+        "label": "Importer Food / Sanitary Import Clearance Ref",
+        "placeholder": "Buyer Quarantine / Food Import Permit No.",
+        "scope": "importer",
+        "firm_default_eligible": false
+      }
+    },
+    {
+      "buckets": [
+        "PHARMA",
+        "MEDICAL_PRECISION"
+      ],
+      "field": {
+        "key": "dest_regulatory_approval_no",
+        "semantic_slot": "dest_pharma_permit",
+        "type": "string",
+        "label": "Destination Drug / Device Marketing Auth No.",
+        "placeholder": "Buyer National Health Authority Reg No.",
+        "scope": "importer",
+        "firm_default_eligible": false
+      }
+    },
+    {
+      "buckets": [
+        "CHEMICALS"
+      ],
+      "field": {
+        "key": "dest_chemical_import_permit",
+        "semantic_slot": "dest_chemical_permit",
+        "type": "string",
+        "label": "Importer Chemical / Hazmat Permit No.",
+        "placeholder": "Destination Chemical Import Registry ID",
+        "scope": "importer",
+        "firm_default_eligible": false
+      }
+    },
+    {
+      "buckets": [
+        "MACHINERY_TECH"
+      ],
+      "field": {
+        "key": "dest_type_approval_ref",
+        "semantic_slot": "dest_conformity_cert",
+        "type": "string",
+        "label": "Destination Safety / Type Approval Ref",
+        "placeholder": "National Conformity / Radio-Safety Approval No.",
+        "scope": "deal_cert",
+        "firm_default_eligible": false
+      }
+    }
+  ],
+  "fta_pairs": [
+    {
+      "origin": "IN",
+      "dest": "AE",
+      "key": "cepa_coo_reference",
+      "label": "India-UAE CEPA Preferential COO Ref",
+      "placeholder": "DGFT / EIC Preferential COO Ref"
+    },
+    {
+      "origin": "IN",
+      "dest": "AU",
+      "key": "preferential_coo_ref",
+      "label": "India-Australia ECTA Preferential COO Ref",
+      "placeholder": "ECTA Certificate of Origin No."
+    },
+    {
+      "origin": "IN",
+      "dest": "JP",
+      "key": "preferential_coo_ref",
+      "label": "India-Japan CEPA Preferential COO Ref",
+      "placeholder": "IJCEPA COO Reference No."
+    },
+    {
+      "origin": "IN",
+      "dest": "KR",
+      "key": "preferential_coo_ref",
+      "label": "India-Korea CEPA Preferential COO Ref",
+      "placeholder": "IKCEPA COO Reference No."
+    },
+    {
+      "origin": "IN",
+      "dest": "*",
+      "dest_bloc": "EFTA",
+      "key": "preferential_coo_ref",
+      "label": "India-EFTA TEPA Preferential Origin Ref",
+      "placeholder": "IN-EFTA Origin Declaration / EUR.1 Ref"
+    },
+    {
+      "origin_bloc": "EFTA",
+      "dest": "IN",
+      "key": "preferential_coo_ref",
+      "label": "India-EFTA TEPA Preferential Origin Ref",
+      "placeholder": "EFTA Origin Declaration Ref"
+    },
+    {
+      "origin": "CN",
+      "dest": "*",
+      "dest_bloc": "ASEAN",
+      "key": "preferential_coo_ref",
+      "label": "China-ASEAN (ACFTA Form E) COO Ref",
+      "placeholder": "Form E Preferential Certificate of Origin No."
+    },
+    {
+      "origin_bloc": "ASEAN",
+      "dest": "CN",
+      "key": "preferential_coo_ref",
+      "label": "China-ASEAN (ACFTA Form E) COO Ref",
+      "placeholder": "Form E Preferential Certificate of Origin No."
+    },
+    {
+      "origin": "GB",
+      "dest": "*",
+      "dest_bloc": "EU27",
+      "key": "preferential_coo_ref",
+      "label": "EU-UK TCA Statement on Origin Ref",
+      "placeholder": "REX / EORI Statement on Origin Ref"
+    },
+    {
+      "origin_bloc": "EU27",
+      "dest": "GB",
+      "key": "preferential_coo_ref",
+      "label": "EU-UK TCA Statement on Origin Ref",
+      "placeholder": "EU REX Registered Exporter Statement"
+    },
+    {
+      "origin_bloc": "EU27",
+      "dest": "JP",
+      "key": "preferential_coo_ref",
+      "label": "EU-Japan EPA Origin Statement Ref",
+      "placeholder": "REX Origin Statement Ref"
+    },
+    {
+      "origin": "US",
+      "dest": "KR",
+      "key": "preferential_coo_ref",
+      "label": "KORUS FTA Origin Certification Ref",
+      "placeholder": "US-Korea FTA Certificate Ref"
+    },
+    {
+      "origin_bloc": "ANZ",
+      "dest_bloc": "ASEAN",
+      "key": "preferential_coo_ref",
+      "label": "RCEP / AANZFTA Preferential Origin Ref",
+      "placeholder": "RCEP / Form AANZ COO No."
+    },
+    {
+      "origin_bloc": "ASEAN",
+      "dest_bloc": "ANZ",
+      "key": "preferential_coo_ref",
+      "label": "RCEP / AANZFTA Preferential Origin Ref",
+      "placeholder": "RCEP / Form AANZ COO No."
+    }
+  ],
+  "fta_intra_blocs": {
+    "EU27": {
+      "key": "preferential_coo_ref",
+      "label": "EU Internal Union Goods / T2L Reference",
+      "placeholder": "Union Status Proof / EUR.1 Ref"
+    },
+    "USMCA": {
+      "key": "preferential_coo_ref",
+      "label": "USMCA / T-MEC Origin Certification Ref",
+      "placeholder": "USMCA Certification Reference No."
+    },
+    "ASEAN": {
+      "key": "preferential_coo_ref",
+      "label": "ASEAN ATIGA (Form D / e-Form D) COO Ref",
+      "placeholder": "e-Form D Reference No."
+    },
+    "GCC": {
+      "key": "preferential_coo_ref",
+      "label": "GCC Unified Customs Origin Certificate Ref",
+      "placeholder": "GCC Customs Union COO Ref"
+    },
+    "MERCOSUR": {
+      "key": "preferential_coo_ref",
+      "label": "MERCOSUR Preferential Origin Certificate Ref",
+      "placeholder": "MERCOSUR COD / COO Ref"
+    },
+    "EFTA": {
+      "key": "preferential_coo_ref",
+      "label": "EUR.1 / EFTA Preferential Origin Ref",
+      "placeholder": "EUR.1 Movement Certificate No."
+    },
+    "EAEU": {
+      "key": "preferential_coo_ref",
+      "label": "EAEU CT-1 Origin Certificate Ref",
+      "placeholder": "Form CT-1 Certificate No."
+    },
+    "SAARC": {
+      "key": "preferential_coo_ref",
+      "label": "SAFTA Preferential Certificate of Origin Ref",
+      "placeholder": "SAFTA COO Reference No."
+    },
+    "SADC": {
+      "key": "preferential_coo_ref",
+      "label": "SADC / AfCFTA Preferential Origin Ref",
+      "placeholder": "SADC / AfCFTA COO No."
+    },
+    "EAC_PVOC": {
+      "key": "preferential_coo_ref",
+      "label": "EAC / AfCFTA Simplified Origin Ref",
+      "placeholder": "EAC Certificate of Origin Ref"
+    },
+    "ECOWAS": {
+      "key": "preferential_coo_ref",
+      "label": "ECOWAS ETLS / AfCFTA Preferential Origin Ref",
+      "placeholder": "ETLS / AfCFTA Origin Certificate No."
+    },
+    "CEMAC": {
+      "key": "preferential_coo_ref",
+      "label": "CEMAC / AfCFTA Preferential Origin Ref",
+      "placeholder": "CEMAC / AfCFTA Origin Certificate No."
+    },
+    "COMESA": {
+      "key": "preferential_coo_ref",
+      "label": "COMESA / AfCFTA Preferential Origin Ref",
+      "placeholder": "COMESA Certificate of Origin No."
+    },
+    "ANZ": {
+      "key": "preferential_coo_ref",
+      "label": "ANZCERTA / CPTPP Origin Certification Ref",
+      "placeholder": "ANZCERTA / CPTPP Origin Statement"
+    }
+  }
+}

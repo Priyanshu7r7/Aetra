@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Beneficiary Certificate</title>
+<style>
+  @page { size: A4 portrait; margin: 0; }
+  @media print {
+    html, body { width: 210mm; height: 297mm; margin: 0; padding: 0; }
+    .a4-container { page-break-inside: avoid; }
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: #0f172a;
+    font-size: 7.2pt;
+    line-height: 1.3;
+    background: #ffffff;
+    -webkit-font-smoothing: antialiased;
+  }
+  
+  .a4-container {
+    width: 210mm;
+    min-height: 297mm;
+    max-height: 297mm;
+    margin: 0 auto;
+    background: #ffffff; 
+    position: relative; 
+    box-sizing: border-box; 
+    padding: 8mm 12mm 7mm 12mm;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  
+  .watermarked::after {
+    content: "DRAFT";
+    position: absolute; 
+    top: 50%; 
+    left: 50%; 
+    transform: translate(-50%, -50%) rotate(-45deg); 
+    font-size: 13rem; 
+    font-weight: 950; 
+    color: rgba(0, 0, 0, 0.035); 
+    pointer-events: none; 
+    white-space: nowrap; 
+    letter-spacing: 0.1em; 
+    z-index: 100;
+  }
+
+  /* Header & Letterhead */
+  .letterhead-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 2px solid #0f172a;
+    padding-bottom: 6px;
+    margin-bottom: 6px;
+  }
+  .shipper-logo-wrapper {
+    max-width: 160px;
+    max-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+  .shipper-logo {
+    max-height: 42px;
+    max-width: 150px;
+    object-fit: contain;
+  }
+  .shipper-details {
+    text-align: right;
+    font-size: 7pt;
+    color: #334155;
+    line-height: 1.25;
+  }
+  .shipper-name {
+    font-size: 10.5pt;
+    font-weight: 800;
+    color: #0f172a;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+  }
+
+  /* Document Title */
+  .doc-title-block {
+    text-align: center;
+    background: #0f172a;
+    color: #ffffff;
+    padding: 5px 10px;
+    border-radius: 3px;
+    margin-bottom: 6px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .doc-title-main {
+    text-align: left;
+  }
+  .doc-title {
+    font-size: 10.5pt;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .doc-subtitle {
+    font-size: 6pt;
+    color: #94a3b8;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-top: 1px;
+  }
+  .doc-meta-badge {
+    text-align: right;
+    font-size: 6.8pt;
+    color: #cbd5e1;
+    line-height: 1.2;
+  }
+  .doc-meta-num {
+    font-weight: 800;
+    color: #ffffff;
+    font-size: 7.8pt;
+  }
+
+  /* Addressee 2-Column Box */
+  .addressee-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 3px;
+    padding: 6px 8px;
+    margin-bottom: 6px;
+  }
+  .addr-col {
+    font-size: 6.8pt;
+    color: #334155;
+    line-height: 1.3;
+  }
+  .addr-tag {
+    font-size: 5.6pt;
+    font-weight: 800;
+    color: #0284c7;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 2px;
+  }
+  .addr-name {
+    font-size: 7.6pt;
+    font-weight: 800;
+    color: #0f172a;
+    margin-bottom: 1px;
+  }
+
+  /* Reference Grid */
+  .info-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 3px;
+    padding: 5px 8px;
+    margin-bottom: 6px;
+  }
+  .info-cell {
+    font-size: 6.8pt;
+  }
+  .info-label {
+    font-size: 5.5pt;
+    font-weight: 800;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+  .info-val {
+    font-weight: 700;
+    color: #0f172a;
+    font-size: 7.2pt;
+    margin-top: 1px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Consignment Particulars Table */
+  .consignment-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 6px;
+    font-size: 6.8pt;
+  }
+  .consignment-table th {
+    background: #f1f5f9;
+    color: #475569;
+    font-weight: 800;
+    text-transform: uppercase;
+    font-size: 5.6pt;
+    letter-spacing: 0.03em;
+    padding: 3px 6px;
+    border: 1px solid #cbd5e1;
+    text-align: left;
+  }
+  .consignment-table td {
+    padding: 3px 6px;
+    border: 1px solid #cbd5e1;
+    color: #0f172a;
+    font-weight: 600;
+  }
+
+  /* Salutation / Preamble */
+  .preamble-box {
+    border: 1px solid #0284c7;
+    background: #f0f9ff;
+    border-radius: 3px;
+    padding: 4px 8px;
+    margin-bottom: 6px;
+    font-size: 6.8pt;
+    color: #0369a1;
+    line-height: 1.3;
+  }
+  .preamble-title {
+    font-weight: 800;
+    text-transform: uppercase;
+    font-size: 6.8pt;
+    margin-bottom: 1px;
+  }
+
+  /* Clauses Box */
+  .clauses-container {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin-bottom: 6px;
+  }
+  .clause-card {
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    border-radius: 3px;
+    padding: 5px 8px;
+  }
+  .clause-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 2px;
+  }
+  .clause-title {
+    font-size: 6.8pt;
+    font-weight: 800;
+    color: #0f172a;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+  }
+  .clause-tag {
+    font-size: 5.4pt;
+    font-weight: 800;
+    background: #e2e8f0;
+    color: #334155;
+    padding: 1px 4px;
+    border-radius: 2px;
+    text-transform: uppercase;
+  }
+  .clause-body {
+    font-size: 6.9pt;
+    color: #334155;
+    line-height: 1.35;
+    text-align: justify;
+  }
+
+  /* Document Presentation Schedule Grid */
+  .schedule-box {
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    border-radius: 3px;
+    padding: 4px 8px;
+    margin-bottom: 6px;
+  }
+  .schedule-title {
+    font-size: 6pt;
+    font-weight: 800;
+    color: #475569;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 3px;
+  }
+  .schedule-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 3px 12px;
+  }
+  .schedule-item {
+    font-size: 6.6pt;
+    color: #1e293b;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .check-icon {
+    color: #059669;
+    font-weight: 900;
+    font-size: 7.5pt;
+  }
+
+  /* Statutory Declaration */
+  .declaration-box {
+    border: 1px solid #94a3b8;
+    background: #ffffff;
+    border-radius: 3px;
+    padding: 4px 8px;
+    margin-bottom: 6px;
+    font-size: 6.5pt;
+    color: #334155;
+    line-height: 1.3;
+  }
+  .declaration-box strong {
+    color: #0f172a;
+  }
+
+  /* Sign-Off Footer */
+  .sign-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    border-top: 1px solid #cbd5e1;
+    padding-top: 6px;
+  }
+  .sign-meta {
+    font-size: 6.8pt;
+    color: #475569;
+    line-height: 1.25;
+  }
+  .sign-box {
+    text-align: right;
+    min-width: 210px;
+  }
+  .sign-stamp-area {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 2px;
+    height: 42px;
+  }
+  .sign-img {
+    max-height: 38px;
+    max-width: 100px;
+    object-fit: contain;
+  }
+  .stamp-img {
+    max-height: 42px;
+    max-width: 80px;
+    object-fit: contain;
+  }
+  .sign-line {
+    border-bottom: 1px solid #0f172a;
+    width: 170px;
+    margin-left: auto;
+    margin-top: 18px;
+    margin-bottom: 3px;
+  }
+  .sign-name {
+    font-size: 7.8pt;
+    font-weight: 800;
+    color: #0f172a;
+    text-transform: uppercase;
+  }
+  .sign-title {
+    font-size: 6.8pt;
+    color: #475569;
+  }
+</style>
+</head>
+<body>
+
+<div class="a4-container {{ if eq .Status "DRAFT" }}watermarked{{ end }}">
+  <div>
+    <!-- Letterhead -->
+    <div class="letterhead-bar">
+      <div class="shipper-logo-wrapper">
+        {{ if .D.firm_logo_path }}
+          <img src="{{ .D.firm_logo_path }}" class="shipper-logo" alt="Logo" />
+        {{ else if .D.seller_logo }}
+          <img src="{{ .D.seller_logo }}" class="shipper-logo" alt="Logo" />
+        {{ else }}
+          <div style="font-weight: 900; font-size: 13pt; color: #0f172a; letter-spacing: -0.02em;">{{ .D.beneficiary_name }}</div>
+        {{ end }}
+      </div>
+      <div class="shipper-details">
+        <div class="shipper-name">{{ .D.beneficiary_name }}</div>
+        <div>{{ .D.beneficiary_address }}</div>
+        <div>Phone: {{ if .D.beneficiary_phone }}{{ .D.beneficiary_phone }}{{ else }}—{{ end }} | Email: {{ if .D.beneficiary_email }}{{ .D.beneficiary_email }}{{ else }}—{{ end }}</div>
+        {{ if .D.beneficiary_tax_id }}<div>Tax / Identity Ref: <strong>{{ .D.beneficiary_tax_id }}</strong></div>{{ end }}
+      </div>
+    </div>
+
+    <!-- Document Title & Meta Block -->
+    <div class="doc-title-block">
+      <div class="doc-title-main">
+        <div class="doc-title">BENEFICIARY CERTIFICATE</div>
+        <div class="doc-subtitle">Statutory Compliance Statement under Letter of Credit &bull; ICC UCP 600 / ISBP 745</div>
+      </div>
+      <div class="doc-meta-badge">
+        <div>DOC NO: <span class="doc-meta-num">{{ .D.doc_number }}</span></div>
+        <div>DATE: {{ .D.date }}</div>
+      </div>
+    </div>
+
+    <!-- Addressee Block (Bank & Applicant) -->
+    <div class="addressee-grid">
+      <div class="addr-col">
+        <div class="addr-tag">TO (ISSUING / NEGOTIATING BANK):</div>
+        <div class="addr-name">{{ if .D.issuing_bank }}{{ .D.issuing_bank }}{{ else }}The Negotiating Bank{{ end }}</div>
+        <div>{{ if .D.issuing_bank_address }}{{ .D.issuing_bank_address }}{{ else }}Documentary Credit Operations / Trade Finance Division{{ end }}</div>
+      </div>
+      <div class="addr-col">
+        <div class="addr-tag">FOR ACCOUNT OF (APPLICANT / BUYER):</div>
+        <div class="addr-name">{{ if .D.applicant_name }}{{ .D.applicant_name }}{{ else }}—{{ end }}</div>
+        <div>{{ if .D.applicant_address }}{{ .D.applicant_address }}{{ else }}—{{ end }}</div>
+      </div>
+    </div>
+
+    <!-- Letter of Credit & Shipping Reference Grid -->
+    <div class="info-grid">
+      <div class="info-cell">
+        <div class="info-label">Letter of Credit No.</div>
+        <div class="info-val"><strong>{{ if .D.lc_number }}{{ .D.lc_number }}{{ else }}—{{ end }}</strong></div>
+      </div>
+      <div class="info-cell">
+        <div class="info-label">Issuing Bank</div>
+        <div class="info-val">{{ if .D.issuing_bank }}{{ .D.issuing_bank }}{{ else }}—{{ end }}</div>
+      </div>
+      <div class="info-cell">
+        <div class="info-label">Commercial Invoice No.</div>
+        <div class="info-val">{{ if .D.invoice_number }}{{ .D.invoice_number }}{{ else }}—{{ end }}</div>
+      </div>
+      <div class="info-cell">
+        <div class="info-label">Bill of Lading No.</div>
+        <div class="info-val">{{ if .D.bl_number }}{{ .D.bl_number }}{{ else }}—{{ end }}</div>
+      </div>
+      <div class="info-cell">
+        <div class="info-label">Vessel & Voyage</div>
+        <div class="info-val">{{ if .D.vessel_name }}{{ .D.vessel_name }}{{ if .D.voyage_number }} / {{ .D.voyage_number }}{{ end }}{{ else }}—{{ end }}</div>
+      </div>
+      <div class="info-cell">
+        <div class="info-label">Port of Loading (POL)</div>
+        <div class="info-val">{{ if .D.port_of_loading }}{{ .D.port_of_loading }}{{ else }}—{{ end }}</div>
+      </div>
+      <div class="info-cell">
+        <div class="info-label">Port of Discharge (POD)</div>
+        <div class="info-val">{{ if .D.port_of_discharge }}{{ .D.port_of_discharge }}{{ else }}—{{ end }}</div>
+      </div>
+      <div class="info-cell">
+        <div class="info-label">PO / Contract Ref</div>
+        <div class="info-val">{{ if .D.po_reference }}{{ .D.po_reference }}{{ else }}—{{ end }}</div>
+      </div>
+    </div>
+
+    <!-- Consignment & Shipping Summary Particulars -->
+    <table class="consignment-table">
+      <thead>
+        <tr>
+          <th>Commodity / Description of Goods</th>
+          <th>HS Tariff Code</th>
+          <th>Declared Quantity</th>
+          <th>Gross / Net Weight</th>
+          <th>Packaging & Units</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>{{ if .D.product_name }}{{ .D.product_name }}{{ else }}Export Consignment Goods{{ end }}</strong></td>
+          <td>{{ if .D.hs_code }}{{ .D.hs_code }}{{ else }}1001.99.10{{ end }}</td>
+          <td>{{ if .D.declared_quantity }}{{ .D.declared_quantity }}{{ else }}As per Invoice{{ end }}</td>
+          <td>{{ if .D.gross_weight }}{{ .D.gross_weight }}{{ else }}—{{ end }} / {{ if .D.net_weight }}{{ .D.net_weight }}{{ else }}—{{ end }}</td>
+          <td>{{ if .D.total_packages }}{{ .D.total_packages }}{{ else }}Standard Seaworthy Export Packing{{ end }}</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <!-- Preamble / Formal Salutation -->
+    <div class="preamble-box">
+      <div class="preamble-title">BENEFICIARY SOLEMN ATTESTATION & DECLARATION</div>
+      <div>
+        We, <strong>{{ .D.beneficiary_name }}</strong>, acting as the Beneficiary under the above-referenced Documentary Credit, hereby solemnly warrant, declare, and certify that all conditions set forth below have been strictly, fully, and faithfully complied with in accordance with the terms of the Credit:
+      </div>
+    </div>
+
+    <!-- Statement Clauses -->
+    <div class="clauses-container">
+      {{ range .D.statement_clauses }}
+      <div class="clause-card">
+        <div class="clause-header">
+          <span class="clause-title">{{ .Title }}</span>
+          <span class="clause-tag">{{ .Category }}</span>
+        </div>
+        <div class="clause-body">{{ .ContentText }}</div>
+      </div>
+      {{ end }}
+    </div>
+
+    <!-- Itemized Non-Negotiable Document Courier Presentation Schedule -->
+    <div class="schedule-box">
+      <div class="schedule-title">Schedule of Non-Negotiable Shipping Documents Dispatched to Applicant:</div>
+      <div class="schedule-grid">
+        <div class="schedule-item"><span class="check-icon">&#10003;</span> 1 Original Signed Commercial Invoice + 2 Copies</div>
+        <div class="schedule-item"><span class="check-icon">&#10003;</span> 1 Original Detailed Packing & Weight List + 2 Copies</div>
+        <div class="schedule-item"><span class="check-icon">&#10003;</span> 1 Full Set Non-Negotiable Ocean Bill of Lading Copies</div>
+        <div class="schedule-item"><span class="check-icon">&#10003;</span> 1 Legalized Certificate of Origin + Manufacturer Test Cert</div>
+      </div>
+    </div>
+
+    <!-- Statutory UCP 600 Compliance Statement -->
+    <div class="declaration-box">
+      <strong>BENEFICIARY COMPLIANCE WARRANTY (ICC UCP 600 / ISBP 745):</strong><br>
+      This certificate is executed and presented as an integral component of the documentary presentation under Letter of Credit No. <strong>{{ .D.lc_number }}</strong>, subject to the Uniform Customs and Practice for Documentary Credits (2007 Revision, International Chamber of Commerce Publication No. 600). We affirm under penalty of civil liability that the statements herein are true, correct, complete, and legally binding upon the Beneficiary.
+    </div>
+  </div>
+
+  <!-- Signatory Block -->
+  <div class="sign-bar">
+    <div class="sign-meta">
+      <div>Place of Declaration: <strong>{{ if .D.port_of_loading }}{{ .D.port_of_loading }}{{ else }}Beneficiary Head Office{{ end }}</strong></div>
+      <div>Date of Execution: <strong>{{ .D.signature_date }}</strong></div>
+      <div style="font-size: 5.8pt; color: #94a3b8; margin-top: 2px;">Governing Convention: ICC UCP 600 (Article 14) &bull; ISBP 745</div>
+    </div>
+    <div class="sign-box">
+      <div style="font-size: 6.5pt; font-weight: 800; color: #475569; text-transform: uppercase; margin-bottom: 2px;">FOR AND ON BEHALF OF: {{ .D.beneficiary_name }}</div>
+      <div class="sign-stamp-area">
+        {{ if .D.firm_signature_path }}
+          <img src="{{ .D.firm_signature_path }}" class="sign-img" alt="Signature" />
+        {{ else if .D.seller_signature }}
+          <img src="{{ .D.seller_signature }}" class="sign-img" alt="Signature" />
+        {{ end }}
+        {{ if .D.firm_stamp_path }}
+          <img src="{{ .D.firm_stamp_path }}" class="stamp-img" alt="Stamp" />
+        {{ else if .D.seller_stamp }}
+          <img src="{{ .D.seller_stamp }}" class="stamp-img" alt="Stamp" />
+        {{ end }}
+      </div>
+      {{ if and (not .D.firm_signature_path) (not .D.seller_signature) }}
+        <div class="sign-line"></div>
+      {{ end }}
+      <div class="sign-name">{{ .D.signatory_name }}</div>
+      <div class="sign-title">{{ .D.signatory_title }}</div>
+      <div style="font-size: 5.8pt; color: #64748b; text-transform: uppercase; margin-top: 1px;">Authorized Signatory for Beneficiary</div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

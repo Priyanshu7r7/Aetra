@@ -1,77 +1,65 @@
-<div class="workspace-accordion" [class.expanded]="isExpanded">
-  <div class="accordion-header" (click)="toggleExpand.emit()">
-    <div class="header-left">
-      <span class="accordion-icon">🗺</span>
-      <span class="accordion-title">Trade Lane Compliance</span>
+<div class="doc-card" *ngIf="product?.origin_country && product?.destination_country">
+  <!-- Single unified header (replaces 3 stacked legacy headers) -->
+  <div class="doc-card-head">
+    <div class="doc-head-left">
+      <h4 class="doc-card-title">
+        Documents for {{ product?.origin_country }} → {{ product?.destination_country }}
+        <span class="doc-count">({{ mergedRequiredDocuments.length }})</span>
+      </h4>
+      <p class="doc-card-sub" *ngIf="originFullName && destinationFullName">
+        {{ originFullName }} → {{ destinationFullName }} · Upload or generate in Step-by-Step Guide
+      </p>
     </div>
-    <div class="header-center">
-      <span class="context-summary" *ngIf="product?.origin_country && product?.destination_country">
-        {{ complianceRule?.required_vault_slots?.length || 0 }} requirements for {{ originFullName || product?.origin_country }} → {{ destinationFullName || product?.destination_country }}
-      </span>
-      <span class="context-summary empty" *ngIf="!product?.origin_country || !product?.destination_country">
-        Set deal origin and destination to see requirements
-      </span>
-    </div>
-    <div class="header-right">
-      <div class="accordion-chevron">▾</div>
-    </div>
+    <div *ngIf="isFetchingCompliance" class="spinner-inline"></div>
   </div>
-  <div class="accordion-body">
-    <div class="accordion-inner-content">
-      <div *ngIf="product?.origin_country && product?.destination_country" class="compliance-premium-card">
-        <!-- Header Section -->
-        <div class="compliance-premium-header">
-          <div class="header-content">
-            <div class="sector-stamp">TRADE LANE INTELLIGENCE</div>
-            <h3 class="route-title">
-              {{ originFullName | uppercase }} <span class="arrow">➝</span> {{ destinationFullName | uppercase }}
-            </h3>
-            <p class="route-subtitle">Real-time regulatory and customs requirements</p>
-          </div>
-          <div *ngIf="isFetchingCompliance" class="spinner-inline"></div>
-        </div>
-        
-        <div *ngIf="!complianceRule?.required_vault_slots?.length && !complianceRule?.advisory_notes?.length && !isFetchingCompliance" class="empty-state">
-          {{ complianceMessage || 'No specific compliance rules found.' }}
-        </div>
-        
-        <div *ngIf="complianceRule" class="compliance-premium-body">
-          
-          <!-- What You Need To Know Section -->
-          <div class="info-section" *ngIf="complianceRule.advisory_notes?.length">
-            <h4 class="section-title">WHAT YOU NEED TO KNOW</h4>
-            <div class="advisory-grid">
-              <div *ngFor="let note of complianceRule.advisory_notes" class="advisory-card">
-                <div class="advisory-icon" [ngSwitch]="true">
-                  <span *ngSwitchCase="note.includes('Ministry') || note.includes('SPS') || note.includes('Agriculture')">🛡️</span>
-                  <span *ngSwitchCase="note.includes('Customs')">🏛️</span>
-                  <span *ngSwitchCase="note.includes('Importer') || note.includes('Registry')">📋</span>
-                  <span *ngSwitchDefault>ℹ️</span>
-                </div>
-                <div class="advisory-text">{{ note }}</div>
-              </div>
-            </div>
-          </div>
 
-          <!-- Required Vault Documents Section -->
-          <div class="info-section" *ngIf="complianceRule.required_vault_slots?.length">
-            <h4 class="section-title">MANDATORY VAULT DOCUMENTS</h4>
-            <div class="document-grid">
-              <div *ngFor="let slot of complianceRule.required_vault_slots" class="document-card" [class.verified]="hasComplianceDoc(slot)">
-                <div class="doc-info">
-                  <span class="doc-icon">📄</span>
-                  <span class="doc-name">{{ formatVaultSlotName(slot) }}</span>
-                </div>
-                <div class="doc-status">
-                  <span class="status-verified" *ngIf="hasComplianceDoc(slot)">Available</span>
-                  <span class="status-missing" *ngIf="!hasComplianceDoc(slot)">Required</span>
-                </div>
-              </div>
-            </div>
-          </div>
+  <div *ngIf="!mergedRequiredDocuments.length && !complianceRule?.advisory_notes?.length && !isFetchingCompliance" class="doc-empty">
+    {{ complianceMessage || 'No specific compliance documents found for this lane.' }}
+  </div>
 
-        </div>
+  <!-- Optional compact advisory notes -->
+  <div class="doc-group" *ngIf="complianceRule?.advisory_notes?.length">
+    <div class="doc-group-head">
+      <span class="doc-group-label">Lane Notes</span>
+    </div>
+    <ul class="doc-notes-list">
+      <li *ngFor="let note of complianceRule.advisory_notes">{{ note }}</li>
+    </ul>
+  </div>
+
+  <!-- Group 1: Government Permits & Filings (amber Permit badge) -->
+  <div class="doc-group" *ngIf="permitDocuments.length">
+    <div class="doc-group-head">
+      <span class="doc-group-label">Government Permits &amp; Filings ({{ permitDocuments.length }})</span>
+      <span class="doc-pill permit">Permit</span>
+    </div>
+    <div class="doc-two-col">
+      <div class="doc-item" *ngFor="let docReq of permitDocuments" [class.done]="hasComplianceDoc(docReq.key)" [title]="docReq.statute || ''">
+        <span class="doc-item-dot permit" *ngIf="!hasComplianceDoc(docReq.key)"></span>
+        <span class="doc-item-dot done" *ngIf="hasComplianceDoc(docReq.key)"></span>
+        <span class="doc-item-label">{{ docReq.label }}</span>
+        <span class="doc-item-check" *ngIf="hasComplianceDoc(docReq.key)">✓</span>
       </div>
     </div>
   </div>
+
+  <!-- Group 2: Standard Shipping & Payment Docs (quiet slate Standard badge) -->
+  <div class="doc-group" *ngIf="standardDocuments.length">
+    <div class="doc-group-head">
+      <span class="doc-group-label">Standard Shipping &amp; Payment Docs ({{ standardDocuments.length }})</span>
+      <span class="doc-pill standard">Standard</span>
+    </div>
+    <div class="doc-two-col">
+      <div class="doc-item" *ngFor="let docReq of standardDocuments" [class.done]="hasComplianceDoc(docReq.key)" [title]="docReq.statute || ''">
+        <span class="doc-item-dot standard" *ngIf="!hasComplianceDoc(docReq.key)"></span>
+        <span class="doc-item-dot done" *ngIf="hasComplianceDoc(docReq.key)"></span>
+        <span class="doc-item-label">{{ docReq.label }}</span>
+        <span class="doc-item-check" *ngIf="hasComplianceDoc(docReq.key)">✓</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="doc-card" *ngIf="!product?.origin_country || !product?.destination_country">
+  <div class="doc-empty">Set deal origin and destination countries to view required documents.</div>
 </div>

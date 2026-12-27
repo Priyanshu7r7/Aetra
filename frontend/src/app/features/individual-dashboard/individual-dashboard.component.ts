@@ -22,19 +22,20 @@ import { ComplianceDotComponent } from '../../shared/components/compliance-dot/c
 export class IndividualDashboardComponent implements OnInit {
   leads: Lead[] = [];
   userName = '';
-  
+
   showModal = false;
   newContactName = '';
   newProduct = '';
   newEmail = '';
   newMobileNo = '';
+  newPhoneNo = '';
   newCountryCode = '+91';
   newCurrentPlatform = '';
   newLeadRole = 'Exporter';
   isSaving = false;
   isEditMode = false;
   editingLeadId: number | null = null;
-  
+
   selectedIds = new Set<number>();
   showRecycleBin = false;
   deletedLeads: Lead[] = [];
@@ -48,7 +49,7 @@ export class IndividualDashboardComponent implements OnInit {
     private confirmService: ConfirmService,
     private authService: AuthService,
     private router: Router
-  ) {}
+  ) { }
 
   ngOnInit() {
     this.userName = this.authService.getCurrentUser()?.name || 'Individual';
@@ -80,6 +81,7 @@ export class IndividualDashboardComponent implements OnInit {
     this.newProduct = '';
     this.newEmail = '';
     this.newMobileNo = '';
+    this.newPhoneNo = '';
     this.newCurrentPlatform = '';
     this.newLeadRole = 'Exporter';
   }
@@ -101,6 +103,7 @@ export class IndividualDashboardComponent implements OnInit {
         contact_name: this.formatTitleCase(this.newContactName),
         email: this.newEmail.trim().toLowerCase(),
         mobile_no: this.newCountryCode + ' ' + this.newMobileNo,
+        phone_no: this.newPhoneNo ? (this.newCountryCode + ' ' + this.newPhoneNo) : '',
         current_platform: this.formatTitleCase(this.newCurrentPlatform),
         lead_role: this.newLeadRole
       }).pipe(finalize(() => { this.isSaving = false; this.cdr.detectChanges(); })).subscribe({
@@ -114,6 +117,7 @@ export class IndividualDashboardComponent implements OnInit {
         product: productNames[0] || '',
         products: products as any,
         mobile_no: this.newCountryCode + ' ' + this.newMobileNo,
+        phone_no: this.newPhoneNo ? (this.newCountryCode + ' ' + this.newPhoneNo) : '',
         current_platform: this.formatTitleCase(this.newCurrentPlatform),
         lead_role: this.newLeadRole,
         user_id: this.authService.getCurrentUser()?.id || 0
@@ -158,6 +162,12 @@ export class IndividualDashboardComponent implements OnInit {
       this.newCountryCode = parts[0];
       this.newMobileNo = parts.slice(1).join(' ');
     } else { this.newMobileNo = lead.mobile_no || ''; }
+
+    if (lead.phone_no && lead.phone_no.includes(' ')) {
+      const parts = lead.phone_no.split(' ');
+      this.newPhoneNo = parts.slice(1).join(' ');
+    } else { this.newPhoneNo = lead.phone_no || ''; }
+
     this.newProduct = (lead.products && lead.products.length > 0) ? lead.products.map(p => p.product_name).join(', ') : (lead.product || '');
     this.showModal = true;
     this.cdr.detectChanges();
@@ -224,9 +234,9 @@ export class IndividualDashboardComponent implements OnInit {
 
   getPlatformBadgeClass(platform: string): string {
     const p = platform.toLowerCase();
-    if(p.includes('linkedin')) return 'badge-linkedin';
-    if(p.includes('whatsapp')) return 'badge-whatsapp';
-    if(p.includes('go4')) return 'badge-go4worldbusiness';
+    if (p.includes('linkedin')) return 'badge-linkedin';
+    if (p.includes('whatsapp')) return 'badge-whatsapp';
+    if (p.includes('go4')) return 'badge-go4worldbusiness';
     return 'badge-other';
   }
 

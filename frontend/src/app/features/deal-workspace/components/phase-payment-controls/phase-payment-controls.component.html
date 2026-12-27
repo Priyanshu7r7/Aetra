@@ -1,0 +1,218 @@
+<ng-container *ngIf="product">
+
+  <!-- PHASE 2: INLINE PAYMENT SELECTION CARDS WHEN UNSET -->
+  <div id="payment-selector-node" class="pay-card" *ngIf="viewingStageId === 2 && !product.payment_method && viewingStageId === activePipelineStage">
+    <div class="pay-card-head">
+      <div>
+        <span class="pay-eyebrow">Stage 2 · Payment Method</span>
+        <h3 class="pay-title">How will your buyer pay for this shipment?</h3>
+      </div>
+    </div>
+    <div class="pay-options-grid">
+      <button type="button"
+              *ngFor="let opt of paymentOptions"
+              class="pay-option-btn"
+              [disabled]="isSettingPayment"
+              (click)="selectPaymentMethod.emit(opt.value)">
+        <div class="opt-top">
+          <strong>{{ opt.label }}</strong>
+          <span class="opt-tag">{{ opt.tag }}</span>
+        </div>
+        <span class="opt-desc">{{ opt.desc }}</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- PHASE 2: CUSTOM SPLIT TT PAYMENT STRUCTURE SELECTOR -->
+  <div class="pay-card split-tt-card" *ngIf="viewingStageId === 2 && product.payment_method === 'TT Advance'">
+    <div class="pay-card-head">
+      <div class="head-stack">
+        <div class="head-badges">
+          <span class="pay-eyebrow accent">TT Advance · Custom Payment Split</span>
+          <span class="lock-badge" *ngIf="!canEditPaymentTerms" title="Only Firm Owner or Admin can edit payment terms">Read-Only (Owner/Admin Only)</span>
+        </div>
+        <h3 class="pay-title">
+          Current Terms:
+          <strong>
+            {{ (product.payment_deposit_percent ?? 100) >= 100
+              ? '100% Upfront Advance'
+              : (product.payment_deposit_percent + '% Advance Deposit + ' + (100 - (product.payment_deposit_percent ?? 100)) + '% Balance against B/L Copy') }}
+          </strong>
+        </h3>
+      </div>
+
+      <div class="ratio-summary">
+        <span class="ratio-pill adv">{{ customDepositPercent }}% Adv</span>
+        <span class="ratio-sep">:</span>
+        <span class="ratio-pill bal">{{ 100 - customDepositPercent }}% Bal</span>
+      </div>
+    </div>
+
+    <!-- Slider + Scale Presets -->
+    <div class="slider-section">
+      <div class="slider-track-wrap">
+        <div class="track-fill-adv" [style.width.%]="customDepositPercent"></div>
+        <div class="track-fill-bal" [style.width.%]="100 - customDepositPercent"></div>
+        <div class="slider-thumb" [style.left.%]="customDepositPercent">
+          <span class="thumb-val mono">{{ customDepositPercent }}%</span>
+        </div>
+        <input type="range"
+               min="0"
+               max="100"
+               step="1"
+               class="range-overlay"
+               [value]="customDepositPercent"
+               [disabled]="!canEditPaymentTerms"
+               (input)="onSliderInput($event)"
+               (change)="onSliderInput($event)"
+               aria-label="Adjust TT Advance split percentage" />
+      </div>
+
+      <div class="preset-row">
+        <button type="button" class="preset-btn" [class.active]="customDepositPercent === 0" [disabled]="!canEditPaymentTerms" (click)="setPreset(0)">0% (100% B/L)</button>
+        <button type="button" class="preset-btn" [class.active]="customDepositPercent === 20" [disabled]="!canEditPaymentTerms" (click)="setPreset(20)">20%</button>
+        <button type="button" class="preset-btn" [class.active]="customDepositPercent === 30" [disabled]="!canEditPaymentTerms" (click)="setPreset(30)">30% (Std)</button>
+        <button type="button" class="preset-btn" [class.active]="customDepositPercent === 50" [disabled]="!canEditPaymentTerms" (click)="setPreset(50)">50% (Equal)</button>
+        <button type="button" class="preset-btn" [class.active]="customDepositPercent === 100" [disabled]="!canEditPaymentTerms" (click)="setPreset(100)">100% (Full Adv)</button>
+      </div>
+    </div>
+
+    <!-- Part 1 vs Part 2 Breakdown -->
+    <div class="split-breakdown">
+      <div class="split-box adv-box">
+        <div class="box-top">
+          <span class="box-tag">PART 1 · ADVANCE DEPOSIT</span>
+          <span class="box-sub">SWIFT MT103</span>
+        </div>
+        <div class="stepper-cluster">
+          <button type="button" class="step-btn" (click)="stepDeposit(-5)" [disabled]="!canEditPaymentTerms || customDepositPercent <= 0" title="Decrease by 5%">−</button>
+          <div class="num-input-wrap">
+            <input id="advanceDepositInput"
+                   type="number"
+                   min="0"
+                   max="100"
+                   step="1"
+                   class="num-input mono"
+                   [value]="customDepositPercent"
+                   [disabled]="!canEditPaymentTerms"
+                   (input)="onNumberInput($event)"
+                   (blur)="onNumberBlur($event)"
+                   (keydown.enter)="commitSplit(); $any($event.target).blur()" />
+            <span class="unit-pct">%</span>
+          </div>
+          <button type="button" class="step-btn" (click)="stepDeposit(5)" [disabled]="!canEditPaymentTerms || customDepositPercent >= 100" title="Increase by 5%">+</button>
+        </div>
+        <div class="amount-readout mono" *ngIf="totalDealValue > 0">
+          {{ ((totalDealValue * customDepositPercent) / 100) | number:'1.2-2' }} <span>{{ product.target_currency || 'USD' }}</span>
+        </div>
+        <div class="box-hint">Settled upfront before dispatch</div>
+      </div>
+
+      <div class="split-box bal-box">
+        <div class="box-top">
+          <span class="box-tag">PART 2 · BALANCE AGAINST B/L COPY</span>
+          <span class="box-sub shield">TITLE SHIELD</span>
+        </div>
+        <div class="bal-percent-readout mono">{{ 100 - customDepositPercent }}%</div>
+        <div class="amount-readout mono" *ngIf="totalDealValue > 0">
+          {{ ((totalDealValue * (100 - customDepositPercent)) / 100) | number:'1.2-2' }} <span>{{ product.target_currency || 'USD' }}</span>
+        </div>
+        <div class="box-hint">Collected against non-negotiable B/L copy before Telex Release</div>
+      </div>
+    </div>
+
+    <!-- Unsaved Commit Bar -->
+    <div class="commit-bar" *ngIf="customDepositPercent !== (product.payment_deposit_percent ?? 100)">
+      <span class="commit-text">
+        Pending change: <strong>{{ customDepositPercent }}% Advance / {{ 100 - customDepositPercent }}% Balance</strong>
+      </span>
+      <div class="commit-actions">
+        <button type="button" class="btn-secondary-sm" [disabled]="isSettingPayment" (click)="resetSplit()">Reset</button>
+        <button type="button" class="btn-primary-sm" [disabled]="isSettingPayment || !canEditPaymentTerms" (mousedown)="$event.preventDefault()" (click)="commitSplit()">
+          {{ isSettingPayment ? 'Applying…' : ('Apply ' + customDepositPercent + '% / ' + (100 - customDepositPercent) + '% Split') }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PHASE 2: ICC URC 522 COLLECTING BANK CARD FOR DP / DA -->
+  <div class="pay-card" *ngIf="viewingStageId === 2 && (product.payment_method === 'DP' || product.payment_method === 'DA')">
+    <div class="pay-card-head">
+      <div>
+        <span class="pay-eyebrow">ICC URC 522 Standard</span>
+        <h3 class="pay-title">Collecting Bank &amp; Remittance Terms ({{ product.payment_method }})</h3>
+      </div>
+      <button type="button" class="btn-secondary-sm" (click)="openCollectingBank.emit()">
+        {{ product.bank_name ? 'Edit Bank Details' : '+ Enter Collecting Bank' }}
+      </button>
+    </div>
+    <p class="pay-desc">
+      Under URC 522, collection drafts are remitted after shipment alongside original transport documents. Record the buyer's nominated collecting bank in Phase 2.
+    </p>
+    <div class="bank-meta-row" *ngIf="product.bank_name">
+      <span>Bank: <strong>{{ product.bank_name }}</strong> <ng-container *ngIf="product.collecting_bank_branch">({{ product.collecting_bank_branch }})</ng-container></span>
+      <span *ngIf="product.bank_swift" class="mono">SWIFT: <strong>{{ product.bank_swift }}</strong></span>
+      <span *ngIf="product.payment_tenor">Tenor: <strong>{{ product.payment_tenor }}</strong></span>
+    </div>
+  </div>
+
+  <!-- PHASE 5: SELLER TITLE PROTECTION ALERT FOR SPLIT TT -->
+  <div id="split-tt-banner-phase-5" class="pay-card warning-tint" *ngIf="viewingStageId === 5 && isSplitTtDeal">
+    <span class="pay-eyebrow amber">Seller Title Protection · {{ 100 - (product.payment_deposit_percent ?? 100) }}% Balance Due</span>
+    <p class="pay-desc">
+      Do <strong>NOT</strong> surrender the original negotiable Bill of Lading or authorize Telex Release yet. Send only a watermarked <em>Non-Negotiable Copy</em> until the remaining {{ 100 - (product.payment_deposit_percent ?? 100) }}% balance wire is confirmed in Phase 7.
+    </p>
+  </div>
+
+  <!-- PHASE 7: SPLIT TT TITLE RELEASE & BALANCE SETTLEMENT SHIELD -->
+  <div id="split-tt-card-phase-7" class="pay-card" *ngIf="viewingStageId === 7 && isSplitTtDeal">
+    <div class="pay-card-head">
+      <div>
+        <span class="pay-eyebrow amber">Split TT Title Release Shield ({{ 100 - (product.payment_deposit_percent ?? 100) }}% Balance)</span>
+        <h3 class="pay-title">Balance Settlement &amp; Carrier Release</h3>
+      </div>
+    </div>
+
+    <div class="shield-grid">
+      <div class="shield-step" [class.done]="product.balance_payment_verified_at || hasBalanceReceipt">
+        <span class="shield-label">Part 2 Balance MT103</span>
+        <strong>{{ (product.balance_payment_verified_at || hasBalanceReceipt) ? 'Receipt Verified' : 'Awaiting Balance Wire' }}</strong>
+      </div>
+      <div class="shield-step" [class.done]="product.balance_payment_confirmed">
+        <span class="shield-label">Bank Credit</span>
+        <strong>{{ product.balance_payment_confirmed ? 'Funds Cleared' : 'Pending Confirmation' }}</strong>
+      </div>
+      <div class="shield-step" [class.done]="product.telex_release_authorized">
+        <span class="shield-label">Carrier Title</span>
+        <strong>{{ product.telex_release_authorized ? 'Telex Release Authorized' : 'Collateral On Hold' }}</strong>
+      </div>
+    </div>
+
+    <div class="shield-actions">
+      <button id="btn-confirm-balance-funds" type="button" class="btn-primary-sm" *ngIf="!product.balance_payment_confirmed" (click)="confirmBalancePaid.emit()">
+        Confirm Balance Funds Credited
+      </button>
+      <button id="btn-authorize-telex-release" type="button" class="btn-primary-sm" *ngIf="product.balance_payment_confirmed && !product.telex_release_authorized" (click)="authorizeTelex.emit()">
+        Authorize Telex Release to Buyer
+      </button>
+      <span class="telex-ok" *ngIf="product.telex_release_authorized">✓ Official Telex Release authorized</span>
+    </div>
+  </div>
+
+  <!-- PHASE 7: 100% TT ADVANCE DIRECT HANDOVER NOTICE -->
+  <div class="pay-card" *ngIf="viewingStageId === 7 && isFullAdvanceTt">
+    <span class="pay-eyebrow ok">Direct Courier Handover · 100% TT Advance</span>
+    <p class="pay-desc">Since 100% advance payment was settled in Phase 2, original commercial documents and B/L can be dispatched directly via courier without bank collection fees.</p>
+  </div>
+
+  <!-- PHASE 7: INLINE PAYMENT RECEIVED CONFIRMATION PROMPT -->
+  <div class="pay-card warning-tint" *ngIf="viewingStageId === 7 && showPaymentConfirm && viewingStageId === activePipelineStage">
+    <h3 class="pay-title">Confirm Final Payment Credited?</h3>
+    <p class="pay-desc">This records today as the settlement date and marks payment collection complete.</p>
+    <div class="commit-actions">
+      <button type="button" class="btn-secondary-sm" (click)="cancelFinalPayment.emit()">Cancel</button>
+      <button type="button" class="btn-primary-sm" (click)="confirmFinalPayment.emit()">Yes, Payment Received</button>
+    </div>
+  </div>
+
+</ng-container>

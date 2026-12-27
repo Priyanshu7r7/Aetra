@@ -1,10 +1,13 @@
-import { Component, OnInit, OnDestroy, HostListener, ElementRef } from '@angular/core';
+import { Component, OnInit, OnDestroy, HostListener, ElementRef, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { NotificationService } from '../../../core/services/notification.service';
+import { ApiService } from '../../../core/services/api.service';
 import { Notification } from '../../../core/models/notification.interface';
 import { Subscription } from 'rxjs';
 import { Router } from '@angular/router';
+import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { buildDealRoute, buildLeadRoute } from '../../../core/utils/route.util';
 
 @Component({
   selector: 'app-notification-bell',
@@ -22,14 +25,20 @@ export class NotificationBellComponent implements OnInit, OnDestroy {
 
   constructor(
     public notifService: NotificationService,
+    private api: ApiService,
+    private authService: AuthService,
     private router: Router,
     private elementRef: ElementRef,
-    private toast: ToastService
+    private toast: ToastService,
+    private cdr: ChangeDetectorRef
   ) {}
 
   ngOnInit() {
     this.countSub = this.notifService.unreadCount$.subscribe(count => {
-      this.unreadCount = count;
+      queueMicrotask(() => {
+        this.unreadCount = count;
+        this.cdr.markForCheck();
+      });
     });
     // Eager load notifications so they are ready before the user clicks
     this.loadNotifications();
@@ -73,12 +82,81 @@ export class NotificationBellComponent implements OnInit, OnDestroy {
       n.is_read = true;
     }
 
-    if (n.lead_id && n.deal_product_id) {
-      this.router.navigate(['/firm', 'lead', n.lead_id, 'deal', n.deal_product_id]);
-    } else if (n.deal_product_id) {
-      this.toast.error('This legacy notification cannot be opened as it is missing Deal routing data.');
-    }
+    const roleOrUrl = this.authService.getUserRole() === 'individual' ? 'individual' : this.router.url;
+    const targetTab = this.resolveNotificationTab(n.type);
+    const queryParams: Record<string, string> = {};
+    if (targetTab) queryParams['tab'] = targetTab;
+    const alertSymbol = this.extractAlertSymbol(n);
+    if (alertSymbol) queryParams['alert'] = alertSymbol;
+    const navExtras = Object.keys(queryParams).length > 0 ? { queryParams } : undefined;
     this.showDropdown = false;
+
+    const nType = (n.type || '').toLowerCase();
+    if (
+      nType === 'approval_requested' ||
+      nType === 'approval_decided' ||
+      nType === 'approval_voided_stale' ||
+      nType === 'approval_escalated' ||
+      nType === 'break_glass_override'
+    ) {
+      this.router.navigate(['/firm/approvals']);
+      return;
+    }
+    if (
+      nType === 'bank_details_changed' ||
+      nType === 'bank_change_approved' ||
+      nType === 'bank_details_reverted'
+    ) {
+      this.router.navigate(['/firm/profile']);
+      return;
+    }
+
+    if (n.lead_id && n.deal_product_id) {
+      this.router.navigate(buildDealRoute(n.lead_id, n.deal_product_id, roleOrUrl), navExtras);
+      return;
+    }
+
+    if (n.deal_product_id) {
+      this.api.resolveDealRef(n.deal_product_id).subscribe({
+        next: (ref) => {
+          const leadRef = ref.lead_public_id || ref.lead_id;
+          const dealRef = ref.deal_public_id || ref.deal_id || n.deal_product_id;
+          this.router.navigate(buildDealRoute(leadRef, dealRef, roleOrUrl), navExtras);
+        },
+        error: () => {
+          this.toast.error('Deal linked to this notification could not be opened.');
+        }
+      });
+      return;
+    }
+
+    if (n.lead_id) {
+      this.router.navigate(buildLeadRoute(n.lead_id, roleOrUrl));
+    }
+  }
+
+  private extractAlertSymbol(n: Notification): string | null {
+    if ((n.type || '').toLowerCase() !== 'wto_zero_day') return null;
+    const match = (n.title || '').match(/\(([A-Z]\/[A-Z0-9\/-]+)\)/i);
+    if (match?.[1]) return match[1].toUpperCase();
+    return 'wto';
+  }
+
+  private resolveNotificationTab(type: string): 'workflow' | 'cargo' | 'compliance' | 'financials' | 'activity' | null {
+    switch ((type || '').toLowerCase()) {
+      case 'overdue_commitment':
+      case 'due_soon_commitment':
+      case 'deal_idle':
+        return 'activity';
+      case 'wto_zero_day':
+      case 'ofac_rescan_alert':
+      case 'sanctions_alert':
+        return 'compliance';
+      case 'doc_expiry':
+        return 'workflow';
+      default:
+        return null;
+    }
   }
 
   @HostListener('document:click', ['$event'])

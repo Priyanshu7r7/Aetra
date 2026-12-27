@@ -11,14 +11,15 @@ import { ConfirmService } from '../../shared/components/confirm-modal/confirm.se
 import { AuthService } from '../../core/services/auth.service';
 import { ShortcutService } from '../../core/services/shortcut.service';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
-import { NotificationBellComponent } from '../../shared/components/notification-bell/notification-bell.component';
 import { ThemeService } from '../../core/services/theme.service';
+import { buildDealRoute } from '../../core/utils/route.util';
+import { formatDealCode } from '../../core/utils/deal-format.util';
 import * as echarts from 'echarts';
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, NotificationBellComponent],
+  imports: [CommonModule, FormsModule, RouterModule],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.css'
 })
@@ -124,6 +125,9 @@ export class DashboardComponent implements OnInit, OnDestroy {
       next: (data: any) => {
         this.zone.run(() => {
           this.analytics = data;
+          if (this.actionOwnerFilter && !this.actionOwnerOptions.some((o) => o.id === this.actionOwnerFilter)) {
+            this.actionOwnerFilter = '';
+          }
           this.cdr.detectChanges();
           setTimeout(() => {
             this.initChart();
@@ -280,12 +284,32 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
 
-  navigateToDeal(productId: number, leadId: number) {
-    if (!productId || !leadId) return;
+  navigateToDeal(productRef: number | string, leadRef: number | string, tab?: string) {
+    if (!productRef || !leadRef) return;
     const userRole = this.authService.getUserRole();
-    const basePath = userRole === 'individual' ? '/individual/lead' : '/firm/lead';
-    this.router.navigate([basePath, leadId, 'deal', productId]);
+    this.router.navigate(buildDealRoute(leadRef, productRef, userRole), tab ? { queryParams: { tab } } : undefined);
     this.closeActionCentre();
+  }
+
+  dealCode(item: any): string {
+    return formatDealCode(item, item?.product_id);
+  }
+
+  formatPendingBadge(alert: any): string {
+    switch (alert?.action_type) {
+      case 'commitment_overdue':
+        return 'Overdue';
+      case 'commitment_critical':
+        return 'Due < 1h';
+      case 'commitment_due_soon':
+        return 'Due Soon';
+      case 'follow_up_due':
+        return 'Follow Up';
+      case 'stage_stuck':
+        return 'Stuck';
+      default:
+        return 'Idle';
+    }
   }
 
   // ── Action Centre ─────────────────────────────────────────────
@@ -424,7 +448,32 @@ export class DashboardComponent implements OnInit, OnDestroy {
     }
   }
 
+  actionOwnerFilter = '';
+
+  get actionOwnerOptions(): { id: string; name: string }[] {
+    const map = new Map<string, string>();
+    for (const a of (this.analytics?.pending_actions || [])) {
+      if (a?.owner_user_id) {
+        const label = String(a.owner_name || '').trim() || `User #${a.owner_user_id}`;
+        map.set(String(a.owner_user_id), label);
+      }
+    }
+    const nameCounts = new Map<string, number>();
+    for (const name of map.values()) {
+      const k = name.toLowerCase();
+      nameCounts.set(k, (nameCounts.get(k) || 0) + 1);
+    }
+    return Array.from(map.entries())
+      .map(([id, name]) => ({
+        id,
+        name: (nameCounts.get(name.toLowerCase()) || 0) > 1 ? `${name} (#${id})` : name,
+      }))
+      .sort((x, y) => x.name.localeCompare(y.name));
+  }
+
   get pendingActions(): any[] {
-    return this.analytics?.pending_actions || [];
+    const list: any[] = this.analytics?.pending_actions || [];
+    if (!this.actionOwnerFilter) return list;
+    return list.filter((a) => String(a?.owner_user_id || '') === this.actionOwnerFilter);
   }
 }

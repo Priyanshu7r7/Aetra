@@ -1,0 +1,175 @@
+<div class="beneficiary-wrapper">
+  <div class="a4-sheet" [class.watermarked]="isDraft()">
+    <!-- Top Content Area -->
+    <div>
+      <!-- Letterhead -->
+      <div class="letterhead-bar">
+        <div class="shipper-logo-wrapper">
+          <img *ngIf="parsedData?.firm_logo_path || parsedData?.seller_logo"
+            [src]="getImageUrl(parsedData?.firm_logo_path || parsedData?.seller_logo)" class="shipper-logo"
+            alt="Logo" />
+          <div *ngIf="!parsedData?.firm_logo_path && !parsedData?.seller_logo" class="shipper-text-logo">
+            {{ parsedData?.beneficiary_name || parsedData?.seller_name || 'REVOXIM' }}
+          </div>
+        </div>
+        <div class="shipper-details">
+          <div class="shipper-name">{{ getValue('beneficiary_name', getValue('seller_name')) }}</div>
+          <div>{{ getValue('beneficiary_address', getValue('seller_address')) }}</div>
+          <div>
+            Phone: {{ getValue('beneficiary_phone', getValue('seller_phone', '—')) }} | Email: {{ getValue('beneficiary_email', getValue('seller_email', '—')) }}
+          </div>
+          <div *ngIf="parsedData?.beneficiary_tax_id || parsedData?.seller_tax_id">
+            Tax / Identity Ref: <strong>{{ parsedData.beneficiary_tax_id || parsedData.seller_tax_id }}</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Document Title & Meta Block -->
+      <div class="doc-title-block">
+        <div class="doc-title-main">
+          <div class="doc-title">BENEFICIARY CERTIFICATE</div>
+          <div class="doc-subtitle">Statutory Compliance Statement under Letter of Credit &bull; ICC UCP 600 / ISBP 745</div>
+        </div>
+        <div class="doc-meta-badge">
+          <div>DOC NO: <span class="doc-meta-num">{{ getValue('doc_number') }}</span></div>
+          <div>DATE: {{ getValue('date') }}</div>
+        </div>
+      </div>
+
+      <!-- Addressee Block (Bank & Applicant) -->
+      <div class="addressee-grid">
+        <div class="addr-col">
+          <div class="addr-tag">TO (ISSUING / NEGOTIATING BANK):</div>
+          <div class="addr-name">{{ getValue('issuing_bank', 'The Negotiating Bank') }}</div>
+          <div>{{ getValue('issuing_bank_address', 'Documentary Credit Operations / Trade Finance Division') }}</div>
+        </div>
+        <div class="addr-col">
+          <div class="addr-tag">FOR ACCOUNT OF (APPLICANT / BUYER):</div>
+          <div class="addr-name">{{ getValue('applicant_name', getValue('buyer_name', '—')) }}</div>
+          <div>{{ getValue('applicant_address', getValue('buyer_address', '—')) }}</div>
+        </div>
+      </div>
+
+      <!-- Letter of Credit & Shipping Reference Grid -->
+      <div class="info-grid">
+        <div class="info-cell">
+          <div class="info-label">Letter of Credit No.</div>
+          <div class="info-val"><strong>{{ getValue('lc_number', '—') }}</strong></div>
+        </div>
+        <div class="info-cell">
+          <div class="info-label">Issuing Bank</div>
+          <div class="info-val">{{ getValue('issuing_bank', '—') }}</div>
+        </div>
+        <div class="info-cell">
+          <div class="info-label">Commercial Invoice No.</div>
+          <div class="info-val">{{ getValue('invoice_number', '—') }}</div>
+        </div>
+        <div class="info-cell">
+          <div class="info-label">Bill of Lading No.</div>
+          <div class="info-val">{{ getValue('bl_number', '—') }}</div>
+        </div>
+        <div class="info-cell">
+          <div class="info-label">Vessel & Voyage</div>
+          <div class="info-val">
+            {{ getValue('vessel_name', '—') }}
+            <span *ngIf="parsedData?.voyage_number"> / {{ parsedData.voyage_number }}</span>
+          </div>
+        </div>
+        <div class="info-cell">
+          <div class="info-label">Port of Loading (POL)</div>
+          <div class="info-val">{{ getValue('port_of_loading', '—') }}</div>
+        </div>
+        <div class="info-cell">
+          <div class="info-label">Port of Discharge (POD)</div>
+          <div class="info-val">{{ getValue('port_of_discharge', '—') }}</div>
+        </div>
+        <div class="info-cell">
+          <div class="info-label">PO / Contract Ref</div>
+          <div class="info-val">{{ getValue('po_reference', '—') }}</div>
+        </div>
+      </div>
+
+      <!-- Consignment & Shipping Summary Particulars -->
+      <table class="consignment-table">
+        <thead>
+          <tr>
+            <th>Commodity / Description of Goods</th>
+            <th>HS Tariff Code</th>
+            <th>Declared Quantity</th>
+            <th>Gross / Net Weight</th>
+            <th>Packaging & Units</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>{{ getValue('product_name', 'Export Consignment Goods') }}</strong></td>
+            <td>{{ getValue('hs_code', '1001.99.10') }}</td>
+            <td>{{ getValue('declared_quantity', 'As per Invoice') }}</td>
+            <td>{{ getValue('gross_weight', '—') }} / {{ getValue('net_weight', '—') }}</td>
+            <td>{{ getValue('total_packages', 'Standard Seaworthy Export Packing') }}</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <!-- Preamble / Formal Salutation -->
+      <div class="preamble-box">
+        <div class="preamble-title">BENEFICIARY SOLEMN ATTESTATION & DECLARATION</div>
+        <div>
+          We, <strong>{{ getValue('beneficiary_name', getValue('seller_name')) }}</strong>, acting as the Beneficiary under the above-referenced Documentary Credit, hereby solemnly warrant, declare, and certify that all conditions set forth below have been strictly, fully, and faithfully complied with in accordance with the terms of the Credit:
+        </div>
+      </div>
+
+      <!-- Statement Clauses -->
+      <div class="clauses-container">
+        <div class="clause-card" *ngFor="let c of clauses">
+          <div class="clause-header">
+            <span class="clause-title">{{ getClauseTitle(c) }}</span>
+            <span class="clause-tag">{{ getClauseCategory(c) }}</span>
+          </div>
+          <div class="clause-body">{{ getClauseContent(c) }}</div>
+        </div>
+      </div>
+
+      <!-- Itemized Non-Negotiable Document Courier Presentation Schedule -->
+      <div class="schedule-box">
+        <div class="schedule-title">Schedule of Non-Negotiable Shipping Documents Dispatched to Applicant:</div>
+        <div class="schedule-grid">
+          <div class="schedule-item"><span class="check-icon">&#10003;</span> 1 Original Signed Commercial Invoice + 2 Copies</div>
+          <div class="schedule-item"><span class="check-icon">&#10003;</span> 1 Original Detailed Packing & Weight List + 2 Copies</div>
+          <div class="schedule-item"><span class="check-icon">&#10003;</span> 1 Full Set Non-Negotiable Ocean Bill of Lading Copies</div>
+          <div class="schedule-item"><span class="check-icon">&#10003;</span> 1 Legalized Certificate of Origin + Manufacturer Test Cert</div>
+        </div>
+      </div>
+
+      <!-- Statutory UCP 600 Compliance Statement -->
+      <div class="declaration-box">
+        <strong>BENEFICIARY COMPLIANCE WARRANTY (ICC UCP 600 / ISBP 745):</strong><br>
+        This certificate is executed and presented as an integral component of the documentary presentation under Letter of Credit No. <strong>{{ getValue('lc_number', '—') }}</strong>, subject to the Uniform Customs and Practice for Documentary Credits (2007 Revision, International Chamber of Commerce Publication No. 600). We affirm under penalty of civil liability that the statements herein are true, correct, complete, and legally binding upon the Beneficiary.
+      </div>
+    </div>
+
+    <!-- Signatory Block -->
+    <div class="sign-bar">
+      <div class="sign-meta">
+        <div>Place of Declaration: <strong>{{ getValue('port_of_loading', 'Beneficiary Head Office') }}</strong></div>
+        <div>Date of Execution: <strong>{{ getValue('signature_date', getValue('date')) }}</strong></div>
+        <div class="gov-note">Governing Convention: ICC UCP 600 (Article 14) &bull; ISBP 745</div>
+      </div>
+      <div class="sign-box">
+        <div class="sign-org">FOR AND ON BEHALF OF: {{ getValue('beneficiary_name', getValue('seller_name')) }}</div>
+        <div class="sign-stamp-area">
+          <img *ngIf="parsedData?.firm_signature_path || parsedData?.seller_signature"
+            [src]="getImageUrl(parsedData?.firm_signature_path || parsedData?.seller_signature)"
+            class="sign-img" alt="Signature" />
+          <img *ngIf="parsedData?.firm_stamp_path || parsedData?.seller_stamp"
+            [src]="getImageUrl(parsedData?.firm_stamp_path || parsedData?.seller_stamp)"
+            class="stamp-img" alt="Stamp" />
+        </div>
+        <div *ngIf="!parsedData?.firm_signature_path && !parsedData?.seller_signature" class="sign-line"></div>
+        <div class="sign-name">{{ getValue('signatory_name', 'AUTHORIZED SIGNATORY') }}</div>
+        <div class="sign-title">{{ getValue('signatory_title', 'Export Compliance Manager') }}</div>
+        <div class="sign-role">Authorized Signatory for Beneficiary</div>
+      </div>
+    </div>
+  </div>
+</div>

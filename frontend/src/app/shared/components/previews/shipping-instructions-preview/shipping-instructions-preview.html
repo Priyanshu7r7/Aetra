@@ -1,0 +1,314 @@
+<div class="si-preview-container">
+
+  <!-- 1. HEADER & B/L TYPE BLOCK -->
+  <div class="header-block">
+    <div style="flex: 1.2;">
+      <img *ngIf="parsedData?.firm_logo_path || parsedData?.seller_logo" [src]="getImageUrl(parsedData?.firm_logo_path || parsedData?.seller_logo)" class="logo-img">
+      <div *ngIf="!parsedData?.firm_logo_path && !parsedData?.seller_logo" class="firm-title">{{ getValue('seller_name') }}</div>
+      <div style="font-size: 7pt; color: #475569;">{{ getValue('seller_address') }}</div>
+      <div *ngIf="getValue('seller_tax_slot1_value') !== '—'" style="font-size: 6.5pt; color: #64748b; margin-top: 1px;">
+        {{ getValue('seller_tax_slot1_label') }}: {{ getValue('seller_tax_slot1_value') }}
+        <span *ngIf="getValue('seller_tax_slot2_value') !== '—'">&nbsp;|&nbsp;{{ getValue('seller_tax_slot2_label') }}: {{ getValue('seller_tax_slot2_value') }}</span>
+      </div>
+    </div>
+
+    <div class="doc-title-box" style="flex: 1.4;">
+      <div class="doc-title">SHIPPING INSTRUCTION</div>
+      <div class="doc-subtitle">Particulars for Master Ocean Bill of Lading (UN/SITPRO Standard)</div>
+    </div>
+
+    <div class="bl-type-box" style="flex: 1.4;">
+      <div style="margin-bottom: 2px;">
+        <span class="grid-label" style="display: inline;">BILL OF LADING TYPE:</span>
+        <span class="bl-checkbox" [class.active]="getValue('bl_type_negotiable') === 'true'">
+          {{ getValue('bl_type_negotiable') === 'true' ? '☑' : '☐' }} NEGOTIABLE B/L
+        </span>
+        <span class="bl-checkbox" [class.active]="getValue('bl_type_waybill') === 'true'">
+          {{ getValue('bl_type_waybill') === 'true' ? '☑' : '☐' }} SEA WAYBILL
+        </span>
+      </div>
+      <div><span style="color: #64748b;">SI Ref No:</span> <strong>{{ doc?.doc_number || parsedData?.doc_number }}</strong></div>
+      <div><span style="color: #64748b;">Carrier Booking No:</span> <strong>{{ getValue('booking_number', 'Pending Carrier Booking') }}</strong></div>
+      <div><span style="color: #64748b;">Date:</span> {{ getValue('date') }} | <span style="color: #64748b;">Invoice Ref:</span> {{ getValue('invoice_reference', 'Pending CI') }}</div>
+    </div>
+  </div>
+
+  <!-- 2. PARTIES GRID (2x2 MATRIX) -->
+  <table class="grid-table" style="border-top: none;">
+    <tr>
+      <!-- Shipper / Exporter -->
+      <td style="width: 50%;">
+        <span class="grid-label">1. Shipper / Exporter (Complete Name, Address &amp; Contact)</span>
+        <div class="grid-val-bold">{{ getValue('shipper_name', getValue('seller_name')) }}</div>
+        <div class="grid-val">{{ getValue('shipper_address', getValue('seller_address')) }}</div>
+      </td>
+      <!-- Consignee -->
+      <td style="width: 50%;">
+        <span class="grid-label">2. Consignee (Complete Name &amp; Address)</span>
+        <div class="grid-val-bold">{{ getValue('consignee_name', getValue('buyer_name')) }}</div>
+        <div class="grid-val" *ngIf="getValue('consignee_address') !== '—'">{{ getValue('consignee_address') }}</div>
+        <div class="grid-val" *ngIf="getValue('consignee_address') === '—' && getValue('buyer_address') !== '—'">{{ getValue('buyer_address') }}</div>
+      </td>
+    </tr>
+    <tr>
+      <!-- 1st Notify Party -->
+      <td style="width: 50%;">
+        <span class="grid-label">3. Notify Party (Carrier arrival notice will be sent here)</span>
+        <div class="grid-val-bold">{{ getValue('notify_party_name', getValue('buyer_name')) }}</div>
+        <div class="grid-val" *ngIf="getValue('notify_party_address') !== '—'">{{ getValue('notify_party_address') }}</div>
+        <div class="grid-val" *ngIf="getValue('notify_party_address') === '—' && getValue('buyer_address') !== '—'">{{ getValue('buyer_address') }}</div>
+      </td>
+      <!-- 2nd / Also Notify Party -->
+      <td style="width: 50%;">
+        <span class="grid-label">4. Also Notify Party (Destination Customs Clearing Broker / Agent)</span>
+        <div class="grid-val-bold">{{ getValue('also_notify_name', 'SAME AS NOTIFY PARTY') }}</div>
+        <div class="grid-val">{{ getValue('also_notify_address', 'DESTINATION CARRIER AGENT / LOCAL CLEARANCE BROKER') }}</div>
+      </td>
+    </tr>
+  </table>
+
+  <!-- 3. MULTIMODAL ROUTING & TRANSPORT MATRIX -->
+  <table class="grid-table" style="border-top: none;">
+    <tr>
+      <td style="width: 33.3%;">
+        <span class="grid-label">5. Place of Receipt (Inland Origin)</span>
+        <div class="grid-val-bold">{{ getValue('place_of_receipt', '—') }}</div>
+      </td>
+      <td style="width: 33.3%;">
+        <span class="grid-label">6. Port of Loading (POL)</span>
+        <div class="grid-val-bold">{{ getValue('port_loading', '—') }}</div>
+      </td>
+      <td style="width: 33.4%;">
+        <span class="grid-label">7. Pre-Carriage By / Forwarding Agent</span>
+        <div class="grid-val-bold" [class.waiting-field]="isFieldWaiting('forwarder_name')">
+          {{ getValue('forwarder_name', 'TO ORDER OF CARRIER') }}
+        </div>
+      </td>
+    </tr>
+    <tr>
+      <td style="width: 33.3%;">
+        <span class="grid-label">8. Ocean Vessel / Voyage Number</span>
+        <div class="grid-val-bold" [class.waiting-field]="isFieldWaiting('vessel_name')">
+          {{ getValue('vessel_name', 'TBA') }}
+          <span *ngIf="getValue('voyage_no') !== '—'"> / {{ getValue('voyage_no') }}</span>
+          <span *ngIf="getValue('voyage_number') !== '—' && getValue('voyage_no') === '—'"> / {{ getValue('voyage_number') }}</span>
+        </div>
+      </td>
+      <td style="width: 33.3%;">
+        <span class="grid-label">9. Port of Discharge (POD)</span>
+        <div class="grid-val-bold">{{ getValue('port_discharge', '—') }}</div>
+      </td>
+      <td style="width: 33.4%;">
+        <span class="grid-label">10. Place of Delivery / Final Destination</span>
+        <div class="grid-val-bold">{{ getValue('place_of_delivery', getValue('final_destination', '—')) }}</div>
+      </td>
+    </tr>
+    <tr>
+      <td style="width: 33.3%;">
+        <span class="grid-label">11. Freight Charges</span>
+        <div class="grid-val-bold" [class.waiting-field]="isFieldWaiting('freight_terms')">
+          {{ getValue('freight_terms', 'FREIGHT PREPAID') }}
+        </div>
+      </td>
+      <td style="width: 33.3%;">
+        <span class="grid-label">12. Freight Payable At</span>
+        <div class="grid-val-bold">{{ getValue('freight_payable_at', 'ORIGIN PORT') }}</div>
+      </td>
+      <td style="width: 33.4%;">
+        <span class="grid-label">13. Incoterms &amp; Contract Reference</span>
+        <div class="grid-val-bold">{{ getValue('incoterm', 'CIF') }} (Incoterms 2020)</div>
+      </td>
+    </tr>
+  </table>
+
+  <!-- 4. CARGO & CONTAINER MANIFEST TABLE -->
+  <table class="cargo-table">
+    <thead>
+      <tr>
+        <th style="width: 21%;">Container &amp; Seal No. / Equipment</th>
+        <th style="width: 13%;">Marks &amp; Numbers</th>
+        <th style="width: 13%;">Kind &amp; No. of Pkgs</th>
+        <th style="width: 25%;">Description of Goods &amp; HS Code</th>
+        <th style="width: 14%; text-align: right;">Gross Wt ({{ getWeightUnit() }})</th>
+        <th style="width: 14%; text-align: right;">Volume (CBM)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <!-- Multi-Container or List View -->
+      <ng-container *ngIf="parsedData?.containers && parsedData.containers.length > 0">
+        <tr *ngFor="let c of parsedData.containers">
+          <td>
+            <div class="grid-val-bold" [class.waiting-field]="isFieldWaiting('container_no')">
+              {{ c.container_no || getValue('container_no', getValue('container_number', 'TBA')) }}
+            </div>
+            <div class="grid-val-sm">Seal: <strong [class.waiting-field]="isFieldWaiting('seal_no')">{{ c.seal_no || getValue('seal_no', 'TBA') }}</strong></div>
+            <div class="grid-val-sm">{{ c.container_type || c.type || getValue('container_type', "20' Dry Standard") }}</div>
+            <div class="grid-val-sm">Tare: {{ c.tare_weight ? formatWeight(c.tare_weight) : getValue('tare_weight', '2,200 ' + getWeightUnit()) }}</div>
+            <div class="grid-val-sm" style="font-weight: 700; color: #0f172a;">VGM: {{ getContainerVgm(c) }}</div>
+          </td>
+          <td>
+            <div class="grid-val-sm">{{ getContainerShippingMarks(c) }}</div>
+          </td>
+          <td>
+            <div class="grid-val-bold" [class.waiting-field]="isFieldWaiting('total_packages')">
+              {{ getContainerPackages(c) }}
+            </div>
+            <div class="grid-val-sm">{{ getContainerPackageType(c) }}</div>
+          </td>
+          <td>
+            <div class="grid-val-bold">{{ getContainerDescription(c) }}</div>
+            <div class="grid-val-sm">HS Code: {{ getContainerHsCode(c) }}</div>
+            <div class="grid-val-sm" *ngIf="getValue('technical_specifications') !== '—'">Specs: {{ getValue('technical_specifications') }}</div>
+          </td>
+          <td style="text-align: right;">
+            <div class="grid-val-bold" [class.waiting-field]="isFieldWaiting('gross_weight')">{{ getContainerGrossWeight(c) }}</div>
+            <div class="grid-val-sm" [class.waiting-field]="isFieldWaiting('net_weight')" style="white-space: nowrap;">Net: {{ getContainerNetWeight(c) }}</div>
+          </td>
+          <td style="text-align: right;">
+            <div class="grid-val-bold" [class.waiting-field]="isFieldWaiting('cbm')">
+              {{ getContainerCbm(c) }}
+            </div>
+            <div class="grid-val-sm" *ngIf="c.dimensions">{{ c.dimensions }}</div>
+            <div class="grid-val-sm" *ngIf="!c.dimensions && getValue('dimensions_cm') !== '—'">{{ getValue('dimensions_cm') }}</div>
+          </td>
+        </tr>
+      </ng-container>
+
+      <!-- Single Container View (Fallback when no containers array) -->
+      <tr *ngIf="!parsedData?.containers || parsedData.containers.length === 0">
+        <td>
+          <div class="grid-val-bold" [class.waiting-field]="isFieldWaiting('container_no')">
+            {{ getValue('container_no', getValue('container_number', 'TBA')) }}
+          </div>
+          <div class="grid-val-sm">Seal: <strong [class.waiting-field]="isFieldWaiting('seal_no')">{{ getValue('seal_no', 'TBA') }}</strong></div>
+          <div class="grid-val-sm">{{ getValue('container_type', "20' Dry Standard") }}</div>
+          <div class="grid-val-sm">Tare: {{ getValue('tare_weight', '2,200 ' + getWeightUnit()) }}</div>
+          <div class="grid-val-sm" style="font-weight: 700; color: #0f172a;">VGM: {{ getValue('vgm', 'Method 2 Est.') }}</div>
+        </td>
+        <td>
+          <div class="grid-val-sm">{{ getValue('shipping_marks', 'As per cartons') }}</div>
+        </td>
+        <td>
+          <div class="grid-val-bold" [class.waiting-field]="isFieldWaiting('total_packages')">
+            {{ getValue('total_packages') !== '—' ? getValue('total_packages') : (getValue('quantity') !== '—' ? getValue('quantity') : '—') }}
+          </div>
+          <div class="grid-val-sm">{{ getValue('package_type', 'Packages') }}</div>
+        </td>
+        <td>
+          <div class="grid-val-bold">{{ getValue('product_name') }}</div>
+          <div class="grid-val-sm">HS Code: {{ getValue('hs_code') }}</div>
+          <div class="grid-val-sm" *ngIf="getValue('technical_specifications') !== '—'">Specs: {{ getValue('technical_specifications') }}</div>
+        </td>
+        <td style="text-align: right;">
+          <div class="grid-val-bold" [class.waiting-field]="isFieldWaiting('gross_weight')">{{ formatWeight(getValue('gross_weight')) }}</div>
+          <div class="grid-val-sm" [class.waiting-field]="isFieldWaiting('net_weight')" style="white-space: nowrap;">Net: {{ formatWeight(getValue('net_weight')) }}</div>
+        </td>
+        <td style="text-align: right;">
+          <div class="grid-val-bold" [class.waiting-field]="isFieldWaiting('cbm')">{{ getValue('cbm') !== '—' && getValue('cbm') ? (getValue('cbm').toString().includes('CBM') ? getValue('cbm') : getValue('cbm') + ' CBM') : '—' }}</div>
+          <div class="grid-val-sm" *ngIf="getValue('dimensions_cm') !== '—'">{{ getValue('dimensions_cm') }}</div>
+        </td>
+      </tr>
+
+      <!-- TOTAL CONSIGNMENT ROW -->
+      <tr class="totals-row">
+        <td>
+          TOTAL: {{ (parsedData?.containers && parsedData.containers.length > 1) ? parsedData.containers.length + ' Containers' : '1 Container' }}
+        </td>
+        <td></td>
+        <td>
+          {{ getValue('total_packages') !== '—' ? getValue('total_packages') : (getValue('quantity') !== '—' ? getValue('quantity') : '—') }} {{ getValue('package_type') !== '—' ? getValue('package_type') : '' }}
+        </td>
+        <td>PARTICULARS FURNISHED BY SHIPPER — CARRIER NOT RESPONSIBLE</td>
+        <td style="text-align: right;">{{ formatWeight(getValue('gross_weight')) }}</td>
+        <td style="text-align: right;">{{ (getValue('cbm') !== '—' && getValue('cbm')) ? (getValue('cbm').toString().includes('CBM') ? getValue('cbm') : getValue('cbm') + ' CBM') : '—' }}</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <!-- 5. SPECIAL INSTRUCTIONS / TITLE RETENTION -->
+  <div class="instructions-box">
+    <span class="grid-label">14. Special Instructions &amp; Documentary Requirements for Bill of Lading</span>
+    <div class="grid-val" style="font-size: 7.5pt; font-weight: 600; color: #0f172a;">
+      {{ getValue('special_instructions', "Please issue draft Bill of Lading for shipper's verification and approval prior to final issuance.") }}
+    </div>
+  </div>
+
+  <!-- 6. STATUTORY COMPLIANCE & CHECKBOX QUESTIONS -->
+  <table class="compliance-table">
+    <tr>
+      <td style="width: 50%;">
+        <span class="grid-label">15. Hazardous / Dangerous Goods Declaration (IMDG Code)</span>
+        <div class="compliance-prompt">
+          Does this shipment contain HAZARDOUS / DANGEROUS goods?
+        </div>
+        <div class="checkbox-row">
+          <span class="pro-checkbox">
+            <span class="check-square" [class.checked]="isHazardous()">
+              {{ isHazardous() ? '✓' : '' }}
+            </span>
+            YES
+          </span>
+          <span class="pro-checkbox">
+            <span class="check-square" [class.checked]="!isHazardous()">
+              {{ !isHazardous() ? '✓' : '' }}
+            </span>
+            NO
+          </span>
+        </div>
+        <div class="compliance-subtext">
+          <ng-container *ngIf="isHazardous()">
+            <strong style="color: #b91c1c;">REGULATED DG:</strong> {{ getValue('un_number', '') }} {{ (getValue('imdg_class') !== '—' && getValue('imdg_class')) ? '• ' + getValue('imdg_class') : '' }} {{ (getValue('packing_group') !== '—' && getValue('packing_group')) ? '• PG ' + getValue('packing_group') : '' }} {{ (getValue('dg_emergency_contact') !== '—' && getValue('dg_emergency_contact')) ? '• Tel: ' + getValue('dg_emergency_contact') : '' }}
+          </ng-container>
+          <ng-container *ngIf="!isHazardous()">
+            Certified as non-restricted, non-hazardous cargo under IMO/IMDG &amp; IATA transport regulations.
+          </ng-container>
+        </div>
+      </td>
+      <td style="width: 50%;">
+        <span class="grid-label">16. Letter of Credit / Bank Documentary Presentation</span>
+        <div class="compliance-prompt">
+          Is this shipment subject to a Letter of Credit (UCP 600)?
+        </div>
+        <div class="checkbox-row">
+          <span class="pro-checkbox">
+            <span class="check-square" [class.checked]="getValue('is_lc') === 'YES'">
+              {{ getValue('is_lc') === 'YES' ? '✓' : '' }}
+            </span>
+            YES
+          </span>
+          <span class="pro-checkbox">
+            <span class="check-square" [class.checked]="getValue('is_lc') !== 'YES'">
+              {{ getValue('is_lc') !== 'YES' ? '✓' : '' }}
+            </span>
+            NO
+          </span>
+        </div>
+        <div class="compliance-subtext">
+          {{ getValue('is_lc') === 'YES' ? 'L/C Ref / Terms: Issue full set 3/3 Original Negotiable Bills of Lading.' : 'Commercial terms: Issue documents per standard contract terms.' }}
+        </div>
+      </td>
+    </tr>
+  </table>
+
+  <!-- 7. SHIPPER'S DECLARATION & SIGN-OFF -->
+  <div class="sign-area">
+    <div style="flex: 2; padding-right: 20px;">
+      <span class="grid-label">17. Shipper's Certification &amp; Authorization</span>
+      <p style="font-size: 6.5pt; color: #475569; line-height: 1.3;">
+        We hereby certify that the particulars furnished above are correct and complete. The carrier is authorized to issue the Master Ocean Bill of Lading / Sea Waybill exactly in accordance with these instructions. We assume full responsibility for all freight, detention, and demurrage charges as per agreed terms.
+      </p>
+    </div>
+    <div style="flex: 1; text-align: right;">
+      <div style="min-height: 38px; margin-bottom: 2px;">
+        <img *ngIf="parsedData?.firm_signature_path || parsedData?.seller_signature" [src]="getImageUrl(parsedData?.firm_signature_path || parsedData?.seller_signature)" class="sign-img">
+        <img *ngIf="parsedData?.firm_stamp_path || parsedData?.seller_stamp" [src]="getImageUrl(parsedData?.firm_stamp_path || parsedData?.seller_stamp)" class="stamp-img">
+      </div>
+      <div class="sign-line">
+        <div style="font-size: 6.5pt; color: #64748b;">For and on behalf of: <strong>{{ getValue('seller_name', getValue('shipper_name', getValue('firm_company_name', ''))) }}</strong></div>
+        <div style="font-size: 7.5pt; font-weight: 700; color: #0f172a;">{{ getValue('signatory_name', getValue('seller_name', getValue('shipper_name', 'Authorised Signatory'))) }}</div>
+        <div style="font-size: 6.5pt; color: #64748b;">Authorised Signatory &nbsp;|&nbsp; Date: {{ getValue('date') }}</div>
+      </div>
+    </div>
+  </div>
+
+</div>

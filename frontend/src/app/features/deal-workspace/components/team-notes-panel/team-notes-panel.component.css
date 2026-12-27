@@ -1,0 +1,451 @@
+.sidebar-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.panel-card {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.notes-card {
+  background: rgba(254, 252, 232, 0.025);
+}
+
+.panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.panel-header h4 {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #f8fafc;
+}
+
+.sub-hint {
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.overdue-pill {
+  margin-left: 6px;
+  background: rgba(239, 68, 68, 0.16);
+  color: #fca5a5;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-weight: 600;
+}
+
+.priv-badge {
+  display: inline-block;
+  margin-top: 3px;
+  font-size: 11px;
+  color: rgba(251, 191, 36, 0.9);
+}
+
+.mini-btn {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #cbd5e1;
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.mini-form {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px;
+  background: rgba(12, 16, 24, 0.7);
+  border-radius: 8px;
+}
+
+.quick-days {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.day-chip {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: 11px;
+  color: #cbd5e1;
+  cursor: pointer;
+}
+
+.mini-form input,
+.note-composer textarea,
+.edit-box textarea,
+.tag-select {
+  width: 100%;
+  box-sizing: border-box;
+  background: rgba(12, 16, 24, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 12.5px;
+  color: #f8fafc;
+  outline: none;
+}
+
+.mini-form-row {
+  display: flex;
+  gap: 6px;
+}
+
+.mini-save {
+  background: #00c896;
+  color: #0b1120;
+  border: none;
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.empty-sm {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.45);
+  padding: 4px 0;
+}
+
+.commit-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.commit-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--tos-surface-elevated, rgba(255, 255, 255, 0.025));
+  border: 1px solid var(--tos-border, rgba(255, 255, 255, 0.06));
+}
+
+.commit-item.tier-due_soon {
+  border-color: rgba(245, 158, 11, 0.35);
+  background: var(--tos-amber-soft, rgba(245, 158, 11, 0.07));
+}
+
+.commit-item.tier-critical,
+.commit-item.overdue {
+  border-color: rgba(244, 63, 94, 0.45);
+  background: var(--tos-rose-soft, rgba(239, 68, 68, 0.08));
+}
+
+.commit-item.done {
+  opacity: 0.55;
+}
+
+.check-box {
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1.5px solid var(--tos-teal, #10b981);
+  background: transparent;
+  color: var(--tos-teal, #10b981);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.commit-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.commit-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.commit-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--tos-text, #f8fafc);
+}
+
+.urg-pill {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 999px;
+  text-transform: uppercase;
+}
+.urg-pill.overdue,
+.urg-pill.critical {
+  background: var(--tos-rose, #f43f5e);
+  color: #ffffff;
+}
+.urg-pill.due_soon {
+  background: var(--tos-amber, #f59e0b);
+  color: #ffffff;
+}
+.urg-pill.calm {
+  background: var(--tos-surface, rgba(255, 255, 255, 0.06));
+  color: var(--tos-text-muted, #94a3b8);
+  border: 1px solid var(--tos-border);
+}
+
+.commit-item.done .commit-title {
+  text-decoration: line-through;
+}
+
+.commit-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--tos-text-muted, rgba(255, 255, 255, 0.55));
+  margin-top: 3px;
+}
+
+.snooze-link {
+  border: 1px solid var(--tos-border-strong);
+  background: var(--tos-surface);
+  color: var(--tos-text);
+  border-radius: 5px;
+  padding: 1px 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.note-composer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.note-composer-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.tag-select {
+  width: auto;
+  padding: 5px 8px;
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.save-note-btn {
+  background: rgba(246, 166, 35, 0.16);
+  border: 1px solid rgba(246, 166, 35, 0.4);
+  color: #fbbf24;
+  border-radius: 8px;
+  padding: 6px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.save-note-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.conflict-alert {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  color: #fca5a5;
+  font-size: 11.5px;
+}
+
+.notes-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 460px;
+  overflow-y: auto;
+}
+
+.note-entry {
+  padding: 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.note-entry.pinned {
+  border-color: rgba(251, 191, 36, 0.35);
+  background: rgba(251, 191, 36, 0.05);
+}
+
+.note-entry-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  font-size: 11px;
+}
+
+.cat-badge {
+  background: rgba(255, 255, 255, 0.08);
+  padding: 1px 6px;
+  border-radius: 4px;
+  color: #cbd5e1;
+}
+
+.pin-badge {
+  color: #fbbf24;
+  font-weight: 600;
+}
+
+.note-author {
+  color: rgba(255, 255, 255, 0.72);
+  font-weight: 500;
+}
+
+.note-time {
+  margin-left: auto;
+  color: rgba(255, 255, 255, 0.42);
+}
+
+.note-body {
+  font-size: 13px;
+  color: #f8fafc;
+  white-space: pre-wrap;
+  line-height: 1.45;
+}
+
+.note-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.note-actions button {
+  background: none;
+  border: none;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.55);
+  cursor: pointer;
+  padding: 0;
+}
+
+.note-actions button.del {
+  color: rgba(248, 113, 113, 0.85);
+}
+
+.edit-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.edit-btns {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+:host-context(html.theme-light) .panel-card {
+  background: #ffffff;
+  border-color: #cbd5e1;
+}
+
+:host-context(html.theme-light) .notes-card {
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+
+:host-context(html.theme-light) .panel-header h4,
+:host-context(html.theme-light) .commit-title,
+:host-context(html.theme-light) .note-body {
+  color: #0f172a;
+}
+
+:host-context(html.theme-light) .sub-hint,
+:host-context(html.theme-light) .commit-meta,
+:host-context(html.theme-light) .empty-sm,
+:host-context(html.theme-light) .note-time {
+  color: #64748b;
+}
+
+:host-context(html.theme-light) .priv-badge {
+  color: #b45309;
+}
+
+:host-context(html.theme-light) .mini-btn,
+:host-context(html.theme-light) .day-chip {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+
+:host-context(html.theme-light) .mini-form,
+:host-context(html.theme-light) .commit-item,
+:host-context(html.theme-light) .note-entry {
+  background: #ffffff;
+  border-color: #cbd5e1;
+}
+
+:host-context(html.theme-light) .mini-form input,
+:host-context(html.theme-light) .note-composer textarea,
+:host-context(html.theme-light) .edit-box textarea,
+:host-context(html.theme-light) .tag-select {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+:host-context(html.theme-light) .cat-badge {
+  background: #f1f5f9;
+  color: #334155;
+}
+
+:host-context(html.theme-light) .note-author,
+:host-context(html.theme-light) .note-actions button {
+  color: #475569;
+}
+
+:host-context(html.theme-light) .note-actions button.del {
+  color: #dc2626;
+}
+
+:host-context(html.theme-light) .save-note-btn {
+  background: #f59e0b;
+  border-color: #d97706;
+  color: #ffffff;
+}

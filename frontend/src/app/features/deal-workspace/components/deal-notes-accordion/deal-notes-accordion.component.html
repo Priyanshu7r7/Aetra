@@ -1,34 +1,155 @@
-<div class="workspace-accordion" [class.expanded]="isExpanded">
-  <div class="accordion-header" (click)="toggleExpand.emit()">
-    <div class="header-left">
-      <span class="accordion-icon">📝</span>
-      <span class="accordion-title">Deal Notes</span>
+<div class="sidebar-stack">
+
+  <!-- CARD 1: CLOSED-LOOP COMMITMENTS & SLA FOLLOW-UPS -->
+  <div class="side-card">
+    <div class="side-card-header">
+      <div class="side-title-row">
+        <span class="side-title">⏳ Open Commitments</span>
+        <span class="count-badge">{{ openCommitments.length }}</span>
+      </div>
+      <button type="button" class="btn-add-mini" (click)="showAddCommitment = !showAddCommitment">
+        {{ showAddCommitment ? 'Cancel' : '+ Add' }}
+      </button>
     </div>
-    <div class="header-center">
-      <span class="context-summary" *ngIf="dealNotes">{{ dealNotes | slice:0:55 }}{{ dealNotes.length > 55 ? '...' : '' }}</span>
-      <span class="context-summary empty" *ngIf="!dealNotes">No notes yet — click to add a private note</span>
+
+    <div class="mini-form" *ngIf="showAddCommitment">
+      <input type="text" [(ngModel)]="newCommitmentTitle" class="mini-input"
+        placeholder="e.g. Confirm LC draft before shipment cut-off">
+      <div class="mini-form-row">
+        <input type="date" [(ngModel)]="newCommitmentDue" class="mini-input">
+        <button type="button" class="btn-mini-primary" [disabled]="!newCommitmentTitle.trim() || isSavingCommitment"
+          (click)="addCommitment()">
+          {{ isSavingCommitment ? 'Saving...' : 'Schedule' }}
+        </button>
+      </div>
     </div>
-    <div class="header-right">
-      <div class="accordion-chevron">▾</div>
+
+    <div *ngIf="openCommitments.length === 0 && !showAddCommitment" class="empty-mini">
+      No open follow-up commitments. Add one or schedule during comms logging.
     </div>
-  </div>
-  <div class="accordion-body">
-    <div class="accordion-inner-content">
-      <div class="deal-notes-section" style="background: rgba(254, 252, 232, 0.03); border: 1px solid var(--revoxim-border); border-radius: 12px; padding: 1.5rem;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-          <h4 style="font-size: 11px; letter-spacing: 1px; color: var(--revoxim-text-tertiary); text-transform: uppercase; margin: 0;">Internal Deal Notes</h4>
-          <div style="font-size: 11px;">
-            <span *ngIf="dealNotesSavingStatus === 'saving'" style="color: var(--revoxim-teal);">⏳ Saving...</span>
-            <span *ngIf="dealNotesSavingStatus === 'saved'" style="color: #22c55e;">✅ Saved</span>
-            <span *ngIf="dealNotesSavingStatus === 'error'" style="color: #ef4444;">✗ Save failed</span>
+
+    <div class="commitment-list" *ngIf="openCommitments.length > 0">
+      <div class="commitment-item" *ngFor="let c of openCommitments" [class.overdue]="isOverdue(c)">
+        <button type="button" class="check-circle" (click)="toggleCommitmentStatus(c)" title="Mark completed">✓</button>
+        <div class="commitment-body">
+          <div class="commitment-title">{{ c.title }}</div>
+          <div class="commitment-meta">
+            <span [class.overdue-text]="isOverdue(c)">
+              {{ isOverdue(c) ? 'OVERDUE · ' : 'Due ' }}{{ c.due_at | date:'d MMM y' }}
+            </span>
+            <span *ngIf="c.assigned_to_name"> · {{ c.assigned_to_name }}</span>
           </div>
         </div>
-        <textarea [ngModel]="dealNotes" (ngModelChange)="onNotesChange($event)" placeholder="Type internal notes here..." maxlength="2000"
-                  style="width: 100%; height: 120px; background: var(--revoxim-bg-inset); border: 1px solid var(--revoxim-border); border-radius: 8px; color: var(--revoxim-text-primary); padding: 1rem; font-size: 13px; line-height: 1.5; resize: none;"></textarea>
-        <p style="margin-top: 10px; font-size: 11px; color: var(--revoxim-text-tertiary); font-style: italic;">
-          Internal notes for your team only — not visible to buyers.
-        </p>
+      </div>
+    </div>
+
+    <div *ngIf="closedCommitments.length > 0" class="completed-toggle">
+      <button type="button" class="link-mini" (click)="showCompletedCommitments = !showCompletedCommitments">
+        {{ showCompletedCommitments ? 'Hide completed (' + closedCommitments.length + ')' : 'Show completed (' +
+        closedCommitments.length + ')' }}
+      </button>
+      <div class="commitment-list done-list" *ngIf="showCompletedCommitments">
+        <div class="commitment-item done" *ngFor="let c of closedCommitments">
+          <button type="button" class="check-circle checked" (click)="toggleCommitmentStatus(c)"
+            title="Reopen">✓</button>
+          <div class="commitment-body">
+            <div class="commitment-title">{{ c.title }}</div>
+            <div class="commitment-meta">Completed by {{ c.completed_by_name || 'Team' }} · {{ c.completed_at | date:'d
+              MMM' }}</div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
+
+  <!-- CARD 2: STRUCTURED MULTI-AUTHOR TEAM NOTES -->
+  <div class="side-card notes-card">
+    <div class="side-card-header">
+      <div class="side-title-row">
+        <span class="side-title">📝 Internal Team Notes</span>
+        <span class="count-badge">{{ notes.length }}</span>
+      </div>
+      <span class="privacy-badge">TEAM ONLY</span>
+    </div>
+
+    <p class="privacy-notice">
+      Internal notes are timestamped per author and strictly redacted from External / Bank PDF packs.
+    </p>
+
+    <div class="note-composer">
+      <div class="note-composer-controls">
+        <select [(ngModel)]="newNoteCategory" class="mini-select">
+          <option value="GENERAL">General</option>
+          <option value="COMMERCIAL">Commercial / Pricing</option>
+          <option value="BANKING_LC">Banking / LC</option>
+          <option value="CUSTOMS_COMPLIANCE">Customs / Compliance</option>
+          <option value="LOGISTICS">Logistics / Port</option>
+          <option value="RISK">Risk / Warning</option>
+        </select>
+        <label class="pin-check">
+          <input type="checkbox" [(ngModel)]="newNotePinned"> Pin Brief
+        </label>
+      </div>
+      <textarea [(ngModel)]="newNoteBody" class="note-textarea" rows="3"
+        placeholder="Add structured internal note (margin strategy, bank caveats, loading bay instruction)..."></textarea>
+      <button type="button" class="btn-save-note" [disabled]="!newNoteBody.trim() || isSavingNote"
+        (click)="createNote()">
+        {{ isSavingNote ? 'Posting...' : 'Post Internal Note' }}
+      </button>
+    </div>
+
+    <div *ngIf="notes.length === 0 && legacyDealNotes" class="legacy-hint">
+      Legacy note pending migration: {{ legacyDealNotes }}
+    </div>
+
+    <div *ngIf="notes.length === 0 && !legacyDealNotes" class="empty-mini">
+      No internal team notes yet.
+    </div>
+
+    <div class="notes-thread" *ngIf="notes.length > 0">
+      <div class="note-entry" *ngFor="let n of notes" [class.pinned]="n.is_pinned">
+        <div class="note-entry-head">
+          <div class="note-badges">
+            <span class="cat-badge">{{ formatCategoryLabel(n.category) }}</span>
+            <span *ngIf="n.is_pinned" class="pin-badge">📌 PINNED</span>
+          </div>
+          <div class="note-entry-actions">
+            <button type="button" class="icon-mini-btn" (click)="togglePinNote(n)" title="Toggle pin">{{ n.is_pinned ?
+              'Unpin' : 'Pin' }}</button>
+            <button type="button" class="icon-mini-btn" (click)="startEditNote(n)">Edit</button>
+            <button type="button" class="icon-mini-btn danger" (click)="deleteNote(n)">Delete</button>
+          </div>
+        </div>
+
+        <ng-container *ngIf="editingNoteId !== n.id">
+          <div class="note-body">{{ n.body }}</div>
+          <div class="note-footer">
+            <span>{{ n.author_name || 'Team' }} ({{ n.author_role || 'staff' }})</span>
+            <span>{{ n.updated_at | date:'d MMM y · h:mm a' }} · v{{ n.version }}</span>
+          </div>
+        </ng-container>
+
+        <div *ngIf="editingNoteId === n.id" class="edit-note-box">
+          <div *ngIf="versionConflictNoteId === n.id" class="conflict-alert">
+            Modified concurrently by a teammate — refreshed latest version.
+          </div>
+          <select [(ngModel)]="editCategory" class="mini-select">
+            <option value="GENERAL">General</option>
+            <option value="COMMERCIAL">Commercial / Pricing</option>
+            <option value="BANKING_LC">Banking / LC</option>
+            <option value="CUSTOMS_COMPLIANCE">Customs / Compliance</option>
+            <option value="LOGISTICS">Logistics / Port</option>
+            <option value="RISK">Risk / Warning</option>
+          </select>
+          <textarea [(ngModel)]="editBody" class="note-textarea" rows="3"></textarea>
+          <div class="edit-actions">
+            <button type="button" class="btn-add-mini" (click)="cancelEditNote()">Cancel</button>
+            <button type="button" class="btn-mini-primary" (click)="saveEditNote(n)">Save v{{ editVersion + 1
+              }}</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
 </div>

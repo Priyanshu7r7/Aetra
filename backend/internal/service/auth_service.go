@@ -4,14 +4,18 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"errors"
+	"strings"
 	"time"
 
+	"exim-backend/internal/billing"
 	"exim-backend/internal/models"
 	"exim-backend/internal/repository"
 	"exim-backend/internal/store"
 
 	"github.com/golang-jwt/jwt/v5"
 	"golang.org/x/crypto/bcrypt"
+	"gorm.io/datatypes"
+	"gorm.io/gorm"
 )
 
 type AuthService struct {
@@ -37,7 +41,7 @@ func (s *AuthService) SignUp(name, email, password, accountType string) (*models
 	}
 
 	role := "firm_owner"
-	if accountType == "individual" {
+	if strings.EqualFold(strings.TrimSpace(accountType), "individual") {
 		role = "individual"
 	}
 
@@ -46,6 +50,75 @@ func (s *AuthService) SignUp(name, email, password, accountType string) (*models
 		Email:        email,
 		PasswordHash: string(hashedPassword),
 		Role:         role,
+	}
+
+	err = s.userRepo.GetDB().Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(user).Error; err != nil {
+			return err
+		}
+		profile := &models.FirmProfile{
+			UserID:                 user.ID,
+			ScreeningTokensBalance: DefaultStarterScreeningTokens,
+			SectorLicenses:         datatypes.JSON([]byte(`{}`)),
+			DealVisibilityMode:     "open",
+			HideCostsFromEmployees: false,
+			PrevBankSnapshotJSON:   datatypes.JSON([]byte(`{}`)),
+			BankChangedUnacked:     false,
+		}
+		if err := tx.Create(profile).Error; err != nil {
+			return err
+		}
+		planCode := "team_5"
+		if role == "individual" {
+			planCode = "individual"
+		}
+		var plan models.Plan
+		if err := tx.Where("code = ?", planCode).First(&plan).Error; err != nil {
+			return err
+		}
+		trialEnd := time.Now().UTC().Add(14 * 24 * time.Hour)
+		if err := tx.Create(&models.FirmSubscription{
+			FirmID:               user.ID,
+			PlanID:               plan.ID,
+			Status:               billing.StatusTrial,
+			BillingCycle:         "monthly",
+			FeatureOverridesJSON: datatypes.JSON([]byte(`{}`)),
+			TrialEndsAt:          &trialEnd,
+			CurrentPeriodEnd:     &trialEnd,
+		}).Error; err != nil {
+			return err
+		}
+		return tx.Create(&models.TokenTransaction{
+			FirmID:       user.ID,
+			Delta:        DefaultStarterScreeningTokens,
+			BalanceAfter: DefaultStarterScreeningTokens,
+			Reason:       "opening_balance",
+			PeriodKey:    "signup",
+			Note:         "Starter screening token grant on signup",
+		}).Error
+	})
+	if err != nil {
+		return nil, "", err
+	}
+
+	token, err := s.GenerateToken(user)
+	return user, token, err
+}
+
+// BuyerSignUp handles registration for buyers from a deal share link.
+func (s *AuthService) BuyerSignUp(name, email, password, companyName, country string) (*models.User, string, error) {
+	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	if err != nil {
+		return nil, "", err
+	}
+
+	user := &models.User{
+		Name:         name,
+		Email:        email,
+		PasswordHash: string(hashedPassword),
+		Role:         "buyer",
+		CompanyName:  companyName,
+		Country:      country,
 	}
 
 	if err := s.userRepo.Create(user); err != nil {
@@ -71,20 +144,28 @@ func (s *AuthService) Login(email, password string) (*models.User, string, error
 	return user, token, err
 }
 
-// CreateSubUser creates a user one tier below the creator in the hierarchy.
+// CreateSubUser creates a user one tier below the creator in the hierarchy
+// inside an atomic seat-cap lock (SELECT ... FOR UPDATE on firm_subscriptions).
 // firm_owner → manager, manager → employee.
 func (s *AuthService) CreateSubUser(creator *models.User, name, email, password string) (*models.User, error) {
-	// Determine the allowed child role
+	if creator == nil || creator.ID == 0 || creator.DeletedAt.Valid {
+		return nil, errors.New("creator account is inactive")
+	}
 	var childRole string
-	var firmID *uint
+	var firmID uint
 
 	switch creator.Role {
 	case "firm_owner":
 		childRole = "manager"
-		firmID = &creator.ID // Firm owner's own ID is the firm
+		firmID = creator.ID // Firm owner's own ID is the firm
 	case "manager":
 		childRole = "employee"
-		firmID = creator.FirmID // Inherit the firm from manager
+		if creator.FirmID == nil || *creator.FirmID == 0 {
+			return nil, errors.New("manager is not assigned to a firm")
+		}
+		firmID = *creator.FirmID
+	case "individual":
+		return nil, errors.New("upgrade to Team 5 or higher to add team members")
 	default:
 		return nil, errors.New("you are not allowed to create users")
 	}
@@ -94,16 +175,19 @@ func (s *AuthService) CreateSubUser(creator *models.User, name, email, password 
 		return nil, err
 	}
 
+	firmIDCopy := firmID
 	user := &models.User{
 		Name:         name,
 		Email:        email,
 		PasswordHash: string(hashedPassword),
 		Role:         childRole,
-		FirmID:       firmID,
+		FirmID:       &firmIDCopy,
 		CreatedByID:  &creator.ID,
 	}
 
-	if err := s.userRepo.Create(user); err != nil {
+	if err := billing.WithSeatLock(s.userRepo.GetDB(), firmID, func(tx *gorm.DB) error {
+		return tx.Create(user).Error
+	}); err != nil {
 		return nil, err
 	}
 
@@ -123,6 +207,13 @@ func (s *AuthService) GetTeam(creatorID uint) ([]models.User, error) {
 // GetAllPlatformTenants returns all firm_owner and individual users (for super_admin).
 func (s *AuthService) GetAllPlatformTenants() ([]models.User, error) {
 	return s.userRepo.FindPlatformTenants()
+}
+
+// GetBuyers returns all users with the buyer role.
+func (s *AuthService) GetBuyers() ([]models.User, error) {
+	var buyers []models.User
+	err := s.userRepo.GetDB().Where("role = ?", "buyer").Find(&buyers).Error
+	return buyers, err
 }
 
 // GenerateToken creates a short-lived JWT (2 hours).
@@ -148,7 +239,7 @@ func (s *AuthService) GenerateRefreshToken(userID uint) (string, error) {
 		return "", err
 	}
 	token := base64.URLEncoding.EncodeToString(b)
-	
+
 	// Valid for 30 days
 	err := s.tokenStore.SaveRefreshToken(userID, token, time.Hour*24*30)
 	return token, err
@@ -173,7 +264,7 @@ func (s *AuthService) RevokeAllUserTokens(userID uint) error {
 func (s *AuthService) DeleteUser(id uint) error {
 	// 1. Revoke all active sessions
 	_ = s.RevokeAllUserTokens(id)
-	
+
 	// 2. Purge user data
 	return s.userRepo.PurgeFirmData(id)
 }

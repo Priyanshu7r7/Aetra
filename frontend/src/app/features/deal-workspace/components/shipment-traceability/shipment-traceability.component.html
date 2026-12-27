@@ -1,0 +1,160 @@
+<!-- Compact 1-Line Progressive Disclosure Bar for Bulk Lots & Optional General Cargo -->
+<div *ngIf="!isExpanded" class="st-collapsed-bar">
+  <div class="st-collapsed-left">
+    <span class="st-ico" aria-hidden="true">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
+        <line x1="7" y1="7" x2="7.01" y2="7"></line>
+      </svg>
+    </span>
+    <div class="st-collapsed-text">
+      <div class="st-title-line">
+        <span class="st-title">{{ profile.label }}</span>
+        <span class="st-scope-pill">Optional</span>
+      </div>
+      <span class="st-collapsed-hint">{{ profile.annexHint }}</span>
+    </div>
+  </div>
+  <div class="st-collapsed-actions">
+    <button type="button" class="st-quick-btn primary" (click)="expandWithDefault()">
+      + {{ profile.trackingTier === 'LOT' ? 'Add Batch / Lot' : 'Add Batch / Serial' }}
+    </button>
+    <button type="button" class="st-quick-btn" (click)="expandForManifest()">
+      Attach Annex
+    </button>
+  </div>
+</div>
+
+<!-- Expanded Identification / Lot / Serial Editor -->
+<div *ngIf="isExpanded" class="st-card">
+  <!-- Header + Segmented Mode Tray -->
+  <div class="st-top-row">
+    <div class="st-title-block">
+      <div class="st-title-line">
+        <span class="st-ico" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
+            <line x1="7" y1="7" x2="7.01" y2="7"></line>
+          </svg>
+        </span>
+        <span class="st-title">{{ profile.label }}</span>
+        <span class="st-scope-pill">Per Shipment</span>
+      </div>
+      <p class="st-sub">{{ profile.annexHint }}</p>
+    </div>
+
+    <div class="st-segmented" role="group" aria-label="Identification entry mode">
+      <ng-container *ngIf="profile.trackingTier === 'LOT'; else serialModeButtons">
+        <button type="button" class="st-seg-btn" [class.active]="mode === 'SINGLE'" (click)="selectMode('SINGLE')">
+          Batch / Lot Code
+        </button>
+        <button type="button" class="st-seg-btn" [class.active]="mode === 'RANGE'" (click)="selectMode('RANGE')">
+          Multiple Lots
+        </button>
+        <button type="button" class="st-seg-btn" [class.active]="mode === 'MANIFEST'" (click)="selectMode('MANIFEST')">
+          Schedule Annex
+        </button>
+      </ng-container>
+      <ng-template #serialModeButtons>
+        <button type="button" class="st-seg-btn" [class.active]="mode === 'RANGE'" (click)="selectMode('RANGE')">
+          ID / Tag Range
+        </button>
+        <button type="button" class="st-seg-btn" [class.active]="mode === 'SINGLE'" (click)="selectMode('SINGLE')">
+          Single ID
+        </button>
+        <button type="button" class="st-seg-btn" [class.active]="mode === 'MANIFEST'" (click)="selectMode('MANIFEST')">
+          Schedule Annex
+        </button>
+      </ng-template>
+      <button type="button" class="st-seg-clear" (click)="selectMode('NONE')"
+              title="Clear and collapse">
+        ×
+      </button>
+    </div>
+  </div>
+
+  <!-- Input Row + Live Counter Pill -->
+  <div *ngIf="mode === 'RANGE' || mode === 'SINGLE'" class="st-input-section animate-fadein">
+    <div class="st-input-group">
+      <input
+        type="text"
+        class="st-input"
+        [class.has-error]="mode === 'RANGE' && !previewParse.valid"
+        [ngModel]="refValue"
+        (ngModelChange)="onRefInput($event)"
+        [ngModelOptions]="{standalone: true}"
+        [placeholder]="mode === 'SINGLE' ? profile.singlePlaceholder : profile.placeholder" />
+
+      <div class="st-status-chip"
+           [class.matched]="(activeCount > 0 && parityStatus === 'MATCHED') || (activeCount > 0 && (profile.trackingTier !== 'SERIAL' || !isCountableUnit))"
+           [class.mismatch]="profile.trackingTier === 'SERIAL' && isCountableUnit && activeCount > 0 && parityStatus === 'MISMATCH'"
+           [class.neutral]="profile.trackingTier === 'SERIAL' && isCountableUnit && activeCount > 0 && parityStatus === 'UNSPECIFIED'">
+        <ng-container *ngIf="profile.trackingTier === 'SERIAL'; else lotChipTpl">
+          <ng-container *ngIf="activeCount > 0; else emptySerialTpl">
+            <span *ngIf="parityStatus === 'MATCHED'">✓ {{ activeCount }} / {{ shipmentQty }} {{ profile.singularUnit }}</span>
+            <span *ngIf="parityStatus === 'MISMATCH'">⚠ {{ activeCount }} / {{ shipmentQty }} {{ profile.singularUnit }}</span>
+            <span *ngIf="parityStatus === 'UNSPECIFIED'">✓ {{ activeCount }} {{ profile.singularUnit }}</span>
+          </ng-container>
+          <ng-template #emptySerialTpl>
+            <span>{{ isCountableUnit && shipmentQty > 0 ? '0 / ' + shipmentQty + ' ' + profile.singularUnit : 'Optional' }}</span>
+          </ng-template>
+        </ng-container>
+        <ng-template #lotChipTpl>
+          <span *ngIf="activeCount > 0">✓ {{ activeCount === 1 ? 'Batch Entered' : activeCount + ' ' + profile.singularUnit }}</span>
+          <span *ngIf="activeCount === 0">Optional</span>
+        </ng-template>
+      </div>
+    </div>
+
+    <div class="st-helper-row" *ngIf="mode === 'RANGE'">
+      <span *ngIf="!previewParse.valid" class="st-err">{{ previewParse.error }}</span>
+      <span *ngIf="previewParse.valid && !refValue.trim()" class="st-hint">
+        Separate multiple {{ profile.trackingTier === 'LOT' ? 'lots' : 'ranges' }} with commas, e.g. <code>{{ profile.rangeExample }}</code>.
+      </span>
+      <button
+        *ngIf="previewParse.valid && previewParse.overlapMerged"
+        type="button"
+        class="st-merge-btn"
+        (click)="applyNormalizedMerge()">
+        Merge overlapping ranges → {{ previewParse.normalizedRef }}
+      </button>
+    </div>
+  </div>
+
+  <!-- Sleek Annex Attachment Drop Bar -->
+  <div *ngIf="mode !== 'NONE'" class="st-annex-tray">
+    <div class="st-annex-left">
+      <span class="st-doc-ico" aria-hidden="true">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+          <polyline points="14 2 14 8 20 8"></polyline>
+          <line x1="16" y1="13" x2="8" y2="13"></line>
+          <line x1="16" y1="17" x2="8" y2="17"></line>
+        </svg>
+      </span>
+      <div class="st-annex-text">
+        <ng-container *ngIf="normalizedMeta?.annex_attached; else noAnnexTpl">
+          <span class="st-linked-name">{{ normalizedMeta.manifest_doc_name || 'Identification Schedule.pdf' }}</span>
+          <span *ngIf="normalizedMeta.count > 0" class="st-linked-meta">· {{ normalizedMeta.count }} {{ profile.singularUnit }} verified</span>
+          <span *ngIf="normalizedMeta.duplicate_count > 0" class="st-dup-warn">
+            · {{ normalizedMeta.duplicate_count }} duplicate(s) skipped
+          </span>
+        </ng-container>
+        <ng-template #noAnnexTpl>
+          <span *ngIf="isCreatingNew || !shipmentId">Save this shipment first to attach a CSV / Excel / PDF schedule file.</span>
+          <span *ngIf="!isCreatingNew && shipmentId">{{ profile.annexPrompt }}</span>
+        </ng-template>
+      </div>
+    </div>
+
+    <label *ngIf="!isCreatingNew && shipmentId" class="st-upload-btn" [class.disabled]="isUploading">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+        <polyline points="17 8 12 3 7 8"></polyline>
+        <line x1="12" y1="3" x2="12" y2="15"></line>
+      </svg>
+      <span>{{ isUploading ? 'Scanning CSV…' : (normalizedMeta?.annex_attached ? 'Replace Annex' : 'Attach CSV / PDF Annex') }}</span>
+      <input type="file" hidden accept=".csv,.tsv,.xlsx,.xls,.pdf,.png,.jpg,.jpeg" [disabled]="isUploading" (change)="onScheduleSelected($event)" />
+    </label>
+  </div>
+</div>

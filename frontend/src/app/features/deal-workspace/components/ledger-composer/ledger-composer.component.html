@@ -1,0 +1,108 @@
+<div class="quick-box">
+  <!-- Clean 1-click channel selector -->
+  <div class="channel-bar">
+    <button
+      *ngFor="let ch of channels"
+      type="button"
+      class="ch-tab"
+      [class.active]="selectedChannel.platform === ch.platform"
+      (click)="selectChannel(ch)"
+    >
+      {{ ch.label }}
+    </button>
+  </div>
+
+  <!-- Always-ready 1-step input (zero clicks to start typing!) -->
+  <textarea
+    id="simpleUpdateInput"
+    class="main-input"
+    rows="2"
+    [(ngModel)]="summary"
+    [placeholder]="selectedChannel.placeholder"
+  ></textarea>
+
+  <!-- Progressive Disclosure Panels (only shown when user clicks) -->
+  <div class="drawer-panel" *ngIf="showReminder">
+    <div class="drawer-head">
+      <span>Follow-up reminder</span>
+      <div class="due-chips">
+        <button type="button" class="mini-chip" (click)="applyDuePreset('1h')">In 1 hr</button>
+        <button type="button" class="mini-chip" (click)="applyDuePreset('today5pm')">Today 5 PM</button>
+        <button type="button" class="mini-chip" (click)="applyDuePreset('tomorrow10am')">Tomorrow 10 AM</button>
+        <button type="button" class="mini-chip" (click)="applyDuePreset('3d')">In 3 days</button>
+      </div>
+    </div>
+    <div class="drawer-row">
+      <input type="text" [(ngModel)]="nextAction" placeholder="What needs to happen next? (e.g. Check LC draft)">
+      <input type="datetime-local" [(ngModel)]="followUpDate">
+    </div>
+  </div>
+
+  <div class="drawer-panel" *ngIf="showMoreDetails">
+    <div class="drawer-grid">
+      <label>
+        <span>Direction</span>
+        <select [(ngModel)]="direction">
+          <option value="OUTBOUND">We contacted them</option>
+          <option value="INBOUND">They contacted us</option>
+        </select>
+      </label>
+      <label>
+        <span>Contact Person</span>
+        <input type="text" [(ngModel)]="counterpartyContact" placeholder="Name or bank desk">
+      </label>
+      <label>
+        <span>Outcome</span>
+        <select [(ngModel)]="outcome">
+          <option value="INFO">General update</option>
+          <option value="CONFIRMED">Agreed / Confirmed</option>
+          <option value="PENDING_BUYER">Waiting for reply</option>
+          <option value="ESCALATED">Issue / Needs help</option>
+        </select>
+      </label>
+      <label>
+        <span>When did this happen?</span>
+        <input type="datetime-local" [(ngModel)]="occurredAt">
+      </label>
+    </div>
+    <input
+      type="text"
+      class="single-line"
+      [(ngModel)]="buyerResponse"
+      placeholder="Buyer / partner reply (optional)"
+    >
+    <input
+      type="text"
+      class="single-line"
+      [(ngModel)]="remarks"
+      placeholder="Extra context or ref number (optional)"
+    >
+  </div>
+
+  <div class="err-msg" *ngIf="errorMessage">{{ errorMessage }}</div>
+
+  <!-- Action Footer -->
+  <div class="box-footer">
+    <div class="footer-tools">
+      <button type="button" class="tool-btn" [class.active]="showReminder" (click)="toggleReminderDrawer()">
+        ⏰ {{ showReminder ? 'Hide reminder' : 'Add reminder' }}
+      </button>
+      <label class="tool-btn">
+        📎 {{ evidenceFile ? evidenceFile.name : 'Attach proof' }}
+        <input type="file" accept=".pdf,.png,.jpg,.jpeg,.eml,.txt" (change)="onEvidenceSelected($event)" hidden>
+      </label>
+      <button type="button" class="tool-btn subtle" (click)="showMoreDetails = !showMoreDetails">
+        {{ showMoreDetails ? 'Less ▴' : 'More details ▾' }}
+      </button>
+    </div>
+
+    <button
+      type="button"
+      class="save-btn"
+      [disabled]="isSubmitting || summary.trim().length < 3"
+      (click)="submit()"
+    >
+      {{ isSubmitting ? 'Saving...' : 'Save Update' }}
+    </button>
+  </div>
+</div>

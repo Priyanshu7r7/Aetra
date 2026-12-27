@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+  @page { size: A4; margin: 0; }
+  @media print {
+    html, body { width: 210mm; margin: 0; padding: 0; }
+    .a4-container { page-break-inside: avoid; }
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  
+  body {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    color: #1e293b;
+    font-size: 8pt;
+    line-height: 1.35;
+    background: #fff;
+    -webkit-font-smoothing: antialiased;
+  }
+  
+  .a4-container {
+    width: 210mm;
+    min-height: 297mm;
+    margin: 0 auto;
+    background: #fff; 
+    position: relative; 
+    box-sizing: border-box; 
+    padding: 20mm;
+  }
+  
+  .watermarked::after {
+    content: "DRAFT";
+    position: absolute; 
+    top: 50%; 
+    left: 50%; 
+    transform: translate(-50%, -50%) rotate(-45deg); 
+    font-size: 15rem; 
+    font-weight: 950; 
+    color: rgba(0, 0, 0, 0.04); 
+    pointer-events: none; 
+    white-space: nowrap; 
+    letter-spacing: 0.1em; 
+    z-index: 100;
+  }
+
+  /* Grid Matrix Borders */
+  .grid-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 0;
+    border: 1.5px solid #0f172a;
+  }
+  
+  .grid-table td, .grid-table th {
+    border: 1px solid #334155;
+    padding: 4px 6px;
+    vertical-align: top;
+  }
+
+  .grid-label {
+    font-size: 6.5pt;
+    font-weight: 700;
+    color: #475569;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    margin-bottom: 1px;
+    display: block;
+  }
+
+  .grid-val-bold {
+    font-size: 8.5pt;
+    font-weight: 700;
+    color: #0f172a;
+  }
+
+  .grid-val {
+    font-size: 8pt;
+    color: #1e293b;
+    white-space: pre-line;
+  }
+
+  .grid-val-sm {
+    font-size: 7.5pt;
+    color: #334155;
+  }
+
+  /* Top Header Block */
+  .header-block {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    border: 1.5px solid #0f172a;
+    border-bottom: none;
+    padding: 6px 8px;
+    background: #fff;
+  }
+
+  .logo-img { max-height: 42px; max-width: 140px; object-fit: contain; margin-bottom: 2px; }
+  .firm-title { font-size: 11pt; font-weight: 800; color: #0f172a; }
+  
+  .doc-title-box {
+    text-align: center;
+    padding: 0 10px;
+  }
+  .doc-title {
+    font-size: 13pt;
+    font-weight: 900;
+    color: #0f172a;
+    letter-spacing: 0.5px;
+  }
+  .doc-subtitle {
+    font-size: 7pt;
+    font-weight: 700;
+    color: #64748b;
+    text-transform: uppercase;
+  }
+
+  .bl-type-box {
+    text-align: right;
+    font-size: 7.5pt;
+    line-height: 1.4;
+  }
+  .bl-checkbox {
+    font-weight: 700;
+    font-size: 7.5pt;
+    display: inline-block;
+    padding: 1px 4px;
+    border: 1px solid #cbd5e1;
+    margin-left: 2px;
+    background: #f8fafc;
+  }
+  .bl-checkbox.active {
+    background: #0f172a;
+    color: #fff;
+    border-color: #0f172a;
+  }
+
+  /* Cargo Manifest Table */
+  .cargo-table {
+    width: 100%;
+    border-collapse: collapse;
+    border: 1.5px solid #0f172a;
+    border-top: none;
+    font-size: 7.5pt;
+  }
+  .cargo-table th {
+    background: #f1f5f9;
+    font-size: 6.5pt;
+    font-weight: 700;
+    color: #0f172a;
+    text-transform: uppercase;
+    border: 1px solid #334155;
+    padding: 4px 5px;
+    text-align: left;
+  }
+  .cargo-table td {
+    border: 1px solid #334155;
+    padding: 4px 5px;
+    vertical-align: top;
+  }
+  .container-header-row {
+    background: #e2e8f0;
+    font-weight: 700;
+    font-size: 7.5pt;
+    color: #0f172a;
+  }
+  .totals-row {
+    background: #f8fafc;
+    font-weight: 800;
+    font-size: 8pt;
+    border-top: 1.5px solid #0f172a;
+  }
+
+  /* Special Instructions & Declarations */
+  .instructions-box {
+    border: 1.5px solid #0f172a;
+    border-top: none;
+    padding: 5px 8px;
+    font-size: 7.5pt;
+    background: #fff;
+  }
+
+  /* Bottom Compliance Table */
+  .compliance-table {
+    width: 100%;
+    border-collapse: collapse;
+    border: 1.5px solid #0f172a;
+    border-top: none;
+    font-size: 7.5pt;
+  }
+  .compliance-table td {
+    border: 1px solid #334155;
+    padding: 4px 8px;
+    vertical-align: middle;
+  }
+
+  .compliance-prompt {
+    font-size: 7.2pt;
+    color: #334155;
+    margin-bottom: 3px;
+    line-height: 1.25;
+  }
+
+  .checkbox-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 2px;
+    white-space: nowrap;
+  }
+
+  .pro-checkbox {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 7.5pt;
+    font-weight: 700;
+    color: #0f172a;
+    user-select: none;
+  }
+
+  .check-square {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 12px;
+    height: 12px;
+    border: 1.3px solid #0f172a;
+    border-radius: 2px;
+    background-color: #ffffff;
+    font-size: 9pt;
+    font-weight: 900;
+    line-height: 1;
+    color: #0f172a;
+    box-sizing: border-box;
+  }
+
+  .check-square.checked {
+    background-color: #f1f5f9;
+  }
+
+  .compliance-subtext {
+    font-size: 6.5pt;
+    color: #64748b;
+    line-height: 1.25;
+  }
+
+  /* Footer Signature Area */
+  .sign-area {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    border: 1.5px solid #0f172a;
+    border-top: none;
+    padding: 6px 12px;
+    background: #fff;
+  }
+  .sign-img { max-height: 38px; max-width: 100px; object-fit: contain; }
+  .stamp-img { max-height: 38px; max-width: 70px; object-fit: contain; margin-left: 6px; }
+  .sign-line { border-top: 1px solid #0f172a; padding-top: 2px; min-width: 160px; font-size: 7pt; }
+</style>
+</head>
+<body>
+<div class="a4-container {{ if .IsDraft }}watermarked{{ end }}">
+
+  <!-- 1. HEADER & B/L TYPE BLOCK -->
+  <div class="header-block">
+    <div style="flex: 1.2;">
+      {{ if .LogoDataURI }}
+        <img src="{{ .LogoDataURI }}" class="logo-img">
+      {{ else }}
+        <div class="firm-title">{{ .D.seller_name }}</div>
+      {{ end }}
+      <div style="font-size: 7pt; color: #475569;">{{ .D.seller_address }}</div>
+      {{ if and .D.seller_tax_slot1_value (ne .D.seller_tax_slot1_value "—") }}
+        <div style="font-size: 6.5pt; color: #64748b; margin-top: 1px;">
+          {{ .D.seller_tax_slot1_label }}: {{ .D.seller_tax_slot1_value }}
+          {{ if and .D.seller_tax_slot2_value (ne .D.seller_tax_slot2_value "—") }}
+            &nbsp;|&nbsp;{{ .D.seller_tax_slot2_label }}: {{ .D.seller_tax_slot2_value }}
+          {{ end }}
+        </div>
+      {{ end }}
+    </div>
+
+    <div class="doc-title-box" style="flex: 1.4;">
+      <div class="doc-title">SHIPPING INSTRUCTION</div>
+      <div class="doc-subtitle">Particulars for Master Ocean Bill of Lading (UN/SITPRO Standard)</div>
+    </div>
+
+    <div class="bl-type-box" style="flex: 1.4;">
+      <div style="margin-bottom: 2px;">
+        <span class="grid-label" style="display: inline;">BILL OF LADING TYPE:</span>
+        <span class="bl-checkbox {{ if or (eq .D.bl_type_negotiable "true") (eq .D.bl_type "NEGOTIABLE BILL OF LADING") }}active{{ end }}">
+          {{ if or (eq .D.bl_type_negotiable "true") (eq .D.bl_type "NEGOTIABLE BILL OF LADING") }}☑{{ else }}☐{{ end }} NEGOTIABLE B/L
+        </span>
+        <span class="bl-checkbox {{ if or (eq .D.bl_type_waybill "true") (eq .D.bl_type "EXPRESS SEA WAYBILL") (and (ne .D.bl_type_negotiable "true") (ne .D.bl_type "NEGOTIABLE BILL OF LADING") (ne .D.is_lc "YES")) }}active{{ end }}">
+          {{ if or (eq .D.bl_type_waybill "true") (eq .D.bl_type "EXPRESS SEA WAYBILL") (and (ne .D.bl_type_negotiable "true") (ne .D.bl_type "NEGOTIABLE BILL OF LADING") (ne .D.is_lc "YES")) }}☑{{ else }}☐{{ end }} SEA WAYBILL
+        </span>
+      </div>
+      <div><span style="color: #64748b;">SI Ref No:</span> <strong>{{ if .DocNumber }}{{ .DocNumber }}{{ else }}{{ .D.doc_number }}{{ end }}</strong></div>
+      <div><span style="color: #64748b;">Carrier Booking No:</span> <strong>{{ if and .D.booking_number (ne .D.booking_number "—") }}{{ .D.booking_number }}{{ else }}Pending Carrier Booking{{ end }}</strong></div>
+      <div><span style="color: #64748b;">Date:</span> {{ if .D.date }}{{ .D.date }}{{ else }}—{{ end }} | <span style="color: #64748b;">Invoice Ref:</span> {{ if and .D.invoice_reference (ne .D.invoice_reference "—") }}{{ .D.invoice_reference }}{{ else }}Pending CI{{ end }}</div>
+    </div>
+  </div>
+
+  <!-- 2. PARTIES GRID (2x2 MATRIX) -->
+  <table class="grid-table" style="border-top: none;">
+    <tr>
+      <!-- Shipper / Exporter -->
+      <td style="width: 50%;">
+        <span class="grid-label">1. Shipper / Exporter (Complete Name, Address & Contact)</span>
+        <div class="grid-val-bold">{{ if .D.shipper_name }}{{ .D.shipper_name }}{{ else }}{{ .D.seller_name }}{{ end }}</div>
+        <div class="grid-val">{{ if .D.shipper_address }}{{ .D.shipper_address }}{{ else }}{{ .D.seller_address }}{{ end }}</div>
+      </td>
+      <!-- Consignee -->
+      <td style="width: 50%;">
+        <span class="grid-label">2. Consignee (Complete Name &amp; Address)</span>
+        <div class="grid-val-bold">{{ if .D.consignee_name }}{{ .D.consignee_name }}{{ else }}{{ .D.buyer_name }}{{ end }}</div>
+        {{ if and .D.consignee_address (ne .D.consignee_address "—") }}
+          <div class="grid-val">{{ .D.consignee_address }}</div>
+        {{ else if and .D.buyer_address (ne .D.buyer_address "—") }}
+          <div class="grid-val">{{ .D.buyer_address }}</div>
+        {{ end }}
+      </td>
+    </tr>
+    <tr>
+      <!-- 1st Notify Party -->
+      <td style="width: 50%;">
+        <span class="grid-label">3. Notify Party (Carrier arrival notice will be sent here)</span>
+        <div class="grid-val-bold">{{ if .D.notify_party_name }}{{ .D.notify_party_name }}{{ else }}{{ .D.buyer_name }}{{ end }}</div>
+        {{ if and .D.notify_party_address (ne .D.notify_party_address "—") }}
+          <div class="grid-val">{{ .D.notify_party_address }}</div>
+        {{ else if and .D.buyer_address (ne .D.buyer_address "—") }}
+          <div class="grid-val">{{ .D.buyer_address }}</div>
+        {{ end }}
+      </td>
+      <!-- 2nd / Also Notify Party -->
+      <td style="width: 50%;">
+        <span class="grid-label">4. Also Notify Party (Destination Customs Clearing Broker / Agent)</span>
+        <div class="grid-val-bold">{{ if and .D.also_notify_name (ne .D.also_notify_name "—") }}{{ .D.also_notify_name }}{{ else }}SAME AS NOTIFY PARTY{{ end }}</div>
+        <div class="grid-val">{{ if and .D.also_notify_address (ne .D.also_notify_address "—") }}{{ .D.also_notify_address }}{{ else }}DESTINATION CARRIER AGENT / LOCAL CLEARANCE BROKER{{ end }}</div>
+      </td>
+    </tr>
+  </table>
+
+  <!-- 3. MULTIMODAL ROUTING & TRANSPORT MATRIX -->
+  <table class="grid-table" style="border-top: none;">
+    <tr>
+      <td style="width: 33.3%;">
+        <span class="grid-label">5. Place of Receipt (Inland Origin)</span>
+        <div class="grid-val-bold">{{ if and .D.place_of_receipt (ne .D.place_of_receipt "—") }}{{ .D.place_of_receipt }}{{ else }}—{{ end }}</div>
+      </td>
+      <td style="width: 33.3%;">
+        <span class="grid-label">6. Port of Loading (POL)</span>
+        <div class="grid-val-bold">{{ if .D.port_loading }}{{ .D.port_loading }}{{ else }}—{{ end }}</div>
+      </td>
+      <td style="width: 33.4%;">
+        <span class="grid-label">7. Pre-Carriage By / Forwarding Agent</span>
+        <div class="grid-val-bold">{{ if and .D.forwarder_name (ne .D.forwarder_name "—") }}{{ .D.forwarder_name }}{{ else }}TO ORDER OF CARRIER{{ end }}</div>
+      </td>
+    </tr>
+    <tr>
+      <td style="width: 33.3%;">
+        <span class="grid-label">8. Ocean Vessel / Voyage Number</span>
+        <div class="grid-val-bold">{{ if .D.vessel_name }}{{ .D.vessel_name }}{{ else }}TBA{{ end }}{{ if and .D.voyage_number (ne .D.voyage_number "—") }} / {{ .D.voyage_number }}{{ else if and .D.voyage_no (ne .D.voyage_no "—") }} / {{ .D.voyage_no }}{{ end }}</div>
+      </td>
+      <td style="width: 33.3%;">
+        <span class="grid-label">9. Port of Discharge (POD)</span>
+        <div class="grid-val-bold">{{ if .D.port_discharge }}{{ .D.port_discharge }}{{ else }}—{{ end }}</div>
+      </td>
+      <td style="width: 33.4%;">
+        <span class="grid-label">10. Place of Delivery / Final Destination</span>
+        <div class="grid-val-bold">{{ if and .D.place_of_delivery (ne .D.place_of_delivery "—") }}{{ .D.place_of_delivery }}{{ else if and .D.final_destination (ne .D.final_destination "—") }}{{ .D.final_destination }}{{ else }}—{{ end }}</div>
+      </td>
+    </tr>
+    <tr>
+      <td style="width: 33.3%;">
+        <span class="grid-label">11. Freight Charges</span>
+        <div class="grid-val-bold" style="color: #0f172a;">{{ if .D.freight_terms }}{{ .D.freight_terms }}{{ else }}FREIGHT PREPAID{{ end }}</div>
+      </td>
+      <td style="width: 33.3%;">
+        <span class="grid-label">12. Freight Payable At</span>
+        <div class="grid-val-bold">{{ if .D.freight_payable_at }}{{ .D.freight_payable_at }}{{ else }}ORIGIN PORT{{ end }}</div>
+      </td>
+      <td style="width: 33.4%;">
+        <span class="grid-label">13. Incoterms &amp; Contract Reference</span>
+        <div class="grid-val-bold">{{ if .D.incoterm }}{{ .D.incoterm }}{{ else }}CIF{{ end }} (Incoterms 2020)</div>
+      </td>
+    </tr>
+  </table>
+
+  <!-- 4. CARGO & CONTAINER MANIFEST TABLE -->
+  <table class="cargo-table">
+    <thead>
+      <tr>
+        <th style="width: 21%;">Container &amp; Seal No. / Equipment</th>
+        <th style="width: 13%;">Marks &amp; Numbers</th>
+        <th style="width: 13%;">Kind &amp; No. of Pkgs</th>
+        <th style="width: 25%;">Description of Goods &amp; HS Code</th>
+        <th style="width: 14%; text-align: right;">Gross Wt (KG)</th>
+        <th style="width: 14%; text-align: right;">Volume (CBM)</th>
+      </tr>
+    </thead>
+    <tbody>
+      {{ if .Containers }}
+        {{ range $c := .Containers }}
+        <tr>
+          <!-- COLUMN 1: CONTAINER IDENTIFICATION (CONSISTENT FOR EVERY ROW) -->
+          <td>
+            <div class="grid-val-bold">{{ if $c.container_no }}{{ $c.container_no }}{{ else if $.D.container_no }}{{ $.D.container_no }}{{ else }}TBA{{ end }}</div>
+            <div class="grid-val-sm">Seal: <strong>{{ if $c.seal_no }}{{ $c.seal_no }}{{ else if $.D.seal_no }}{{ $.D.seal_no }}{{ else }}TBA{{ end }}</strong></div>
+            <div class="grid-val-sm">{{ if $c.container_type }}{{ $c.container_type }}{{ else if $c.type }}{{ $c.type }}{{ else if $.D.container_type }}{{ $.D.container_type }}{{ else }}20' Dry Standard{{ end }}</div>
+            <div class="grid-val-sm">Tare: {{ if $c.tare_weight }}{{ $c.tare_weight }}{{ else if $.D.tare_weight }}{{ $.D.tare_weight }}{{ else }}2,200 KG{{ end }}</div>
+            <div class="grid-val-sm" style="font-weight: 700; color: #0f172a;">VGM: {{ if $c.vgm }}{{ $c.vgm }}{{ else if $.D.vgm }}{{ $.D.vgm }}{{ else }}Method 2 Est.{{ end }}</div>
+          </td>
+
+          <!-- COLUMN 2: MARKS & NUMBERS -->
+          <td>
+            <div class="grid-val-sm">{{ if $c.shipping_marks }}{{ $c.shipping_marks }}{{ else if $.D.shipping_marks }}{{ $.D.shipping_marks }}{{ else }}As per cartons{{ end }}</div>
+          </td>
+
+          <!-- COLUMN 3: KIND & NO. OF PACKAGES -->
+          <td>
+            <div class="grid-val-bold">
+              {{ if $c.packages }}{{ $c.packages }}{{ else if $c.pkgs }}{{ $c.pkgs }}{{ else if eq (len $.Containers) 1 }}{{ if and $.D.total_packages (ne $.D.total_packages "—") }}{{ $.D.total_packages }}{{ else if $.D.quantity }}{{ $.D.quantity }}{{ else }}—{{ end }}{{ else }}—{{ end }}
+            </div>
+            <div class="grid-val-sm">
+              {{ if $c.package_type }}{{ $c.package_type }}{{ else if $c.pkg_type }}{{ $c.pkg_type }}{{ else if $.D.package_type }}{{ $.D.package_type }}{{ else }}Packages{{ end }}
+            </div>
+          </td>
+
+          <!-- COLUMN 4: DESCRIPTION OF GOODS & HS CODE -->
+          <td>
+            <div class="grid-val-bold">{{ if $c.description }}{{ $c.description }}{{ else }}{{ $.D.product_name }}{{ end }}</div>
+            <div class="grid-val-sm">HS Code: {{ if $c.hs_code }}{{ $c.hs_code }}{{ else }}{{ $.D.hs_code }}{{ end }}</div>
+            {{ if and $.D.technical_specifications (ne $.D.technical_specifications "—") }}
+              <div class="grid-val-sm">Specs: {{ $.D.technical_specifications }}</div>
+            {{ end }}
+          </td>
+
+          <!-- COLUMN 5: GROSS & NET WEIGHT -->
+          <td style="text-align: right;">
+            <div class="grid-val-bold">{{ if $c.gross_weight }}{{ $c.gross_weight }}{{ else if eq (len $.Containers) 1 }}{{ $.D.gross_weight }}{{ else }}—{{ end }}</div>
+            <div class="grid-val-sm" style="white-space: nowrap;">Net: {{ if $c.net_weight }}{{ $c.net_weight }}{{ else if eq (len $.Containers) 1 }}{{ $.D.net_weight }}{{ else }}—{{ end }}</div>
+          </td>
+
+          <!-- COLUMN 6: VOLUME (CBM) & DIMENSIONS -->
+          <td style="text-align: right;">
+            <div class="grid-val-bold">{{ if and $c.cbm (ne $c.cbm "—") }}{{ $c.cbm }} CBM{{ else if and (eq (len $.Containers) 1) $.D.cbm (ne $.D.cbm "—") }}{{ $.D.cbm }} CBM{{ else }}—{{ end }}</div>
+            {{ if $c.dimensions }}
+              <div class="grid-val-sm">{{ $c.dimensions }}</div>
+            {{ else if and $.D.dimensions_cm (ne $.D.dimensions_cm "—") }}
+              <div class="grid-val-sm">{{ $.D.dimensions_cm }}</div>
+            {{ end }}
+          </td>
+        </tr>
+        {{ end }}
+      {{ else }}
+        <!-- SINGLE CONTAINER FALLBACK ROW -->
+        <tr>
+          <td>
+            <div class="grid-val-bold">{{ if .D.container_no }}{{ .D.container_no }}{{ else if .D.container_number }}{{ .D.container_number }}{{ else }}TBA{{ end }}</div>
+            <div class="grid-val-sm">Seal: <strong>{{ if .D.seal_no }}{{ .D.seal_no }}{{ else }}TBA{{ end }}</strong></div>
+            <div class="grid-val-sm">{{ if .D.container_type }}{{ .D.container_type }}{{ else }}20' Dry Standard{{ end }}</div>
+            <div class="grid-val-sm">Tare: {{ if .D.tare_weight }}{{ .D.tare_weight }}{{ else }}2,200 KG{{ end }}</div>
+            <div class="grid-val-sm" style="font-weight: 700; color: #0f172a;">VGM: {{ if .D.vgm }}{{ .D.vgm }}{{ else }}Method 2 Est.{{ end }}</div>
+          </td>
+          <td>
+            <div class="grid-val-sm">{{ if .D.shipping_marks }}{{ .D.shipping_marks }}{{ else }}As per cartons{{ end }}</div>
+          </td>
+          <td>
+            <div class="grid-val-bold">{{ if and .D.total_packages (ne .D.total_packages "—") }}{{ .D.total_packages }}{{ else if .D.quantity }}{{ .D.quantity }}{{ else }}—{{ end }}</div>
+            <div class="grid-val-sm">{{ if .D.package_type }}{{ .D.package_type }}{{ else }}Packages{{ end }}</div>
+          </td>
+          <td>
+            <div class="grid-val-bold">{{ .D.product_name }}</div>
+            <div class="grid-val-sm">HS Code: {{ .D.hs_code }}</div>
+            {{ if and .D.technical_specifications (ne .D.technical_specifications "—") }}
+              <div class="grid-val-sm">Specs: {{ .D.technical_specifications }}</div>
+            {{ end }}
+          </td>
+          <td style="text-align: right;">
+            <div class="grid-val-bold">{{ .D.gross_weight }}</div>
+            <div class="grid-val-sm" style="white-space: nowrap;">Net: {{ .D.net_weight }}</div>
+          </td>
+          <td style="text-align: right;">
+            <div class="grid-val-bold">{{ if and .D.cbm (ne .D.cbm "—") }}{{ .D.cbm }} CBM{{ else }}—{{ end }}</div>
+            {{ if and .D.dimensions_cm (ne .D.dimensions_cm "—") }}
+              <div class="grid-val-sm">{{ .D.dimensions_cm }}</div>
+            {{ end }}
+          </td>
+        </tr>
+      {{ end }}
+
+      <!-- TOTAL CONSIGNMENT ROW -->
+      <tr class="totals-row">
+        <td>
+          TOTAL: {{ if and .Containers (gt (len .Containers) 1) }}{{ len .Containers }} Containers{{ else }}1 Container{{ end }}
+        </td>
+        <td></td>
+        <td>
+          {{ if and .D.total_packages (ne .D.total_packages "—") }}
+            {{ .D.total_packages }} {{ if .D.package_type }}{{ .D.package_type }}{{ end }}
+          {{ else if .D.quantity }}
+            {{ .D.quantity }}
+          {{ else }}
+            —
+          {{ end }}
+        </td>
+        <td>PARTICULARS FURNISHED BY SHIPPER — CARRIER NOT RESPONSIBLE</td>
+        <td style="text-align: right;">{{ .D.gross_weight }}</td>
+        <td style="text-align: right;">{{ if and .D.cbm (ne .D.cbm "—") }}{{ .D.cbm }} CBM{{ else }}—{{ end }}</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <!-- 5. SPECIAL INSTRUCTIONS / TITLE RETENTION -->
+  <div class="instructions-box">
+    <span class="grid-label">14. Special Instructions &amp; Documentary Requirements for Bill of Lading</span>
+    <div class="grid-val" style="font-size: 7.5pt; font-weight: 600; color: #0f172a;">
+      {{ if .D.special_instructions }}{{ .D.special_instructions }}{{ else }}Please issue draft Bill of Lading for shipper's verification and approval prior to final issuance.{{ end }}
+    </div>
+  </div>
+
+  <!-- 6. STATUTORY COMPLIANCE & CHECKBOX QUESTIONS -->
+  <table class="compliance-table">
+    <tr>
+      <td style="width: 50%;">
+        <span class="grid-label">15. Hazardous / Dangerous Goods Declaration (IMDG Code)</span>
+        <div class="compliance-prompt">
+          Does this shipment contain HAZARDOUS / DANGEROUS goods?
+        </div>
+        <div class="checkbox-row">
+          <span class="pro-checkbox">
+            <span class="check-square{{ if and (ne .D.is_hazardous "NO") (or (eq .D.is_hazardous "YES") (and .D.dg_declaration (ne .D.dg_declaration "Non-Hazardous / Non-DG (IMDG / IATA Non-Restricted)"))) }} checked{{ end }}">
+              {{ if and (ne .D.is_hazardous "NO") (or (eq .D.is_hazardous "YES") (and .D.dg_declaration (ne .D.dg_declaration "Non-Hazardous / Non-DG (IMDG / IATA Non-Restricted)"))) }}✓{{ end }}
+            </span>
+            YES
+          </span>
+          <span class="pro-checkbox">
+            <span class="check-square{{ if or (eq .D.is_hazardous "NO") (and (ne .D.is_hazardous "YES") (or (not .D.dg_declaration) (eq .D.dg_declaration "Non-Hazardous / Non-DG (IMDG / IATA Non-Restricted)"))) }} checked{{ end }}">
+              {{ if or (eq .D.is_hazardous "NO") (and (ne .D.is_hazardous "YES") (or (not .D.dg_declaration) (eq .D.dg_declaration "Non-Hazardous / Non-DG (IMDG / IATA Non-Restricted)"))) }}✓{{ end }}
+            </span>
+            NO
+          </span>
+        </div>
+        <div class="compliance-subtext">
+          {{ if and (ne .D.is_hazardous "NO") (or (eq .D.is_hazardous "YES") (and .D.dg_declaration (ne .D.dg_declaration "Non-Hazardous / Non-DG (IMDG / IATA Non-Restricted)"))) }}
+            <strong style="color: #b91c1c;">REGULATED DG:</strong> {{ if .D.un_number }}{{ .D.un_number }}{{ end }}{{ if .D.imdg_class }} • {{ .D.imdg_class }}{{ end }}{{ if and .D.packing_group (ne .D.packing_group "—") }} • PG {{ .D.packing_group }}{{ end }}{{ if .D.dg_emergency_contact }} • Tel: {{ .D.dg_emergency_contact }}{{ end }}
+          {{ else }}
+            Certified as non-restricted, non-hazardous cargo under IMO/IMDG &amp; IATA transport regulations.
+          {{ end }}
+        </div>
+      </td>
+      <td style="width: 50%;">
+        <span class="grid-label">16. Letter of Credit / Bank Documentary Presentation</span>
+        <div class="compliance-prompt">
+          Is this shipment subject to a Letter of Credit (UCP 600)?
+        </div>
+        <div class="checkbox-row">
+          <span class="pro-checkbox">
+            <span class="check-square{{ if eq .D.is_lc "YES" }} checked{{ end }}">
+              {{ if eq .D.is_lc "YES" }}✓{{ end }}
+            </span>
+            YES
+          </span>
+          <span class="pro-checkbox">
+            <span class="check-square{{ if ne .D.is_lc "YES" }} checked{{ end }}">
+              {{ if ne .D.is_lc "YES" }}✓{{ end }}
+            </span>
+            NO
+          </span>
+        </div>
+        <div class="compliance-subtext">
+          {{ if eq .D.is_lc "YES" }}L/C Ref / Terms: Issue full set 3/3 Original Negotiable Bills of Lading.{{ else }}Commercial terms: Issue documents per standard contract terms.{{ end }}
+        </div>
+      </td>
+    </tr>
+  </table>
+
+  <!-- 7. SHIPPER'S DECLARATION & SIGN-OFF -->
+  <div class="sign-area">
+    <div style="flex: 2; padding-right: 20px;">
+      <span class="grid-label">17. Shipper's Certification &amp; Authorization</span>
+      <p style="font-size: 6.5pt; color: #475569; line-height: 1.3;">
+        We hereby certify that the particulars furnished above are correct and complete. The carrier is authorized to issue the Master Ocean Bill of Lading / Sea Waybill exactly in accordance with these instructions. We assume full responsibility for all freight, detention, and demurrage charges as per agreed terms.
+      </p>
+    </div>
+    <div style="flex: 1; text-align: right;">
+      <div style="min-height: 38px; margin-bottom: 2px;">
+        {{ if .SignatureDataURI }}
+          <img src="{{ .SignatureDataURI }}" class="sign-img">
+        {{ end }}
+        {{ if .StampDataURI }}
+          <img src="{{ .StampDataURI }}" class="stamp-img">
+        {{ end }}
+      </div>
+      <div class="sign-line">
+        <div style="font-size: 6.5pt; color: #64748b;">For and on behalf of: <strong>{{ .D.seller_name }}</strong></div>
+        <div style="font-size: 7.5pt; font-weight: 700; color: #0f172a;">{{ if .D.signatory_name }}{{ .D.signatory_name }}{{ else }}{{ .D.seller_name }}{{ end }}</div>
+        <div style="font-size: 6.5pt; color: #64748b;">Authorised Signatory &nbsp;|&nbsp; Date: {{ if .D.date }}{{ .D.date }}{{ else }}—{{ end }}</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

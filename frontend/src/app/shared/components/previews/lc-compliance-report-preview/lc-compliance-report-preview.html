@@ -1,0 +1,677 @@
+<!-- PAGE 1: Executive Summary -->
+  <div class="a4-container doc-style-1">
+    <div class="draft-watermark" *ngIf="isDraft()">DRAFT</div>
+    
+    <!-- Header -->
+    <table class="doc-header-table doc-style-2">
+      <tr>
+        <td class="doc-style-4">
+          <img *ngIf="parsedData?.firm_logo_path || parsedData?.seller_logo" [src]="getImageUrl(parsedData?.firm_logo_path || parsedData?.seller_logo)" class="doc-style-5">
+          <div *ngIf="!parsedData?.firm_logo_path" class="doc-style-6">{{ parsedData?.seller_name || '[Firm Name]' }}</div>
+        </td>
+        <td class="doc-style-7">
+          <h1 class="doc-style-8">DOCUMENT EXAMINATION REPORT</h1>
+          <div class="doc-style-9">(As per UCP 600)</div>
+        </td>
+        <td class="doc-style-10">
+          <div class="doc-style-11"><strong>Ref No:</strong> {{ doc?.doc_number || parsedData?.doc_number || 'PENDING' }}</div>
+          <div class="doc-style-11"><strong>Date:</strong> {{ parsedData?.date || '[Date]' }}</div>
+          <div><strong>Page:</strong> 1 of {{ totalLcPages }}</div>
+        </td>
+      </tr>
+    </table>
+
+    <h2 class="doc-style-12">1. Presentation Details</h2>
+
+    <table class="doc-style-13">
+      <tr>
+        <td class="doc-style-14">LC Number:</td>
+        <td class="doc-style-15" style="font-weight: bold;">{{ parsedData?.lc_number || '—' }}</td>
+      </tr>
+      <tr>
+        <td class="doc-style-16">Issuing Bank:</td>
+        <td class="doc-style-17">{{ parsedData?.issuing_bank || '—' }}</td>
+      </tr>
+      <tr>
+        <td class="doc-style-16">Applicant:</td>
+        <td class="doc-style-17">{{ parsedData?.buyer_name || '—' }}</td>
+      </tr>
+      <tr>
+        <td class="doc-style-16">Beneficiary:</td>
+        <td class="doc-style-17">{{ parsedData?.seller_name || '—' }}</td>
+      </tr>
+      <tr>
+        <td class="doc-style-16">LC Expiry:</td>
+        <td class="doc-style-17">{{ parsedData?.lc_expiry_date ? (parsedData?.lc_expiry_date | date:'mediumDate') : '—' }} at {{ parsedData?.lc_expiry_place || '—' }}</td>
+      </tr>
+      <tr>
+        <td class="doc-style-16">Presentation Date:</td>
+        <td class="doc-style-17">{{ parsedData?.presentation_date ? (parsedData?.presentation_date | date:'mediumDate') : '—' }}</td>
+      </tr>
+      <tr>
+        <td class="doc-style-16">Latest Shipment:</td>
+        <td class="doc-style-17">{{ parsedData?.latest_shipment_date ? (parsedData?.latest_shipment_date | date:'mediumDate') : '—' }}</td>
+      </tr>
+      <tr>
+        <td class="doc-style-16">Partial Shipment / Transhipment:</td>
+        <td class="doc-style-17">{{ parsedData?.partial_shipment_permitted ? (parsedData?.partial_shipment_permitted | titlecase) : '—' }} / {{ parsedData?.transhipment_permitted ? (parsedData?.transhipment_permitted | titlecase) : '—' }}</td>
+      </tr>
+      <tr>
+        <td class="doc-style-16">Commodity:</td>
+        <td class="doc-style-17">{{ parsedData?.product_name || '—' }}</td>
+      </tr>
+      <tr>
+        <td class="doc-style-16">Origin / Destination:</td>
+        <td class="doc-style-17">{{ parsedData?.origin_country || '—' }} to {{ parsedData?.destination_country || '—' }}</td>
+      </tr>
+      <tr>
+        <td class="doc-style-16">Port of Loading / Discharge:</td>
+        <td class="doc-style-17">{{ parsedData?.port_of_loading || '—' }} to {{ parsedData?.port_of_destination || '—' }}</td>
+      </tr>
+    </table>
+
+    <h2 class="doc-style-12">2. Executive Summary</h2>
+    
+    <div class="doc-style-18">
+      <p class="doc-style-19">
+        This report constitutes a formal examination of documents presented under the corresponding Documentary Credit. The examination has been conducted in strict accordance with the Uniform Customs and Practice for Documentary Credits, 2007 Revision, ICC Publication No. 600 (UCP 600) and International Standard Banking Practice (ISBP 821).
+      </p>
+      <div class="doc-style-20">
+        OVERALL COMPLIANCE STATUS: 
+        <span *ngIf="parsedData?.lc_compliance_status !== 'completed'" class="doc-style-21">PENDING FINAL REVIEW</span>
+        <span *ngIf="parsedData?.lc_compliance_status === 'completed' && parsedData?.lc_compliance_decision === 'COMPLIANT'" class="doc-style-22">COMPLIANT PRESENTATION</span>
+        <span *ngIf="parsedData?.lc_compliance_status === 'completed' && parsedData?.lc_compliance_decision === 'DISCREPANT'" class="doc-style-23">DISCREPANT PRESENTATION</span>
+      </div>
+    </div>
+
+    <!-- Page 1 Footer -->
+    <div class="doc-page-footer">
+      Page 1 of {{ totalLcPages }}
+    </div>
+  </div>
+
+  <!-- PAGE 2: UCP 600 Standards -->
+  <div class="a4-container doc-style-1">
+    <div class="draft-watermark" *ngIf="isDraft()">DRAFT</div>
+    
+    <div class="doc-style-24">
+      <strong>Ref No:</strong> {{ doc?.doc_number || parsedData?.doc_number || 'PENDING' }} | <strong>Page:</strong> 2 of {{ totalLcPages }}
+    </div>
+
+    <h2 class="doc-style-12">3. Standard for Examination of Documents (UCP 600 Art. 14)</h2>
+    
+    <div class="doc-style-25">
+      <p class="doc-term-item">
+        <strong>a.</strong> A nominated bank acting on its nomination, a confirming bank, if any, and the issuing bank must examine a presentation to determine, on the basis of the documents alone, whether or not the documents appear on their face to constitute a complying presentation.
+      </p>
+      <p class="doc-term-item">
+        <strong>b.</strong> A nominated bank acting on its nomination, a confirming bank, if any, and the issuing bank shall each have a maximum of five banking days following the day of presentation to determine if a presentation is complying. This period is not curtailed or otherwise affected by the occurrence on or after the date of presentation of any expiry date or last day for presentation.
+      </p>
+      <p class="doc-term-item">
+        <strong>c.</strong> A presentation including one or more original transport documents subject to articles 19, 20, 21, 22, 23, 24 or 25 must be made by or on behalf of the beneficiary not later than 21 calendar days after the date of shipment as described in these rules, but in any event not later than the expiry date of the credit.
+      </p>
+      <p class="doc-term-item">
+        <strong>d.</strong> Data in a document, when read in context with the credit, the document itself and international standard banking practice, need not be identical to, but must not conflict with, data in that document, any other stipulated document or the credit.
+      </p>
+      <p class="doc-term-item">
+        <strong>e.</strong> In documents other than the commercial invoice, the description of the goods, services or performance, if stated, may be in general terms not conflicting with their description in the credit.
+      </p>
+    </div>
+
+    <h2 class="doc-style-12">4. Discrepant Documents, Waiver and Notice (UCP 600 Art. 16)</h2>
+
+    <div class="doc-style-26">
+      <p class="doc-term-item">
+        <strong>a.</strong> When a nominated bank acting on its nomination, a confirming bank, if any, or the issuing bank determines that a presentation does not comply, it may refuse to honour or negotiate.
+      </p>
+      <p class="doc-term-item">
+        <strong>b.</strong> When an issuing bank determines that a presentation does not comply, it may in its sole judgement approach the applicant for a waiver of the discrepancies. This does not, however, extend the period mentioned in sub-article 14 (b).
+      </p>
+      <p class="doc-term-item">
+        <strong>c.</strong> When a nominated bank acting on its nomination, a confirming bank, if any, or the issuing bank decides to refuse to honour or negotiate, it must give a single notice to that effect to the presenter.
+      </p>
+      <p class="doc-term-item">
+        <strong>d.</strong> The notice required in sub-article 16 (c) must state:
+        <br>i. that the bank is refusing to honour or negotiate; and
+        <br>ii. each discrepancy in respect of which the bank refuses to honour or negotiate; and
+        <br>iii. the status of the documents.
+      </p>
+    </div>
+
+    <!-- Page 2 Footer -->
+    <div class="doc-page-footer">
+      Page 2 of {{ totalLcPages }}
+    </div>
+  </div>
+
+  <!-- PAGE 3: General Checklist (Dynamically chunked) -->
+  <ng-container *ngFor="let chunk of lcChecklistChunks; let i = index">
+    <div class="a4-container doc-style-1">
+      <div class="draft-watermark" *ngIf="isDraft()">DRAFT</div>
+      
+      <div class="doc-style-24">
+        <strong>Ref No:</strong> {{ doc?.doc_number || parsedData?.doc_number || 'PENDING' }} | <strong>Page:</strong> {{ 3 + i }} of {{ totalLcPages }}
+      </div>
+
+      <h2 class="doc-style-12">
+        5. General Compliance Checklist<span *ngIf="i > 0"> (Continued)</span>
+      </h2>
+      
+      <p *ngIf="i === 0" class="doc-style-27">The following is a detailed, dynamic assessment of the transaction data against core Documentary Credit requirements:</p>
+
+      <table class="doc-style-28">
+        <thead>
+          <tr class="doc-style-29">
+            <th class="doc-style-30">Status</th>
+            <th class="doc-style-31">Requirement / Data Point</th>
+            <th class="doc-style-32">Findings / Examiner Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let check of chunk">
+            <td class="doc-style-33">
+              <div *ngIf="check.ok" class="doc-style-34">✓</div>
+              <div *ngIf="!check.ok" class="doc-style-35">✕</div>
+            </td>
+            <td class="doc-style-36">{{ check.item }}</td>
+            <td class="doc-style-37">
+              <span [class.field-empty]="isDraft() && check.note === '—'">{{ check.note }}</span>
+            </td>
+          </tr>
+          <tr *ngIf="!chunk || chunk.length === 0">
+            <td colspan="3" class="doc-style-38">No dynamic compliance items registered for this transaction.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <!-- Page 3 Footer -->
+      <div class="doc-page-footer">
+        Page {{ 3 + i }} of {{ totalLcPages }}
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- PAGE 4: Commercial Invoice -->
+  <div class="a4-container doc-style-1">
+    <div class="draft-watermark" *ngIf="isDraft()">DRAFT</div>
+    
+    <div class="doc-style-24">
+      <strong>Ref No:</strong> {{ doc?.doc_number || parsedData?.doc_number || 'PENDING' }} | <strong>Page:</strong> {{ 3 + lcChecklistChunks.length }} of {{ totalLcPages }}
+    </div>
+
+    <h2 class="doc-style-12">6. Commercial Invoice Examination (Art. 18)</h2>
+    
+    <table class="doc-style-28">
+      <thead>
+        <tr class="doc-style-39">
+          <th class="doc-style-40">UCP 600 Requirement</th>
+          <th class="doc-style-41">Verifier</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="doc-table-td">Must appear to have been issued by the beneficiary named in the credit.</td>
+          <td class="doc-style-42">
+            <span *ngIf="parsedData?.lc_compliance_ci?.issued_by_beneficiary?.status === 'pass'" class="doc-style-43">[ ✓ ]</span>
+            <span *ngIf="parsedData?.lc_compliance_ci?.issued_by_beneficiary?.status === 'fail'" class="doc-style-44">[ ✕ ]</span>
+            <span *ngIf="parsedData?.lc_compliance_ci?.issued_by_beneficiary?.status === 'na'">[ N/A ]</span>
+            <span *ngIf="!parsedData?.lc_compliance_ci?.issued_by_beneficiary?.status">[ &nbsp; ]</span>
+          </td>
+        </tr>
+        <tr>
+          <td class="doc-table-td">Must be made out in the name of the applicant (except as provided in sub-article 38 (g)).</td>
+          <td class="doc-style-42">
+            <span *ngIf="parsedData?.lc_compliance_ci?.made_to_applicant?.status === 'pass'" class="doc-style-43">[ ✓ ]</span>
+            <span *ngIf="parsedData?.lc_compliance_ci?.made_to_applicant?.status === 'fail'" class="doc-style-44">[ ✕ ]</span>
+            <span *ngIf="parsedData?.lc_compliance_ci?.made_to_applicant?.status === 'na'">[ N/A ]</span>
+            <span *ngIf="!parsedData?.lc_compliance_ci?.made_to_applicant?.status">[ &nbsp; ]</span>
+          </td>
+        </tr>
+        <tr>
+          <td class="doc-table-td">Must be made out in the same currency as the credit.</td>
+          <td class="doc-style-42">
+            <span *ngIf="parsedData?.lc_compliance_ci?.currency_matches?.status === 'pass'" class="doc-style-43">[ ✓ ]</span>
+            <span *ngIf="parsedData?.lc_compliance_ci?.currency_matches?.status === 'fail'" class="doc-style-44">[ ✕ ]</span>
+            <span *ngIf="parsedData?.lc_compliance_ci?.currency_matches?.status === 'na'">[ N/A ]</span>
+            <span *ngIf="!parsedData?.lc_compliance_ci?.currency_matches?.status">[ &nbsp; ]</span>
+          </td>
+        </tr>
+
+        <tr>
+          <td class="doc-table-td">The description of the goods, services or performance in a commercial invoice must correspond with that appearing in the credit.</td>
+          <td class="doc-style-42">
+            <span *ngIf="parsedData?.lc_compliance_ci?.description_matches?.status === 'pass'" class="doc-style-43">[ ✓ ]</span>
+            <span *ngIf="parsedData?.lc_compliance_ci?.description_matches?.status === 'fail'" class="doc-style-44">[ ✕ ]</span>
+            <span *ngIf="parsedData?.lc_compliance_ci?.description_matches?.status === 'na'">[ N/A ]</span>
+            <span *ngIf="!parsedData?.lc_compliance_ci?.description_matches?.status">[ &nbsp; ]</span>
+          </td>
+        </tr>
+        <tr>
+          <td class="doc-table-td">Value does not exceed the amount available under the credit.</td>
+          <td class="doc-style-42">
+            <span *ngIf="parsedData?.lc_compliance_ci?.value_not_exceed?.status === 'pass'" class="doc-style-43">[ ✓ ]</span>
+            <span *ngIf="parsedData?.lc_compliance_ci?.value_not_exceed?.status === 'fail'" class="doc-style-44">[ ✕ ]</span>
+            <span *ngIf="parsedData?.lc_compliance_ci?.value_not_exceed?.status === 'na'">[ N/A ]</span>
+            <span *ngIf="!parsedData?.lc_compliance_ci?.value_not_exceed?.status">[ &nbsp; ]</span>
+          </td>
+        </tr>
+        <tr>
+          <td class="doc-table-td">No over-shipment / partial shipment rules breached.</td>
+          <td class="doc-style-42">
+            <span *ngIf="parsedData?.lc_compliance_ci?.no_overshipment?.status === 'pass'" class="doc-style-43">[ ✓ ]</span>
+            <span *ngIf="parsedData?.lc_compliance_ci?.no_overshipment?.status === 'fail'" class="doc-style-44">[ ✕ ]</span>
+            <span *ngIf="parsedData?.lc_compliance_ci?.no_overshipment?.status === 'na'">[ N/A ]</span>
+            <span *ngIf="!parsedData?.lc_compliance_ci?.no_overshipment?.status">[ &nbsp; ]</span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="doc-style-45">
+      <strong class="doc-style-46">Examiner Remarks regarding Commercial Invoice:</strong>
+      <div class="doc-style-47">
+        {{ parsedData?.lc_compliance_ci_notes || 'No specific remarks.' }}
+      </div>
+    </div>
+
+    <!-- Page 4 Footer -->
+    <div class="doc-page-footer">
+      Page {{ 3 + lcChecklistChunks.length }} of {{ totalLcPages }}
+    </div>
+  </div>
+
+  <!-- PAGE 5: Transport Document -->
+  <div class="a4-container doc-style-1">
+    <div class="draft-watermark" *ngIf="isDraft()">DRAFT</div>
+    
+    <div class="doc-style-24">
+      <strong>Ref No:</strong> {{ doc?.doc_number || parsedData?.doc_number || 'PENDING' }} | <strong>Page:</strong> {{ 4 + lcChecklistChunks.length }} of {{ totalLcPages }}
+    </div>
+
+    <h2 class="doc-style-12">7. Transport Document Examination (Art. 19-24)</h2>
+    
+    <table class="doc-style-28">
+      <thead>
+        <tr class="doc-style-39">
+          <th class="doc-style-40">UCP 600 / ISBP Requirement</th>
+          <th class="doc-style-41">Verifier</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="doc-table-td">Document indicates the name of the carrier and is signed by the carrier, a named agent for or on behalf of the carrier, or the master.</td>
+          <td class="doc-style-42">
+            <span *ngIf="parsedData?.lc_compliance_td?.signed_properly?.status === 'pass'" class="doc-style-43">[ ✓ ]</span>
+            <span *ngIf="parsedData?.lc_compliance_td?.signed_properly?.status === 'fail'" class="doc-style-44">[ ✕ ]</span>
+            <span *ngIf="parsedData?.lc_compliance_td?.signed_properly?.status === 'na'">[ N/A ]</span>
+            <span *ngIf="!parsedData?.lc_compliance_td?.signed_properly?.status">[ &nbsp; ]</span>
+          </td>
+        </tr>
+        <tr>
+          <td class="doc-table-td">Indicates that the goods have been shipped on board a named vessel at the port of loading.</td>
+          <td class="doc-style-42">
+            <span *ngIf="parsedData?.lc_compliance_td?.shipped_on_board?.status === 'pass'" class="doc-style-43">[ ✓ ]</span>
+            <span *ngIf="parsedData?.lc_compliance_td?.shipped_on_board?.status === 'fail'" class="doc-style-44">[ ✕ ]</span>
+            <span *ngIf="parsedData?.lc_compliance_td?.shipped_on_board?.status === 'na'">[ N/A ]</span>
+            <span *ngIf="!parsedData?.lc_compliance_td?.shipped_on_board?.status">[ &nbsp; ]</span>
+          </td>
+        </tr>
+        <tr>
+          <td class="doc-table-td">Port of Loading and Port of Discharge correspond strictly to the LC.</td>
+          <td class="doc-style-42">
+            <span *ngIf="parsedData?.lc_compliance_td?.ports_correct?.status === 'pass'" class="doc-style-43">[ ✓ ]</span>
+            <span *ngIf="parsedData?.lc_compliance_td?.ports_correct?.status === 'fail'" class="doc-style-44">[ ✕ ]</span>
+            <span *ngIf="parsedData?.lc_compliance_td?.ports_correct?.status === 'na'">[ N/A ]</span>
+            <span *ngIf="!parsedData?.lc_compliance_td?.ports_correct?.status">[ &nbsp; ]</span>
+          </td>
+        </tr>
+        <tr>
+          <td class="doc-table-td">Consignee and Notify Party are stated exactly as per the LC.</td>
+          <td class="doc-style-42">
+            <span *ngIf="parsedData?.lc_compliance_td?.consignee_correct?.status === 'pass'" class="doc-style-43">[ ✓ ]</span>
+            <span *ngIf="parsedData?.lc_compliance_td?.consignee_correct?.status === 'fail'" class="doc-style-44">[ ✕ ]</span>
+            <span *ngIf="parsedData?.lc_compliance_td?.consignee_correct?.status === 'na'">[ N/A ]</span>
+            <span *ngIf="!parsedData?.lc_compliance_td?.consignee_correct?.status">[ &nbsp; ]</span>
+          </td>
+        </tr>
+        <tr>
+          <td class="doc-table-td">"Clean on board" without any clause declaring a defective condition of the goods or packaging.</td>
+          <td class="doc-style-42">
+            <span *ngIf="parsedData?.lc_compliance_td?.clean_on_board?.status === 'pass'" class="doc-style-43">[ ✓ ]</span>
+            <span *ngIf="parsedData?.lc_compliance_td?.clean_on_board?.status === 'fail'" class="doc-style-44">[ ✕ ]</span>
+            <span *ngIf="parsedData?.lc_compliance_td?.clean_on_board?.status === 'na'">[ N/A ]</span>
+            <span *ngIf="!parsedData?.lc_compliance_td?.clean_on_board?.status">[ &nbsp; ]</span>
+          </td>
+        </tr>
+        <tr>
+          <td class="doc-table-td">Presented within 21 days of shipment date (or within LC validity).</td>
+          <td class="doc-style-42">
+            <span *ngIf="parsedData?.lc_compliance_td?.presented_within_21_days?.status === 'pass'" class="doc-style-43">[ ✓ ]</span>
+            <span *ngIf="parsedData?.lc_compliance_td?.presented_within_21_days?.status === 'fail'" class="doc-style-44">[ ✕ ]</span>
+            <span *ngIf="parsedData?.lc_compliance_td?.presented_within_21_days?.status === 'na'">[ N/A ]</span>
+            <span *ngIf="!parsedData?.lc_compliance_td?.presented_within_21_days?.status">[ &nbsp; ]</span>
+          </td>
+        </tr>
+        <tr>
+          <td class="doc-table-td">All originals required by LC have been presented.</td>
+          <td class="doc-style-42">
+            <span *ngIf="parsedData?.lc_compliance_td?.all_originals_presented?.status === 'pass'" class="doc-style-43">[ ✓ ]</span>
+            <span *ngIf="parsedData?.lc_compliance_td?.all_originals_presented?.status === 'fail'" class="doc-style-44">[ ✕ ]</span>
+            <span *ngIf="parsedData?.lc_compliance_td?.all_originals_presented?.status === 'na'">[ N/A ]</span>
+            <span *ngIf="!parsedData?.lc_compliance_td?.all_originals_presented?.status">[ &nbsp; ]</span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="doc-style-45">
+      <strong class="doc-style-46">Examiner Remarks regarding Transport Documents:</strong>
+      <div class="doc-style-47">
+        {{ parsedData?.lc_compliance_td_notes || 'No specific remarks.' }}
+      </div>
+    </div>
+
+    <!-- Page 5 Footer -->
+    <div class="doc-page-footer">
+      Page {{ 4 + lcChecklistChunks.length }} of {{ totalLcPages }}
+    </div>
+  </div>
+
+  <!-- PAGE 6: Insurance & Origin -->
+  <div class="a4-container doc-style-1">
+    <div class="draft-watermark" *ngIf="isDraft()">DRAFT</div>
+    
+    <div class="doc-style-24">
+      <strong>Ref No:</strong> {{ doc?.doc_number || parsedData?.doc_number || 'PENDING' }} | <strong>Page:</strong> 6 of 7
+    </div>
+
+    <h2 class="doc-style-12">8. Insurance Document (Art. 28)</h2>
+    
+    <table class="doc-style-48">
+      <thead>
+        <tr class="doc-style-39">
+          <th class="doc-style-40">UCP 600 Requirement</th>
+          <th class="doc-style-41">Verifier</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="doc-table-td">Issued and signed by an insurance company, an underwriter or their agents/proxies.</td>
+          <td class="doc-style-42">
+            <span *ngIf="parsedData?.lc_compliance_ins?.issued_by_insurance_co?.status === 'pass'" class="doc-style-43">[ ✓ ]</span>
+            <span *ngIf="parsedData?.lc_compliance_ins?.issued_by_insurance_co?.status === 'fail'" class="doc-style-44">[ ✕ ]</span>
+            <span *ngIf="parsedData?.lc_compliance_ins?.issued_by_insurance_co?.status === 'na'">[ N/A ]</span>
+            <span *ngIf="!parsedData?.lc_compliance_ins?.issued_by_insurance_co?.status">[ &nbsp; ]</span>
+          </td>
+        </tr>
+        <tr>
+          <td class="doc-table-td">Date of issuance is not later than the date of shipment.</td>
+          <td class="doc-style-42">
+            <span *ngIf="parsedData?.lc_compliance_ins?.date_not_later_than_shipment?.status === 'pass'" class="doc-style-43">[ ✓ ]</span>
+            <span *ngIf="parsedData?.lc_compliance_ins?.date_not_later_than_shipment?.status === 'fail'" class="doc-style-44">[ ✕ ]</span>
+            <span *ngIf="parsedData?.lc_compliance_ins?.date_not_later_than_shipment?.status === 'na'">[ N/A ]</span>
+            <span *ngIf="!parsedData?.lc_compliance_ins?.date_not_later_than_shipment?.status">[ &nbsp; ]</span>
+          </td>
+        </tr>
+        <tr>
+          <td class="doc-table-td">Indicates the amount of insurance coverage (110% of CIF/CIP value unless stated otherwise) and is in the same currency as the credit.</td>
+          <td class="doc-style-42">
+            <span *ngIf="parsedData?.lc_compliance_ins?.coverage_110?.status === 'pass'" class="doc-style-43">[ ✓ ]</span>
+            <span *ngIf="parsedData?.lc_compliance_ins?.coverage_110?.status === 'fail'" class="doc-style-44">[ ✕ ]</span>
+            <span *ngIf="parsedData?.lc_compliance_ins?.coverage_110?.status === 'na'">[ N/A ]</span>
+            <span *ngIf="!parsedData?.lc_compliance_ins?.coverage_110?.status">[ &nbsp; ]</span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2 class="doc-style-12">9. Certificate of Origin (ISBP 821)</h2>
+    
+    <table class="doc-style-28">
+      <thead>
+        <tr class="doc-style-39">
+          <th class="doc-style-40">ISBP 821 Requirement</th>
+          <th class="doc-style-41">Verifier</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="doc-table-td">Issued by the entity stated in the credit (e.g., Chamber of Commerce).</td>
+          <td class="doc-style-42">
+            <span *ngIf="parsedData?.lc_compliance_co?.issued_by_correct_entity?.status === 'pass'" class="doc-style-43">[ ✓ ]</span>
+            <span *ngIf="parsedData?.lc_compliance_co?.issued_by_correct_entity?.status === 'fail'" class="doc-style-44">[ ✕ ]</span>
+            <span *ngIf="parsedData?.lc_compliance_co?.issued_by_correct_entity?.status === 'na'">[ N/A ]</span>
+            <span *ngIf="!parsedData?.lc_compliance_co?.issued_by_correct_entity?.status">[ &nbsp; ]</span>
+          </td>
+        </tr>
+        <tr>
+          <td class="doc-table-td">Consignor/Exporter matches the beneficiary (or allowed third party).</td>
+          <td class="doc-style-42">
+            <span *ngIf="parsedData?.lc_compliance_co?.consignor_matches?.status === 'pass'" class="doc-style-43">[ ✓ ]</span>
+            <span *ngIf="parsedData?.lc_compliance_co?.consignor_matches?.status === 'fail'" class="doc-style-44">[ ✕ ]</span>
+            <span *ngIf="parsedData?.lc_compliance_co?.consignor_matches?.status === 'na'">[ N/A ]</span>
+            <span *ngIf="!parsedData?.lc_compliance_co?.consignor_matches?.status">[ &nbsp; ]</span>
+          </td>
+        </tr>
+        <tr>
+          <td class="doc-table-td">Country of origin matches the LC requirement exactly.</td>
+          <td class="doc-style-42">
+            <span *ngIf="parsedData?.lc_compliance_co?.origin_matches?.status === 'pass'" class="doc-style-43">[ ✓ ]</span>
+            <span *ngIf="parsedData?.lc_compliance_co?.origin_matches?.status === 'fail'" class="doc-style-44">[ ✕ ]</span>
+            <span *ngIf="parsedData?.lc_compliance_co?.origin_matches?.status === 'na'">[ N/A ]</span>
+            <span *ngIf="!parsedData?.lc_compliance_co?.origin_matches?.status">[ &nbsp; ]</span>
+          </td>
+        </tr>
+        <tr>
+          <td class="doc-table-td">Goods description does not conflict with the invoice or LC.</td>
+          <td class="doc-style-42">
+            <span *ngIf="parsedData?.lc_compliance_co?.description_not_conflict?.status === 'pass'" class="doc-style-43">[ ✓ ]</span>
+            <span *ngIf="parsedData?.lc_compliance_co?.description_not_conflict?.status === 'fail'" class="doc-style-44">[ ✕ ]</span>
+            <span *ngIf="parsedData?.lc_compliance_co?.description_not_conflict?.status === 'na'">[ N/A ]</span>
+            <span *ngIf="!parsedData?.lc_compliance_co?.description_not_conflict?.status">[ &nbsp; ]</span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="doc-style-45">
+      <strong class="doc-style-46">Examiner Remarks regarding Certificate of Origin:</strong>
+      <div class="doc-style-47">
+        {{ parsedData?.lc_compliance_co_notes || 'No specific remarks.' }}
+      </div>
+    </div>
+
+    <!-- Page 6 Footer -->
+    <div class="doc-page-footer">
+      Page {{ 5 + lcChecklistChunks.length }} of {{ totalLcPages }}
+    </div>
+  </div>
+
+  <!-- PAGE 6B: Packing List & Draft -->
+  <div class="a4-container doc-style-1" *ngIf="parsedData?.lc_compliance_pl || parsedData?.lc_compliance_draft">
+    <div class="draft-watermark" *ngIf="isDraft()">DRAFT</div>
+    
+    <div class="doc-style-24">
+      <strong>Ref No:</strong> {{ doc?.doc_number || parsedData?.doc_number || 'PENDING' }} | <strong>Page:</strong> {{ 6 + lcChecklistChunks.length }} of {{ totalLcPages }}
+    </div>
+
+    <ng-container *ngIf="parsedData?.lc_compliance_pl">
+      <h2 class="doc-style-12">10. Packing List Examination</h2>
+      
+      <table class="doc-style-28">
+        <thead>
+          <tr class="doc-style-39">
+            <th class="doc-style-40">Examination Criteria</th>
+            <th class="doc-style-41">Verifier</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="doc-table-td">Issued by the beneficiary.</td>
+            <td class="doc-style-42">
+              <span *ngIf="parsedData?.lc_compliance_pl?.issued_by_beneficiary?.status === 'pass'" class="doc-style-43">[ ✓ ]</span>
+              <span *ngIf="parsedData?.lc_compliance_pl?.issued_by_beneficiary?.status === 'fail'" class="doc-style-44">[ ✕ ]</span>
+              <span *ngIf="parsedData?.lc_compliance_pl?.issued_by_beneficiary?.status === 'na'">[ N/A ]</span>
+              <span *ngIf="!parsedData?.lc_compliance_pl?.issued_by_beneficiary?.status">[ &nbsp; ]</span>
+            </td>
+          </tr>
+          <tr>
+            <td class="doc-table-td">Marks & numbers match Transport Document.</td>
+            <td class="doc-style-42">
+              <span *ngIf="parsedData?.lc_compliance_pl?.marks_numbers_match?.status === 'pass'" class="doc-style-43">[ ✓ ]</span>
+              <span *ngIf="parsedData?.lc_compliance_pl?.marks_numbers_match?.status === 'fail'" class="doc-style-44">[ ✕ ]</span>
+              <span *ngIf="parsedData?.lc_compliance_pl?.marks_numbers_match?.status === 'na'">[ N/A ]</span>
+              <span *ngIf="!parsedData?.lc_compliance_pl?.marks_numbers_match?.status">[ &nbsp; ]</span>
+            </td>
+          </tr>
+          <tr>
+            <td class="doc-table-td">Gross/Net weight consistent with Invoice & B/L.</td>
+            <td class="doc-style-42">
+              <span *ngIf="parsedData?.lc_compliance_pl?.weight_consistent?.status === 'pass'" class="doc-style-43">[ ✓ ]</span>
+              <span *ngIf="parsedData?.lc_compliance_pl?.weight_consistent?.status === 'fail'" class="doc-style-44">[ ✕ ]</span>
+              <span *ngIf="parsedData?.lc_compliance_pl?.weight_consistent?.status === 'na'">[ N/A ]</span>
+              <span *ngIf="!parsedData?.lc_compliance_pl?.weight_consistent?.status">[ &nbsp; ]</span>
+            </td>
+          </tr>
+          <tr>
+            <td class="doc-table-td">Total packages matches across all documents.</td>
+            <td class="doc-style-42">
+              <span *ngIf="parsedData?.lc_compliance_pl?.packages_match?.status === 'pass'" class="doc-style-43">[ ✓ ]</span>
+              <span *ngIf="parsedData?.lc_compliance_pl?.packages_match?.status === 'fail'" class="doc-style-44">[ ✕ ]</span>
+              <span *ngIf="parsedData?.lc_compliance_pl?.packages_match?.status === 'na'">[ N/A ]</span>
+              <span *ngIf="!parsedData?.lc_compliance_pl?.packages_match?.status">[ &nbsp; ]</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="doc-style-45">
+        <strong class="doc-style-46">Examiner Remarks regarding Packing List:</strong>
+        <div class="doc-style-47">
+          {{ parsedData?.lc_compliance_pl_notes || 'No specific remarks.' }}
+        </div>
+      </div>
+    </ng-container>
+
+    <ng-container *ngIf="parsedData?.lc_compliance_draft">
+      <h2 class="doc-style-12" style="margin-top: 2rem;">11. Draft / Bill of Exchange (UCP 600 Art. 6)</h2>
+      
+      <table class="doc-style-28">
+        <thead>
+          <tr class="doc-style-39">
+            <th class="doc-style-40">Examination Criteria</th>
+            <th class="doc-style-41">Verifier</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="doc-table-td">Drawn on the correct bank as stipulated in LC.</td>
+            <td class="doc-style-42">
+              <span *ngIf="parsedData?.lc_compliance_draft?.drawn_on_correct_bank?.status === 'pass'" class="doc-style-43">[ ✓ ]</span>
+              <span *ngIf="parsedData?.lc_compliance_draft?.drawn_on_correct_bank?.status === 'fail'" class="doc-style-44">[ ✕ ]</span>
+              <span *ngIf="parsedData?.lc_compliance_draft?.drawn_on_correct_bank?.status === 'na'">[ N/A ]</span>
+              <span *ngIf="!parsedData?.lc_compliance_draft?.drawn_on_correct_bank?.status">[ &nbsp; ]</span>
+            </td>
+          </tr>
+          <tr>
+            <td class="doc-table-td">Tenor correctly stated.</td>
+            <td class="doc-style-42">
+              <span *ngIf="parsedData?.lc_compliance_draft?.tenor_correct?.status === 'pass'" class="doc-style-43">[ ✓ ]</span>
+              <span *ngIf="parsedData?.lc_compliance_draft?.tenor_correct?.status === 'fail'" class="doc-style-44">[ ✕ ]</span>
+              <span *ngIf="parsedData?.lc_compliance_draft?.tenor_correct?.status === 'na'">[ N/A ]</span>
+              <span *ngIf="!parsedData?.lc_compliance_draft?.tenor_correct?.status">[ &nbsp; ]</span>
+            </td>
+          </tr>
+          <tr>
+            <td class="doc-table-td">Amount matches invoice exactly.</td>
+            <td class="doc-style-42">
+              <span *ngIf="parsedData?.lc_compliance_draft?.amount_matches_invoice?.status === 'pass'" class="doc-style-43">[ ✓ ]</span>
+              <span *ngIf="parsedData?.lc_compliance_draft?.amount_matches_invoice?.status === 'fail'" class="doc-style-44">[ ✕ ]</span>
+              <span *ngIf="parsedData?.lc_compliance_draft?.amount_matches_invoice?.status === 'na'">[ N/A ]</span>
+              <span *ngIf="!parsedData?.lc_compliance_draft?.amount_matches_invoice?.status">[ &nbsp; ]</span>
+            </td>
+          </tr>
+          <tr>
+            <td class="doc-table-td">Signed by the Beneficiary.</td>
+            <td class="doc-style-42">
+              <span *ngIf="parsedData?.lc_compliance_draft?.signed_by_beneficiary?.status === 'pass'" class="doc-style-43">[ ✓ ]</span>
+              <span *ngIf="parsedData?.lc_compliance_draft?.signed_by_beneficiary?.status === 'fail'" class="doc-style-44">[ ✕ ]</span>
+              <span *ngIf="parsedData?.lc_compliance_draft?.signed_by_beneficiary?.status === 'na'">[ N/A ]</span>
+              <span *ngIf="!parsedData?.lc_compliance_draft?.signed_by_beneficiary?.status">[ &nbsp; ]</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="doc-style-45">
+        <strong class="doc-style-46">Examiner Remarks regarding Draft:</strong>
+        <div class="doc-style-47">
+          {{ parsedData?.lc_compliance_draft_notes || 'No specific remarks.' }}
+        </div>
+      </div>
+    </ng-container>
+
+    <!-- Page 6B Footer -->
+    <div class="doc-page-footer">
+      Page {{ 6 + lcChecklistChunks.length }} of {{ totalLcPages }}
+    </div>
+  </div>
+
+  <!-- PAGE 7: Conclusion & Signatory -->
+  <div class="a4-container doc-style-3">
+    <div class="draft-watermark" *ngIf="isDraft()">DRAFT</div>
+    
+    <div class="doc-style-24">
+      <strong>Ref No:</strong> {{ doc?.doc_number || parsedData?.doc_number || 'PENDING' }} | <strong>Page:</strong> 7 of 7
+    </div>
+
+    <h2 class="doc-style-12">10. Final Conclusion & Discrepancy Notice</h2>
+    
+    <div class="doc-style-49">
+      <p class="doc-style-50">
+        Upon careful examination of the documents presented under the aforementioned Documentary Credit, the following determination has been made:
+      </p>
+      
+      <div class="doc-style-51">
+        <div [ngStyle]="{'color': parsedData?.lc_compliance_decision === 'COMPLIANT' ? '#10b981' : 'inherit'}">
+          [{{ parsedData?.lc_compliance_decision === 'COMPLIANT' ? ' ✓ ' : ' &nbsp; ' }}] COMPLIANT PRESENTATION
+        </div>
+        <div [ngStyle]="{'color': parsedData?.lc_compliance_decision === 'DISCREPANT' ? '#ef4444' : 'inherit'}">
+          [{{ parsedData?.lc_compliance_decision === 'DISCREPANT' ? ' ✕ ' : ' &nbsp; ' }}] NON-COMPLIANT PRESENTATION (DISCREPANT)
+        </div>
+      </div>
+
+      <p class="doc-style-52">List of Discrepancies (if applicable):</p>
+      <div class="doc-style-53">
+        {{ parsedData?.lc_compliance_notes || 'No discrepancies noted.' }}
+      </div>
+    </div>
+
+    <h2 class="doc-style-12">12. Recommended Action</h2>
+    <div class="doc-style-54">
+      <div>[{{ parsedData?.lc_compliance_bank_action === 'proceed_with_presentation' ? ' ✓ ' : ' &nbsp; ' }}] Documents appear compliant — proceed with presentation to nominated/issuing bank.</div>
+      <div>[{{ parsedData?.lc_compliance_bank_action === 'seek_amendment' ? ' ✓ ' : ' &nbsp; ' }}] Discrepancies found — seek LC amendment before shipment/presentation.</div>
+      <div>[{{ parsedData?.lc_compliance_bank_action === 'request_waiver' ? ' ✓ ' : ' &nbsp; ' }}] Discrepancies found — request applicant waiver.</div>
+      <div>[{{ parsedData?.lc_compliance_bank_action === 'present_with_letter' ? ' ✓ ' : ' &nbsp; ' }}] Discrepancies minor — present with explanatory letter/indemnity.</div>
+    </div>
+
+    <!-- Sign-off Block -->
+    <div class="doc-style-55">
+      <div class="doc-signature-box">
+        <p class="doc-signature-for">Authorized Examiner,</p>
+        <strong class="doc-signature-firm"><span [class.field-empty]="isDraft() && (getValue('seller_name', '[Firm Name]')) === '—'">{{ getValue('seller_name', '[Firm Name]') }}</span></strong>
+        
+        <div class="doc-signature-img-wrapper">
+          <img *ngIf="parsedData?.firm_stamp_path || parsedData?.seller_stamp" [src]="getImageUrl(parsedData?.firm_stamp_path || parsedData?.seller_stamp)" class="doc-style-56">
+          <img *ngIf="parsedData?.firm_signature_path || parsedData?.seller_signature" [src]="getImageUrl(parsedData?.firm_signature_path || parsedData?.seller_signature)" class="doc-style-57">
+        </div>
+        
+        <div class="doc-signature-line">
+          <strong class="doc-signature-role">Authorized Signatory / Examiner</strong>
+        </div>
+      </div>
+    </div>
+
+    <!-- Page 7 Footer -->
+    <div class="doc-page-footer">
+      Page {{ 6 + lcChecklistChunks.length }} of {{ totalLcPages }}
+    </div>
+  </div>

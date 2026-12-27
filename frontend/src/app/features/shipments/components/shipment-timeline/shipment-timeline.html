@@ -28,7 +28,7 @@
       </p>
     </div>
     <div class="status-badge" [ngClass]="shipment.current_milestone">
-      {{ shipment.transport_mode === 'AIR' && shipment.current_milestone === 'OCEAN_TRANSIT' ? 'IN FLIGHT' : shipment.current_milestone.replace('_', ' ') }}
+      {{ shipment.transport_mode === 'AIR' && shipment.current_milestone === 'OCEAN_TRANSIT' ? 'IN FLIGHT' : (shipment.current_milestone || 'PENDING').replace('_', ' ') }}
     </div>
   </div>
 
@@ -71,7 +71,7 @@
   </div>
 
   <div *ngIf="activeContainer" style="margin-bottom: 15px; font-weight: 500; font-size: 0.9rem; color: var(--text-secondary);">
-    Status: <span style="color: var(--text-color);">{{ activeContainer.current_milestone.replace('_', ' ') }}</span>
+    Status: <span style="color: var(--text-color);">{{ (activeContainer.current_milestone || 'PENDING').replace('_', ' ') }}</span>
     <span *ngIf="activeContainer.weight_lbs"> • {{ activeContainer.weight_lbs }} lbs</span>
   </div>
 

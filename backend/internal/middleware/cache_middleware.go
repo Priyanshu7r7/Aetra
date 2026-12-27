@@ -30,7 +30,7 @@ func APICache(client *redis.Client, ttl time.Duration) gin.HandlerFunc {
 			c.Next()
 			return
 		}
-		
+
 		// If Redis is not connected, gracefully bypass
 		if client == nil {
 			c.Next()

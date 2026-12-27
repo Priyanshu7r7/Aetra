@@ -85,7 +85,6 @@ func main() {
 			"type": "object",
 			"properties": {
 				"commercial_value": {"type": "number", "label": "Commercial Value (USD)"},
-				"origin_country": {"type": "string", "label": "Country of Origin"},
 				"bmsb_treatment_provider": {"type": "string", "label": "BMSB Treatment Provider ID"},
 				"offshore_treatment_date": {"type": "date", "label": "Offshore Treatment Date"}
 			}
@@ -102,7 +101,6 @@ func main() {
 			"type": "object",
 			"properties": {
 				"commercial_value": {"type": "number", "label": "Commercial Value (USD)"},
-				"origin_country": {"type": "string", "label": "Country of Origin"},
 				"un_number": {"type": "string", "label": "UN Hazmat Number"},
 				"reach_registration_no": {"type": "string", "label": "REACH Registration No."},
 				"eu_representative_name": {"type": "string", "label": "EU Only Representative (OR) Name"}
@@ -160,7 +158,6 @@ func getUISchemaForChapter(chapter int) map[string]interface{} {
 		"type": "object",
 		"properties": map[string]interface{}{
 			"commercial_value": map[string]interface{}{"type": "number", "label": "Commercial Value (USD)"},
-			"origin_country":   map[string]interface{}{"type": "string", "label": "Country of Origin"},
 		},
 	}
 

@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"time"
 
+	"exim-backend/internal/authz"
+	"exim-backend/internal/middleware"
 	"exim-backend/internal/models"
 	"exim-backend/internal/repository"
 
@@ -145,46 +147,53 @@ func getDocumentName(countryCode string) string {
 // Returns: pending filings (payment_received_at not null, export_declaration_status = 'PENDING').
 // GET /api/compliance/export-declarations
 func (h *GlobalComplianceHandler) GetExportDeclarations(c *gin.Context) {
-	userID, _ := c.Get("user_id")
-	profile, _ := h.firmRepo.FindByUserID(userID.(uint))
-	firmID := getGlobalFirmID(c)
+	firmID := getTargetFirmID(c)
+	profile, _ := h.firmRepo.FindByUserID(firmID)
+	scope, hasScope := middleware.GetAccessScope(c)
+	if !hasScope {
+		scope = authz.SystemScope(firmID)
+	}
 
-	documentName := getDocumentName(profile.FirmCountry)
+	firmCountry := ""
+	deadlineDays := 30
+	if profile != nil {
+		firmCountry = profile.FirmCountry
+		if profile.ExportDeclarationDaysLimit > 0 {
+			deadlineDays = profile.ExportDeclarationDaysLimit
+		}
+	}
+	documentName := getDocumentName(firmCountry)
 
 	type PendingDeclarationRow struct {
-		ProductID         uint       `json:"product_id"`
-		ProductName       string     `json:"product_name"`
-		BuyerName         string     `json:"buyer_name"`
-		PaymentReceivedAt *time.Time `json:"payment_received_at"`
-		TargetPrice       string     `json:"target_price"`
-		TotalValue        string     `json:"total_value"`
-		TargetCurrency    string     `json:"target_currency"`
-		PipelineStage     int        `json:"-"`
-		DaysSincePayment  int        `json:"days_since_payment"`
-		ExportDeclarationStatus string `json:"export_declaration_status"`
+		ProductID               uint       `json:"product_id"`
+		ProductPublicID         string     `json:"product_public_id"`
+		DealNumber              int        `json:"deal_number"`
+		ProductName             string     `json:"product_name"`
+		LeadID                  uint       `json:"lead_id"`
+		LeadPublicID            string     `json:"lead_public_id"`
+		BuyerName               string     `json:"buyer_name"`
+		PaymentReceivedAt       *time.Time `json:"payment_received_at"`
+		TargetPrice             string     `json:"target_price"`
+		TotalValue              string     `json:"total_value"`
+		TargetCurrency          string     `json:"target_currency"`
+		PipelineStage           int        `json:"-"`
+		DaysSincePayment        int        `json:"days_since_payment"`
+		ExportDeclarationStatus string     `json:"export_declaration_status"`
 	}
 
 	var pending []PendingDeclarationRow
-	h.db.Raw(`
-		SELECT lp.id AS product_id, lp.product_name, l.contact_name AS buyer_name,
+	q := h.db.Table("lead_products lp").
+		Select(`lp.id AS product_id, lp.public_id AS product_public_id, lp.deal_number, lp.product_name,
+		       l.id AS lead_id, l.public_id AS lead_public_id, l.contact_name AS buyer_name,
 		       lp.payment_received_at, lp.target_price, lp.target_currency, lp.pipeline_stage, lp.export_declaration_status,
-		       CAST((COALESCE(lp.target_price, 0) * COALESCE(NULLIF(lp.estimated_qty, 0), 1)) AS TEXT) AS total_value
-		FROM lead_products lp
-		JOIN leads l ON l.id = lp.lead_id
-		WHERE l.firm_id = ?
-		  AND lp.export_declaration_status = 'PENDING'
-		  AND (lp.payment_received_at IS NOT NULL OR lp.pipeline_stage >= 8)
-		  AND lp.deleted_at IS NULL
-		  AND l.deleted_at IS NULL
-		ORDER BY lp.payment_received_at ASC
-	`, firmID).Scan(&pending)
+		       CAST((COALESCE(lp.target_price, 0) * COALESCE(NULLIF(lp.estimated_qty, 0), 1)) AS TEXT) AS total_value`).
+		Joins("JOIN leads l ON l.id = lp.lead_id").
+		Where("lp.export_declaration_status = 'PENDING' AND (lp.payment_received_at IS NOT NULL OR lp.pipeline_stage >= 8) AND lp.deleted_at IS NULL AND l.deleted_at IS NULL").
+		Order("lp.payment_received_at ASC")
+	q = authz.ApplyDealScope(q, scope, "l", "lp")
+	q.Scan(&pending)
 
 	now := time.Now()
-	
-	deadlineDays := profile.ExportDeclarationDaysLimit
-	if deadlineDays <= 0 {
-		deadlineDays = 30
-	}
 
 	var overdue []PendingDeclarationRow
 	for i := range pending {

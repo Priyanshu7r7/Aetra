@@ -1,169 +1,375 @@
-<div class="modal-backdrop" (click)="close.emit()">
-  <div class="intelligence-modal" (click)="$event.stopPropagation()">
-    
-    <button class="close-btn" (click)="close.emit()">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-    </button>
+<aside class="pi-drawer" [class.pi-drawer--expanded]="isExpanded" role="complementary"
+  aria-label="Product Intelligence Drawer">
 
-    <div class="modal-header">
-      <div class="header-icon-glow">
-        <span class="icon">🧠</span>
-      </div>
-      <div>
-        <h2>Product Intelligence Vault</h2>
-        <p class="subtitle">AI-Driven Deep Scan for <strong>{{ productName }}</strong></p>
-      </div>
-    </div>
-
-    <div class="modal-body" *ngIf="isLoading">
-      <div class="loading-state">
-        <div class="scanner-bar"></div>
-        <p class="loading-title">Initializing Revoxim Global AI Engines...</p>
-        <p class="sub-loading current-step">{{ loadingSteps[currentStep] }}</p>
-        <div class="step-dots">
-          <span class="dot" *ngFor="let s of loadingSteps; let i = index" [class.active]="i === currentStep" [class.done]="i < currentStep"></span>
-        </div>
-        <p class="step-hint">This deep-scan takes 15–60 seconds. Please wait.</p>
-      </div>
-    </div>
-
-    <div class="modal-body" *ngIf="error && !isLoading">
-      <div class="error-state">
-        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#ff4757" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
-        <h3>Analysis Interrupted</h3>
-        <p>{{ error }}</p>
-        <button class="retry-btn" (click)="fetchIntelligence()">Retry Scan</button>
-      </div>
-    </div>
-
-    <div class="modal-body" *ngIf="!isLoading && intelligence">
-      
-      <!-- Status Badge -->
-      <div class="status-banner" [ngClass]="intelligence.prohibited_status.toLowerCase()">
-        <span class="status-icon">
-          <svg *ngIf="intelligence.prohibited_status === 'Allowed'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
-          <svg *ngIf="intelligence.prohibited_status === 'Restricted'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
-          <svg *ngIf="intelligence.prohibited_status === 'Prohibited'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
+  <!-- Compact Header -->
+  <header class="pi-head">
+    <div class="pi-head-main">
+      <div class="pi-head-title-row">
+        <span class="pi-dot" [ngClass]="statusBannerClass"></span>
+        <h2>Product Intelligence</h2>
+        <span class="pi-status-chip" [ngClass]="statusBannerClass" *ngIf="intelligence && !isLoading">
+          {{ intelligence.prohibited_status }}
         </span>
-        <div class="status-text">
-          <strong>{{ intelligence.prohibited_status | uppercase }}</strong>
-          <span>Route: {{ intelligence.origin_country }} ➝ {{ intelligence.destination_country }}</span>
-        </div>
       </div>
-
-      <div class="intel-grid">
-        
-        <!-- Tariff Matrix -->
-        <div class="intel-card tariff-card">
-          <div class="card-header">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2" ry="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
-            <h3>Financials & Tariffs</h3>
-          </div>
-          <div class="metrics-grid">
-            <div class="metric">
-              <span class="label">HS Code</span>
-              <span class="value">{{ intelligence.hs_code }}</span>
-            </div>
-            <div class="metric highlight-metric">
-              <span class="label">Import Duty</span>
-              <span class="value">{{ intelligence.import_duty_percent }}%</span>
-            </div>
-            <div class="metric highlight-metric">
-              <span class="label">VAT / GST</span>
-              <span class="value">{{ intelligence.vat_percent }}%</span>
-            </div>
-            <div class="metric warning-metric">
-              <span class="label">Anti-Dumping</span>
-              <span class="value">{{ intelligence.anti_dumping_duty }}%</span>
-            </div>
-            <div class="metric export-metric">
-              <span class="label">Export Tax</span>
-              <span class="value">{{ intelligence.export_taxes }}%</span>
-            </div>
-          </div>
-
-          <div class="fta-section" *ngIf="intelligence.free_trade_agreements && intelligence.free_trade_agreements.length > 0">
-            <h4>Eligible Free Trade Agreements</h4>
-            <div class="fta-item" *ngFor="let fta of intelligence.free_trade_agreements">
-              <span class="fta-name">{{ fta.agreement_name }}</span>
-              <span class="fta-duty">Duty Drops to: <strong>{{ fta.duty_percent }}%</strong></span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Non-Tariff Barriers -->
-        <div class="intel-card ntb-card">
-          <div class="card-header">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
-            <h3>Non-Tariff Barriers</h3>
-          </div>
-          <ul class="checklist">
-            <li *ngFor="let ntb of intelligence.non_tariff_barriers" class="ntb-item">
-              {{ ntb }}
-            </li>
-          </ul>
-          <div *ngIf="!intelligence.non_tariff_barriers || intelligence.non_tariff_barriers.length === 0" class="empty-state">
-            No major non-tariff barriers detected.
-          </div>
-        </div>
-
-        <!-- Workflow Steps -->
-        <div class="intel-card workflow-card" style="grid-column: 1 / -1;">
-          <div class="card-header">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-            <h3>Compliance Playbook</h3>
-          </div>
-          <div class="timeline">
-            <div class="timeline-step" *ngFor="let step of intelligence.workflow_steps; let i = index">
-              <div class="step-number">{{ i + 1 }}</div>
-              <div class="step-content">{{ step }}</div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Hidden Components -->
-        <div class="intel-card component-card">
-          <div class="card-header">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
-            <h3>Detected Components</h3>
-          </div>
-          <ul class="checklist">
-            <li *ngFor="let comp of intelligence.identified_components">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2ed573" stroke-width="3" stroke-linecap="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-              {{ comp }}
-            </li>
-          </ul>
-        </div>
-
-        <!-- Required Certificates & Agencies -->
-        <div class="intel-card certificates-card">
-          <div class="card-header">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
-            <h3>Required Documents</h3>
-          </div>
-          <div class="tags-container">
-            <span class="doc-tag" *ngFor="let cert of intelligence.required_certificates">{{ cert }}</span>
-          </div>
-          
-          <div class="agencies-section">
-            <h4>Governing Agencies</h4>
-            <div class="agency-tag" *ngFor="let agency of intelligence.clearing_agencies">
-              {{ agency }}
-            </div>
-          </div>
-        </div>
-
-      </div>
-
-      <!-- AI Summary -->
-      <div class="ai-summary">
-        <div class="summary-header">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffa502" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
-          <strong>AI Analysis & Reasoning</strong>
-        </div>
-        <p>{{ intelligence.summary }}</p>
-      </div>
-
+      <p class="pi-head-sub">
+        <strong>{{ productName }}</strong>
+        <ng-container *ngIf="intelligence && !isLoading">
+          <span class="pi-sep">·</span>
+          <span>{{ intelligence.origin_country }} → {{ intelligence.destination_country }}</span>
+          <span class="pi-sep" *ngIf="intelligence.national_hs_code || intelligence.hs_code">·</span>
+          <span class="pi-mono" *ngIf="intelligence.national_hs_code || intelligence.hs_code">HS {{
+            intelligence.national_hs_code || intelligence.hs_code }}</span>
+        </ng-container>
+      </p>
     </div>
+
+    <div class="pi-head-actions">
+      <button type="button" class="pi-icon-btn" *ngIf="intelligence && !isLoading"
+        [disabled]="isRefreshing || refreshCooldownSec > 0" (click)="fetchIntelligence(true)"
+        [title]="refreshCooldownSec > 0 ? 'Wait ' + refreshCooldownSec + 's before refreshing again' : 'Refresh live tariffs & notices'">
+        <svg *ngIf="!isRefreshing" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="23 4 23 10 17 10"></polyline>
+          <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+        </svg>
+        <span class="pi-btn-txt" *ngIf="isRefreshing">…</span>
+        <span class="pi-btn-txt" *ngIf="!isRefreshing && refreshCooldownSec > 0">{{ refreshCooldownSec }}s</span>
+      </button>
+      <button type="button" class="pi-icon-btn" (click)="toggleExpand()"
+        [title]="isExpanded ? 'Collapse drawer' : 'Expand drawer'">
+        <svg *ngIf="!isExpanded" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="15 3 21 3 21 9"></polyline>
+          <polyline points="9 21 3 21 3 15"></polyline>
+          <line x1="21" y1="3" x2="14" y2="10"></line>
+          <line x1="3" y1="21" x2="10" y2="14"></line>
+        </svg>
+        <svg *ngIf="isExpanded" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="4 14 10 14 10 20"></polyline>
+          <polyline points="20 10 14 10 14 4"></polyline>
+          <line x1="14" y1="10" x2="21" y2="3"></line>
+          <line x1="3" y1="21" x2="10" y2="14"></line>
+        </svg>
+      </button>
+      <button type="button" class="pi-icon-btn pi-close-btn" (click)="close.emit()" aria-label="Close drawer"
+        title="Close">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- 3 Focused Tabs with Live Counts -->
+  <nav class="pi-tabs" *ngIf="!isLoading && intelligence" role="tablist">
+    <button type="button" class="pi-tab" role="tab" [class.active]="activeTab === 'overview'"
+      (click)="activeTab = 'overview'">
+      Overview
+    </button>
+    <button type="button" class="pi-tab" role="tab" [class.active]="activeTab === 'steps'"
+      (click)="activeTab = 'steps'">
+      Steps &amp; Docs
+      <span class="pi-tab-badge" *ngIf="pendingDocsCount > 0">{{ pendingDocsCount }}</span>
+    </button>
+    <button type="button" class="pi-tab" role="tab" [class.active]="activeTab === 'audit'"
+      (click)="activeTab = 'audit'">
+      Audit &amp; WTO
+      <span class="pi-tab-badge muted" *ngIf="auditTabCount > 0">{{ auditTabCount }}</span>
+    </button>
+  </nav>
+
+  <!-- Scrollable Content Area -->
+  <div class="pi-body">
+
+    <!-- Loading State -->
+    <div class="pi-state" *ngIf="isLoading">
+      <div class="pi-loader-line"></div>
+      <p class="pi-state-title">Checking route &amp; customs rules…</p>
+      <p class="pi-state-sub">{{ loadingSteps[currentStep] }}</p>
+      <div class="pi-step-dots">
+        <span *ngFor="let s of loadingSteps; let i = index" [class.active]="i === currentStep"
+          [class.done]="i < currentStep"></span>
+      </div>
+    </div>
+
+    <!-- Error State -->
+    <div class="pi-state" *ngIf="error && !isLoading">
+      <p class="pi-state-title error">Could not load intelligence</p>
+      <p class="pi-state-sub">{{ error }}</p>
+      <button type="button" class="pi-btn primary" (click)="fetchIntelligence(false)">Retry</button>
+    </div>
+
+    <!-- Loaded Content -->
+    <ng-container *ngIf="!isLoading && intelligence">
+
+      <!-- ── TAB 1: OVERVIEW & COSTS ── -->
+      <div class="pi-pane" *ngIf="activeTab === 'overview'">
+
+        <!-- Single Honest Confidence / Source Banner -->
+        <div class="pi-conf-banner" [ngClass]="confidenceTone">
+          <div class="pi-conf-top">
+            <span class="pi-conf-label">{{ intelligence.confidence_label || 'Needs Broker Confirmation' }}</span>
+            <span class="pi-conf-time" *ngIf="updatedLabel">{{ updatedLabel }}</span>
+          </div>
+          <p class="pi-conf-text">{{ singleSourceSummary }}</p>
+        </div>
+
+        <!-- Clean 4-Metric Grid (No Empty Boxes) -->
+        <div class="pi-metrics">
+          <div class="pi-metric">
+            <span class="pi-m-label">HS Code</span>
+            <span class="pi-m-val pi-mono">{{ intelligence.national_hs_code || intelligence.hs_code || '—' }}</span>
+            <span class="pi-m-sub" *ngIf="intelligence.national_hs_code">HS6 {{ intelligence.hs_code }}</span>
+          </div>
+          <div class="pi-metric">
+            <span class="pi-m-label">Import Duty (MFN)</span>
+            <span class="pi-m-val"
+              [class.muted]="intelligence.import_duty_percent === null && !intelligence.raw_mfn_text">
+              {{ formatDutyValue(intelligence.import_duty_percent, intelligence.raw_mfn_text, intelligence.duty_kind) }}
+            </span>
+            <span class="pi-m-sub">{{ tariffSourceLabel }}</span>
+          </div>
+          <div class="pi-metric">
+            <span class="pi-m-label">FTA / Pref. Rate</span>
+            <span class="pi-m-val" [class.muted]="intelligence.fta_rate_percent === null && !intelligence.raw_fta_text">
+              {{ formatDutyValue(intelligence.fta_rate_percent, intelligence.raw_fta_text, intelligence.fta_duty_kind)
+              }}
+            </span>
+            <span class="pi-m-sub">{{ ftaSourceLabel }}</span>
+          </div>
+          <div class="pi-metric">
+            <span class="pi-m-label">VAT / GST</span>
+            <span class="pi-m-val" [class.muted]="intelligence.vat_percent === null">
+              {{ formatPercent(intelligence.vat_percent) }}
+            </span>
+            <span class="pi-m-sub">{{ vatSubLabel }}</span>
+          </div>
+        </div>
+
+        <p class="pi-quiet-line">
+          Anti-dumping &amp; export taxes: <strong>Verify with broker</strong> (never defaulted to 0%).
+          <ng-container *ngIf="intelligence.vat_note"> · {{ intelligence.vat_note }}</ng-container>
+        </p>
+
+        <!-- Interactive HS Sub-Code Picker (only shown when HS6 matches multiple official lines) -->
+        <section class="pi-section" *ngIf="canShowHSPicker">
+          <div class="pi-sec-head">
+            <h3>Select Exact HS Sub-Code</h3>
+            <span class="pi-sec-meta">{{ intelligence.hs_candidates?.length }} matches</span>
+          </div>
+          <div class="pi-cand-list">
+            <div class="pi-cand-row" *ngFor="let c of intelligence.hs_candidates">
+              <div class="pi-cand-info">
+                <div class="pi-cand-top">
+                  <strong class="pi-mono">{{ c.display_code || c.code }}</strong>
+                  <span class="pi-lang-chip" *ngIf="c.language === 'fr'">FR</span>
+                  <span class="pi-cand-rate" *ngIf="c.raw_mfn_text">{{ c.raw_mfn_text }}</span>
+                </div>
+                <span class="pi-cand-desc">{{ c.description || 'Official tariff sub-line' }}</span>
+              </div>
+              <button type="button" class="pi-mini-btn" [disabled]="!!selectingHSCode" (click)="selectExactHS(c)">
+                {{ selectingHSCode === c.code ? '…' : 'Use' }}
+              </button>
+            </div>
+          </div>
+          <p class="pi-quiet-line" *ngIf="intelligence.hs_candidates?.[0]?.language === 'fr'">
+            French RITA wording (FR) — confirm English description on EC Access2Markets.
+          </p>
+        </section>
+
+        <!-- Eligible FTA -->
+        <section class="pi-section" *ngIf="intelligence.free_trade_agreements.length">
+          <div class="pi-sec-head">
+            <h3>Trade Agreement</h3>
+          </div>
+          <div class="pi-list-card" *ngFor="let fta of intelligence.free_trade_agreements">
+            <div class="pi-row-top">
+              <strong>{{ fta.agreement_name }}</strong>
+              <span class="pi-pill-neutral">{{ fta.duty_percent === null ? 'Verify Rate' : (fta.duty_percent + '%')
+                }}</span>
+            </div>
+            <p class="pi-row-sub" *ngIf="fta.certificate">
+              Proof: {{ fta.certificate }}<ng-container *ngIf="fta.issuing_authority"> · {{ fta.issuing_authority
+                }}</ng-container>
+            </p>
+          </div>
+        </section>
+
+        <!-- Key Rules & Extra-Duty Watch (Top Deduplicated Items) -->
+        <section class="pi-section" *ngIf="intelligence.non_tariff_barriers.length || consolidatedAlerts.length">
+          <div class="pi-sec-head">
+            <h3>Key Rules &amp; Watch-Outs</h3>
+            <button type="button" class="pi-link-btn" *ngIf="wtoNoticeCount > 0" (click)="activeTab = 'audit'">
+              {{ wtoNoticeCount }} WTO Notice{{ wtoNoticeCount === 1 ? '' : 's' }} →
+            </button>
+          </div>
+
+          <div class="pi-watch-row" *ngFor="let a of consolidatedAlerts">
+            <strong>{{ a.label }}</strong>
+            <span>{{ a.reason }}</span>
+          </div>
+
+          <div class="pi-rule-row" *ngFor="let ntb of intelligence.non_tariff_barriers">
+            {{ ntb }}
+          </div>
+        </section>
+
+      </div>
+
+      <!-- ── TAB 2: STEPS & DOCS ── -->
+      <div class="pi-pane" *ngIf="activeTab === 'steps'">
+
+        <!-- 4-Step Action Playbook -->
+        <section class="pi-section">
+          <div class="pi-sec-head">
+            <h3>Step-by-Step Action Plan</h3>
+            <span class="pi-sec-meta">{{ playbookSourceLabel }}</span>
+          </div>
+          <div class="pi-steps">
+            <div class="pi-step" *ngFor="let step of intelligence.workflow_steps; let i = index">
+              <span class="pi-step-num">{{ i + 1 }}</span>
+              <p>{{ step }}</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Push Detected Docs to Deal Checklist -->
+        <section class="pi-section" *ngIf="intelligence.checklist_suggestions?.length">
+          <div class="pi-sec-head">
+            <h3>Add Permits to Deal Checklist</h3>
+            <span class="pi-sec-meta" *ngIf="pendingDocsCount > 0">{{ pendingDocsCount }} ready to add</span>
+          </div>
+          <div class="pi-suggest-row" *ngFor="let item of intelligence.checklist_suggestions">
+            <div class="pi-suggest-info">
+              <strong>{{ item.label }}</strong>
+              <span>{{ item.reason }}</span>
+            </div>
+            <button type="button" class="pi-mini-btn" [class.added]="item.already_added"
+              [disabled]="item.already_added || addingSlotKey === item.slot_key"
+              (click)="addSuggestionToChecklist(item)">
+              {{ item.already_added ? '✓ Added' : (addingSlotKey === item.slot_key ? '…' : '+ Add') }}
+            </button>
+          </div>
+        </section>
+
+        <!-- Required Documents (Calm Neutral Chips — No Scary Red) -->
+        <section class="pi-section" *ngIf="intelligence.required_certificates.length">
+          <div class="pi-sec-head">
+            <h3>Required Documents</h3>
+            <span class="pi-sec-meta">{{ intelligence.required_certificates.length }} total</span>
+          </div>
+          <div class="pi-chip-grid">
+            <span class="pi-doc-chip" *ngFor="let cert of intelligence.required_certificates">{{ cert }}</span>
+          </div>
+        </section>
+
+        <!-- Real Government Agencies Only -->
+        <section class="pi-section" *ngIf="intelligence.clearing_agencies.length">
+          <div class="pi-sec-head">
+            <h3>Government Agencies ({{ intelligence.origin_country }} &amp; {{ intelligence.destination_country }})
+            </h3>
+          </div>
+          <div class="pi-agency-list">
+            <div class="pi-agency-row" *ngFor="let agency of intelligence.clearing_agencies">{{ agency }}</div>
+          </div>
+        </section>
+
+        <!-- Collapsed Legal References (No Clutter!) -->
+        <details class="pi-legal-details" *ngIf="intelligence.legal_references?.length">
+          <summary>Legal references &amp; international standards ({{ intelligence.legal_references?.length }})
+          </summary>
+          <ul>
+            <li *ngFor="let ref of intelligence.legal_references">{{ ref }}</li>
+          </ul>
+        </details>
+
+      </div>
+
+      <!-- ── TAB 3: AUDIT & WTO ── -->
+      <div class="pi-pane" *ngIf="activeTab === 'audit'">
+
+        <!-- Live WTO ePing Notices (Exact Count!) -->
+        <section class="pi-section">
+          <div class="pi-sec-head">
+            <h3>Live WTO ePing Notices</h3>
+            <span class="pi-sec-meta">{{ wtoNoticeCount }} matched</span>
+          </div>
+          <div class="pi-wto-card" *ngFor="let n of intelligence.wto_notices">
+            <div class="pi-wto-top">
+              <span class="pi-mono pi-wto-sym">{{ n.document_symbol || 'WTO' }}</span>
+              <span class="pi-wto-date" *ngIf="n.published_date">{{ formatNoticeDate(n.published_date) }}</span>
+            </div>
+            <strong>{{ n.title }}</strong>
+            <p *ngIf="n.summary">{{ n.summary }}</p>
+            <a *ngIf="n.notice_url" [href]="n.notice_url" target="_blank" rel="noopener noreferrer" class="pi-wto-link">
+              Read official notice ↗
+            </a>
+          </div>
+          <p class="pi-empty" *ngIf="!wtoNoticeCount">No recent WTO ePing notices matched this HS code &amp;
+            destination.</p>
+        </section>
+
+        <!-- Official Tariff Footnotes -->
+        <section class="pi-section" *ngIf="intelligence.tariff_footnotes?.length">
+          <div class="pi-sec-head">
+            <h3>Schedule Footnotes</h3>
+          </div>
+          <div class="pi-rule-row" *ngFor="let fn of intelligence.tariff_footnotes">{{ fn }}</div>
+        </section>
+
+        <!-- Immutable Audit Snapshots -->
+        <section class="pi-section">
+          <div class="pi-sec-head">
+            <h3>Saved Audit Snapshots</h3>
+            <span class="pi-sec-meta">{{ snapshots.length }} saved</span>
+          </div>
+          <div class="pi-snap-card" *ngFor="let s of snapshots">
+            <div class="pi-row-top">
+              <strong class="pi-mono">{{ s.origin_country }} → {{ s.destination_country }} · {{ s.national_hs_code ||
+                s.hs_code }}</strong>
+              <code class="pi-hash" [title]="s.snapshot_sha256">{{ s.snapshot_sha256.slice(0, 8) }}</code>
+            </div>
+            <p class="pi-row-sub">
+              {{ formatSnapshotTime(s.created_at) }} · {{ s.captured_by_name || 'System' }} · {{ s.source_label ||
+              s.source }}
+              <ng-container *ngIf="s.applied_rate_type"> · Applied {{ s.applied_rate_type | uppercase }} ({{ s.currency
+                }} {{ s.applied_duty_amount | number:'1.0-2' }})</ng-container>
+            </p>
+          </div>
+          <p class="pi-empty" *ngIf="!snapshots.length">No snapshots saved yet. Click <strong>Save Snapshot</strong>
+            below to lock a permanent record.</p>
+        </section>
+
+      </div>
+
+    </ng-container>
   </div>
-</div>
+
+  <!-- Sticky Bottom Action Bar (Always Visible on All 3 Tabs) -->
+  <footer class="pi-footer" *ngIf="!isLoading && intelligence">
+    <div class="pi-feedback success" *ngIf="actionMessage">{{ actionMessage }}</div>
+    <div class="pi-feedback error" *ngIf="actionError">{{ actionError }}</div>
+    <p class="pi-lock-reason" *ngIf="mfnLockReason && !actionMessage && !actionError">{{ mfnLockReason }}</p>
+
+    <div class="pi-footer-btns">
+      <button type="button" class="pi-btn primary" *ngIf="canViewCosts" [disabled]="!canApplyMfnToPnL || !!applyingRateType"
+        (click)="applyToPnL('mfn')">
+        {{ applyingRateType === 'mfn' ? 'Applying…' : 'Apply Duty to P&L' }}
+      </button>
+      <button type="button" class="pi-btn fta" *ngIf="canViewCosts && canApplyFtaToPnL" [disabled]="!!applyingRateType"
+        (click)="applyToPnL('fta')">
+        {{ applyingRateType === 'fta' ? 'Applying…' : 'Apply FTA' }}
+      </button>
+      <button type="button" class="pi-btn ghost" [disabled]="isSavingSnapshot" (click)="saveAuditSnapshot()">
+        {{ isSavingSnapshot ? 'Saving…' : 'Save Snapshot' }}
+      </button>
+      <button type="button" class="pi-btn ghost" [disabled]="isDownloadingPdf" (click)="downloadReportPDF()">
+        {{ isDownloadingPdf ? 'PDF…' : 'PDF Sheet' }}
+      </button>
+    </div>
+  </footer>
+
+</aside>

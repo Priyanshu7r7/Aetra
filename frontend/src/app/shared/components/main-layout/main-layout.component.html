@@ -40,6 +40,14 @@
          <a routerLink="/firm/alerts" routerLinkActive="active" class="nav-item">
            <i class="nav-icon">🔔</i>
            <span class="nav-text">Action Alerts</span>
+           <span class="nav-alert-pill alarm" *ngIf="reminders.alarmingCount() > 0">{{ reminders.alarmingCount() }}</span>
+           <span class="nav-alert-pill soon" *ngIf="reminders.alarmingCount() === 0 && reminders.dueSoonAlerts().length > 0">{{ reminders.dueSoonAlerts().length }}</span>
+           <span class="active-indicator"></span>
+         </a>
+         <a *ngIf="rawRole && rawRole !== 'buyer' && rawRole !== 'super_admin'" routerLink="/firm/approvals" routerLinkActive="active" class="nav-item">
+           <i class="nav-icon">✅</i>
+           <span class="nav-text">Approvals</span>
+           <span class="nav-alert-pill soon" *ngIf="pendingApprovalsCount > 0">{{ pendingApprovalsCount }}</span>
            <span class="active-indicator"></span>
          </a>
          <a routerLink="/firm/shipments" routerLinkActive="active" class="nav-item">
@@ -51,17 +59,17 @@
 
        <div class="nav-section">
          <div class="nav-label-caps">ADMINISTRATION</div>
-         <a routerLink="/firm/profile" routerLinkActive="active" class="nav-item">
+         <a *ngIf="canEditFirmProfile" routerLink="/firm/profile" routerLinkActive="active" class="nav-item">
            <i class="nav-icon">🏢</i>
            <span class="nav-text">Firm Profile</span>
            <span class="active-indicator"></span>
          </a>
-         <a routerLink="/firm/team" routerLinkActive="active" class="nav-item">
+         <a *ngIf="canManageTeam" routerLink="/firm/team" routerLinkActive="active" class="nav-item">
            <i class="nav-icon">👥</i>
            <span class="nav-text">Team Access</span>
            <span class="active-indicator"></span>
          </a>
-         <a routerLink="/firm/archive" routerLinkActive="active" class="nav-item">
+         <a *ngIf="canViewArchive" routerLink="/firm/archive" routerLinkActive="active" class="nav-item">
            <i class="nav-icon">📭</i>
            <span class="nav-text">Archive Bin</span>
            <span class="active-indicator"></span>
@@ -79,7 +87,7 @@
     
     <div class="sidebar-footer">
        <!-- Sidebar Theme Toggle -->
-       <div class="sidebar-theme-toggle" (click)="themeService.toggle()">
+       <div class="sidebar-theme-toggle" (click)="themeService.toggle($event)" role="button" tabindex="0" (keydown.enter)="themeService.toggle($event)" (keydown.space)="themeService.toggle($event); $event.preventDefault()" [attr.aria-label]="themeService.isDark() ? 'Switch to light mode' : 'Switch to dark mode'">
          <div class="theme-label" *ngIf="themeService.isDark()">🌙 Dark mode</div>
          <div class="theme-label" *ngIf="!themeService.isDark()">☀️ Light mode</div>
          <div class="theme-switch" [class.light]="!themeService.isDark()">
@@ -87,7 +95,7 @@
          </div>
        </div>
 
-       <div class="user-card">
+       <div class="user-card interactive-user-card" (click)="openChangePasswordModal()" title="Click to manage account & password">
           <div class="avatar-ring">
             <div class="avatar">{{ userInitial }}</div>
           </div>
@@ -95,6 +103,9 @@
              <div class="name">{{ userName }}</div>
              <div class="role-chip">{{ userRole }}</div>
           </div>
+          <button type="button" class="user-key-btn" title="Change Password" (click)="openChangePasswordModal(); $event.stopPropagation()">
+            🔑
+          </button>
        </div>
        <button class="action-btn logout-glow" (click)="logout()">
          <span class="icon">⎋</span> LOGOUT
@@ -135,7 +146,7 @@
             <div class="category-title">Contacts</div>
             <div *ngFor="let lead of searchResults?.leads" 
                  class="search-result-item" 
-                 (click)="navigateTo(['/firm/lead', lead.id])">
+                 (click)="navigateTo(['/firm/lead', lead.public_id || lead.id])">
               <div class="result-icon">👤</div>
               <div class="result-info">
                 <span class="result-primary">{{ lead.contact_name }}</span>
@@ -149,11 +160,11 @@
             <div class="category-title">Deals</div>
             <div *ngFor="let deal of searchResults?.deals" 
                  class="search-result-item" 
-                 (click)="navigateTo(['/firm/lead', deal.lead_id, 'deal', deal.id])">
+                 (click)="navigateTo(['/firm/lead', deal.lead_public_id || deal.lead_id, 'deal', deal.public_id || deal.id])">
               <div class="result-icon">💼</div>
               <div class="result-info">
-                <span class="result-primary">{{ deal.product_name }}</span>
-                <span class="result-secondary">{{ deal.origin_country }} → {{ deal.destination_country }}</span>
+                <span class="result-primary">{{ deal.product_name }} · {{ dealCode(deal) }}</span>
+                <span class="result-secondary">{{ deal.buyer_name ? (deal.buyer_name + ' · ') : '' }}{{ deal.origin_country }} → {{ deal.destination_country }}</span>
               </div>
             </div>
           </div>
@@ -176,7 +187,139 @@
       </div>
 
       <div class="top-nav-right">
-        <!-- Dashboard Notifications or other tools can go here -->
+        <!-- Global Urgent Reminders Alarm Trigger -->
+        <div class="global-rem-wrap" *ngIf="reminders.liveAlerts().length > 0" (click)="$event.stopPropagation()">
+          <button
+            type="button"
+            class="global-rem-btn"
+            [class.alarming]="reminders.alarmingCount() > 0"
+            [class.soon]="reminders.alarmingCount() === 0 && reminders.attentionCount() > 0"
+            (click)="toggleRemindersDropdown($event)"
+            title="Upcoming and overdue follow-up reminders"
+          >
+            <span class="rem-pulse-dot" *ngIf="reminders.alarmingCount() > 0 || reminders.attentionCount() > 0"></span>
+            <span>⏰</span>
+            <span *ngIf="reminders.alarmingCount() > 0">{{ reminders.alarmingCount() }} Alarm</span>
+            <span *ngIf="reminders.alarmingCount() === 0 && reminders.attentionCount() > 0">{{ reminders.attentionCount() }} Due Soon</span>
+            <span *ngIf="reminders.alarmingCount() === 0 && reminders.attentionCount() === 0">{{ reminders.liveAlerts().length }} Reminders</span>
+          </button>
+
+          <div class="global-rem-popover" *ngIf="showRemindersDropdown">
+            <div class="rem-pop-head">
+              <strong>Follow-Up Reminders ({{ reminders.liveAlerts().length }})</strong>
+              <a routerLink="/firm/alerts" (click)="showRemindersDropdown = false">View all →</a>
+            </div>
+            <div class="rem-pop-list">
+              <div
+                *ngFor="let a of reminders.liveAlerts().slice(0, 8)"
+                class="rem-pop-item"
+                [class.overdue]="a.urgency.tier === 'OVERDUE'"
+                [class.critical]="a.urgency.tier === 'CRITICAL'"
+                [class.due-soon]="a.urgency.tier === 'DUE_SOON'"
+              >
+                <div class="rem-pop-top">
+                  <span class="rem-tier-badge" [ngClass]="a.urgency.tier.toLowerCase()">{{ a.urgency.badgeText }}</span>
+                  <span class="rem-deal-name">{{ a.lead_name }} · {{ dealCode(a, a.product_id) }} — {{ a.product_name }}</span>
+                </div>
+                <div class="rem-pop-title">{{ a.title }}</div>
+                <div class="rem-pop-actions">
+                  <button type="button" class="rem-act done" [disabled]="reminders.busyId() === a.id" (click)="reminders.markDone(a.id)">✓ Done</button>
+                  <button type="button" class="rem-act snooze" [disabled]="reminders.busyId() === a.id" (click)="reminders.snooze(a.id, 60)">Snooze 1h</button>
+                  <button type="button" class="rem-act open" (click)="openReminderDeal(a.lead_public_id || a.lead_id, a.product_public_id || a.product_id)">Open Deal →</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Global Notification Bell (Visible across every screen, including Deal Workspace) -->
+        <app-notification-bell></app-notification-bell>
+
+        <!-- User Profile Pill / Menu Trigger -->
+        <div class="profile-menu-container">
+          <button type="button" class="profile-trigger-btn" (click)="toggleProfileDropdown($event)" [class.active]="showProfileDropdown" title="Account & Security">
+            <div class="profile-avatar-pill">
+              <span class="avatar-initial">{{ userInitial }}</span>
+              <span class="status-indicator-dot"></span>
+            </div>
+            <div class="profile-info-pill">
+              <span class="profile-name">{{ userName }}</span>
+              <span class="profile-role">{{ userRole }}</span>
+            </div>
+            <span class="profile-chevron" [class.open]="showProfileDropdown">▾</span>
+          </button>
+
+          <!-- Glassmorphic Dropdown Menu -->
+          <div class="profile-dropdown-panel" *ngIf="showProfileDropdown" (click)="$event.stopPropagation()">
+            <!-- Dropdown User Banner -->
+            <div class="dropdown-user-header">
+              <div class="user-avatar-large">
+                <span>{{ userInitial }}</span>
+              </div>
+              <div class="user-meta-details">
+                <span class="user-display-name">{{ userName }}</span>
+                <span class="user-email-text" *ngIf="userEmail">{{ userEmail }}</span>
+                <div class="user-badges-row">
+                  <span class="role-badge-pill">{{ userRole }}</span>
+                  <span class="company-badge-pill" *ngIf="companyName">{{ companyName }}</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="dropdown-divider"></div>
+
+            <!-- Menu Actions -->
+            <div class="dropdown-actions-list">
+              <button type="button" class="dropdown-action-item" (click)="openChangePasswordModal()">
+                <div class="action-icon-box lock-icon">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                  </svg>
+                </div>
+                <div class="action-text-box">
+                  <span class="action-title">Change Password</span>
+                  <span class="action-desc">Update your login security</span>
+                </div>
+                <span class="action-badge">Security</span>
+              </button>
+
+              <a *ngIf="canEditFirmProfile" routerLink="/firm/profile" class="dropdown-action-item" (click)="closeProfileDropdown()">
+                <div class="action-icon-box">🏢</div>
+                <div class="action-text-box">
+                  <span class="action-title">Firm Profile</span>
+                  <span class="action-desc">Company details & documents</span>
+                </div>
+              </a>
+
+              <a *ngIf="canManageTeam" routerLink="/firm/team" class="dropdown-action-item" (click)="closeProfileDropdown()">
+                <div class="action-icon-box">👥</div>
+                <div class="action-text-box">
+                  <span class="action-title">Team Access</span>
+                  <span class="action-desc">Manage users and roles</span>
+                </div>
+              </a>
+
+              <button *ngIf="rawRole && rawRole !== 'buyer' && rawRole !== 'super_admin'" type="button" class="dropdown-action-item" (click)="openOOOModal()">
+                <div class="action-icon-box">✈️</div>
+                <div class="action-text-box">
+                  <span class="action-title">OOO Backup Delegate</span>
+                  <span class="action-desc">Route approvals while away</span>
+                </div>
+              </button>
+            </div>
+
+            <div class="dropdown-divider"></div>
+
+            <!-- Footer Action -->
+            <div class="dropdown-footer">
+              <button type="button" class="dropdown-logout-btn" (click)="logout()">
+                <span class="icon">⎋</span>
+                <span>Sign Out</span>
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
     </header>
 
@@ -185,6 +328,51 @@
        
        <!-- Trade Academy Hub -->
        <app-trade-academy-hub [isOpen]="showEducationHub" (close)="closeAcademy()"></app-trade-academy-hub>
+    </div>
+
+    <!-- Change Password Modal -->
+    <app-change-password-modal 
+      [isOpen]="showPasswordModal" 
+      (close)="closeChangePasswordModal()">
+    </app-change-password-modal>
+
+    <!-- OOO Backup Delegate Modal -->
+    <div *ngIf="showOOOModal" class="ooo-overlay" (click)="closeOOOModal()" style="position:fixed;inset:0;background:rgba(0,0,0,0.65);display:flex;align-items:center;justify-content:center;z-index:1200;">
+      <div class="ooo-card" (click)="$event.stopPropagation()" style="width:100%;max-width:440px;padding:22px;border-radius:16px;background:var(--bg-card,#181c27);border:1px solid var(--border-default,rgba(255,255,255,0.14));color:var(--text-primary,#f8fafc);display:flex;flex-direction:column;gap:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <h3 style="margin:0;font-size:1.05rem;">Out-of-Office Backup Delegate</h3>
+          <button type="button" (click)="closeOOOModal()" style="background:none;border:none;color:var(--text-secondary,#94a3b8);font-size:1.1rem;cursor:pointer;">✕</button>
+        </div>
+        <p style="margin:0;font-size:0.8rem;color:var(--text-secondary,#94a3b8);">
+          While you are away, Four-Eyes approval alerts automatically route to your backup checker (never self-approvals or cycles).
+        </p>
+        <div *ngIf="oooFeatureLocked" style="padding:10px 12px;border-radius:10px;background:rgba(99,102,241,0.14);border:1px solid rgba(99,102,241,0.35);font-size:0.8rem;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <span>🔒 OOO Backup Delegate requires <strong>Team 10</strong> or <strong>Enterprise</strong>.</span>
+          <a routerLink="/firm/team" (click)="closeOOOModal()" style="color:#a5b4fc;font-weight:700;text-decoration:none;white-space:nowrap;">View Plans →</a>
+        </div>
+        <div *ngIf="oooError" style="padding:8px 12px;border-radius:8px;background:rgba(239,68,68,0.14);color:#ef4444;font-size:0.8rem;">{{ oooError }}</div>
+        <div *ngIf="oooLoading" style="font-size:0.82rem;color:var(--text-secondary);">Loading…</div>
+        <ng-container *ngIf="!oooLoading && !oooFeatureLocked">
+          <label style="font-size:0.78rem;display:flex;flex-direction:column;gap:4px;">
+            <span>Backup Checker</span>
+            <select [(ngModel)]="oooDelegateUserId" style="padding:8px 10px;border-radius:8px;border:1px solid var(--border-default,rgba(255,255,255,0.18));background:var(--bg-page,#0f172a);color:var(--text-primary,#f8fafc);">
+              <option [ngValue]="null">None (I'm available)</option>
+              <option *ngFor="let u of oooCandidates" [ngValue]="u.id">{{ u.name }} ({{ u.role }}{{ u.desk && u.desk !== 'general' ? ' · ' + u.desk : '' }})</option>
+            </select>
+          </label>
+          <label style="font-size:0.78rem;display:flex;flex-direction:column;gap:4px;" *ngIf="oooDelegateUserId">
+            <span>Away Until</span>
+            <input type="datetime-local" [(ngModel)]="oooUntilLocal" style="padding:8px 10px;border-radius:8px;border:1px solid var(--border-default,rgba(255,255,255,0.18));background:var(--bg-page,#0f172a);color:var(--text-primary,#f8fafc);" />
+          </label>
+          <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px;">
+            <button *ngIf="oooDelegateUserId" type="button" (click)="clearOOOSettings()" [disabled]="oooSaving" style="padding:7px 12px;border-radius:8px;border:1px solid var(--border-default,rgba(255,255,255,0.18));background:transparent;color:var(--text-primary);cursor:pointer;">Clear OOO</button>
+            <button type="button" (click)="closeOOOModal()" style="padding:7px 12px;border-radius:8px;border:1px solid var(--border-default,rgba(255,255,255,0.18));background:transparent;color:var(--text-primary);cursor:pointer;">Cancel</button>
+            <button type="button" (click)="saveOOOSettings()" [disabled]="oooSaving" style="padding:7px 14px;border-radius:8px;border:none;background:#6366f1;color:#fff;font-weight:700;cursor:pointer;">
+              {{ oooSaving ? 'Saving…' : 'Save' }}
+            </button>
+          </div>
+        </ng-container>
+      </div>
     </div>
   </main>
 </div>

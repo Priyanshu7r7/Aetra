@@ -17,7 +17,7 @@ import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
   ]
 })
 export class CustomSelectComponent implements ControlValueAccessor {
-  @Input() options: string[] = [];
+  @Input() options: any[] | readonly any[] = [];
   @Input() placeholder: string = 'Select...';
   @Input() disabled: boolean = false;
   @Input() width: string = '100%';
@@ -43,11 +43,31 @@ export class CustomSelectComponent implements ControlValueAccessor {
     this.onTouched();
   }
 
-  selectOption(option: string, event: Event) {
+  selectOption(option: any, event: Event) {
     event.stopPropagation();
-    this.value = option;
+    if (typeof option === 'object' && option !== null && 'value' in option) {
+      this.value = option.value;
+    } else {
+      this.value = option;
+    }
     this.onChange(this.value);
     this.isOpen = false;
+  }
+
+  getOptionLabel(option: any): string {
+    if (typeof option === 'object' && option !== null && 'label' in option) {
+      return option.label;
+    }
+    return option;
+  }
+
+  getDisplayValue(): string {
+    if (!this.value && this.value !== '') return '';
+    const selected = this.options.find(opt => {
+      if (typeof opt === 'object' && opt !== null && 'value' in opt) return opt.value === this.value;
+      return opt === this.value;
+    });
+    return selected ? this.getOptionLabel(selected) : this.value;
   }
 
   writeValue(val: any): void {

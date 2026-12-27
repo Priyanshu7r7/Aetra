@@ -1,377 +1,501 @@
-<div class="content-viewport" *ngIf="lead">
-  
-  <!-- 2060 Hero Header -->
-  <header class="header-2060 detail-hero">
-    <div class="header-info">
-      <div class="back-nav">
-        <button class="btn-back-premium" (click)="goBack()" title="Go Back">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M19 12H5M12 19l-7-7 7-7"/>
-          </svg>
-        </button>
-      </div>
-      <div class="hero-id-strip">
-         <span class="badge-2060" [ngClass]="getRoleBadgeClass(lead.lead_role)">{{ lead.lead_role || 'Exporter' }}</span>
-         <div class="status-pulse" [ngClass]="getStatusBadgeClass(lead.status)">
-           <span class="dot"></span> {{ lead.status === 'potential' ? 'Pending' : lead.status }}
-         </div>
-      </div>
-      <div style="display: flex; align-items: center; gap: 0.75rem;">
-        <app-compliance-dot [status]="lead.sanctions_status || 'UNSCREENED'" size="md"></app-compliance-dot>
-        <div style="display: flex; flex-direction: column;">
-          <h1 class="glow-text lead-name" style="margin: 0;">{{ lead.organization_name }}</h1>
-          <div style="color: #cbd5e1; font-size: 1.1rem; margin-top: 0.25rem;">Contact: {{ lead.contact_name }}</div>
+<div class="ld-viewport" *ngIf="lead">
+
+  <!-- ACT 1: COMPACT BUYER COMMAND HEADER -->
+  <header class="buyer-cmd-header">
+    <div class="bch-top-nav">
+      <button type="button" class="bch-back-pill" (click)="goBack()" title="Back to Trade Contacts">
+        <svg class="bch-back-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M19 12H5"></path>
+          <path d="m12 19-7-7 7-7"></path>
+        </svg>
+        <span>Back to Trade Contacts</span>
+      </button>
+    </div>
+
+    <div class="bch-main">
+      <div class="bch-left">
+        <div class="bch-badges">
+          <span class="bch-role-badge" [ngClass]="getRoleBadgeClass(lead.lead_role)">
+            {{ lead.lead_role || 'Importer' }}
+          </span>
+          <span class="bch-trust-badge" [ngClass]="headerTrustBadgeClass">
+            <span class="bch-dot"></span>
+            {{ headerTrustStatusLabel }}
+          </span>
+          <span class="bch-platform-badge" *ngIf="lead.current_platform">
+            {{ lead.current_platform }}
+          </span>
+        </div>
+
+        <div class="bch-title-row">
+          <h1 class="bch-title">{{ lead.organization_name }}</h1>
+          <span class="bch-verified-shield" *ngIf="isLeadVerifiedShield" title="Verified &amp; Safe to Trade">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 2 4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm-1.06 13.54-3.18-3.18 1.41-1.41 1.77 1.77 4.24-4.24 1.41 1.41-5.65 5.65z"/>
+            </svg>
+          </span>
+        </div>
+
+        <p class="bch-subtitle">
+          Key Contact: <strong>{{ lead.contact_name }}</strong>
+          <span *ngIf="lead.buyer_country || kybAssessment?.country_name">
+            · {{ lead.buyer_country || kybAssessment?.country_name }}
+          </span>
+        </p>
+
+        <!-- Hyper-Convenient 1-Click Copy Chips -->
+        <div class="bch-chips">
+          <div class="bch-chip" *ngIf="lead.email">
+            <a [href]="'mailto:' + lead.email" class="bch-chip-link">
+              <span class="bch-chip-ico" aria-hidden="true">✉</span>
+              <span>{{ lead.email }}</span>
+            </a>
+            <span class="bch-mx-inline" *ngIf="headerEmailChipMeta.text" [ngClass]="headerEmailChipMeta.tone">
+              ({{ headerEmailChipMeta.text }})
+            </span>
+            <button type="button" class="bch-copy-btn" title="Copy email" (click)="copyToClipboard(lead.email, 'Email')">
+              ❐
+            </button>
+          </div>
+
+          <div class="bch-chip" *ngIf="lead.mobile_no">
+            <a [href]="'tel:' + lead.mobile_no" class="bch-chip-link">
+              <span class="bch-chip-ico" aria-hidden="true">📞</span>
+              <span>{{ lead.mobile_no }}</span>
+            </a>
+            <button type="button" class="bch-copy-btn" title="Copy phone" (click)="copyToClipboard(lead.mobile_no, 'Phone')">
+              ❐
+            </button>
+          </div>
+
+          <div class="bch-chip" *ngIf="lead.buyer_address; else missingAddrChip">
+            <span class="bch-chip-ico" aria-hidden="true">📍</span>
+            <span class="bch-addr-text">{{ lead.buyer_address }}</span>
+            <button type="button" class="bch-copy-btn" title="Copy address" (click)="copyToClipboard(lead.buyer_address, 'Address')">
+              ❐
+            </button>
+          </div>
+          <ng-template #missingAddrChip>
+            <button type="button" class="bch-chip bch-chip-add" (click)="openEditBuyerModal()">
+              <span class="bch-chip-ico" aria-hidden="true">📍</span>
+              <span>+ Add Consignee Address</span>
+            </button>
+          </ng-template>
+        </div>
+
+        <!-- Sticky Pinned Buyer Playbook Rules Strip -->
+        <div class="bch-playbook-strip" *ngIf="pinnedBuyerNotes.length > 0">
+          <span class="bch-pb-badge">📌 Buyer Playbook</span>
+          <span class="bch-pb-text">
+            {{ pinnedBuyerNotes[0].body }}
+            <em *ngIf="pinnedBuyerNotes.length > 1">(+{{ pinnedBuyerNotes.length - 1 }} more)</em>
+          </span>
+          <button type="button" class="bch-pb-link" (click)="scrollToPlaybook()">Manage</button>
         </div>
       </div>
-      
-      <!-- Tech Ribbon -->
-      <div class="tech-ribbon">
-        <div *ngIf="lead.email" class="ribbon-item">
-          <span class="icon">📧</span>
-          <span class="val">{{ lead.email }}</span>
+
+      <div class="bch-right">
+        <div class="bch-kpi-strip">
+          <span><strong>{{ allDealsCount }}</strong> {{ allDealsCount === 1 ? 'Deal' : 'Deals' }}</span>
+          <span class="bch-kpi-sep">·</span>
+          <span><strong>{{ totalPipelineFormatted }}</strong> Pipeline</span>
+          <span class="bch-kpi-sep">·</span>
+          <span [class.ok]="headerCompletenessPct >= 100"><strong>{{ headerCompletenessPct }}%</strong> Ready</span>
         </div>
-        <div *ngIf="lead.mobile_no" class="ribbon-item">
-          <span class="icon">📱</span>
-          <span class="val">{{ lead.mobile_no }}</span>
-        </div>
-        <div *ngIf="lead.current_platform" class="ribbon-item">
-          <span class="icon">🌐</span>
-          <span class="badge-2060" [ngClass]="getPlatformBadgeClass(lead.current_platform)">{{ lead.current_platform }}</span>
+
+        <div class="bch-actions">
+          <button type="button" class="bch-btn sec" (click)="openEditBuyerModal()">
+            Edit Buyer
+          </button>
+          <button *ngIf="canReassignLead" type="button" class="bch-btn sec" (click)="openReassignLeadModal()" title="Reassign buyer lead owner">
+            Reassign
+          </button>
+          <button type="button" class="bch-btn pri" (click)="openAddDealWizard()">
+            + New Deal
+          </button>
+          <button *ngIf="canViewArchive"
+                  type="button"
+                  class="bch-btn archive-icon"
+                  [class.has-items]="archivedDealsCount > 0"
+                  [title]="archivedDealsCount > 0 ? ('Archived Deals Bin (' + archivedDealsCount + ')') : 'Archived Deals Bin'"
+                  [attr.aria-label]="archivedDealsCount > 0 ? ('Archived Deals Bin (' + archivedDealsCount + ')') : 'Archived Deals Bin'"
+                  (click)="openProductTrash()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2" y="3" width="20" height="5" rx="1.5"></rect>
+              <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"></path>
+              <path d="M10 12h4"></path>
+            </svg>
+            <span class="bch-archive-count" *ngIf="archivedDealsCount > 0">{{ archivedDealsCount }}</span>
+          </button>
         </div>
       </div>
     </div>
   </header>
 
-  <!-- EXIM Enterprise Verification Protocol (V4) -->
-  <div class="verification-panel-enterprise" [ngClass]="lead.status === 'scam' ? 'status-emergency' : ''" style="margin-bottom: 3.5rem;">
-    <div class="vpe-main-row">
-       <!-- Left: Branding & Logic -->
-       <div class="vpe-identity">
-          <div class="vpe-icon-shield" [ngClass]="getStatusBadgeClass(lead.status)">
-             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-          </div>
-          <div class="vpe-titles">
-             <span class="vpe-sublabel">Security Clearance</span>
-             <h4 class="vpe-heading">Verification Protocol</h4>
-          </div>
-       </div>
+  <!-- ACT 2: ASYMMETRIC 2-COLUMN WORKSPACE -->
+  <div class="ld-grid">
 
-       <!-- Center: Formal Status Badge -->
-       <div class="vpe-status">
-          <div class="vpe-badge-pill" [ngClass]="getStatusBadgeClass(lead.status)">
-             <span class="vpe-dot"></span>
-             <span class="vpe-status-text">{{ lead.status === 'potential' ? 'Audit Pending' : (lead.status | titlecase) }}</span>
-          </div>
-       </div>
+    <!-- LEFT COLUMN: COMMERCIAL STORY -->
+    <div class="ld-col-left">
 
-       <!-- Right: Action Controls -->
-       <div class="vpe-actions">
-          <div *ngIf="!statusUpdateMode" class="vpe-secure-actions fade-in">
-             <button class="btn-enterprise-action" (click)="toggleStatusUpdateMode()">
-               Authorize Modification
-             </button>
+      <!-- Deals & Shipments Card -->
+      <section class="deals-card">
+        <div class="dc-head">
+          <h2 class="dc-title">Deals &amp; Shipments ({{ allDealsCount }})</h2>
+        </div>
+
+        <div class="dc-toolbar">
+          <div class="dc-tabs">
+            <button type="button" class="dc-tab" [class.active]="currentFilter === 'all'" (click)="setFilter('all')">
+              All ({{ allDealsCount }})
+            </button>
+            <button type="button" class="dc-tab" [class.active]="currentFilter === 'running'" (click)="setFilter('running')">
+              Running ({{ runningDealsCount }})
+            </button>
+            <button type="button" class="dc-tab" [class.active]="currentFilter === 'closed'" (click)="setFilter('closed')">
+              Closed ({{ closedDealsCount }})
+            </button>
           </div>
 
-          <div *ngIf="statusUpdateMode" class="vpe-edit-actions fade-in">
-             <div class="vpe-selector-group">
-                <button *ngFor="let s of ['potential', 'verified', 'scam']" 
-                        (click)="selectedStatus = s" 
-                        [class.active]="selectedStatus === s"
-                        class="vpe-option-btn">
-                  {{ s === 'potential' ? 'Audit' : s | titlecase }}
-                </button>
-             </div>
-             <div class="vpe-confirm-group">
-                <button class="btn-enterprise-save" (click)="updateStatus()" [disabled]="isSaving">
-                  {{ isSaving ? 'Synchronizing...' : 'Save Protocol' }}
-                </button>
-                <button class="btn-enterprise-cancel" (click)="statusUpdateMode = false">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-                </button>
-             </div>
+          <div class="dc-search-wrap">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+            </svg>
+            <input type="text"
+                   [ngModel]="dealSearchQuery"
+                   (ngModelChange)="onSearchQueryChange($event)"
+                   placeholder="Filter product, DEAL-005, PO, port...">
+            <button *ngIf="dealSearchQuery"
+                    type="button"
+                    class="dc-search-clear"
+                    (click)="onSearchQueryChange('')"
+                    title="Clear search"
+                    aria-label="Clear search">
+              ×
+            </button>
           </div>
-       </div>
-    </div>
+        </div>
 
-    <!-- Threat Intelligence Section (Professional Overlay) -->
-    <div *ngIf="(lead.status === 'scam' && !statusUpdateMode) || (statusUpdateMode && selectedStatus === 'scam')" class="vpe-intel-panel fade-in">
-       <div class="vpe-intel-header">
-          <span class="vpe-intel-icon">⚠️</span>
-          <span class="vpe-intel-label">Threat Intelligence Report</span>
-       </div>
-       <div *ngIf="!statusUpdateMode" class="vpe-intel-display">
-          <p class="vpe-intel-text">{{ lead.scam_reason }}</p>
-       </div>
-       <div *ngIf="statusUpdateMode" class="vpe-intel-editor">
-          <textarea [(ngModel)]="statusReason" placeholder="Describe the identified threat risks..." class="vpe-input-textarea"></textarea>
-       </div>
-    </div>
-  </div>
-
-  <!-- Internal Lead Notes -->
-  <div class="lead-notes-section" style="margin-bottom: 3.5rem; background: rgba(254, 252, 232, 0.03); border: 1px solid rgba(254, 252, 232, 0.1); border-radius: 12px; padding: 1.5rem;">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-      <h4 style="font-size: 0.7rem; letter-spacing: 0.1em; color: var(--text-tertiary); text-transform: uppercase; margin: 0;">Lead notes</h4>
-      <div style="font-size: 0.65rem; color: var(--accent); min-height: 1rem;">
-        <span *ngIf="leadNotesSavingStatus === 'saving'">⏳ Saving...</span>
-        <span *ngIf="leadNotesSavingStatus === 'saved'">✅ Saved</span>
-      </div>
-    </div>
-    
-    <div style="position: relative;">
-      <textarea 
-        [(ngModel)]="leadNotes" 
-        (ngModelChange)="onNotesChange($event)"
-        placeholder="Type internal notes about this contact..."
-        maxlength="2000"
-        style="width: 100%; height: 100px; background: rgba(254, 252, 232, 0.05); border: 1px solid rgba(254, 252, 232, 0.2); border-radius: 8px; color: var(--text); padding: 1rem; font-size: 0.85rem; line-height: 1.5; resize: none; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;"
-      ></textarea>
-      <div style="position: absolute; bottom: 0.75rem; right: 1rem; font-size: 0.6rem; color: var(--text-tertiary);">
-        {{ leadNotes.length || 0 }} / 2000
-      </div>
-    </div>
-    <p style="margin-top: 0.75rem; font-size: 0.7rem; color: var(--text-tertiary); font-style: italic;">
-      Internal notes about this contact — not visible to them.
-    </p>
-  </div>
-
-  <!-- Entity Portfolio -->
-  <section class="portfolio-section slide-up-in">
-    <div class="section-head">
-      <div class="sh-left">
-        <h3 class="portfolio-title">Entity Portfolio</h3>
-        <p class="portfolio-subtitle">Product interests and active deal pipelines</p>
-      </div>
-      <div class="portfolio-filters">
-        <button class="filter-segment" [class.active]="currentFilter === 'all'" (click)="setFilter('all')">All Deals</button>
-        <button class="filter-segment" [class.active]="currentFilter === 'running'" (click)="setFilter('running')">Running</button>
-        <button class="filter-segment" [class.active]="currentFilter === 'closed'" (click)="setFilter('closed')">Closed</button>
-      </div>
-      <div class="sh-right">
-        <button class="btn-archive-trigger" (click)="openProductTrash()">Archive Bin</button>
-      </div>
-    </div>
-
-    <!-- Product Table -->
-    <div class="portfolio-table-wrap">
-      <table class="portfolio-table">
-        <thead>
-          <tr>
-            <th class="col-deal">Deal</th>
-            <th class="col-product">Product</th>
-            <th class="col-dest">Destination</th>
-            <th class="col-stage">Stage</th>
-            <th class="col-actions text-right">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          <ng-container *ngFor="let p of filteredProducts">
-            <tr class="portfolio-row">
-              <td class="col-deal">
-                <span class="deal-id">#{{ p.deal_number || (p.id | number:'4.0-0' | slice:-4) }}</span>
-              </td>
-              <td class="col-product">
-                <div class="product-info">
-                  <div style="display: flex; align-items: center; gap: 0.5rem;">
-                    <app-compliance-dot [status]="p.overall_compliance_status || 'UNSCREENED'" size="sm"></app-compliance-dot>
-                    <span class="product-name">{{ p.product_name }}</span>
-                  </div>
-                  <span class="product-tag">{{ p.category || 'Commodity' }}</span>
+        <!-- Deals List -->
+        <div class="dc-list" *ngIf="filteredProducts.length > 0" [class.loading-fade]="dealsLoading">
+          <ng-container *ngFor="let p of filteredProducts; trackBy: trackByProductId">
+            <div class="dc-row">
+              <!-- Product, Payment & Route -->
+              <div class="dc-col-main">
+                <div class="dc-prod-line">
+                  <app-compliance-dot [status]="p.overall_compliance_status || 'UNSCREENED'" size="sm"></app-compliance-dot>
+                  <a [routerLink]="['deal', p.public_id || p.id]" class="dc-prod-name">{{ p.product_name }}</a>
+                  <button type="button"
+                          class="dc-deal-code-pill"
+                          (click)="copyDealCode(p, $event)"
+                          [title]="'Click to copy ' + formatDealCode(p)">
+                    {{ formatDealCode(p) }}
+                  </button>
+                  <span class="dc-po-pill" *ngIf="p.purchase_order_ref" title="Buyer PO Reference">{{ p.purchase_order_ref }}</span>
                 </div>
-              </td>
-              <td class="col-dest">
-                <div class="dest-info">
-                  <span class="dest-port">{{ p.destination_port || 'TBD' }}</span>
-                  <span class="incoterm-tag">{{ p.incoterm || 'FOB' }}</span>
+                <div class="dc-meta-line">
+                  <ng-container *ngIf="p.created_at">
+                    <span class="dc-meta-date">{{ p.created_at | date:'d MMM y' }}</span>
+                    <span class="dc-meta-sep">·</span>
+                  </ng-container>
+                  <ng-container *ngIf="dealQuantityLabel(p) as qtyLabel">
+                    <span class="dc-meta-qty">{{ qtyLabel }}</span>
+                    <span class="dc-meta-sep">·</span>
+                  </ng-container>
+                  <span class="dc-meta-terms">{{ dealPaymentSummary(p) }}</span>
+                  <span class="dc-meta-sep">·</span>
+                  <span class="dc-meta-route">{{ p.destination_port || p.destination_country || 'Port TBD' }} · {{ p.incoterm || 'FOB' }}</span>
+                  <button *ngIf="!p.rfq_quantity" type="button" class="dc-rfq-link" (click)="openRfqModal(p)">+ RFQ</button>
+                  <button *ngIf="p.rfq_quantity" type="button" class="dc-rfq-link set" (click)="openRfqModal(p)" [title]="'Edit RFQ: ' + p.rfq_quantity">{{ dealQuantityLabel(p) ? 'RFQ ✓' : p.rfq_quantity }}</button>
                 </div>
-                <button *ngIf="!p.rfq_quantity" class="btn-rfq" (click)="openRfqModal(p)">+ Add RFQ</button>
-                <div *ngIf="p.rfq_quantity" class="rfq-badge" (click)="openRfqModal(p)">
-                  <span class="rfq-val">{{ p.rfq_quantity }}</span>
-                  <span class="rfq-edit">Edit</span>
+              </div>
+
+              <!-- 7-Stage Progress -->
+              <div class="dc-col-stage">
+                <div class="dc-segments" [class.closed]="isDealClosed(p) || (p.pipeline_stage || 1) >= 7">
+                  <span class="dc-seg"
+                        *ngFor="let s of pipelineSegmentIndices"
+                        [class.filled]="s <= effectivePipelineStage(p)"></span>
                 </div>
-              </td>
-              <td class="col-stage">
-                <div class="stage-block">
-                  <div class="stage-label">
-                    <span class="stage-dot" [ngClass]="p.pipeline_stage === 9 ? 'complete' : 'active'"></span>
-                    <span class="stage-name">{{ p.pipeline_stage === 9 ? 'Completed' : pipelineStagesMap[p.pipeline_stage || 1] }}</span>
-                  </div>
-                  <div class="stage-bar">
-                    <div class="stage-fill" [style.width.%]="(p.pipeline_stage || 1) * 11" [ngClass]="p.pipeline_stage === 9 ? 'complete' : 'active'"></div>
-                  </div>
-                  <span class="stage-step">{{ p.pipeline_stage === 9 ? 'Deal Closed' : 'Step ' + (p.pipeline_stage || 1) + ' of 9' }}</span>
-                </div>
-              </td>
-              <td class="col-actions text-right">
-                <div class="action-group">
-                  <a [routerLink]="['deal', p.id]" class="btn-open">Open &rarr;</a>
-                  <button (click)="openDuplicatePanel(p)" class="btn-duplicate" title="Duplicate Deal" style="background: none; border: none; color: #94a3b8; cursor: pointer; padding: 0.25rem;">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <span class="dc-stage-lbl" [class.closed]="isDealClosed(p) || (p.pipeline_stage || 1) >= 7">
+                  Stage {{ effectivePipelineStage(p) }}/7 · {{ shortStageLabel(p) }}
+                </span>
+              </div>
+
+              <!-- Health Score -->
+              <div class="dc-col-health">
+                <span class="dc-health-val"
+                      [class.good]="(p.health_score || 0) >= 80"
+                      [class.mid]="(p.health_score || 0) >= 50 && (p.health_score || 0) < 80"
+                      [class.low]="(p.health_score || 0) > 0 && (p.health_score || 0) < 50">
+                  {{ (p.health_score || 0) > 0 ? (p.health_score + '%') : '—' }}
+                </span>
+              </div>
+
+              <!-- Actions -->
+              <div class="dc-col-actions">
+                <a [routerLink]="['deal', p.public_id || p.id]" class="dc-open-link">Open →</a>
+                <div class="dc-row-tools">
+                  <button type="button" class="dc-icon-btn" title="Duplicate Deal" (click)="openDuplicatePanel(p)">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                       <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
                       <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
                     </svg>
                   </button>
-                  <button (click)="openEditModal(p)" class="btn-edit" title="Edit Deal" style="background: none; border: none; color: #94a3b8; cursor: pointer; padding: 0.25rem;">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <button type="button" class="dc-icon-btn" title="Edit Deal" (click)="openEditModal(p)">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                       <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
                       <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
                     </svg>
                   </button>
-                  <button type="button" (click)="$event.stopPropagation(); removeProduct(p.id)" class="btn-remove" title="Archive">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <button type="button" class="dc-icon-btn danger" title="Archive Deal" (click)="removeProduct(p.id)">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                       <polyline points="3 6 5 6 21 6"></polyline>
                       <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
                     </svg>
                   </button>
                 </div>
-              </td>
-            </tr>
-            <!-- Duplicate Settings Panel -->
-            <tr *ngIf="isDuplicatingDealId === p.id" class="duplicate-panel-row">
-              <td colspan="5" class="duplicate-panel-cell" style="padding: 1rem; background: rgba(15, 23, 42, 0.4); border-bottom: 1px solid #1e293b;">
-                <div style="display: flex; flex-direction: column; gap: 0.75rem;">
-                  <p style="margin: 0; color: #fff; font-weight: bold; font-size: 0.9rem;">Duplicate this deal?</p>
-                  <div style="display: flex; align-items: center; gap: 1.5rem; font-size: 0.85rem; color: #cbd5e1;">
-                    <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
-                      <input type="radio" name="targetBuyer_{{p.id}}" [(ngModel)]="duplicationTarget" value="same">
-                      Same buyer — {{ lead.organization_name }} ({{ lead.contact_name }})
-                    </label>
-                    <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
-                      <input type="radio" name="targetBuyer_{{p.id}}" [(ngModel)]="duplicationTarget" value="different">
-                      Different buyer
-                    </label>
-                    
-                    <select *ngIf="duplicationTarget === 'different'" [(ngModel)]="duplicationTargetLeadId" style="background: rgba(0,0,0,0.2); border: 1px solid #334155; padding: 0.35rem; border-radius: 4px; color: #fff; min-width: 250px;">
-                      <option [ngValue]="null">Select target buyer...</option>
-                      <ng-container *ngFor="let otherLead of allLeads">
-                        <option *ngIf="otherLead.id !== lead.id" [ngValue]="otherLead.id">{{ otherLead.organization_name }} ({{ otherLead.contact_name }})</option>
-                      </ng-container>
-                    </select>
-                  </div>
-                  <div style="display: flex; gap: 0.5rem; margin-top: 0.5rem;">
-                    <button class="btn btn-sm" (click)="isDuplicatingDealId = null" style="background: rgba(255,255,255,0.1); color: #fff; border: none; padding: 0.35rem 0.75rem; border-radius: 4px; cursor: pointer;">Cancel</button>
-                    <button class="btn btn-sm btn-primary" (click)="confirmDuplicate(p)" [disabled]="duplicationTarget === 'different' && !duplicationTargetLeadId" style="background: var(--accent); color: #fff; border: none; padding: 0.35rem 0.75rem; border-radius: 4px; cursor: pointer;" [style.opacity]="duplicationTarget === 'different' && !duplicationTargetLeadId ? '0.5' : '1'">Confirm Duplicate</button>
-                  </div>
-                </div>
-              </td>
-            </tr>
+              </div>
+            </div>
+
+            <!-- Inline Duplicate Panel -->
+            <div *ngIf="isDuplicatingDealId === p.id" class="dc-dup-panel">
+              <div class="dc-dup-title">Duplicate "{{ p.product_name }}"?</div>
+              <div class="dc-dup-opts">
+                <label>
+                  <input type="radio" name="targetBuyer_{{p.id}}" [(ngModel)]="duplicationTarget" value="same">
+                  Same buyer — {{ lead.organization_name }}
+                </label>
+                <label>
+                  <input type="radio" name="targetBuyer_{{p.id}}" [(ngModel)]="duplicationTarget" value="different">
+                  Different buyer
+                </label>
+                <select *ngIf="duplicationTarget === 'different'" [(ngModel)]="duplicationTargetLeadId">
+                  <option [ngValue]="null">
+                    {{ loadingMinimalLeads ? 'Loading buyers…' : 'Select target buyer…' }}
+                  </option>
+                  <ng-container *ngFor="let otherLead of allLeads">
+                    <option *ngIf="otherLead.id !== lead.id" [ngValue]="otherLead.id">
+                      {{ otherLead.organization_name }} ({{ otherLead.contact_name }})
+                    </option>
+                  </ng-container>
+                </select>
+              </div>
+              <div class="dc-dup-actions">
+                <button type="button" class="bch-btn sec" (click)="isDuplicatingDealId = null">Cancel</button>
+                <button type="button" class="bch-btn pri"
+                        [disabled]="duplicationTarget === 'different' && !duplicationTargetLeadId"
+                        (click)="confirmDuplicate(p)">
+                  Confirm Duplicate
+                </button>
+              </div>
+            </div>
           </ng-container>
-        </tbody>
-      </table>
+        </div>
 
-      <app-empty-state 
-        *ngIf="lead.products.length === 0"
-        icon="box"
-        title="No deals yet for this buyer"
-        description="Create a deal to start managing the export 7-phase pipeline, documents, and logistics."
-        ctaLabel="Create First Deal"
-        (ctaClicked)="openAddDealWizard()">
-      </app-empty-state>
+        <div *ngIf="dealsLoading && filteredProducts.length === 0" class="dc-empty-filter">
+          Loading deals…
+        </div>
 
-      <div *ngIf="(lead.products || []).length > 0 && filteredProducts.length === 0" class="empty-state">
-        <p class="empty-state-label">No active trade records for this filter.</p>
-      </div>
+        <app-empty-state *ngIf="!dealsLoading && allDealsCount === 0"
+                         icon="box"
+                         title="No deals yet for this buyer"
+                         description="Create a deal to start managing the 7-stage export workflow, documents, and shipments."
+                         ctaLabel="+ New Deal"
+                         (ctaClicked)="openAddDealWizard()">
+        </app-empty-state>
+
+        <div *ngIf="!dealsLoading && allDealsCount > 0 && filteredProducts.length === 0" class="dc-empty-filter">
+          <span>No deals match your current filter.</span>
+          <button type="button" class="dc-clear-filter-btn" (click)="clearDealsFilters()">Reset Filter</button>
+        </div>
+
+        <!-- Server-side Pagination Footer -->
+        <div class="dc-pagination" *ngIf="dealsFilteredTotal > 0 && (dealsTotalPages > 1 || dealsFilteredTotal > dealsPageSize)">
+          <span class="dc-page-summary">
+            Showing <strong>{{ dealsRangeStart }}–{{ dealsRangeEnd }}</strong> of <strong>{{ dealsFilteredTotal }}</strong> deals
+          </span>
+          <div class="dc-page-controls" *ngIf="dealsTotalPages > 1">
+            <button type="button"
+                    class="dc-page-btn"
+                    [disabled]="currentPage <= 1 || dealsLoading"
+                    (click)="goToDealsPage(currentPage - 1)">
+              ← Prev
+            </button>
+            <span class="dc-page-info">Page {{ currentPage }} of {{ dealsTotalPages }}</span>
+            <button type="button"
+                    class="dc-page-btn"
+                    [disabled]="currentPage >= dealsTotalPages || dealsLoading"
+                    (click)="goToDealsPage(currentPage + 1)">
+              Next →
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Buyer Playbook & Timestamped Team Notes -->
+      <app-buyer-playbook-notes
+        [buyerName]="lead.organization_name || lead.contact_name"
+        [notes]="buyerNotes"
+        [isLoading]="isLoadingBuyerNotes"
+        [isSaving]="isSavingBuyerNote"
+        (createNote)="onCreateBuyerNote($event)"
+        (updateNote)="onUpdateBuyerNote($event)"
+        (deleteNote)="onDeleteBuyerNote($event)">
+      </app-buyer-playbook-notes>
     </div>
 
-    <!-- Add Deal Button -->
-    <div class="add-product-section">
-      <div class="add-product-trigger">
-        <button class="btn-add-product" (click)="openAddDealWizard()">
-          + Add Product
-        </button>
-      </div>
+    <!-- RIGHT RAIL: UNIFIED TRUST, WATCHLISTS & INVOICE AUTO-FILL -->
+    <div class="ld-col-right">
+      <app-buyer-trust-rail
+        [buyer]="buyerComplianceStatus?.buyer || buyerComplianceStatus || { status: lead.sanctions_status || 'UNSCREENED', entity_name: lead.organization_name || lead.contact_name, screened_at: lead.sanctions_screened_at }"
+        [person]="buyerComplianceStatus?.person"
+        [complianceStatus]="buyerComplianceStatus"
+        [assessment]="kybAssessment"
+        [buyerName]="lead.organization_name || lead.contact_name"
+        [contactName]="lead.contact_name || ''"
+        [leadStatus]="lead.status || 'potential'"
+        [scamReason]="lead.scam_reason || ''"
+        [initialTaxId]="lead.tax_id || ''"
+        [initialRegNumber]="lead.registration_number || ''"
+        [documents]="kybDocuments"
+        [uploadingFile]="uploadingBackupFile"
+        [auditLogs]="visibleHistoryLogs"
+        [isLoadingLogs]="isLoadingKyb"
+        [isScreening]="isScreeningBuyer"
+        [isRefreshingNews]="isRefreshingNews"
+        [isRefreshingDns]="isLoadingKyb"
+        [isSavingNumbers]="isSavingKybNumbers"
+        [isSavingScam]="isSaving"
+        (runScreening)="screenBuyer()"
+        (refreshNews)="refreshBuyerNews()"
+        (refreshDns)="loadKybAssessment()"
+        (reviewMatch)="openBuyerMatchModal($event)"
+        (requestOverride)="openBuyerOverrideModal($event)"
+        (saveIdentifiers)="saveKybIdentifiers($event)"
+        (uploadFile)="onBackupFileSelected($event)"
+        (downloadDoc)="downloadKybDoc($event)"
+        (deleteDoc)="deleteKybDoc($event)"
+        (openEditBuyer)="openEditBuyerModal()"
+        (flagScam)="flagAsScam($event)"
+        (clearScam)="clearScamFlag()">
+      </app-buyer-trust-rail>
     </div>
-  </section>
-
-  <!-- Sidecar Modules -->
-
+  </div>
 </div>
 
+<!-- ── Unified Edit Entity / Buyer Profile Modal ───────────────────────── -->
+<app-entity-editor-modal
+  [isOpen]="showEditBuyerModal"
+  [lead]="lead"
+  (closed)="showEditBuyerModal = false"
+  (saved)="onBuyerProfileSaved()"
+></app-entity-editor-modal>
+
 <!-- ── Add Deal Wizard ──────────────────────────────────────────────────── -->
-<app-add-deal-wizard
-  *ngIf="showWizard"
-  [leadId]="leadId"
-  [firmProfile]="firmProfile"
-  [draft]="wizardDraft"
-  (close)="closeWizard()"
-  (created)="onDealCreated($event)">
+<app-add-deal-wizard *ngIf="showWizard" [leadId]="leadId" [leadPublicId]="lead?.public_id" [firmProfile]="firmProfile" [draft]="wizardDraft"
+  [pinnedNotes]="pinnedBuyerNotes" (close)="closeWizard()" (created)="onDealCreated($event)">
 </app-add-deal-wizard>
 
-<!-- Trade Education Hub -->
-
 <!-- Product Recycle Bin Modal -->
-<app-product-trash-modal 
-  *ngIf="showProductTrashModal" 
-  [leadId]="leadId"
-  (close)="showProductTrashModal = false"
+<app-product-trash-modal *ngIf="showProductTrashModal" [leadId]="leadId" (close)="showProductTrashModal = false"
   (restored)="onProductRestored()">
 </app-product-trash-modal>
 
 <!-- Professional RFQ Modal -->
 <div *ngIf="isRfqModalOpen" class="modal-overlay-2060 backdrop-blur animate-fadein">
   <div class="modal-card-2060 glass-morph shadow-glow" style="max-width: 550px; border-top: 4px solid var(--accent);">
-    <div class="m-header" style="display: flex; align-items: flex-start; gap: 1.25rem; padding-bottom: 1.5rem; border-bottom: 1px solid rgba(255, 255, 255, 0.05);">
-       <div class="header-icon" style="background: rgba(99, 102, 241, 0.1); color: var(--accent); width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; border: 1px solid rgba(99, 102, 241, 0.2);">
-         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
-       </div>
-       <div>
-         <h2 style="font-size: 1.4rem; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 0.25rem;">Request for Quotation</h2>
-         <p style="font-size: 0.85rem; color: var(--text-muted); margin: 0;">Specify the exact commodity details your buyer needs.</p>
-       </div>
+    <div class="m-header"
+      style="display: flex; align-items: flex-start; gap: 1.25rem; padding-bottom: 1.5rem; border-bottom: 1px solid rgba(255, 255, 255, 0.05);">
+      <div class="header-icon"
+        style="background: rgba(99, 102, 241, 0.1); color: var(--accent); width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; border: 1px solid rgba(99, 102, 241, 0.2);">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+          <polyline points="14 2 14 8 20 8"></polyline>
+          <line x1="16" y1="13" x2="8" y2="13"></line>
+          <line x1="16" y1="17" x2="8" y2="17"></line>
+          <polyline points="10 9 9 9 8 9"></polyline>
+        </svg>
+      </div>
+      <div>
+        <h2 style="font-size: 1.4rem; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 0.25rem;">Request for Quotation</h2>
+        <p style="font-size: 0.85rem; color: var(--text-muted); margin: 0;">Specify the exact commodity details your buyer needs.</p>
+      </div>
     </div>
-    
-    <div class="m-body" style="padding: 2rem;">
-       <div class="info-banner" style="background: rgba(16, 185, 129, 0.05); border: 1px solid rgba(16, 185, 129, 0.15); border-radius: 8px; padding: 0.85rem 1rem; margin-bottom: 2rem; display: flex; align-items: center; gap: 0.75rem;">
-         <span style="color: var(--success); font-size: 1.1rem;">💡</span>
-         <span style="font-size: 0.8rem; color: rgba(255,255,255,0.8); line-height: 1.4;">This information will be used to automatically generate a formal Soft Corporate Offer (SCO) later in the pipeline.</span>
-       </div>
 
-       <div class="f-grid" style="gap: 1.5rem;">
-          <div class="f-field">
-            <label style="display: flex; align-items: center; gap: 0.4rem;">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg>
-              Target Quantity
-            </label>
-            <input [(ngModel)]="rfqQuantity" placeholder="e.g. 12,500 MT" style="font-family: monospace; font-size: 0.95rem;">
-          </div>
-          
-          <div class="f-field">
-            <label style="display: flex; align-items: center; gap: 0.4rem;">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="M12 8v4l3 3"></path></svg>
-              Quality / Grade
-            </label>
-            <input [(ngModel)]="rfqQuality" placeholder="e.g. ICUMSA 45">
-          </div>
-          
-          <div class="f-field full">
-            <label style="display: flex; align-items: center; gap: 0.4rem;">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-              Contract Duration
-            </label>
-            <div style="display: flex; gap: 0.5rem;">
-              <input [(ngModel)]="rfqDuration" placeholder="e.g. 12 Months (Spot or Contract)" style="flex: 1;">
-            </div>
-          </div>
-       </div>
+    <div class="m-body" style="padding: 2rem;">
+      <div class="info-banner"
+        style="background: rgba(16, 185, 129, 0.05); border: 1px solid rgba(16, 185, 129, 0.15); border-radius: 8px; padding: 0.85rem 1rem; margin-bottom: 2rem; display: flex; align-items: center; gap: 0.75rem;">
+        <span style="color: var(--success); font-size: 1.1rem;">💡</span>
+        <span style="font-size: 0.8rem; color: rgba(255,255,255,0.8); line-height: 1.4;">This information will be used to automatically generate a formal Soft Corporate Offer (SCO) later in the pipeline.</span>
+      </div>
+
+      <div class="f-grid" style="gap: 1.5rem;">
+        <div class="f-field">
+          <label>Target Quantity</label>
+          <input [(ngModel)]="rfqQuantity" placeholder="e.g. 12,500 MT" style="font-family: monospace; font-size: 0.95rem;">
+        </div>
+        <div class="f-field">
+          <label>Quality / Grade</label>
+          <input [(ngModel)]="rfqQuality" placeholder="e.g. ICUMSA 45">
+        </div>
+        <div class="f-field full">
+          <label>Contract Duration / Validity (Days)</label>
+          <input [(ngModel)]="rfqDuration" placeholder="e.g. 30 Days">
+        </div>
+      </div>
     </div>
-    
-    <div class="m-footer" style="background: rgba(0, 0, 0, 0.2); border-top: 1px solid rgba(255, 255, 255, 0.05); padding: 1.5rem 2rem; display: flex; justify-content: space-between; align-items: center;">
-       <span style="font-size: 0.75rem; color: var(--text-dim);">Fields can be updated later.</span>
-       <div style="display: flex; gap: 1rem;">
-         <button class="btn-2060 btn-secondary-2060" (click)="isRfqModalOpen = false" style="background: transparent; border-color: rgba(255,255,255,0.1);">Cancel</button>
-         <button class="btn-2060 btn-primary-2060" (click)="saveRfqDetails()" style="background: linear-gradient(135deg, var(--accent) 0%, #7c3aed 100%); box-shadow: 0 4px 15px rgba(99, 102, 241, 0.3); border: none;">
-           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
-           Save Details
-         </button>
-       </div>
+
+    <div class="m-footer"
+      style="background: rgba(0, 0, 0, 0.2); border-top: 1px solid rgba(255, 255, 255, 0.05); padding: 1.5rem 2rem; display: flex; justify-content: space-between; align-items: center;">
+      <span style="font-size: 0.75rem; color: var(--text-dim);">Fields can be updated later.</span>
+      <div style="display: flex; gap: 1rem;">
+        <button class="btn-2060 btn-secondary-2060" (click)="isRfqModalOpen = false"
+          style="background: transparent; border-color: rgba(255,255,255,0.1);">Cancel</button>
+        <button class="btn-2060 btn-primary-2060" (click)="saveRfqDetails()"
+          style="background: linear-gradient(135deg, var(--accent) 0%, #7c3aed 100%); box-shadow: 0 4px 15px rgba(99, 102, 241, 0.3); border: none;">
+          Save Details
+        </button>
+      </div>
     </div>
   </div>
 </div>
 
 <!-- Edit Deal Modal -->
-<app-edit-deal-modal 
-  *ngIf="editingProduct" 
-  [product]="editingProduct" 
-  (close)="editingProduct = null" 
-  (saved)="onProductUpdated($event)">
+<div *ngIf="showReassignLeadModal" class="modal-overlay" (click)="showReassignLeadModal = false" style="position:fixed;inset:0;background:rgba(0,0,0,0.72);backdrop-filter:blur(8px);z-index:2200;display:flex;align-items:center;justify-content:center;padding:1rem;">
+  <div (click)="$event.stopPropagation()" style="width:100%;max-width:420px;background:#0f172a;border:1px solid rgba(148,163,184,0.22);border-radius:16px;padding:1.25rem 1.4rem;color:#f8fafc;">
+    <h3 style="margin:0 0 0.25rem;font-size:1.05rem;">Reassign Buyer Lead</h3>
+    <p style="margin:0 0 1rem;font-size:0.82rem;color:#94a3b8;">Choose which team member owns this buyer contact.</p>
+    <div *ngIf="reassignLeadError" style="background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.35);color:#fecaca;padding:0.6rem 0.8rem;border-radius:10px;font-size:0.84rem;margin-bottom:0.75rem;">{{ reassignLeadError }}</div>
+    <div *ngIf="loadingLeadOwners" style="color:#94a3b8;font-size:0.85rem;padding:0.5rem 0;">Loading eligible owners…</div>
+    <select *ngIf="!loadingLeadOwners" [(ngModel)]="selectedLeadOwnerId" style="width:100%;padding:0.65rem 0.75rem;border-radius:10px;background:rgba(15,23,42,0.9);color:#f8fafc;border:1px solid rgba(148,163,184,0.3);font-size:0.9rem;margin-bottom:1rem;">
+      <option *ngFor="let u of leadAssignableUsers" [ngValue]="u.id">{{ u.name }} ({{ u.role }})</option>
+    </select>
+    <div style="display:flex;justify-content:flex-end;gap:0.6rem;">
+      <button type="button" class="bch-btn sec" (click)="showReassignLeadModal = false">Cancel</button>
+      <button type="button" class="bch-btn pri" [disabled]="loadingLeadOwners || savingLeadOwner || !selectedLeadOwnerId" (click)="submitReassignLead()">
+        {{ savingLeadOwner ? 'Saving…' : 'Assign Owner' }}
+      </button>
+    </div>
+  </div>
+</div>
+<app-edit-deal-modal *ngIf="editingProduct" [product]="editingProduct" [firmProfile]="firmProfile"
+  (close)="editingProduct = null" (saved)="onProductUpdated($event)">
 </app-edit-deal-modal>
+
+<div class="lead-modal-overlay" *ngIf="showBuyerMatchModal && buyerScreeningLog" (click)="showBuyerMatchModal = false">
+  <div class="lead-modal-container" (click)="$event.stopPropagation()">
+    <app-match-intelligence-card [screeningLog]="buyerScreeningLog"
+      (overrideRequested)="onBuyerOverrideRequested($event)"
+      (cancelRequested)="showBuyerMatchModal = false"></app-match-intelligence-card>
+  </div>
+</div>
+
+<div class="lead-modal-overlay" *ngIf="showBuyerOverrideModal && buyerScreeningLog" (click)="showBuyerOverrideModal = false">
+  <div class="lead-modal-container" (click)="$event.stopPropagation()">
+    <app-compliance-override-modal [screeningLog]="buyerScreeningLog" (overrideSubmitted)="onBuyerOverrideSubmitted()"
+      (cancelled)="showBuyerOverrideModal = false"></app-compliance-override-modal>
+  </div>
+</div>

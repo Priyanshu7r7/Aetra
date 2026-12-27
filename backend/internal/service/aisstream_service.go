@@ -48,9 +48,9 @@ type AISStreamService struct {
 
 // AISStreamSubscription represents the subscription payload
 type AISStreamSubscription struct {
-	APIKey          string       `json:"APIKey"`
+	APIKey          string        `json:"APIKey"`
 	BoundingBoxes   [][][]float64 `json:"BoundingBoxes"`
-	FiltersShipMMSI []string     `json:"FiltersShipMMSI"`
+	FiltersShipMMSI []string      `json:"FiltersShipMMSI"`
 }
 
 // AISStreamMessage represents the incoming WebSocket message
@@ -89,7 +89,7 @@ func (s *AISStreamService) Start() {
 		log.Println("[AISStream] Starting worker...")
 		go s.runWorker()
 	}
-	
+
 	// Start Archival Cron regardless of API key (R2 handles archival)
 	log.Println("[ArchivalCron] Starting background archival worker...")
 	go s.StartArchivalCron()
@@ -105,7 +105,7 @@ func (s *AISStreamService) ReloadSubscriptions() {
 	if s.conn == nil {
 		return // Connection not established yet, or worker is dead
 	}
-	
+
 	mmsis, err := s.repo.GetActiveMMSIs()
 	if err != nil {
 		log.Printf("[AISStream] Error loading MMSIs: %v", err)
@@ -181,7 +181,7 @@ func (s *AISStreamService) sendSubscription(mmsis []string) {
 
 	// Bounding box for the whole world
 	bbox := [][][]float64{{{-90.0, -180.0}, {90.0, 180.0}}}
-	
+
 	// If no MMSIs, we must provide empty array to not get everything
 	filters := mmsis
 	if len(filters) == 0 {
@@ -226,7 +226,7 @@ func (s *AISStreamService) readLoop(conn *websocket.Conn) {
 			lat := msg.Message.PositionReport.Latitude
 			lng := msg.Message.PositionReport.Longitude
 			mmsi := fmt.Sprintf("%d", msg.MetaData.MMSI)
-			
+
 			if mmsi == "0" || mmsi == "999999999" {
 				continue
 			}
@@ -235,7 +235,7 @@ func (s *AISStreamService) readLoop(conn *websocket.Conn) {
 			if lat == 0 && lng == 0 {
 				continue
 			}
-			
+
 			log.Printf("🚢 [LIVE PING RECEIVED] MMSI: %s | Lat: %.4f, Lng: %.4f", mmsi, lat, lng)
 
 			// Update current location in DB always
@@ -283,22 +283,22 @@ func (s *AISStreamService) ArchiveTrack(shipmentID uint, blNumber string) {
 		log.Printf("[AISStream] Failed to fetch track history for %s: %v", blNumber, err)
 		return
 	}
-	
+
 	if len(track) == 0 {
 		return // Nothing to archive
 	}
 
 	key, err := s.r2.UploadTrack(blNumber, track)
-	if err != nil { 
+	if err != nil {
 		log.Printf("[AISStream] R2 Upload failed for %s: %v", blNumber, err)
-		return 
+		return
 	}
-	
+
 	if err := s.repo.ClearTrackHistory(shipmentID, key); err != nil {
 		log.Printf("[AISStream] Failed to clear DB track history for %s: %v", blNumber, err)
 		return
 	}
-	
+
 	log.Printf("[AISStream] Successfully archived track for %s to R2 -> %s", blNumber, key)
 }
 
@@ -306,7 +306,7 @@ func (s *AISStreamService) ArchiveTrack(shipmentID uint, blNumber string) {
 func (s *AISStreamService) StartArchivalCron() {
 	ticker := time.NewTicker(24 * time.Hour)
 	defer ticker.Stop()
-	
+
 	for {
 		select {
 		case <-s.ctx.Done():
@@ -319,24 +319,24 @@ func (s *AISStreamService) StartArchivalCron() {
 
 func (s *AISStreamService) runArchivalJob() {
 	log.Println("[ArchivalCron] Running daily track archival job...")
-	
+
 	// Find shipments in terminal states older than 7 days
 	shipments, err := s.repo.GetShipmentsForArchival(7)
 	if err != nil {
 		log.Printf("[ArchivalCron] Error finding shipments: %v", err)
 		return
 	}
-	
+
 	if len(shipments) == 0 {
 		log.Println("[ArchivalCron] No shipments require archival today.")
 		return
 	}
-	
+
 	for _, shipment := range shipments {
 		s.ArchiveTrack(shipment.ID, shipment.BlNumber)
 		// Small delay to prevent hammering R2
 		time.Sleep(500 * time.Millisecond)
 	}
-	
+
 	log.Printf("[ArchivalCron] Finished archiving %d shipments.", len(shipments))
 }

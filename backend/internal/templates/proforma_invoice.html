@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+  @page { size: A4 portrait; margin: 0; }
+  @media print {
+    html, body { width: 210mm; margin: 0; padding: 0; }
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  
+  .pi-wrapper {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    color: #334155;
+    font-size: 10px;
+    line-height: 1.45;
+    background: white;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  
+  .a4-container {
+    width: 210mm; 
+    min-height: 297mm;
+    height: 297mm;
+    background: #fff; 
+    position: relative; 
+    box-sizing: border-box; 
+    page-break-after: always; 
+    page-break-inside: avoid;
+    overflow: hidden;
+  }
+  .a4-container:last-child { page-break-after: auto; }
+  
+  .watermarked::after {
+    content: "DRAFT";
+    position: absolute; 
+    top: 50%; 
+    left: 50%; 
+    transform: translate(-50%, -50%) rotate(-45deg); 
+    font-size: 15rem; 
+    font-weight: 900; 
+    color: rgba(220, 53, 69, 0.08); 
+    pointer-events: none; 
+    white-space: nowrap; 
+    letter-spacing: 0.1em; 
+    z-index: 100;
+  }
+
+  .pi-page {
+    padding: 12mm 16mm 12mm 16mm;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 297mm;
+  }
+  
+  /* Header */
+  .pi-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-bottom: 6px;
+  }
+  
+  .pi-header-left {
+    display: flex;
+    flex-direction: column;
+  }
+  
+  .pi-logo {
+    max-height: 50px;
+    max-width: 200px;
+    object-fit: contain;
+    margin-bottom: 6px;
+  }
+  
+  .pi-firm-name-blue {
+    font-size: 18px;
+    font-weight: 800;
+    color: #1e3a8a;
+    letter-spacing: -0.2px;
+    text-transform: uppercase;
+  }
+  
+  .pi-firm-address {
+    font-size: 10px;
+    color: #64748b;
+    max-width: 250px;
+    white-space: pre-line;
+  }
+  
+  .pi-title-block {
+    text-align: right;
+  }
+  
+  .pi-title-block h1 {
+    font-size: 20px;
+    font-weight: 800;
+    color: #1e3a8a;
+    margin: 0 0 6px 0;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+  
+  .pi-meta-table {
+    width: 100%;
+    max-width: 280px;
+    margin-left: auto;
+    border-collapse: collapse;
+  }
+  
+  .pi-meta-table td {
+    padding: 2px 0;
+    vertical-align: middle;
+    font-size: 9.5px;
+  }
+  
+  .pi-meta-table td:first-child {
+    color: #64748b;
+    width: 90px;
+    text-align: right;
+    padding-right: 15px;
+  }
+  
+  .pi-meta-table td:last-child {
+    text-align: right;
+    color: #0f172a;
+  }
+  
+  .pi-red-text {
+    color: #dc2626 !important;
+  }
+  .pi-red-text strong {
+    color: #dc2626 !important;
+  }
+  
+  .pi-separator {
+    border-bottom: 2px solid #1e3a8a;
+    margin: 8px 0;
+  }
+  
+  /* Parties */
+  .pi-parties-grid {
+    display: flex;
+    justify-content: space-between;
+    gap: 30px;
+    margin-bottom: 8px;
+    margin-top: 4px;
+  }
+  
+  .pi-party-col {
+      flex: 1;
+  }
+
+  .pi-party-col h3 {
+    font-size: 11px;
+    font-weight: 700;
+    color: #1e3a8a;
+    margin: 0 0 6px 0;
+    text-transform: uppercase;
+    letter-spacing: 0.2px;
+  }
+  
+  .pi-party-body {
+    font-size: 9.5px;
+    color: #0f172a;
+    line-height: 1.5;
+  }
+  
+  .pi-party-body strong {
+    font-size: 11px;
+    color: #0f172a;
+    display: block;
+    margin-bottom: 2px;
+  }
+  
+  .pi-buyer-country strong {
+    font-size: 9.5px;
+    font-weight: 700;
+  }
+  
+  .pi-mt-half {
+    margin-top: 3px;
+  }
+  
+  /* Product Table */
+  .pi-product-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 0px;
+    table-layout: fixed;
+    border-left: 1px solid #cbd5e1;
+    border-right: 1px solid #cbd5e1;
+  }
+  
+  .pi-product-table th {
+    background-color: #1e3a8a;
+    color: #ffffff;
+    font-size: 9.5px;
+    font-weight: 600;
+    text-transform: uppercase;
+    padding: 6px 8px;
+    letter-spacing: 0.2px;
+    border-left: 1px solid white;
+  }
+  
+  .pi-product-table th:first-child {
+    border-left: none;
+  }
+  
+  .pi-product-table td {
+    padding: 6px 8px;
+    border-bottom: 1px solid #cbd5e1;
+    border-left: 1px solid #cbd5e1;
+    vertical-align: top;
+    color: #0f172a;
+  }
+  
+  .pi-product-table th:nth-child(1) { width: 45%; }
+  .pi-product-table th:nth-child(2) { width: 15%; }
+  .pi-product-table th:nth-child(3) { width: 10%; }
+  .pi-product-table th:nth-child(4) { width: 15%; }
+  .pi-product-table th:nth-child(5) { width: 15%; }
+  
+  .pi-left { text-align: left; }
+  .pi-center { text-align: center; }
+  .pi-right { text-align: right; }
+  .pi-bold { font-weight: bold; }
+  
+  .pi-product-name {
+    font-weight: 700;
+    font-size: 10.5px;
+    margin-bottom: 3px;
+    color: #0f172a;
+  }
+  
+  .pi-product-meta {
+    color: #475569;
+    font-size: 9.5px;
+    margin-top: 1px;
+  }
+  
+  .pi-specs {
+    color: #64748b;
+    font-size: 9px;
+    margin-top: 3px;
+    font-style: italic;
+  }
+  
+  /* Total Section */
+  .pi-total-section {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 15px;
+    margin-top: 6px;
+    margin-bottom: 3px;
+  }
+  
+  .pi-total-label {
+    font-size: 10px;
+    font-weight: 700;
+    color: #1e293b;
+    text-transform: uppercase;
+  }
+  
+  .pi-total-val {
+    background-color: #eff6ff;
+    border: 1px solid #bfdbfe;
+    color: #1e3a8a;
+    padding: 4px 10px;
+    font-size: 11px;
+    font-weight: 700;
+    min-width: 120px;
+    text-align: right;
+  }
+  
+  .pi-words-row {
+    text-align: right;
+    font-size: 8.5px;
+    color: #64748b;
+    font-style: italic;
+    margin-bottom: 6px;
+  }
+  
+  /* Commercial Terms & Bank Details Grid */
+  .pi-terms-bank-grid {
+    display: flex;
+    justify-content: space-between;
+    gap: 30px;
+    margin-bottom: 6px;
+  }
+  
+  .pi-commercial-terms { flex: 1; }
+  .pi-bank-details { flex: 1; }
+
+  .pi-section-header {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #1e3a8a;
+    margin: 0 0 5px 0;
+    text-transform: uppercase;
+    letter-spacing: 0.2px;
+  }
+  
+  .pi-details-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  
+  .pi-details-table td {
+    padding: 2.5px 0;
+    font-size: 9.5px;
+    vertical-align: top;
+  }
+  
+  .pi-details-table td:first-child {
+    width: 125px;
+    color: #64748b;
+  }
+  
+  .pi-details-table td:last-child {
+    color: #0f172a;
+  }
+  
+  .pi-bank-box {
+    border: 1px solid #e2e8f0;
+    background-color: #f8fafc;
+    padding: 8px 10px;
+    border-radius: 4px;
+  }
+  
+  /* Shipment Section */
+  .pi-shipment-section {
+    margin-bottom: 6px;
+  }
+  
+  .pi-shipment-grid {
+    display: flex;
+    justify-content: space-between;
+    gap: 30px;
+  }
+  
+  /* Footer Grid */
+  .pi-footer-grid {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-top: 4px;
+  }
+  
+  .pi-disclaimer-box {
+    width: 55%;
+    font-size: 8.5px;
+    color: #94a3b8;
+    font-style: italic;
+    line-height: 1.4;
+  }
+  
+  .pi-signature-box {
+    width: 40%;
+    text-align: left;
+  }
+  
+  .pi-signature-box p {
+    font-size: 9.5px;
+    color: #64748b;
+    margin: 0 0 3px 0;
+  }
+  
+  .pi-sign-name {
+    color: #0f172a;
+    font-size: 11px;
+    display: block;
+  }
+  
+  .pi-signature-images {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    min-height: 45px;
+    max-height: 60px;
+    margin: 2px 0;
+  }
+  
+  .pi-stamp { max-width: 80px; max-height: 60px; object-fit: contain; }
+  .pi-sign { max-width: 100px; max-height: 45px; object-fit: contain; }
+  
+  /* Disclaimer & Footer */
+  .pi-footer {
+    text-align: center;
+    font-size: 8.5px;
+    color: #94a3b8;
+    margin-top: 4px;
+    padding-top: 4px;
+    border-top: 1px solid #f1f5f9;
+  }
+  
+  /* Page 2 Terms */
+  .pi-page-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: #1e3a8a;
+    margin: 0 0 10px 0;
+    text-transform: uppercase;
+    border-bottom: 2px solid #1e3a8a;
+    padding-bottom: 5px;
+  }
+  
+  .pi-term {
+    margin-bottom: 9px;
+  }
+  
+  .pi-term strong {
+    display: block;
+    font-size: 10px;
+    color: #0f172a;
+    margin-bottom: 2px;
+  }
+  
+  .pi-term p {
+    margin: 0;
+    color: #334155;
+    font-size: 9px;
+    line-height: 1.4;
+  }
+
+  .field-empty {
+      background-color: #f1f5f9;
+      color: #94a3b8 !important;
+      font-style: italic;
+      padding: 0 4px;
+      border-radius: 2px;
+  }
+</style>
+</head>
+<body class="pi-wrapper">
+
+  <!-- PAGE 1 -->
+  <div class="a4-container pi-page {{if .IsDraft}}watermarked{{end}}">
+    
+    <!-- Header Section -->
+    <div class="pi-header">
+      <div class="pi-header-left">
+        {{if .LogoDataURI}}
+          <img src="{{.LogoDataURI}}" class="pi-logo">
+        {{end}}
+        <div class="pi-firm-name-blue"><span class="{{.FieldClass "seller_name" "[Firm Name]"}}">{{.GetValue "seller_name" "[Firm Name]"}}</span></div>
+        <div class="pi-firm-address"><span class="{{.FieldClass "seller_address" "[Firm Address]"}}">{{.GetValue "seller_address" "[Firm Address]"}}</span></div>
+      </div>
+      
+      <div class="pi-title-block">
+        <h1>PROFORMA INVOICE</h1>
+        <table class="pi-meta-table">
+          <tr>
+            <td>PI No:</td>
+            <td><strong>{{.DocNumber}}</strong></td>
+          </tr>
+          <tr>
+            <td>Date:</td>
+            <td><strong>{{.GetValue "date" "[Date]"}}</strong></td>
+          </tr>
+          <tr>
+            <td>Validity:</td>
+            <td class="pi-red-text"><strong><span class="{{.FieldClass "validity" "30 Days"}}">{{.GetValue "validity" "30 Days"}}</span></strong></td>
+          </tr>
+          {{if .HasValue "estimated_shipment_date"}}
+          <tr>
+            <td>Est. Shipment:</td>
+            <td><strong>{{.D.estimated_shipment_date}}</strong></td>
+          </tr>
+          {{end}}
+        </table>
+      </div>
+    </div>
+
+    <div class="pi-separator"></div>
+
+    <!-- Parties Section -->
+    <div class="pi-parties-grid">
+      <!-- Seller -->
+      <div class="pi-party-col">
+        <h3>EXPORTER / SELLER</h3>
+        <div class="pi-party-body">
+          <strong><span class="{{.FieldClass "seller_name" "[Firm Name]"}}">{{.GetValue "seller_name" "[Firm Name]"}}</span></strong>
+          <div><span class="{{.FieldClass "seller_address" "[Firm Address]"}}">{{.GetValue "seller_address" "[Firm Address]"}}</span></div>
+          {{if .HasValue "seller_phone"}}<div>Phone: {{.D.seller_phone}}</div>{{end}}
+          {{if .HasValue "seller_email"}}<div>Email: {{.D.seller_email}}</div>{{end}}
+          {{if and (.HasValue "seller_tax_slot1_label") (.HasValue "seller_tax_slot1_value")}}
+            <div>{{.D.seller_tax_slot1_label}}: {{.D.seller_tax_slot1_value}}</div>
+          {{end}}
+          {{if and (.HasValue "seller_tax_slot2_label") (.HasValue "seller_tax_slot2_value")}}
+            <div>{{.D.seller_tax_slot2_label}}: {{.D.seller_tax_slot2_value}}</div>
+          {{end}}
+        </div>
+      </div>
+
+      <!-- Buyer -->
+      <div class="pi-party-col">
+        <h3>IMPORTER / BUYER</h3>
+        <div class="pi-party-body">
+          <strong><span class="{{.FieldClass "buyer_name" "[Buyer Name]"}}">{{.GetValue "buyer_name" "[Buyer Name]"}}</span></strong>
+          <div><span class="{{.FieldClass "buyer_address" "[Buyer Address]"}}">{{.GetValue "buyer_address" "[Buyer Address]"}}</span></div>
+          
+          {{if .HasValue "buyer_contact_name"}}<div class="pi-mt-half">Attn: {{.D.buyer_contact_name}}</div>{{end}}
+          {{if .HasValue "buyer_phone"}}<div>Phone: {{.D.buyer_phone}}</div>{{end}}
+          {{if .HasValue "buyer_email"}}<div>Email: {{.D.buyer_email}}</div>{{end}}
+          {{if .HasValue "buyer_tax_id"}}
+          <div class="pi-mt-half">
+            <strong>{{.GetValue "buyer_tax_label" "Tax ID"}}:</strong> {{.D.buyer_tax_id}}
+          </div>
+          {{end}}
+        </div>
+      </div>
+    </div>
+
+    <!-- Products Table -->
+    <table class="pi-product-table">
+      <thead>
+        <tr>
+          <th class="pi-left">PRODUCT DESCRIPTION</th>
+          <th class="pi-center">HS CODE</th>
+          <th class="pi-center">QTY</th>
+          <th class="pi-center">UNIT PRICE (<span class="{{.FieldClass "currency" "USD"}}">{{.GetValue "currency" "USD"}}</span>)</th>
+          <th class="pi-right">TOTAL AMOUNT (<span class="{{.FieldClass "currency" "USD"}}">{{.GetValue "currency" "USD"}}</span>)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>
+            <div class="pi-product-name"><span class="{{.FieldClass "product_name" "—"}}">{{.GetValue "product_name" "—"}}</span></div>
+            <div class="pi-product-meta">Origin: <span class="{{.FieldClass "origin_country" "—"}}">{{.GetValue "origin_country" "—"}}</span></div>
+            {{if .HasValue "quality_grade"}}<div class="pi-product-meta">Quality: <span class="{{.FieldClass "quality_grade" "—"}}">{{.GetValue "quality_grade" "—"}}</span></div>{{end}}
+            {{if or (.HasValue "technical_specifications") (.HasValue "specifications")}}
+              <div class="pi-specs"><span class="{{if .IsDraft}}field-empty{{end}}">Specs: {{if .HasValue "technical_specifications"}}{{.D.technical_specifications}}{{else}}{{.D.specifications}}{{end}}</span></div>
+            {{end}}
+          </td>
+          <td class="pi-center"><span class="{{.FieldClass "hs_code" "—"}}">{{.GetValue "hs_code" "—"}}</span></td>
+          <td class="pi-center"><span class="{{.FieldClass "quantity_with_unit" "—"}}">{{.GetValue "quantity_with_unit" "—"}}</span></td>
+          <td class="pi-center"><span class="{{.FieldClass "unit_price" "—"}}">{{.GetValue "unit_price" "—"}}</span></td>
+          <td class="pi-right pi-bold"><span class="{{.FieldClass "total_value" "—"}}">{{.GetValue "total_value" "—"}}</span></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <!-- Total Section -->
+    <div class="pi-total-section">
+      <span class="pi-total-label">TOTAL PAYABLE:</span>
+      <span class="pi-total-val"><span class="{{.FieldClass "currency" "USD"}}">{{.GetValue "currency" "USD"}}</span> <span class="{{.FieldClass "total_value" "—"}}">{{.GetValue "total_value" "—"}}</span></span>
+    </div>
+    
+    {{if .HasValue "total_amount_words"}}
+    <div class="pi-words-row">
+      Amount in words: <span class="{{.FieldClass "total_amount_words" "—"}}">{{.GetValue "total_amount_words" "—"}}</span>
+    </div>
+    {{end}}
+
+    <div class="pi-separator"></div>
+
+    <!-- Commercial Terms & Bank Details -->
+    <div class="pi-terms-bank-grid">
+      <!-- Left: Commercial Terms -->
+      <div class="pi-commercial-terms">
+        <h3 class="pi-section-header">COMMERCIAL TERMS</h3>
+        <table class="pi-details-table">
+          <tr>
+            <td>Incoterm:</td>
+            <td><strong><span class="{{.FieldClass "incoterm" "—"}}">{{.GetValue "incoterm" "—"}}</span> <span class="{{.FieldClass "port_of_loading" "—"}}">{{.GetValue "port_of_loading" "—"}}</span></strong></td>
+          </tr>
+          <tr>
+            <td>Payment Method:</td>
+            <td><strong><span class="{{.FieldClass "payment_method" "—"}}">{{.GetValue "payment_method" "—"}}</span></strong></td>
+          </tr>
+          <tr>
+            <td>Port of Loading:</td>
+            <td><strong><span class="{{.FieldClass "port_of_loading" "—"}}">{{.GetValue "port_of_loading" "—"}}</span></strong></td>
+          </tr>
+          <tr>
+            <td>Port of Discharge:</td>
+            <td><strong><span class="{{.FieldClass "port_of_destination" "—"}}">{{.GetValue "port_of_destination" "—"}}</span></strong></td>
+          </tr>
+          {{if .InsuranceText}}
+          <tr>
+            <td>Insurance:</td>
+            <td><strong>{{.InsuranceText}}</strong></td>
+          </tr>
+          {{end}}
+          {{if .HasValue "partial_shipments"}}
+          <tr>
+            <td>Partial Shipments:</td>
+            <td><strong>{{.GetValue "partial_shipments" "Allowed"}}</strong></td>
+          </tr>
+          {{end}}
+          {{if .HasValue "transshipment"}}
+          <tr>
+            <td>Transshipment:</td>
+            <td><strong>{{.GetValue "transshipment" "Allowed"}}</strong></td>
+          </tr>
+          {{end}}
+        </table>
+      </div>
+
+      <!-- Right: Bank Details -->
+      <div class="pi-bank-details">
+        <h3 class="pi-section-header">
+          {{if or (eq .D.payment_method "Letter of Credit") (eq .D.payment_method "LC")}}
+            ADVISING BANK DETAILS
+          {{else}}
+            BENEFICIARY BANK DETAILS
+          {{end}}
+        </h3>
+        <div class="pi-bank-box">
+          <table class="pi-details-table">
+            <tr>
+              <td>Bank Name:</td>
+              <td><strong><span class="{{.FieldClass "bank_name" "—"}}">{{.GetValue "bank_name" "—"}}</span></strong></td>
+            </tr>
+            {{if ne .D.show_full_bank_block "false"}}
+            <tr>
+              <td>Account Number:</td>
+              <td><strong><span class="{{.FieldClass "bank_account_no" "—"}}">{{.GetValue "bank_account_no" "—"}}</span></strong></td>
+            </tr>
+            {{end}}
+            <tr>
+              <td>SWIFT / BIC:</td>
+              <td><strong><span class="{{.FieldClass "seller_bank_swift" "—"}}">{{.GetValue "seller_bank_swift" "—"}}</span></strong></td>
+            </tr>
+            {{if ne .D.show_full_bank_block "false"}}
+            <tr>
+              <td>IBAN:</td>
+              <td><strong><span class="{{.FieldClass "bank_iban" "—"}}">{{.GetValue "bank_iban" "—"}}</span></strong></td>
+            </tr>
+            {{end}}
+            <tr>
+              <td>Branch:</td>
+              <td><strong><span class="{{.FieldClass "bank_branch" "—"}}">{{.GetValue "bank_branch" "—"}}</span></strong></td>
+            </tr>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="pi-separator"></div>
+
+    <!-- Shipment & Packaging Details -->
+    <div class="pi-shipment-section">
+      <h3 class="pi-section-header">SHIPMENT & PACKAGING DETAILS (ESTIMATED)</h3>
+      <div class="pi-shipment-grid">
+        <table class="pi-details-table">
+          {{if .HasValue "estimated_shipment_date"}}
+          <tr>
+            <td>Est. Shipment Date:</td>
+            <td><strong>{{.D.estimated_shipment_date}}</strong></td>
+          </tr>
+          {{end}}
+          {{if .HasValue "gross_weight"}}
+          <tr>
+            <td>Gross Weight:</td>
+            <td><strong>{{.D.gross_weight}} {{.D.weight_unit}}</strong></td>
+          </tr>
+          {{end}}
+          {{if .HasValue "cbm"}}
+          <tr>
+            <td>Total Volume:</td>
+            <td><strong>{{.D.cbm}} CBM</strong></td>
+          </tr>
+          {{end}}
+        </table>
+        <table class="pi-details-table">
+          {{if .HasValue "mode_of_transport"}}
+          <tr>
+            <td>Mode of Transport:</td>
+            <td><strong>{{.D.mode_of_transport}}</strong></td>
+          </tr>
+          {{end}}
+          {{if .HasValue "net_weight"}}
+          <tr>
+            <td>Net Weight:</td>
+            <td><strong>{{.D.net_weight}} {{.D.weight_unit}}</strong></td>
+          </tr>
+          {{end}}
+          {{if .HasValue "container_type"}}
+          <tr>
+            <td>Container Type:</td>
+            <td><strong>{{.D.container_type}}</strong></td>
+          </tr>
+          {{end}}
+          {{if .HasValue "number_of_packages"}}
+          <tr>
+            <td>No. of Packages:</td>
+            <td><strong>{{.D.number_of_packages}}</strong></td>
+          </tr>
+          {{end}}
+          {{if .HasValue "packaging_type"}}
+          <tr>
+            <td>Packaging Type:</td>
+            <td><strong>{{.D.packaging_type}}</strong></td>
+          </tr>
+          {{end}}
+          {{if .HasValue "marks_and_numbers"}}
+          <tr>
+            <td>Marks & Numbers:</td>
+            <td><strong>{{.D.marks_and_numbers}}</strong></td>
+          </tr>
+          {{end}}
+        </table>
+      </div>
+      <div style="font-size: 8pt; color: #666; margin-top: 8px; font-style: italic;">
+        Note: Actual packing details, weights, and measurements will be confirmed in the final Commercial Invoice and Packing List upon completion of loading.
+      </div>
+    </div>
+
+    <!-- Footer Grid -->
+    <div class="pi-footer-grid">
+      <div class="pi-disclaimer-box">
+        This Proforma Invoice is issued in good faith as an estimate of the transaction. All values are subject to revision until the Final Commercial Invoice is issued post-shipment. Please refer to Page 2 for Standard Terms &amp; Conditions of Sale.
+      </div>
+
+      <div class="pi-signature-box">
+        <p>For and on behalf of,</p>
+        <strong class="pi-sign-name"><span class="{{.FieldClass "seller_name" "[Firm Name]"}}">{{.GetValue "seller_name" "[Firm Name]"}}</span></strong>
+        
+        <div class="pi-signature-images">
+          {{if .StampDataURI}}
+            <img src="{{.StampDataURI}}" class="pi-stamp">
+          {{end}}
+          {{if .SignatureDataURI}}
+            <img src="{{.SignatureDataURI}}" class="pi-sign">
+          {{end}}
+        </div>
+      </div>
+    </div>
+
+    <!-- Page 1 Footer -->
+    <div class="pi-footer">
+      Page 1 of 2
+    </div>
+  </div> <!-- END PAGE 1 -->
+
+  <!-- PAGE 2 -->
+  <div class="a4-container pi-page {{if .IsDraft}}watermarked{{end}}">
+    
+    <h3 class="pi-page-title">STANDARD TERMS &amp; CONDITIONS OF SALE</h3>
+    
+    <div class="pi-term">
+      <strong>1. Acceptance &amp; Validity</strong>
+      <p>This Proforma Invoice constitutes a firm offer to sell the described goods. It remains valid for <span class="{{.FieldClass "validity" "30 Days"}}">{{.GetValue "validity" "30 Days"}}</span>. The Buyer's remittance of payment or opening of a Letter of Credit constitutes full acceptance of these terms.</p>
+    </div>
+
+    <div class="pi-term">
+      <strong>2. Payment Terms</strong>
+      <p>Payment must be made in the currency specified on Page 1 to the designated bank account. The Buyer is responsible for all bank charges incurred outside the Seller's country. Delayed payments may result in suspension of shipment.</p>
+    </div>
+
+    <div class="pi-term">
+      <strong>3. Delivery &amp; Title</strong>
+      <p>Delivery is subject to the agreed Incoterms&reg; 2020 rules. Title to the goods shall not pass to the Buyer until full payment has been received by the Seller. Risk of loss passes according to the specified Incoterm.</p>
+    </div>
+
+    <div class="pi-term">
+      <strong>4. Shipment &amp; Documentation</strong>
+      <p>Partial shipments and transshipments are permitted unless explicitly stated otherwise on Page 1. The Seller shall provide standard export documentation including Commercial Invoice, Packing List, and Bill of Lading/Airway Bill. Additional documentation required by the Buyer must be agreed upon in writing prior to shipment.</p>
+    </div>
+
+    <div class="pi-term">
+      <strong>5. Force Majeure</strong>
+      <p>Neither party shall be held liable for any failure to perform its obligations if such failure is due to acts of God, war, blockades, epidemics, pandemics, strikes, governmental restrictions, sanctions, or any other causes beyond its reasonable control.</p>
+    </div>
+
+    <div class="pi-term">
+      <strong>6. Warranty &amp; Quality</strong>
+      <p>The Seller warrants that the goods supplied shall conform to the specifications, quality, and description stated on Page 1. Any claims regarding the quality or quantity of goods must be submitted in writing within 14 days of the arrival of goods at the destination port, supported by an independent surveyor's report.</p>
+    </div>
+
+    <div class="pi-term">
+      <strong>7. Inspection</strong>
+      <p>The Buyer or their authorized agent may inspect the goods prior to shipment at the Seller's premises upon reasonable notice. Pre-shipment inspection, if required, shall be at the Buyer's expense unless otherwise agreed.</p>
+    </div>
+
+    <div class="pi-term">
+      <strong>8. Compliance with Laws</strong>
+      <p>Both parties shall comply with all applicable export control regulations, trade sanctions, anti-corruption laws, and customs regulations of their respective jurisdictions. The Buyer shall not re-export the goods in violation of any applicable export restrictions.</p>
+    </div>
+
+    <div class="pi-term">
+      <strong>9. Limitation of Liability</strong>
+      <p>The Seller's total liability under this transaction shall in no event exceed the total invoice value of the goods. In no event shall either party be liable for indirect, incidental, consequential, or punitive damages.</p>
+    </div>
+
+    <div class="pi-term">
+      <strong>10. Governing Law &amp; Arbitration</strong>
+      <p>This agreement shall be governed by the United Nations Convention on Contracts for the International Sale of Goods (CISG). Any dispute arising out of or in connection with this contract shall be finally settled by arbitration under the Rules of Arbitration of the International Chamber of Commerce (ICC), and the place of arbitration shall be Singapore, unless otherwise agreed in writing by both parties.</p>
+    </div>
+
+    <!-- Page 2 Footer -->
+    <div class="pi-footer">
+      Page 2 of 2
+    </div>
+  </div> <!-- END PAGE 2 -->
+
+</body>
+</html>

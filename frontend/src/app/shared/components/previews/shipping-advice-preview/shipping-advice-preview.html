@@ -1,0 +1,381 @@
+<div class="a4-preview-wrapper">
+  <div class="a4-sheet" [class.watermarked]="isDraft()">
+
+    <!-- BLOCK 1-3: UNLK / SITPRO HEADER GRID -->
+    <table class="unlk-grid">
+      <colgroup>
+        <col style="width: 50%;" />
+        <col style="width: 50%;" />
+      </colgroup>
+      <tr>
+        <td class="unlk-cell">
+          <span class="cell-lbl">1. Exporter / Shipper (Issuer of Shipping Advice)</span>
+          <div class="shipper-brand-row">
+            <img *ngIf="parsedData?.firm_logo_path || parsedData?.seller_logo"
+              [src]="getImageUrl(parsedData?.firm_logo_path || parsedData?.seller_logo)" class="firm-logo" alt="Logo" />
+            <div *ngIf="!parsedData?.firm_logo_path && !parsedData?.seller_logo" class="firm-name-lg">
+              {{ getValue('seller_name', 'EXPORTER') }}
+            </div>
+          </div>
+          <div class="cell-val-bold">{{ getValue('seller_name') }}</div>
+          <div class="cell-val-sub">{{ getValue('seller_address') }}</div>
+          <div class="cell-val-sub">
+            Tel: {{ getValue('seller_phone', '—') }} • Email: {{ getValue('seller_email', '—') }}
+          </div>
+          <div class="cell-val-sub" *ngIf="parsedData?.shipper_tax_id">
+            Tax / Reg / IEC: <strong>{{ parsedData.shipper_tax_id }}</strong>
+          </div>
+        </td>
+
+        <td class="unlk-cell" style="padding: 0;">
+          <div class="title-strip">
+            <div>
+              <div class="doc-title">SHIPPING ADVICE</div>
+              <div class="doc-subtitle">Notice of Shipment &amp; Carrier Dispatch • ICC Incoterms® 2020</div>
+            </div>
+            <div style="text-align: right;">
+              <span class="badge-sky">VESSEL DISPATCHED</span>
+            </div>
+          </div>
+          <table class="nested-meta">
+            <tr>
+              <td class="nm-cell br bb">
+                <span class="cell-lbl">Shipping Advice No.</span>
+                <div class="cell-val-bold" style="color: #0c4a6e;">{{ doc?.doc_number || getValue('doc_number') }}</div>
+              </td>
+              <td class="nm-cell bb">
+                <span class="cell-lbl">Date of Advice</span>
+                <div class="cell-val-bold">{{ getValue('date', getValue('today_str')) }}</div>
+              </td>
+            </tr>
+            <tr>
+              <td class="nm-cell br bb">
+                <span class="cell-lbl">Export Invoice No.</span>
+                <div class="cell-val">
+                  <app-inline-doc-field [value]="getCommercialInvoiceRef()"
+                    [rawValue]="parsedData?.commercial_invoice_ref" placeholder="Enter Commercial Invoice Ref"
+                    [editable]="inlineEditable" [editAll]="isFieldEditMode" [bold]="true"
+                    (commit)="commitField('commercial_invoice_ref', $event)"></app-inline-doc-field>
+                </div>
+              </td>
+              <td class="nm-cell bb">
+                <span class="cell-lbl">PO / Contract Ref</span>
+                <div class="cell-val">
+                  <app-inline-doc-field [value]="getValue('po_reference')" [rawValue]="parsedData?.po_reference"
+                    placeholder="Enter PO / Contract Ref" [editable]="inlineEditable" [editAll]="isFieldEditMode"
+                    [bold]="true" (commit)="commitField('po_reference', $event)"></app-inline-doc-field>
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <td class="nm-cell br">
+                <span class="cell-lbl">L/C No. / Payment Term</span>
+                <div class="cell-val">
+                  <app-inline-doc-field
+                    [value]="parsedData?.lc_number ? parsedData.lc_number : (isLC() ? 'L/C Ref (Click to fill)' : getValue('payment_method', '—'))"
+                    [rawValue]="parsedData?.lc_number" placeholder="Enter L/C No. / Payment Ref"
+                    [editable]="inlineEditable" [editAll]="isFieldEditMode" [bold]="true"
+                    (commit)="commitField('lc_number', $event)"></app-inline-doc-field>
+                </div>
+              </td>
+              <td class="nm-cell">
+                <span class="cell-lbl">Incoterms® 2020 Rule</span>
+                <div class="cell-val-bold">{{ formattedIncotermRule }}</div>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+
+    <!-- BLOCK 4-5: CONSIGNEE & NOTIFY PARTY -->
+    <table class="unlk-grid" style="border-top: none;">
+      <colgroup>
+        <col style="width: 50%;" />
+        <col style="width: 50%;" />
+      </colgroup>
+      <tr>
+        <td class="unlk-cell">
+          <span class="cell-lbl">2. Consignee / Buyer (Named Receiver)</span>
+          <div class="cell-val-bold">{{ getValue('buyer_name', getValue('consignee_name')) }}</div>
+          <div class="cell-val-sub">{{ getValue('buyer_address', getValue('consignee_address')) }}</div>
+          <div class="cell-val-sub" *ngIf="parsedData?.buyer_phone || parsedData?.buyer_email">
+            <span *ngIf="parsedData?.buyer_phone">Tel: {{ parsedData.buyer_phone }}</span>
+            <span *ngIf="parsedData?.buyer_phone && parsedData?.buyer_email"> • </span>
+            <span *ngIf="parsedData?.buyer_email">Email: {{ parsedData.buyer_email }}</span>
+          </div>
+          <div class="cell-val-sub" *ngIf="parsedData?.buyer_tax_id">
+            Buyer Tax ID: <strong>{{ parsedData.buyer_tax_id }}</strong>
+          </div>
+        </td>
+        <td class="unlk-cell">
+          <span class="cell-lbl">3. Notify Party / Destination Customs Agent</span>
+          <div class="cell-val-bold">
+            <app-inline-doc-field [value]="getValue('notify_party_name', getValue('buyer_name'))"
+              [rawValue]="parsedData?.notify_party_name" placeholder="Notify Party Name"
+              [editable]="inlineEditable" [editAll]="isFieldEditMode" [bold]="true"
+              (commit)="commitField('notify_party_name', $event)"></app-inline-doc-field>
+          </div>
+          <div class="cell-val-sub">
+            <app-inline-doc-field [value]="getValue('notify_party_address', getValue('buyer_address'))"
+              [rawValue]="parsedData?.notify_party_address" placeholder="Notify Party Address"
+              [editable]="inlineEditable" [editAll]="isFieldEditMode"
+              (commit)="commitField('notify_party_address', $event)"></app-inline-doc-field>
+          </div>
+          <div class="cell-val-sub">
+            Destination Country: <strong>{{ getValue('destination_country_name', getValue('destination_country')) }}</strong>
+          </div>
+        </td>
+      </tr>
+    </table>
+
+    <!-- BLOCK 6-13: CARRIER, VOYAGE, CONTAINER & SCHEDULE MATRIX -->
+    <table class="unlk-grid" style="border-top: none;">
+      <colgroup>
+        <col style="width: 25%;" />
+        <col style="width: 25%;" />
+        <col style="width: 25%;" />
+        <col style="width: 25%;" />
+      </colgroup>
+      <tr>
+        <td class="unlk-cell">
+          <span class="cell-lbl">4. Mode of Transport</span>
+          <div class="cell-val-bold">
+            <app-inline-doc-field [value]="getValue('transport_mode', 'OCEAN')"
+              [rawValue]="parsedData?.transport_mode" placeholder="Ocean / Air / Road"
+              [editable]="inlineEditable" [editAll]="isFieldEditMode" [bold]="true"
+              (commit)="commitField('transport_mode', $event)"></app-inline-doc-field>
+          </div>
+        </td>
+        <td class="unlk-cell">
+          <span class="cell-lbl">5. Carrier / Shipping Line</span>
+          <div class="cell-val-bold">
+            <app-inline-doc-field [value]="getValue('carrier_name')" [rawValue]="parsedData?.carrier_name"
+              placeholder="Carrier Name / SCAC" [editable]="inlineEditable" [editAll]="isFieldEditMode" [bold]="true"
+              (commit)="commitField('carrier_name', $event)"></app-inline-doc-field>
+          </div>
+        </td>
+        <td class="unlk-cell">
+          <span class="cell-lbl">6. Vessel / Flight &amp; Voyage No.</span>
+          <div class="cell-val-bold">
+            <app-inline-doc-field [value]="getValue('vessel_name', 'TBA')" [rawValue]="parsedData?.vessel_name"
+              placeholder="Vessel / Flight" [editable]="inlineEditable" [editAll]="isFieldEditMode" [bold]="true"
+              (commit)="commitField('vessel_name', $event)"></app-inline-doc-field>
+            <span *ngIf="getValue('voyage_number', '') !== '—'">
+              / <app-inline-doc-field [value]="getValue('voyage_number')" [rawValue]="parsedData?.voyage_number"
+                placeholder="Voyage" [editable]="inlineEditable" [editAll]="isFieldEditMode" [bold]="true"
+                (commit)="commitField('voyage_number', $event)"></app-inline-doc-field>
+            </span>
+          </div>
+        </td>
+        <td class="unlk-cell">
+          <span class="cell-lbl">7. Master B/L or AWB No.</span>
+          <div class="cell-val-bold" style="color: #0c4a6e;">
+            <app-inline-doc-field [value]="getValue('bl_awb_number', getValue('bl_number', 'Pending B/L'))"
+              [rawValue]="parsedData?.bl_awb_number" placeholder="B/L or AWB No."
+              [editable]="inlineEditable" [editAll]="isFieldEditMode" [bold]="true"
+              (commit)="commitField('bl_awb_number', $event)"></app-inline-doc-field>
+          </div>
+        </td>
+      </tr>
+      <tr>
+        <td class="unlk-cell">
+          <span class="cell-lbl">8. Port / Place of Loading (POL)</span>
+          <div class="cell-val-bold">
+            <app-inline-doc-field [value]="formatLocation('port_of_loading')" [rawValue]="parsedData?.port_of_loading"
+              placeholder="Port of Loading" [editable]="inlineEditable" [editAll]="isFieldEditMode" [bold]="true"
+              (commit)="commitField('port_of_loading', $event)"></app-inline-doc-field>
+          </div>
+        </td>
+        <td class="unlk-cell">
+          <span class="cell-lbl">9. Port of Discharge (POD)</span>
+          <div class="cell-val-bold">
+            <app-inline-doc-field [value]="formatLocation('port_of_destination', 'port_of_discharge')"
+              [rawValue]="parsedData?.port_of_destination" placeholder="Port of Discharge"
+              [editable]="inlineEditable" [editAll]="isFieldEditMode" [bold]="true"
+              (commit)="commitField('port_of_destination', $event)"></app-inline-doc-field>
+          </div>
+        </td>
+        <td class="unlk-cell">
+          <span class="cell-lbl">10. ETD (Departure / On-Board)</span>
+          <div class="cell-val-bold">
+            <app-inline-doc-field [value]="getValue('etd')" [rawValue]="parsedData?.etd"
+              placeholder="ETD Date" [editable]="inlineEditable" [editAll]="isFieldEditMode" [bold]="true"
+              (commit)="commitField('etd', $event)"></app-inline-doc-field>
+          </div>
+        </td>
+        <td class="unlk-cell">
+          <span class="cell-lbl">11. ETA (Estimated Arrival)</span>
+          <div class="cell-val-bold">
+            <app-inline-doc-field [value]="getValue('eta')" [rawValue]="parsedData?.eta"
+              placeholder="ETA Date" [editable]="inlineEditable" [editAll]="isFieldEditMode" [bold]="true"
+              (commit)="commitField('eta', $event)"></app-inline-doc-field>
+          </div>
+        </td>
+      </tr>
+      <tr>
+        <td class="unlk-cell" colspan="2">
+          <span class="cell-lbl">12. Container &amp; Seal Numbers / Equipment</span>
+          <div class="cell-val-bold">
+            <app-inline-doc-field
+              [value]="getValue('container_numbers', getValue('container_number', 'LCL / To be advised'))"
+              [rawValue]="parsedData?.container_numbers" placeholder="Container / Seal No(s)"
+              [editable]="inlineEditable" [editAll]="isFieldEditMode" [bold]="true"
+              (commit)="commitField('container_numbers', $event)"></app-inline-doc-field>
+          </div>
+        </td>
+        <td class="unlk-cell">
+          <span class="cell-lbl">13. Country of Origin</span>
+          <div class="cell-val-bold">{{ getValue('origin_country', 'India') }}</div>
+        </td>
+        <td class="unlk-cell">
+          <span class="cell-lbl">14. Country of Final Destination</span>
+          <div class="cell-val-bold">{{ getValue('destination_country_name', getValue('destination_country')) }}</div>
+        </td>
+      </tr>
+    </table>
+
+    <!-- BLOCK 14: SHIPPED CARGO MANIFEST TABLE -->
+    <table class="unlk-grid cargo-table" style="border-top: none;">
+      <thead>
+        <tr>
+          <th style="width: 15%;">Marks &amp; Numbers</th>
+          <th style="width: 15%;">Packages</th>
+          <th style="width: 34%;">Description of Goods &amp; HS Tariff</th>
+          <th style="width: 20%;">Qty / Gross &amp; Net Wt / Vol</th>
+          <th style="width: 16%; text-align: right;">Shipped Value ({{ getIncotermCode() }})</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>
+            <app-inline-doc-field [value]="getValue('shipping_marks', 'N/M')" [rawValue]="parsedData?.shipping_marks"
+              placeholder="Shipping Marks" [editable]="inlineEditable" [editAll]="isFieldEditMode"
+              (commit)="commitField('shipping_marks', $event)"></app-inline-doc-field>
+          </td>
+          <td>{{ getValue('total_packages', '—') }} {{ getValue('package_type') }}</td>
+          <td>
+            <strong>{{ getValue('product_name') }}</strong><br />
+            <span class="hs-sub">HS Code: <code>{{ getValue('hs_code') }}</code></span>
+          </td>
+          <td>
+            <strong>{{ getValue('quantity') }} {{ getValue('quantity_unit', '') }}</strong><br />
+            Gross: {{ getValue('gross_weight') }}<br />
+            Net: {{ getValue('net_weight') }}<br />
+            Vol: {{ getValue('cbm') }} CBM
+          </td>
+          <td style="text-align: right;">
+            <strong>{{ getValue('currency', 'USD') }} {{ getValue('total_value', '—') }}</strong><br />
+            <span class="hs-sub">{{ getIncotermCode() }} Terms</span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <!-- BLOCK 15: DOCUMENTS ENCLOSED & DISPATCH TRACKING -->
+    <table class="unlk-grid" style="border-top: none;">
+      <colgroup>
+        <col style="width: 55%;" />
+        <col style="width: 45%;" />
+      </colgroup>
+      <tr>
+        <td class="unlk-cell">
+          <span class="cell-lbl">15. Accompanying Shipping Documents Enclosed / Issued</span>
+          <div class="cell-val">
+            <app-inline-doc-field [value]="getValue('docs_enclosed', getDocsEnclosedDefault())"
+              [rawValue]="parsedData?.docs_enclosed" placeholder="List B/L, Invoice, Packing List, COO, Insurance"
+              [editable]="inlineEditable" [editAll]="isFieldEditMode" [multiline]="true"
+              (commit)="commitField('docs_enclosed', $event)"></app-inline-doc-field>
+          </div>
+        </td>
+        <td class="unlk-cell">
+          <span class="cell-lbl">16. Original Document Dispatch Route &amp; Courier / Bank Ref</span>
+          <div class="cell-val-bold">
+            <app-inline-doc-field
+              [value]="getValue('dispatch_method', 'International Express Courier / Negotiating Bank Presentation')"
+              [rawValue]="parsedData?.dispatch_method" placeholder="Courier / Bank dispatch route"
+              [editable]="inlineEditable" [editAll]="isFieldEditMode" [bold]="true"
+              (commit)="commitField('dispatch_method', $event)"></app-inline-doc-field>
+          </div>
+          <div class="cell-val-sub" style="margin-top: 3px;">
+            Tracking / Presentation Ref:
+            <app-inline-doc-field
+              [value]="getValue('courier_tracking', isLC() ? 'Bank Presentation (UCP 600)' : 'AWB Pending Courier')"
+              [rawValue]="parsedData?.courier_tracking" placeholder="Courier AWB / Bank Ref"
+              [editable]="inlineEditable" [editAll]="isFieldEditMode"
+              (commit)="commitField('courier_tracking', $event)"></app-inline-doc-field>
+          </div>
+        </td>
+      </tr>
+    </table>
+
+    <!-- BLOCK 16: CARGO INSURANCE & INCOTERMS 2020 NOTICE -->
+    <div class="insurance-box" [class.insured]="isInsuredIncoterm || isDeliveredIncoterm" [class.uninsured]="!isInsuredIncoterm && !isDeliveredIncoterm">
+      <div class="insurance-head-row">
+        <span class="insurance-title">17. CARGO INSURANCE &amp; INCOTERMS® 2020 RISK DECLARATION — {{ getInsuranceStatusText() }}</span>
+        <span class="insurance-policy">
+          Policy / Cert Ref:
+          <app-inline-doc-field
+            [value]="getValue('insurance_policy_no', isInsuredIncoterm ? 'Endorsed Policy Attached' : 'Buyer Open / Specific Policy')"
+            [rawValue]="parsedData?.insurance_policy_no" placeholder="Enter Policy / Certificate No."
+            [editable]="inlineEditable" [editAll]="isFieldEditMode" [bold]="true"
+            (commit)="commitField('insurance_policy_no', $event)"></app-inline-doc-field>
+        </span>
+      </div>
+      <div class="insurance-body">
+        <app-inline-doc-field [value]="getEffectiveInsuranceNotice()"
+          [rawValue]="parsedData?.insurance_warning" placeholder="Enter insurance & risk transfer clause"
+          [editable]="inlineEditable" [editAll]="isFieldEditMode" [multiline]="true"
+          (commit)="commitField('insurance_warning', $event)"></app-inline-doc-field>
+      </div>
+    </div>
+
+    <!-- BLOCK 17: LEGAL RESERVATION & AUTHORIZED SIGN-OFF FOOTER -->
+    <table class="unlk-grid" style="border-top: none;">
+      <colgroup>
+        <col style="width: 58%;" />
+        <col style="width: 42%;" />
+      </colgroup>
+      <tr>
+        <td class="unlk-cell" style="vertical-align: bottom;">
+          <span class="cell-lbl">Governing Statute &amp; Declarations</span>
+          <div class="legal-note">
+            <strong>{{ getValue('statute', 'ICC Incoterms® 2020') }}</strong><br />
+            We hereby certify that the goods described above have been dispatched per the carrier routing particulars stated herein.
+            Issued without prejudice to Master Bill of Lading / Air Waybill terms. Buyer is requested to verify all particulars immediately for import customs clearance.
+          </div>
+          <div class="hash-line">
+            Ref: {{ doc?.doc_number || getValue('doc_number') }} • Verification Hash: {{ getValue('verification_hash', 'REV-VERIFIED') }}
+          </div>
+        </td>
+        <td class="unlk-cell sig-cell">
+          <span class="cell-lbl">18. Shipper / Exporter Authentication</span>
+          <div class="gate-auth-media">
+            <div>
+              <img *ngIf="parsedData?.firm_signature_path || parsedData?.seller_signature"
+                [src]="getImageUrl(parsedData?.firm_signature_path || parsedData?.seller_signature)" class="sig-img" alt="Signature" />
+            </div>
+            <div>
+              <img *ngIf="parsedData?.firm_stamp_path || parsedData?.seller_stamp"
+                [src]="getImageUrl(parsedData?.firm_stamp_path || parsedData?.seller_stamp)" class="stamp-img" alt="Stamp" />
+            </div>
+          </div>
+          <div class="sig-title">
+            <app-inline-doc-field [value]="getValue('signatory_name', 'AUTHORIZED SIGNATORY')"
+              [rawValue]="parsedData?.signatory_name" placeholder="Signatory Name"
+              [editable]="inlineEditable" [editAll]="isFieldEditMode" [bold]="true"
+              (commit)="commitField('signatory_name', $event)"></app-inline-doc-field>
+          </div>
+          <div class="sig-sub">
+            <app-inline-doc-field [value]="getValue('signatory_title', 'Export Logistics & Dispatch')"
+              [rawValue]="parsedData?.signatory_title" placeholder="Role / Title"
+              [editable]="inlineEditable" [editAll]="isFieldEditMode"
+              (commit)="commitField('signatory_title', $event)"></app-inline-doc-field>
+          </div>
+          <div class="sig-sub">For <strong>{{ getValue('seller_name') }}</strong> • Issued: {{ getValue('date', getValue('today_str')) }}</div>
+        </td>
+      </tr>
+    </table>
+
+  </div>
+</div>

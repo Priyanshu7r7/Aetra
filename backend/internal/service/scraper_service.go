@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"exim-backend/internal/models"
+	"exim-backend/internal/utils"
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
 )
@@ -18,10 +19,16 @@ type ScraperService struct {
 	db     *gorm.DB
 	gemini *GeminiService
 	serper *SerperService
+	eping  *EPingClient
 }
 
 func NewScraperService(db *gorm.DB, gemini *GeminiService, serper *SerperService) *ScraperService {
-	return &ScraperService{db: db, gemini: gemini, serper: serper}
+	return &ScraperService{
+		db:     db,
+		gemini: gemini,
+		serper: serper,
+		eping:  NewEPingClient(),
+	}
 }
 
 // RunWeeklyScrape triggers the entire pipeline: Global Customs, ePing, Sanctions
@@ -69,9 +76,162 @@ func (s *ScraperService) RunWeeklyScrape() error {
 }
 
 func (s *ScraperService) scrapeEPing() error {
-	// Call WTO ePing API for SPS/TBT notifications.
-	// We will simulate a successful check since the actual WTO ePing RSS requires a specific URL token.
+	if s.eping == nil {
+		s.eping = NewEPingClient()
+	}
+
+	items, err := s.eping.FetchLatestNotifications(30)
+	if err != nil {
+		log.Printf("[WTO ePing] Error fetching live notifications: %v", err)
+		return err
+	}
+
+	log.Printf("[WTO ePing] Successfully fetched %d live WTO notifications", len(items))
+
+	for _, item := range items {
+		// Calculate a deterministic hash to prevent duplicate insertions
+		rawHashData := fmt.Sprintf("%s|%s|%s", item.DocumentSymbol, item.DistributionDate, item.TitlePlain)
+		hash := sha256.Sum256([]byte(rawHashData))
+		hashStr := hex.EncodeToString(hash[:])
+
+		var existing models.ComplianceUpdate
+		if err := s.db.Where("content_hash = ?", hashStr).First(&existing).Error; err == nil {
+			// Already tracked, skip (Zero-growth deduplication)
+			continue
+		}
+
+		countryCode := utils.NormalizeCountry(item.NotifyingMember)
+		hsPrefix := "GENERAL"
+		if item.HsCodeText != "" {
+			parts := strings.Split(item.HsCodeText, ",")
+			if len(parts) > 0 {
+				cleanCode := strings.TrimSpace(parts[0])
+				cleanCode = strings.ReplaceAll(cleanCode, ".", "")
+				if len(cleanCode) >= 2 {
+					if len(cleanCode) > 4 {
+						hsPrefix = cleanCode[:4]
+					} else {
+						hsPrefix = cleanCode
+					}
+				}
+			}
+		}
+
+		// Prepare structured proposed rule
+		rulePayload := map[string]interface{}{
+			"category_name":       fmt.Sprintf("WTO %s Alert (%s)", item.Area, item.NotifyingMember),
+			"document_symbol":     item.DocumentSymbol,
+			"notifying_member":    item.NotifyingMember,
+			"distribution_date":   item.DistributionDate,
+			"notification_type":   item.NotificationType,
+			"title":               item.TitlePlain,
+			"description":         item.DescriptionPlain,
+			"products":            item.ProductsFreeTextPlain,
+			"hs_code":             item.HsCodeText,
+			"link_to_wto_doc":     item.LinkToNotification,
+			"area":                item.Area,
+			"advisory_notes": []string{
+				fmt.Sprintf("WTO %s notification issued by %s on %s under document symbol %s.", item.Area, item.NotifyingMember, item.DistributionDate, item.DocumentSymbol),
+			},
+			"special_warning": fmt.Sprintf("Emergency or technical compliance update reported to WTO by %s. Verify import conformity before dispatch.", item.NotifyingMember),
+		}
+
+		ruleBytes, _ := json.Marshal(rulePayload)
+
+		update := models.ComplianceUpdate{
+			HSCodePrefix:       hsPrefix,
+			DestinationCountry: countryCode,
+			Source:             "WTO_EPING",
+			ProposedRuleJSON:   datatypes.JSON(ruleBytes),
+			ContentHash:        hashStr,
+			Status:             "PENDING",
+		}
+
+		if err := s.db.Create(&update).Error; err != nil {
+			log.Printf("[WTO ePing] Error creating compliance update for %s: %v", item.DocumentSymbol, err)
+			continue
+		}
+
+		log.Printf("[WTO ePing] Stored new compliance update: %s (%s - %s)", item.DocumentSymbol, countryCode, item.Area)
+	}
+
 	return nil
+}
+
+// ScrapeEPingNow allows triggering an immediate live sync of WTO ePing notifications.
+func (s *ScraperService) ScrapeEPingNow() (int, error) {
+	if s.eping == nil {
+		s.eping = NewEPingClient()
+	}
+
+	items, err := s.eping.FetchLatestNotifications(30)
+	if err != nil {
+		return 0, err
+	}
+
+	newCount := 0
+	for _, item := range items {
+		rawHashData := fmt.Sprintf("%s|%s|%s", item.DocumentSymbol, item.DistributionDate, item.TitlePlain)
+		hash := sha256.Sum256([]byte(rawHashData))
+		hashStr := hex.EncodeToString(hash[:])
+
+		var existing models.ComplianceUpdate
+		if err := s.db.Where("content_hash = ?", hashStr).First(&existing).Error; err == nil {
+			continue
+		}
+
+		countryCode := utils.NormalizeCountry(item.NotifyingMember)
+		hsPrefix := "GENERAL"
+		if item.HsCodeText != "" {
+			parts := strings.Split(item.HsCodeText, ",")
+			if len(parts) > 0 {
+				cleanCode := strings.TrimSpace(parts[0])
+				cleanCode = strings.ReplaceAll(cleanCode, ".", "")
+				if len(cleanCode) >= 2 {
+					if len(cleanCode) > 4 {
+						hsPrefix = cleanCode[:4]
+					} else {
+						hsPrefix = cleanCode
+					}
+				}
+			}
+		}
+
+		rulePayload := map[string]interface{}{
+			"category_name":       fmt.Sprintf("WTO %s Alert (%s)", item.Area, item.NotifyingMember),
+			"document_symbol":     item.DocumentSymbol,
+			"notifying_member":    item.NotifyingMember,
+			"distribution_date":   item.DistributionDate,
+			"notification_type":   item.NotificationType,
+			"title":               item.TitlePlain,
+			"description":         item.DescriptionPlain,
+			"products":            item.ProductsFreeTextPlain,
+			"hs_code":             item.HsCodeText,
+			"link_to_wto_doc":     item.LinkToNotification,
+			"area":                item.Area,
+			"advisory_notes": []string{
+				fmt.Sprintf("WTO %s notification issued by %s on %s under document symbol %s.", item.Area, item.NotifyingMember, item.DistributionDate, item.DocumentSymbol),
+			},
+			"special_warning": fmt.Sprintf("Emergency or technical compliance update reported to WTO by %s. Verify import conformity before dispatch.", item.NotifyingMember),
+		}
+
+		ruleBytes, _ := json.Marshal(rulePayload)
+
+		update := models.ComplianceUpdate{
+			HSCodePrefix:       hsPrefix,
+			DestinationCountry: countryCode,
+			Source:             "WTO_EPING",
+			ProposedRuleJSON:   datatypes.JSON(ruleBytes),
+			ContentHash:        hashStr,
+			Status:             "PENDING",
+		}
+
+		if err := s.db.Create(&update).Error; err == nil {
+			newCount++
+		}
+	}
+
+	return newCount, nil
 }
 
 // ProcessCountryChapter uses Serper.dev to find the latest customs rules, replacing the broken WITS API.

@@ -1,0 +1,161 @@
+<section class="kyb-panel" *ngIf="assessment">
+  <div class="kyb-head">
+    <div>
+      <span class="kyb-eyebrow">Buyer Identity &amp; Registration Numbers (Zero Paperwork)</span>
+      <div class="kyb-pill-row">
+        <span class="kyb-pill" [class.edd]="assessment.kyb_tier === 'EDD'" [class.std]="assessment.kyb_tier !== 'EDD'">
+          {{ assessment.kyb_tier === 'EDD' ? 'ENHANCED REVIEW (EDD)' : 'STANDARD TRADE CHECKS' }}
+        </span>
+        <span class="kyb-pill" [ngClass]="emailStatusClass">
+          {{ emailStatusLabel }}
+        </span>
+        <span class="kyb-pill neutral">
+          Shipping Profile {{ assessment.completeness?.completeness_pct || 0 }}% Ready
+        </span>
+      </div>
+    </div>
+
+    <div class="kyb-head-actions">
+      <button type="button" class="kyb-btn" [disabled]="isLoading" (click)="loadKyb()">
+        {{ isLoading ? 'Checking DNS…' : 'Refresh DNS' }}
+      </button>
+      <button type="button" class="kyb-btn" (click)="toggleHistory()">
+        Audit History{{ visibleHistoryLogs.length ? ' (' + visibleHistoryLogs.length + ')' : '' }} {{ showHistory ? '▲' : '▼' }}
+      </button>
+    </div>
+  </div>
+
+  <!-- Number-First Buyer Registration & Tax Validation Box -->
+  <div class="kyb-numbers-box">
+    <div class="kyb-numbers-head">
+      <div>
+        <strong>Buyer Tax &amp; Trade License Numbers</strong>
+        <span class="kyb-sub" style="margin-left: 8px;">Auto-fills your Quotations, PIs, Commercial Invoices &amp; B/L +
+          improves Sanctions matching</span>
+      </div>
+      <a *ngIf="assessment.tax_validation?.registry_url" [href]="assessment.tax_validation.registry_url" target="_blank"
+        rel="noopener noreferrer" class="kyb-reg-link">
+        Verify on {{ assessment.tax_validation.registry_name || 'Public Registry' }} ↗
+      </a>
+    </div>
+
+    <div class="kyb-numbers-form">
+      <div class="kyb-field">
+        <label>{{ assessment.tax_validation?.tax_label || 'Tax / VAT / TIN Number' }}</label>
+        <input type="text" [(ngModel)]="taxIdInput" [value]="taxIdInput"
+          appNormalizeInput="code"
+          style="text-transform: uppercase;"
+          (input)="taxIdInput = $any($event.target).value"
+          [placeholder]="assessment.tax_validation?.tax_placeholder || 'Enter Buyer Tax / VAT / TIN'">
+      </div>
+
+      <div class="kyb-field">
+        <label>{{ assessment.tax_validation?.reg_label || 'Company Registration / License No' }}</label>
+        <input type="text" [(ngModel)]="regNumberInput" [value]="regNumberInput"
+          appNormalizeInput="code"
+          style="text-transform: uppercase;"
+          (input)="regNumberInput = $any($event.target).value"
+          [placeholder]="assessment.tax_validation?.reg_placeholder || 'Enter Registration / License No'">
+      </div>
+
+      <button type="button" class="kyb-btn pri save-btn" [disabled]="isSavingNumbers" (click)="saveBuyerNumbers()">
+        {{ isSavingNumbers ? 'Saving…' : 'Save & Validate' }}
+      </button>
+    </div>
+
+    <div class="kyb-format-note" [ngClass]="taxFormatClass" *ngIf="assessment.tax_validation">
+      <strong *ngIf="assessment.tax_validation.format_status === 'VALID_FORMAT'">✓ Valid Format:</strong>
+      <strong *ngIf="assessment.tax_validation.format_status === 'INVALID_FORMAT'">✗ Format Check Failed:</strong>
+      <strong *ngIf="assessment.tax_validation.format_status === 'RECORDED'">✓ Recorded:</strong>
+      <span>{{ assessment.tax_validation.format_note }}</span>
+    </div>
+  </div>
+
+  <!-- Zero-Touch Silent Checks -->
+  <div class="kyb-checks-grid">
+    <div class="kyb-check-box">
+      <span class="kyb-lbl">Corporate Email &amp; Live Mail Server</span>
+      <strong [ngClass]="emailStatusClass">{{ assessment.email_check?.note }}</strong>
+      <span class="kyb-sub" *ngIf="assessment.email_check?.mx_hosts?.length">
+        Verified MX: {{ assessment.email_check.mx_hosts.join(', ') }}
+      </span>
+    </div>
+
+    <div class="kyb-check-box">
+      <span class="kyb-lbl">Invoice &amp; B/L Consignee Readiness</span>
+      <div class="kyb-chips">
+        <span class="kyb-chip" [class.ok]="assessment.completeness?.tax_id_present"
+          [class.missing]="!assessment.completeness?.tax_id_present">
+          {{ assessment.completeness?.tax_id_present ? '✓ Tax / TRN / EORI' : 'No Tax No Entered' }}
+        </span>
+        <span class="kyb-chip" [class.ok]="assessment.completeness?.address_present"
+          [class.missing]="!assessment.completeness?.address_present">
+          {{ assessment.completeness?.address_present ? '✓ Registered Address' : 'No Address' }}
+        </span>
+        <span class="kyb-chip" [class.ok]="assessment.completeness?.country_present"
+          [class.missing]="!assessment.completeness?.country_present">
+          {{ assessment.completeness?.country_present ? '✓ Country (' + (assessment.country_code || 'Set') + ')' : 'No
+          Country' }}
+        </span>
+        <span class="kyb-chip" [class.ok]="assessment.completeness?.phone_present"
+          [class.missing]="!assessment.completeness?.phone_present">
+          {{ assessment.completeness?.phone_present ? '✓ Phone' : 'No Phone' }}
+        </span>
+      </div>
+      <span class="kyb-sub warn" *ngIf="assessment.country_note">
+        Corridor Note: {{ assessment.country_note }}
+      </span>
+    </div>
+  </div>
+
+  <!-- EDD Advisory Bar -->
+  <div class="kyb-edd-bar" *ngIf="assessment.tier_reasons?.length">
+    <strong>Why Enhanced Review is active:</strong>
+    <span>{{ assessment.tier_reasons.join(' · ') }}</span>
+  </div>
+
+  <!-- Subtle Optional Backup Attachment Toggle (Hidden by default) -->
+  <div class="kyb-backup-footer">
+    <button type="button" class="kyb-link-btn" (click)="showBackupFiles = !showBackupFiles">
+      {{ showBackupFiles ? 'Hide optional file attachments ▲' : 'Optional: Attach file if bank or credit insurer
+      specifically gave one ▸' }}
+    </button>
+
+    <div class="kyb-backup-box" *ngIf="showBackupFiles">
+      <div class="kyb-backup-files" *ngIf="documents.length > 0">
+        <div class="kyb-backup-row" *ngFor="let doc of documents">
+          <span>{{ doc.file_name }}</span>
+          <div class="kyb-backup-actions">
+            <button type="button" class="kyb-btn sm" (click)="downloadDoc(doc)">Download</button>
+            <button type="button" class="kyb-btn sm danger" (click)="deleteDoc(doc)">Remove</button>
+          </div>
+        </div>
+      </div>
+      <label class="kyb-btn sm upload">
+        {{ uploadingBackup ? 'Uploading…' : '+ Attach Optional File (PDF / Image)' }}
+        <input type="file" accept=".pdf,.png,.jpg,.jpeg" hidden [disabled]="uploadingBackup"
+          (change)="onBackupFileSelected($event)">
+      </label>
+    </div>
+  </div>
+
+  <!-- Collapsible Clean Audit Timeline -->
+  <div class="kyb-history-wrap" *ngIf="showHistory">
+    <div class="kyb-lbl">Recent Manual Watchlist Scans (Latest 10)</div>
+    <div class="kyb-sub" *ngIf="loadingHistory">Loading history…</div>
+    <div class="kyb-sub" *ngIf="!loadingHistory && visibleHistoryLogs.length === 0">No manual scans run yet. Click Screen Buyer above to run a check.</div>
+    <div class="kyb-hist-list" *ngIf="visibleHistoryLogs.length > 0">
+      <div class="kyb-hist-row" *ngFor="let h of visibleHistoryLogs | slice:0:10">
+        <span class="kyb-hist-date">{{ h.screened_at | date:'d MMM y, h:mm a' }}</span>
+        <strong>{{ h.entity_type === 'PERSON' ? 'Key Contact' : 'Company' }} · {{ h.entity_name }}</strong>
+        <span class="kyb-pill" [class.ok]="h.result === 'CLEAR'" [class.warn]="h.result === 'POSSIBLE'"
+          [class.bad]="h.result === 'MATCH' || h.result === 'ERROR'">
+          {{ h.result }}
+        </span>
+        <span class="kyb-sub">{{ formatEngine(h.engine_mode) }} · {{ formatTrigger(h.trigger_event) }}</span>
+        <span class="kyb-pill" [ngClass]="tokenReceiptClass(h)">{{ formatTokenReceipt(h) }}</span>
+        <span class="kyb-sub bad" *ngIf="h.error_message">{{ h.error_message }}</span>
+      </div>
+    </div>
+  </div>
+</section>

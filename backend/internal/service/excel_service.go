@@ -40,13 +40,13 @@ func (s *ExcelService) GenerateDataPackExcel(token string) (*bytes.Buffer, error
 
 	// Define styles
 	headerStyle, _ := f.NewStyle(&excelize.Style{
-		Font: &excelize.Font{Bold: true, Size: 14, Color: "#ffffff"},
-		Fill: excelize.Fill{Type: "pattern", Color: []string{"#2a2a2a"}, Pattern: 1},
+		Font:      &excelize.Font{Bold: true, Size: 14, Color: "#ffffff"},
+		Fill:      excelize.Fill{Type: "pattern", Color: []string{"#2a2a2a"}, Pattern: 1},
 		Alignment: &excelize.Alignment{Horizontal: "center", Vertical: "center"},
 	})
 	categoryStyle, _ := f.NewStyle(&excelize.Style{
-		Font: &excelize.Font{Bold: true, Size: 12, Color: "#000000"},
-		Fill: excelize.Fill{Type: "pattern", Color: []string{"#e2efda"}, Pattern: 1},
+		Font:      &excelize.Font{Bold: true, Size: 12, Color: "#000000"},
+		Fill:      excelize.Fill{Type: "pattern", Color: []string{"#e2efda"}, Pattern: 1},
 		Alignment: &excelize.Alignment{Horizontal: "left", Vertical: "center"},
 	})
 	labelStyle, _ := f.NewStyle(&excelize.Style{

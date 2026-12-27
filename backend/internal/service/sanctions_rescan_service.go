@@ -3,36 +3,113 @@ package service
 import (
 	"exim-backend/internal/models"
 	"fmt"
+	"gorm.io/gorm"
 	"log"
 	"net/smtp"
 	"os"
 	"strings"
 	"sync"
 	"time"
-	"gorm.io/gorm"
 )
 
 // RunMidFlightRescan finds all active deals and safely re-screens them against the live Sanctions DB.
+// BUYER and PERSON entities are deduplicated per lead_id so multi-deal contacts are screened strictly once per cycle.
 func RunMidFlightRescan(leadService *LeadService, osClient *OpenSanctionsClient) {
 	db := leadService.DB()
 	log.Println("[SanctionsRescan] Starting mid-flight differential scan...")
 
-	// 1. Query all in-flight deals (pipeline_stage > 3 AND pipeline_stage < 9)
 	var deals []models.LeadProduct
-	if err := db.Where("pipeline_stage > 3 AND pipeline_stage < 9").Find(&deals).Error; err != nil {
+	if err := db.Where(activeDealSQLCondition, true).Find(&deals).Error; err != nil {
 		log.Printf("[SanctionsRescan] Error fetching deals: %v\n", err)
 		return
+	}
+
+	dealsByLead := make(map[uint][]models.LeadProduct)
+	for _, d := range deals {
+		dealsByLead[d.LeadID] = append(dealsByLead[d.LeadID], d)
 	}
 
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, 5) // max 5 concurrent workers
 
+	// Pass 1: Screen unique Leads (BUYER + PERSON) once per lead_id
+	for leadID, leadDeals := range dealsByLead {
+		wg.Add(1)
+		go func(leadID uint, leadDeals []models.LeadProduct) {
+			defer wg.Done()
+			sem <- struct{}{}
+			defer func() { <-sem }()
+
+			var lead models.Lead
+			if err := db.First(&lead, leadID).Error; err != nil {
+				return
+			}
+
+			buyerName := strings.TrimSpace(lead.OrganizationName)
+			if buyerName == "" {
+				buyerName = strings.TrimSpace(lead.ContactName)
+			}
+			personName := strings.TrimSpace(lead.ContactName)
+			if strings.EqualFold(buyerName, personName) {
+				personName = ""
+			}
+
+			refDeal := leadDeals[0]
+			countryCtx := strings.TrimSpace(lead.BuyerCountry)
+			if countryCtx == "" {
+				countryCtx = strings.TrimSpace(refDeal.DestinationCountry)
+			}
+
+			leadChanged := false
+			worsened := false
+			for _, pair := range []struct {
+				entityType string
+				entityName string
+			}{
+				{"BUYER", buyerName},
+				{"PERSON", personName},
+			} {
+				if strings.TrimSpace(pair.entityName) == "" {
+					continue
+				}
+				var latest models.SanctionsScreeningLog
+				if err := db.Where("lead_id = ? AND entity_type = ? AND is_latest = true", lead.ID, pair.entityType).First(&latest).Error; err != nil {
+					continue
+				}
+				oldStatus := latest.Result
+				if oldStatus == "UNSCREENED" || oldStatus == "" || oldStatus == "ERROR" {
+					continue
+				}
+				changed, isWorsened := rescreenCronEntity(db, osClient, refDeal, lead, pair.entityType, pair.entityName, oldStatus, countryCtx, false)
+				if changed {
+					leadChanged = true
+				}
+				if isWorsened {
+					worsened = true
+				}
+			}
+
+			if leadChanged {
+				_ = SyncLeadAndDealsFromBuyerScreening(db, lead.ID)
+			}
+			if worsened {
+				for _, d := range leadDeals {
+					RecalculateOverallComplianceStatus(db, d.ID)
+					flags := DetectRedFlags(db, d, lead)
+					SaveRedFlags(db, d.ID, flags)
+				}
+			}
+		}(leadID, leadDeals)
+	}
+	wg.Wait()
+
+	// Pass 2: Screen deal-specific parties (BANK, VESSEL, NOTIFY_PARTY) per deal
 	for _, deal := range deals {
 		wg.Add(1)
 		go func(deal models.LeadProduct) {
 			defer wg.Done()
-			sem <- struct{}{}        // acquire
-			defer func() { <-sem }() // release
+			sem <- struct{}{}
+			defer func() { <-sem }()
 
 			var lead models.Lead
 			if err := db.First(&lead, deal.LeadID).Error; err != nil {
@@ -44,107 +121,39 @@ func RunMidFlightRescan(leadService *LeadService, osClient *OpenSanctionsClient)
 				return
 			}
 
-			entities := map[string]string{
-				"BUYER":        lead.ContactName,
-				"BANK":         deal.BankName,
-				"VESSEL":       deal.VesselName,
-				"NOTIFY_PARTY": deal.NotifyPartyName,
-			}
-
+			partyChanged := false
 			worsened := false
-
-			for entityType, entityName := range entities {
-				if entityName == "" {
+			vesselName, exactIMO := ResolveDealVesselIMOAndName(db, osClient, deal)
+			for _, pair := range []struct {
+				entityType string
+				entityName string
+				exactIMO   string
+				exactSWIFT string
+			}{
+				{"BANK", deal.BankName, "", deal.BankSwift},
+				{"VESSEL", vesselName, exactIMO, ""},
+				{"NOTIFY_PARTY", deal.NotifyPartyName, "", ""},
+			} {
+				if strings.TrimSpace(pair.entityName) == "" && strings.TrimSpace(pair.exactIMO) == "" && strings.TrimSpace(pair.exactSWIFT) == "" {
 					continue
 				}
-
-				oldStatus := statusMap[entityType]
-				if oldStatus == "UNSCREENED" || oldStatus == "" {
-					continue // Only rescreen previously screened entities
-				}
-
-				// We don't have deal context here since we are just scanning the lead's base details
-				res, err := ScreenEntity(osClient, entityName, entityType, "")
-				if err != nil {
-					log.Printf("[SanctionsRescan] Error screening %s: %v\n", entityName, err)
+				oldStatus := statusMap[pair.entityType]
+				if oldStatus == "UNSCREENED" || oldStatus == "" || oldStatus == "ERROR" {
 					continue
 				}
-
-				newStatus := res.Result
-
-				isWorsened := false
-				if oldStatus == "CLEAR" && (newStatus == "POSSIBLE" || newStatus == "MATCH") {
-					isWorsened = true
-				} else if oldStatus == "POSSIBLE" && newStatus == "MATCH" {
-					isWorsened = true
+				changed, isWorsened := rescreenCronEntityWithIDs(db, osClient, deal, lead, pair.entityType, pair.entityName, oldStatus, strings.TrimSpace(deal.DestinationCountry), true, pair.exactIMO, pair.exactSWIFT)
+				if changed {
+					partyChanged = true
 				}
-
 				if isWorsened {
 					worsened = true
 				}
-
-				// Calculate StatusChange direction for the audit log
-				statusChange := "UNCHANGED"
-				if isWorsened {
-					statusChange = "WORSENED"
-				} else if (oldStatus == "MATCH" || oldStatus == "POSSIBLE") && newStatus == "CLEAR" {
-					statusChange = "IMPROVED"
-				}
-
-				// If IMPROVED, search the OFAC Monitor for the reason
-				var delistingHint string
-				if statusChange == "IMPROVED" {
-					event := SearchDelistingEvent(db, entityName)
-					if event != nil {
-						delistingHint = fmt.Sprintf("%s (%s): %s", event.Source, event.PublishedAt.Format("Jan 02"), event.ReasonText)
-					} else {
-						delistingHint = "Cleared by OpenSanctions API (Silent Vanish)"
-					}
-					
-					// Update monitoring TTL on the Lead
-					now := time.Now()
-					db.Model(&models.Lead{}).Where("id = ?", lead.ID).Updates(map[string]interface{}{
-						"monitoring_elevated":       true,
-						"monitoring_elevated_since": now,
-					})
-				}
-
-				// (Removed inline TTL check - moved to standalone cron job)
-
-				// We want to save the screening result if it changed AT ALL to maintain the timeline
-				if statusChange != "UNCHANGED" {
-					var dealIDPtr = &deal.ID
-					var leadIDPtr = &lead.ID
-					
-					var logRecord *models.SanctionsScreeningLog
-					if entityType == "BUYER" { 
-						logRecord, _ = SaveScreeningResult(db, res, nil, leadIDPtr, nil, "CRON_RESCAN")
-					} else {
-						logRecord, _ = SaveScreeningResult(db, res, dealIDPtr, nil, nil, "CRON_RESCAN")
-					}
-
-					// Update the extra audit fields
-					if logRecord != nil {
-						db.Model(&models.SanctionsScreeningLog{}).Where("id = ?", logRecord.ID).Updates(map[string]interface{}{
-							"status_change":         statusChange,
-							"delisting_reason_hint": delistingHint,
-						})
-						
-						// OFAC 50% Traversal on rescan (catches newly sanctioned owners)
-						if res.MatchedID != "" && res.Score != nil && *res.Score >= 0.80 {
-							go TraverseOwnershipAsync(osClient, res.MatchedID, logRecord.ID, db)
-						}
-					}
-				}
-
-				if isWorsened {
-					sendComplianceAlertEmail(db, lead.UserID, deal, lead, entityType, entityName, oldStatus, res)
-				}
 			}
 
-			if worsened {
+			// Recalculate whenever a party status improved (delisted) OR worsened
+			if partyChanged || worsened {
 				RecalculateOverallComplianceStatus(db, deal.ID)
-				flags := DetectRedFlags(deal, lead)
+				flags := DetectRedFlags(db, deal, lead)
 				SaveRedFlags(db, deal.ID, flags)
 			}
 		}(deal)
@@ -154,12 +163,106 @@ func RunMidFlightRescan(leadService *LeadService, osClient *OpenSanctionsClient)
 	log.Println("[SanctionsRescan] Mid-flight differential scan completed.")
 }
 
+func rescreenCronEntity(
+	db *gorm.DB,
+	osClient *OpenSanctionsClient,
+	deal models.LeadProduct,
+	lead models.Lead,
+	entityType string,
+	entityName string,
+	oldStatus string,
+	countryCtx string,
+	isDealScoped bool,
+) (changed bool, isWorsened bool) {
+	return rescreenCronEntityWithIDs(db, osClient, deal, lead, entityType, entityName, oldStatus, countryCtx, isDealScoped, "", "")
+}
+
+func rescreenCronEntityWithIDs(
+	db *gorm.DB,
+	osClient *OpenSanctionsClient,
+	deal models.LeadProduct,
+	lead models.Lead,
+	entityType string,
+	entityName string,
+	oldStatus string,
+	countryCtx string,
+	isDealScoped bool,
+	exactIMO string,
+	exactSWIFT string,
+) (changed bool, isWorsened bool) {
+	var res ScreeningResult
+	var err error
+	if entityType == "BUYER" {
+		res, err = ScreenEntityWithIdentifiersLocalOnly(osClient, entityName, entityType, countryCtx, lead.TaxID, lead.RegistrationNumber)
+	} else {
+		res, err = ScreenEntityLocalOnlyWithIDs(osClient, entityName, entityType, countryCtx, exactIMO, exactSWIFT)
+	}
+	if err != nil {
+		log.Printf("[SanctionsRescan] Error screening %s (%s): %v\n", entityName, entityType, err)
+		return false, false
+	}
+
+	newStatus := res.Result
+	if oldStatus == "CLEAR" && (newStatus == "POSSIBLE" || newStatus == "MATCH") {
+		isWorsened = true
+	} else if oldStatus == "POSSIBLE" && newStatus == "MATCH" {
+		isWorsened = true
+	}
+
+	statusChange := "UNCHANGED"
+	if isWorsened {
+		statusChange = "WORSENED"
+	} else if (oldStatus == "MATCH" || oldStatus == "POSSIBLE") && newStatus == "CLEAR" {
+		statusChange = "IMPROVED"
+	}
+
+	var delistingHint string
+	if statusChange == "IMPROVED" {
+		event := SearchDelistingEvent(db, entityName)
+		if event != nil {
+			delistingHint = fmt.Sprintf("%s (%s): %s", event.Source, event.PublishedAt.Format("Jan 02"), event.ReasonText)
+		} else {
+			delistingHint = "Cleared by watchlist API"
+		}
+		now := time.Now()
+		db.Model(&models.Lead{}).Where("id = ?", lead.ID).Updates(map[string]interface{}{
+			"monitoring_elevated":       true,
+			"monitoring_elevated_since": now,
+		})
+	}
+
+	if statusChange != "UNCHANGED" {
+		changed = true
+		var logRecord *models.SanctionsScreeningLog
+		if isDealScoped {
+			dealIDPtr := deal.ID
+			logRecord, _ = SaveScreeningResult(db, res, &dealIDPtr, nil, nil, "CRON_RESCAN")
+		} else {
+			leadIDPtr := lead.ID
+			logRecord, _ = SaveScreeningResult(db, res, nil, &leadIDPtr, nil, "CRON_RESCAN")
+		}
+		if logRecord != nil {
+			db.Model(&models.SanctionsScreeningLog{}).Where("id = ?", logRecord.ID).Updates(map[string]interface{}{
+				"status_change":         statusChange,
+				"delisting_reason_hint": delistingHint,
+				"tokens_used":           0,
+				"billing_tier":          BillingTierSystemMonitor,
+			})
+		}
+	}
+
+	if isWorsened {
+		sendComplianceAlertEmail(db, dealAlertRecipient(&deal, &lead), deal, lead, entityType, entityName, oldStatus, res)
+	}
+	return changed, isWorsened
+}
+
 // RevertExpiredElevatedMonitoring cleans up the 12-month TTL for monitoring_elevated flags.
 func RevertExpiredElevatedMonitoring(db *gorm.DB) {
 	log.Println("[Sanctions TTL] Checking for expired monitoring flags...")
-	
+
 	twelveMonthsAgo := time.Now().Add(-365 * 24 * time.Hour)
-	
+
 	res := db.Model(&models.Lead{}).
 		Where("monitoring_elevated = true AND monitoring_elevated_since < ?", twelveMonthsAgo).
 		Updates(map[string]interface{}{
@@ -187,21 +290,36 @@ func RescanElevatedLeads(db *gorm.DB, osClient *OpenSanctionsClient) {
 	}
 
 	for _, lead := range leads {
-		if lead.ContactName == "" {
+		buyerName := strings.TrimSpace(lead.OrganizationName)
+		if buyerName == "" {
+			buyerName = strings.TrimSpace(lead.ContactName)
+		}
+		if buyerName == "" {
 			continue
 		}
 
-		res, err := ScreenEntity(osClient, lead.ContactName, "BUYER", "")
+		res, err := ScreenEntityWithIdentifiersLocalOnly(osClient, buyerName, "BUYER", lead.BuyerCountry, lead.TaxID, lead.RegistrationNumber)
 		if err != nil {
-			log.Printf("[Sanctions Elevated] Error screening %s: %v", lead.ContactName, err)
+			log.Printf("[Sanctions Elevated] Error screening BUYER %s: %v", buyerName, err)
 			continue
 		}
 
-		// Only save if status changed from the current lead status
+		changed := false
 		if res.Result != lead.SanctionsStatus {
 			leadIDPtr := lead.ID
 			SaveScreeningResult(db, res, nil, &leadIDPtr, nil, "CRON_ELEVATED")
-			log.Printf("[Sanctions Elevated] %s status changed: %s → %s", lead.ContactName, lead.SanctionsStatus, res.Result)
+			changed = true
+			log.Printf("[Sanctions Elevated] %s status changed: %s → %s", buyerName, lead.SanctionsStatus, res.Result)
+		}
+		if personName := strings.TrimSpace(lead.ContactName); personName != "" && !strings.EqualFold(personName, buyerName) {
+			if pRes, pErr := ScreenEntityLocalOnly(osClient, personName, "PERSON", lead.BuyerCountry); pErr == nil && pRes.Result != "CLEAR" {
+				leadIDPtr := lead.ID
+				SaveScreeningResult(db, pRes, nil, &leadIDPtr, nil, "CRON_ELEVATED")
+				changed = true
+			}
+		}
+		if changed {
+			_ = SyncLeadAndDealsFromBuyerScreening(db, lead.ID)
 		}
 	}
 	log.Println("[Sanctions Elevated] Elevated monitoring scan completed.")
@@ -240,9 +358,11 @@ func sendComplianceAlertEmail(db *gorm.DB, userID uint, deal models.LeadProduct,
 
 	datasets := strings.Join(newRes.MatchedDatasets, ", ")
 
-	subject := fmt.Sprintf("⚠️ Compliance Alert — Action Required: Deal %d", deal.ID)
-	
-	body := fmt.Sprintf("Subject: %s\r\n"+
+	safeFrom := sanitizeEmailHeader(from)
+	safeTo := sanitizeEmailHeader(user.Email)
+	subject := sanitizeEmailHeader(fmt.Sprintf("⚠️ Compliance Alert — Action Required: Deal %d", deal.ID))
+
+	body := fmt.Sprintf("From: %s\r\nTo: %s\r\nSubject: %s\r\n"+
 		"Content-Type: text/plain; charset=utf-8\r\n\r\n"+
 		"A sanctions list was recently updated. One of the parties in your deal %s with %s has been flagged.\n\n"+
 		"%s: %s\n"+
@@ -252,20 +372,20 @@ func sendComplianceAlertEmail(db *gorm.DB, userID uint, deal models.LeadProduct,
 		"Matched With: %s\n"+
 		"Lists: %s\n\n"+
 		"Please log into Revoxim immediately and review this deal before proceeding with any shipment or document generation.\n\n"+
-		"Deal Link: %s", 
-		subject, deal.ProductName, lead.ContactName, 
-		entityType, entityName, 
-		oldResult, 
-		newRes.Result, 
-		scoreStr, 
-		newRes.MatchedCaption, 
-		datasets, 
+		"Deal Link: %s",
+		safeFrom, safeTo, subject, deal.ProductName, lead.ContactName,
+		entityType, entityName,
+		oldResult,
+		newRes.Result,
+		scoreStr,
+		newRes.MatchedCaption,
+		datasets,
 		dealLink)
 
 	auth := smtp.PlainAuth("", smtpUser, pass, host)
 	addr := fmt.Sprintf("%s:%s", host, port)
 
-	err := smtp.SendMail(addr, auth, from, []string{user.Email}, []byte(body))
+	err := smtp.SendMail(addr, auth, safeFrom, []string{safeTo}, []byte(body))
 	if err != nil {
 		log.Printf("[SanctionsRescan] Failed to send compliance alert email to %s: %v\n", user.Email, err)
 	} else {

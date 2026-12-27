@@ -4,6 +4,11 @@
   </div>
 
   <div class="com-body">
+    <div *ngIf="hasPendingApproval" style="margin-bottom: 0.75rem; padding: 10px 12px; border-radius: 10px; background: rgba(245,158,11,0.14); border: 1px solid rgba(245,158,11,0.45); color: #f59e0b; font-size: 0.82rem; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+      <span>⏳ <strong>Pending Approval:</strong> A sanctions override request for this screening hit is awaiting Four-Eyes review.</span>
+      <a routerLink="/firm/approvals" (click)="cancel()" style="color: #fbbf24; font-weight: 700; text-decoration: none;">Open Approval Inbox →</a>
+    </div>
+
     <!-- Info block: Read-only summary -->
     <div class="com-summary-block">
       <div class="com-summary-row">
@@ -61,7 +66,7 @@
 
   <div class="com-footer">
     <button class="com-btn com-btn-cancel" (click)="cancel()" [disabled]="isSubmitting">Cancel</button>
-    <button class="com-btn com-btn-submit" (click)="submitOverride()" [disabled]="!isFormValid || isSubmitting">
+    <button class="com-btn com-btn-submit" (click)="submitOverride()" [disabled]="!isFormValid || isSubmitting || hasPendingApproval">
       <span *ngIf="!isSubmitting">Submit Review</span>
       <span *ngIf="isSubmitting">Submitting...</span>
     </button>

@@ -9,6 +9,11 @@
   </div>
   <div class="topnav-center">
     <a class="topnav-link" [class.active]="activeTab === 'dashboard'" href="#" (click)="setActiveTab('dashboard', $event)">Dashboard</a>
+    <a class="topnav-link" [class.active]="activeTab === 'buyers'" href="#" (click)="setActiveTab('buyers', $event)">Buyers Directory</a>
+    <a class="topnav-link" [class.active]="activeTab === 'billing'" href="#" (click)="setActiveTab('billing', $event)">
+      Billing &amp; Plans
+      <span *ngIf="openUpgradeLeadsCount > 0" style="background:#ef4444;color:#fff;border-radius:999px;padding:1px 6px;font-size:10px;margin-left:4px;">{{ openUpgradeLeadsCount }}</span>
+    </a>
     <a class="topnav-link" [class.active]="activeTab === 'registry'" href="#" (click)="setActiveTab('registry', $event)">Firm Registry</a>
     <a class="topnav-link" [class.active]="activeTab === 'compliance'" href="#" (click)="setActiveTab('compliance', $event)">Global Compliance</a>
     <a class="topnav-link" [class.active]="activeTab === 'health'" href="#" (click)="setActiveTab('health', $event)">Platform Health</a>
@@ -355,3 +360,88 @@
     <p>System-wide activity audit trail coming soon.</p>
   </div>
 </div>
+
+<!-- Buyers Directory Tab -->
+<div class="container animate-fadedown" *ngIf="activeTab === 'buyers'">
+  <div class="explorer-card glass-morphism mt-4">
+    <div class="explorer-header">
+      <div class="title-section">
+        <h2 style="color: white; margin: 0; font-size: 1.2rem;">Buyers Directory</h2>
+        <p class="subtitle" style="margin: 0; margin-top: 4px;">Network of captured buyers from shared deals.</p>
+      </div>
+      <div class="filter-actions">
+        <button class="btn-primary" (click)="exportBuyersExcel()">
+          Export Excel
+        </button>
+      </div>
+    </div>
+
+    <div class="table-container">
+      <table class="premium-table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Name</th>
+            <th>Company</th>
+            <th>Country</th>
+            <th>Registered At</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let b of buyers">
+            <td>
+              <div class="tenant-id">#{{ b.id }}</div>
+            </td>
+            <td>
+              <div class="tenant-identity">
+                <div class="tenant-avatar" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);">
+                  {{ b.name?.charAt(0) || 'B' }}
+                </div>
+                <div class="tenant-meta">
+                  <span class="tenant-name">{{ b.name }}</span>
+                  <span class="tenant-email">{{ b.email }}</span>
+                </div>
+              </div>
+            </td>
+            <td>{{ b.company_name || 'N/A' }}</td>
+            <td>
+              <span class="badge" style="background: rgba(255,255,255,0.1); color: #e2e8f0; padding: 4px 8px; border-radius: 4px; font-size: 0.8rem;">
+                {{ b.country || 'Unknown' }}
+              </span>
+            </td>
+            <td>
+              <div class="date-identity">
+                {{ formatDate(b.created_at) }}
+              </div>
+            </td>
+          </tr>
+          
+          <tr *ngIf="!loadingBuyers && buyers.length === 0">
+            <td colspan="5">
+              <div class="empty-state">
+                <div class="empty-icon">👥</div>
+                <h3>No Buyers Yet</h3>
+                <p>When exporters share deals, buyers who sign up will appear here.</p>
+              </div>
+            </td>
+          </tr>
+          
+          <tr *ngIf="loadingBuyers">
+            <td colspan="5">
+              <div class="loading-state">
+                <div class="premium-spinner"></div>
+                <p>Loading buyers...</p>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Billing, Plans & Upgrade Funnel -->
+<app-admin-billing-panel
+  *ngIf="activeTab === 'billing'"
+  (openLeadsCountChange)="openUpgradeLeadsCount = $event">
+</app-admin-billing-panel>

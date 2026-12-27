@@ -1,6 +1,8 @@
 package handler
 
 import (
+	"exim-backend/internal/authz"
+	"exim-backend/internal/middleware"
 	"exim-backend/internal/service"
 	"net/http"
 
@@ -16,10 +18,13 @@ func NewSearchHandler(searchService *service.SearchService) *SearchHandler {
 }
 
 func (h *SearchHandler) Search(c *gin.Context) {
-	firmID := c.GetUint("firm_id")
+	scope, ok := middleware.GetAccessScope(c)
+	if !ok {
+		scope = authz.SystemScope(getTargetFirmID(c))
+	}
 	query := c.Query("q")
 
-	results, err := h.searchService.GlobalSearch(firmID, query)
+	results, err := h.searchService.GlobalSearchScoped(scope, query)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to perform global search"})
 		return

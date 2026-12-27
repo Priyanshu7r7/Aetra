@@ -1,1195 +1,523 @@
-<ng-container *ngIf="lead && product && !loading">
+<!-- LOADING & ERROR STATES -->
+<div class="dw-skeleton-page" *ngIf="loading" aria-busy="true" aria-label="Loading Trade Workspace">
+  <div class="dw-skel-topbar">
+    <div class="dw-skel-progress"></div>
+  </div>
 
-  <!-- SECTION 2 — THE FULL-WIDTH STICKY DEAL HEADER BAR -->
-  <app-deal-header
-    [leadId]="leadId"
-    [product]="product"
-    [lead]="lead"
-    [pipelineStages]="pipelineStages"
-    [complianceStatus]="complianceStatus"
-    [activeTab]="activeTab"
-    (activeTabChange)="activeTab = $event"
-    (shareDeal)="generateShareLink()"
-    (shareDataPack)="generateDataPackLink()"
-    (openNotes)="scrollToElement('notes-accordion'); openNotesAccordion()"
-    (openHelp)="isHelpDrawerOpen = true"
-    (openHealthPanel)="toggleHealthPanel()"
-    (openProductIntelligence)="showProductIntelligence = true"
-    (openStudio)="goToStudio()">
-  </app-deal-header>
-
-  <div class="deal-workspace-container">
-
-  <!-- Share Deal Popup -->
-  <div *ngIf="showSharePopup" class="share-overlay" (click)="showSharePopup = false">
-    <div class="share-card" (click)="$event.stopPropagation()">
-      
-      <!-- Icon Header -->
-      <div class="share-icon-wrapper">
-        <div class="share-icon-glow"></div>
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-link-2"><path d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3m-6 0H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3"></path><line x1="8" y1="12" x2="16" y2="12"></line></svg>
-      </div>
-
-      <!-- Title & Text -->
-      <h3 class="share-title">{{ isGeneratingToken ? 'Generating Secure Link...' : 'Deal Status Link Ready' }}</h3>
-      <p class="share-desc">
-        Share this secure link with your buyer. They can track the deal's real-time progress, view status updates, and verify documents without needing an account.
-      </p>
-      
-      <!-- Copy Link Container -->
-      <div class="share-link-box">
-        <div class="link-input-wrapper" [class.loading]="isGeneratingToken">
-          <input *ngIf="!isGeneratingToken" type="text" [value]="shareUrl" readonly class="share-link-input" #shareInput>
-          <div *ngIf="isGeneratingToken" class="skeleton-line"></div>
+  <!-- Header Skeleton -->
+  <div class="dw-skel-header">
+    <div class="dw-skel-header-inner">
+      <div class="dw-skel-head-row">
+        <div class="dw-skel-head-left">
+          <span class="dw-skel dw-skel-circle"></span>
+          <span class="dw-skel dw-skel-title"></span>
+          <span class="dw-skel dw-skel-chip sm"></span>
+          <span class="dw-skel dw-skel-chip xs"></span>
         </div>
-        <button class="share-copy-btn" (click)="copyShareUrl()" [disabled]="isGeneratingToken" [class.disabled-btn]="isGeneratingToken">
-          <span *ngIf="!isGeneratingToken">Copy Link</span>
-          <span *ngIf="isGeneratingToken" style="opacity: 0.7;">Please wait...</span>
-        </button>
+        <div class="dw-skel-head-right">
+          <span class="dw-skel dw-skel-chip md"></span>
+          <span class="dw-skel dw-skel-chip sm"></span>
+          <span class="dw-skel dw-skel-chip sm"></span>
+          <span class="dw-skel dw-skel-btn-primary"></span>
+        </div>
       </div>
 
-      <!-- Actions -->
-      <button class="share-close-btn" (click)="showSharePopup = false">Return to Workspace</button>
+      <div class="dw-skel-meta-row">
+        <span class="dw-skel dw-skel-pill"></span>
+        <span class="dw-skel dw-skel-pill sm"></span>
+        <span class="dw-skel dw-skel-pill xs"></span>
+        <span class="dw-skel dw-skel-pill md"></span>
+        <span class="dw-skel dw-skel-pill sm"></span>
+      </div>
+
+      <div class="dw-skel-tabs-row">
+        <span class="dw-skel-tab active"><span class="dw-skel dw-skel-tab-bar"></span></span>
+        <span class="dw-skel-tab"><span class="dw-skel dw-skel-tab-bar md"></span></span>
+        <span class="dw-skel-tab"><span class="dw-skel dw-skel-tab-bar lg"></span></span>
+        <span class="dw-skel-tab"><span class="dw-skel dw-skel-tab-bar sm"></span></span>
+        <span class="dw-skel-tab"><span class="dw-skel dw-skel-tab-bar sm"></span></span>
+      </div>
     </div>
   </div>
 
-  <!-- Share Data Pack Popup (For Forwarders) -->
-  <div *ngIf="showDataPackModal" class="share-overlay" (click)="showDataPackModal = false">
-    <div class="share-card" (click)="$event.stopPropagation()">
-      
-      <!-- Icon Header -->
-      <div class="share-icon-wrapper" style="background: rgba(147, 51, 234, 0.1);">
-        <div class="share-icon-glow" style="background: radial-gradient(circle at 50% 50%, rgba(147,51,234,0.4) 0%, transparent 60%);"></div>
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#9333ea" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
-      </div>
-
-      <!-- Title & Text -->
-      <h3 class="share-title">{{ isGeneratingToken ? 'Generating Data Pack...' : 'Data Pack Link Ready' }}</h3>
-      <p class="share-desc">
-        Share this single link with your freight forwarder. It contains all 42 shipment data fields perfectly formatted as Excel, JSON, and PDF downloads.
-      </p>
-      
-      <!-- Copy Link Container -->
-      <div class="share-link-box" style="border: 1px solid #d8b4fe;">
-        <div class="link-input-wrapper" [class.loading]="isGeneratingToken">
-          <input *ngIf="!isGeneratingToken" type="text" [value]="dataPackUrl" readonly class="share-link-input" #dataPackInput>
-          <div *ngIf="isGeneratingToken" class="skeleton-line"></div>
-        </div>
-        <button class="share-copy-btn" (click)="copyDataPackUrl()" [disabled]="isGeneratingToken" [class.disabled-btn]="isGeneratingToken" style="background: #9333ea; color: white;">
-          <span *ngIf="!isGeneratingToken">Copy Link</span>
-          <span *ngIf="isGeneratingToken" style="opacity: 0.7;">Please wait...</span>
-        </button>
-      </div>
-
-      <!-- Actions -->
-      <button class="share-close-btn" (click)="showDataPackModal = false">Return to Workspace</button>
-    </div>
-  </div>
-
-  <!-- SECTION 2.1 — TAB NAVIGATION (MOVED TO HEADER) -->
-
-  <!-- SECTION 2.5 — BUYER SCREENING PANEL (COMPLIANCE TAB ONLY) -->
-  <div class="screening-panel" *ngIf="activeTab === 'COMPLIANCE' && complianceStatus">
-
-    <!-- ── BUYER SCREENING RESULT CARD ── -->
-    <ng-container *ngIf="complianceStatus.entities?.BUYER as buyer">
-
-      <!-- UNSCREENED STATE -->
-      <div class="screening-card unscreened" *ngIf="buyer.status === 'UNSCREENED'">
-        <div class="screening-card-header">
-          <div class="screening-icon">🛡️</div>
-          <div>
-            <div class="screening-title">Buyer Not Yet Screened</div>
-            <div class="screening-subtitle">Run a sanctions check on this buyer before proceeding.</div>
-          </div>
-          <button class="screening-run-btn" [disabled]="isScreening" (click)="runManualScreening()">
-            <svg *ngIf="isScreening" class="btn-spinner-sm" viewBox="0 0 24 24" fill="none">
-              <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2" stroke-dasharray="31.4 31.4" stroke-linecap="round"><animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="1s" repeatCount="indefinite" /></circle>
-            </svg>
-            {{ isScreening ? 'Screening...' : 'Run Screening' }}
-          </button>
-        </div>
-      </div>
-
-      <!-- SCREENED STATE (CLEAR / POSSIBLE / MATCH) -->
-      <div class="screening-card screened" *ngIf="buyer.status !== 'UNSCREENED'"
-           [class.result-clear]="buyer.status === 'CLEAR'"
-           [class.result-possible]="buyer.status === 'POSSIBLE'"
-           [class.result-match]="buyer.status === 'MATCH'">
-
-        <div class="screening-card-header">
-          <!-- Status Icon -->
-          <div class="screening-result-icon">
-            <span *ngIf="buyer.status === 'CLEAR'">✅</span>
-            <span *ngIf="buyer.status === 'POSSIBLE'">⚠️</span>
-            <span *ngIf="buyer.status === 'MATCH'">🔴</span>
-          </div>
-
-          <!-- Title + Entity -->
-          <div class="screening-card-info">
-            <div class="screening-title">
-              <span *ngIf="buyer.status === 'CLEAR'">No Sanctions Found</span>
-              <span *ngIf="buyer.status === 'POSSIBLE'">Possible Match — Action Required</span>
-              <span *ngIf="buyer.status === 'MATCH'">Confirmed Sanctions Match</span>
-            </div>
-            <div class="screening-subtitle">
-              Buyer: <strong>{{ buyer.entity_name }}</strong>
-              <span *ngIf="buyer.screened_at"> · Last screened {{ buyer.screened_at | date:'d MMM y, h:mm a' }}</span>
-            </div>
-            <!-- Match detail -->
-            <div class="screening-match-detail" *ngIf="buyer.status !== 'CLEAR'">
-              Matched: <strong>{{ buyer.matched_caption || buyer.triggered_alias }}</strong>
-              <span *ngIf="buyer.score"> ({{ buyer.score * 100 | number:'1.0-0' }}% confidence)</span>
-            </div>
-          </div>
-
-          <!-- Actions -->
-          <div class="screening-card-actions">
-            <button class="screening-run-btn secondary" [disabled]="isScreening" (click)="runManualScreening()" title="Re-run screening with latest data">
-              <svg *ngIf="isScreening" class="btn-spinner-sm" viewBox="0 0 24 24" fill="none">
-                <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2" stroke-dasharray="31.4 31.4" stroke-linecap="round"><animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="1s" repeatCount="indefinite" /></circle>
-              </svg>
-              <span *ngIf="!isScreening">↻</span>
-              {{ isScreening ? 'Re-screening...' : 'Re-Screen' }}
-            </button>
-            <button class="screening-run-btn" *ngIf="buyer.status === 'POSSIBLE'" (click)="openMatchIntelligenceForFirstPossible()">Review Match</button>
-            <button class="screening-run-btn danger" *ngIf="buyer.status === 'MATCH'" (click)="requestOverride()">Review & Override</button>
-            <button class="screening-run-btn secondary"
-              [disabled]="hasPendingOfac50 || isViewingCompliancePdf"
-              (click)="viewComplianceCertificate()">
-              <svg *ngIf="isViewingCompliancePdf" class="btn-spinner-sm" viewBox="0 0 24 24" fill="none">
-                <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2" stroke-dasharray="31.4 31.4" stroke-linecap="round"><animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="1s" repeatCount="indefinite" /></circle>
-              </svg>
-              <span *ngIf="!isViewingCompliancePdf">👁️</span>
-              {{ isViewingCompliancePdf ? 'Opening...' : 'View Report' }}
-            </button>
-            <button class="screening-run-btn"
-              [disabled]="hasPendingOfac50 || isDownloadingCompliancePdf"
-              (click)="downloadComplianceCertificate()">
-              <svg *ngIf="isDownloadingCompliancePdf" class="btn-spinner-sm" viewBox="0 0 24 24" fill="none">
-                <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2" stroke-dasharray="31.4 31.4" stroke-linecap="round"><animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="1s" repeatCount="indefinite" /></circle>
-              </svg>
-              {{ isDownloadingCompliancePdf ? 'Generating...' : '📄 Download Report' }}
-            </button>
-          </div>
-        </div>
-
-        <!-- ── AUDIT BRIEF (MAIN POINTS) ── -->
-        <div class="audit-brief-container">
-          <div class="audit-brief-title">Audit Report Summary</div>
-          <div class="audit-brief-grid">
-            <div class="brief-item">
-              <div class="brief-label">Entity Sanctions Check</div>
-              <div class="brief-value" [ngClass]="buyer.status === 'CLEAR' ? 'safe' : (buyer.status === 'MATCH' ? 'critical' : 'warn')">
-                <span class="dot" [ngClass]="buyer.status === 'CLEAR' ? 'safe-dot' : (buyer.status === 'MATCH' ? 'critical-dot' : 'warn-dot')"></span> 
-                {{ buyer.status === 'CLEAR' ? 'Passed' : (buyer.status === 'MATCH' ? 'Match Found' : 'Action Required') }}
-              </div>
-            </div>
-            
-            <div class="brief-item">
-              <div class="brief-label">OFAC 50% Rule (UBO)</div>
-              <div class="brief-value" [ngClass]="hasPendingOfac50 ? 'warn' : (getOfac50MatchEntities().length > 0 ? 'critical' : 'safe')">
-                <span class="dot" [ngClass]="hasPendingOfac50 ? 'warn-dot' : (getOfac50MatchEntities().length > 0 ? 'critical-dot' : 'safe-dot')"></span> 
-                {{ hasPendingOfac50 ? 'Analyzing...' : (getOfac50MatchEntities().length > 0 ? 'Match Found' : 'Clear') }}
-              </div>
-            </div>
-
-            <div class="brief-item">
-              <div class="brief-label">Behavioral Risk Flags</div>
-              <div class="brief-value" [ngClass]="complianceStatus?.red_flag_count > 0 ? 'warn' : 'safe'">
-                <span class="dot" [ngClass]="complianceStatus?.red_flag_count > 0 ? 'warn-dot' : 'safe-dot'"></span> 
-                {{ complianceStatus?.red_flag_count > 0 ? complianceStatus.red_flag_count + ' Flags Detected' : 'No Flags' }}
-              </div>
-            </div>
-
-            <div class="brief-item">
-              <div class="brief-label">Action Required</div>
-              <div class="brief-value" [ngClass]="complianceStatus?.overall_status === 'MATCH' || getOfac50MatchEntities().length > 0 ? 'critical' : 'info'">
-                <span class="dot" [ngClass]="complianceStatus?.overall_status === 'MATCH' || getOfac50MatchEntities().length > 0 ? 'critical-dot' : 'info-dot'"></span> 
-                {{ complianceStatus?.overall_status === 'MATCH' || getOfac50MatchEntities().length > 0 ? 'Block Deal' : (complianceStatus?.red_flag_count > 0 ? 'Review Advisory' : 'Proceed with Deal') }}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- ── MATCH DETAILS (IF POSSIBLE/MATCH) ── -->
-        <div class="match-details-container" *ngIf="buyer.status === 'MATCH' || buyer.status === 'POSSIBLE'">
-          <div class="match-details-box">
-            <div class="match-details-title">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-              Sanctions Match Details
-            </div>
-            
-            <div class="match-details-helper">
-              <div class="helper-header">
-                <strong>What does this mean?</strong>
-                <span>Our system found a record matching your buyer's name (or an alias) on a global government watchlist.</span>
-              </div>
-              <div class="helper-steps">
-                <div class="helper-step">
-                  <div class="step-icon">1</div>
-                  <div class="step-text">
-                    <strong>Review the Match:</strong> Compare your buyer's exact details (address, country) against the matched entity below.
-                  </div>
-                </div>
-                <div class="helper-step">
-                  <div class="step-icon">2</div>
-                  <div class="step-text">
-                    <strong>Double Verify:</strong> Click the secure verification link at the bottom to view the raw government data on the OpenSanctions directory.
-                  </div>
-                </div>
-                <div class="helper-step">
-                  <div class="step-icon">3</div>
-                  <div class="step-text">
-                    <strong>Take Action:</strong> Click the "Review Match" button above to formally accept or reject this match for your compliance audit log.
-                  </div>
-                </div>
-              </div>
-            </div>
-            
-            <div class="match-details-grid">
-              <div class="detail-row">
-                <span class="detail-label">Matched Entity Name</span>
-                <span class="detail-value highlight-red">{{ buyer.matched_caption || buyer.triggered_alias }}</span>
-              </div>
-              
-              <div class="detail-row" *ngIf="buyer.matched_countries?.length">
-                <span class="detail-label">Associated Countries</span>
-                <span class="detail-value">{{ formatCountries(buyer.matched_countries) }}</span>
-              </div>
-              
-              <div class="detail-row full-width" *ngIf="buyer.matched_aliases?.length">
-                <span class="detail-label">Known Aliases</span>
-                <span class="detail-value">{{ buyer.matched_aliases.join(', ') }}</span>
-              </div>
-              
-              <div class="detail-row full-width" *ngIf="buyer.matched_datasets?.length">
-                <span class="detail-label">Government Watchlist Sources</span>
-                <span class="detail-value">
-                  <span class="dataset-tag" *ngFor="let ds of buyer.matched_datasets">{{ formatDatasetName(ds) }}</span>
-                </span>
-              </div>
-              
-              <div class="detail-row full-width verify-row">
-                <div class="verify-content">
-                  <div class="verify-header">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4facfe" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
-                    <span class="detail-label" style="margin: 0; font-size: 0.85rem; color: #e2e8f0;">Independent Verification Link</span>
-                  </div>
-                  <span class="verify-desc">Cross-reference this data directly on the OpenSanctions global intelligence database.</span>
-                </div>
-                <a [href]="buyer.matched_id ? 'https://www.opensanctions.org/entities/' + buyer.matched_id : 'https://www.opensanctions.org/search/?q=' + (buyer.matched_caption || buyer.triggered_alias || '')" target="_blank" rel="noopener noreferrer" class="verify-link-btn">
-                  Verify Record ↗
-                </a>
-              </div>
-            </div>
-            
-            <!-- OFAC COUNTRY ALERT BANNER (10x Design) -->
-            <div class="ofac-country-alert" *ngIf="complianceStatus?.country_alert">
-              <div class="alert-header">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#f43f5e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
-                <span class="alert-title">Regulatory Notice</span>
-                <span class="alert-date">Issued: {{ complianceStatus.country_alert.date }}</span>
-              </div>
-              <div class="alert-content">
-                <h4>{{ complianceStatus.country_alert.title }}</h4>
-                <p>{{ complianceStatus.country_alert.message }}</p>
-                
-                <div class="rule-change-box" *ngIf="complianceStatus.country_alert.rule_change">
-                  <div class="rule-change-header">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
-                    <span>Official OFAC Rule Change Extract</span>
-                  </div>
-                  <p class="rule-text">{{ complianceStatus.country_alert.rule_change }}</p>
-                </div>
-              </div>
-            </div>
-
-          </div>
-        </div>
-
-        <!-- ── CLEAR DETAILS (IF CLEAR) ── -->
-        <div class="match-details-container safe" *ngIf="buyer.status === 'CLEAR' && !hasPendingOfac50 && getOfac50MatchEntities().length === 0">
-          <div class="match-details-box safe">
-            <div class="match-details-title safe-title">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
-              Clearance Certificate Details
-            </div>
-            
-            <div class="match-details-helper safe-helper">
-              <div class="helper-header">
-                <strong>What does this mean?</strong>
-                <span>Our system ran a comprehensive background check against global databases and found no matches.</span>
-              </div>
-              <div class="helper-steps">
-                <div class="helper-step safe-step">
-                  <div class="step-icon safe-icon">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                  </div>
-                  <div class="step-text">
-                    <strong>Global Watchlists:</strong> Scanned against OFAC, UN, EU, UK HMT, and 100+ other global sanctions lists. No exact or fuzzy matches found.
-                  </div>
-                </div>
-                <div class="helper-step safe-step">
-                  <div class="step-icon safe-icon">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                  </div>
-                  <div class="step-text">
-                    <strong>OFAC 50% Rule:</strong> Analyzed corporate ownership structures and ultimate beneficial owners (UBOs). No sanctioned ownership detected.
-                  </div>
-                </div>
-                <div class="helper-step safe-step">
-                  <div class="step-icon safe-icon">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                  </div>
-                  <div class="step-text">
-                    <strong>Next Steps:</strong> You are legally cleared to proceed with this deal. Download the Audit Report PDF to keep a formal record of this clearance.
-                  </div>
-                </div>
-              </div>
-            </div>
-            
-            <div class="match-details-grid">
-              <div class="detail-row">
-                <span class="detail-label">Screened Entity Name</span>
-                <span class="detail-value highlight-green">{{ buyer.name }}</span>
-              </div>
-              
-              <div class="detail-row">
-                <span class="detail-label">Country of Origin</span>
-                <span class="detail-value">{{ buyer.country || 'N/A' }}</span>
-              </div>
-              
-              <div class="detail-row full-width">
-                <span class="detail-label">Databases Queried</span>
-                <span class="detail-value">
-                  <span class="dataset-tag safe-tag">OFAC SDN</span>
-                  <span class="dataset-tag safe-tag">UN Security Council</span>
-                  <span class="dataset-tag safe-tag">EU Consolidated</span>
-                  <span class="dataset-tag safe-tag">UK HMT</span>
-                  <span class="dataset-tag safe-tag">OpenSanctions Master</span>
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- ── UBO / OFAC 50% MATCH DETAILS ── -->
-        <div class="match-details-container" *ngFor="let e of getOfac50MatchEntities()">
-          <div class="match-details-box" style="border-color: rgba(239, 68, 68, 0.4);">
-            <div class="match-details-title">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
-              🚨 UBO Sanctions Match (OFAC 50% Rule)
-            </div>
-            
-            <div class="match-details-helper" style="border-left-color: #ef4444;">
-              <div class="helper-header">
-                <strong>What does this mean?</strong>
-                <span>The buyer entity itself is not explicitly named on a watchlist, but our graph intelligence engine discovered that it is majority-owned by a sanctioned Ultimate Beneficial Owner (UBO).</span>
-              </div>
-              <div class="helper-steps">
-                <div class="helper-step" style="border-color: rgba(239, 68, 68, 0.2);">
-                  <div class="step-icon" style="background: rgba(239, 68, 68, 0.2); color: #ef4444;">1</div>
-                  <div class="step-text">
-                    <strong>Graph Traversal:</strong> We traced the corporate registry and found a sanctioned parent owner behind this shell company.
-                  </div>
-                </div>
-                <div class="helper-step" style="border-color: rgba(239, 68, 68, 0.2);">
-                  <div class="step-icon" style="background: rgba(239, 68, 68, 0.2); color: #ef4444;">2</div>
-                  <div class="step-text">
-                    <strong>OFAC 50% Liability:</strong> Under US law, any entity owned 50% or more by a sanctioned person is automatically blocked, even if the entity's name does not appear on any government watchlist.
-                  </div>
-                </div>
-                <div class="helper-step" style="border-color: rgba(239, 68, 68, 0.2);">
-                  <div class="step-icon" style="background: rgba(239, 68, 68, 0.2); color: #ef4444;">3</div>
-                  <div class="step-text">
-                    <strong>Action:</strong> <strong>You must block this deal immediately.</strong> Engaging in transactions with this entity carries the same legal penalties as transacting with the sanctioned owner directly.
-                  </div>
-                </div>
-              </div>
-            </div>
-            
-            <div class="match-details-grid">
-              <div class="detail-row full-width">
-                <span class="detail-label">Sanctioned Ultimate Beneficial Owner (UBO)</span>
-                <span class="detail-value highlight-red" style="font-size: 1.1rem;">{{ e.ofac50_owner_name }}</span>
-              </div>
-              
-              <div class="detail-row">
-                <span class="detail-label">Ownership Stake Detected</span>
-                <span class="detail-value" style="color: #f87171; font-weight: bold; font-size: 1.2rem;">{{ (e.ofac50_ownership_pct || 0) * 100 | number:'1.0-2' }}%</span>
-              </div>
-              
-              <div class="detail-row">
-                <span class="detail-label">Screened Shell Company</span>
-                <span class="detail-value">{{ buyer.name }}</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- UBO Pending row -->
-        <div class="screening-ofac-row" *ngIf="hasPendingOfac50">
-          <svg class="btn-spinner-sm" style="color: #6366f1;" viewBox="0 0 24 24" fill="none">
-            <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2" stroke-dasharray="31.4 31.4" stroke-linecap="round"><animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="1s" repeatCount="indefinite" /></circle>
-          </svg>
-          UBO / OFAC 50% ownership analysis in progress…
-        </div>
-      </div>
-    </ng-container>
-
-    <!-- CONFIRMED MATCH banner (still needed for deal lock state) -->
-    <div class="compliance-banner banner-match" *ngIf="complianceStatus?.overall_status === 'MATCH'">
-      <div class="banner-content">
-        <div class="banner-icon">🔴</div>
-        <div class="banner-text">
-          <strong>Deal Locked — Sanctions Match Detected</strong>
-          <span>All shipping documents are blocked until a compliance override is approved.</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- RED FLAGS ADVISORY (YELLOW) -->
-    <div class="compliance-advisory" *ngIf="complianceStatus.red_flag_count > 0">
-      <div class="advisory-header">
-        ⚠️ {{ complianceStatus.red_flag_count }} behavioral risk indicator(s) detected
-      </div>
-      <div class="advisory-flags">
-        <details class="red-flag-item" *ngFor="let flag of complianceStatus.red_flags" open>
-          <summary>
-            <span class="flag-pill" [ngClass]="flag.severity.toLowerCase()">{{ flag.severity }}</span> {{ flag.pattern_name }}
-          </summary>
-          <div class="flag-details">
-            <p>{{ flag.explanation }}</p>
-            <p><strong>Action required:</strong> {{ flag.action_required }}</p>
-          </div>
-        </details>
-      </div>
-    </div>
-
-  </div>
-
-
-
-
-  <!-- SECTION 3 — THE 7-PHASE PIPELINE STEPPER -->
-  <div *ngIf="activeTab === 'OVERVIEW'">
-  <section class="stepper-section" *ngIf="product">
-    <div class="stepper-card">
-      <div class="stepper-track">
-        <ng-container *ngFor="let phase of pipelineStages; let i = index; let last = last">
-          <div class="phase-col"
-               [class.completed]="(product.pipeline_stage || 1) > phase.id"
-               [class.active]="(product.pipeline_stage || 1) === phase.id && (product.pipeline_stage || 1) < 8"
-               [class.future]="(product.pipeline_stage || 1) < phase.id"
-               [class.selected]="viewingStageId === phase.id"
-               (click)="selectStage(phase.id)">
-            
-            <!-- Phase Node Circle -->
-            <div class="node-circle">
-              <!-- Completed Checkmark -->
-              <svg *ngIf="(product.pipeline_stage || 1) > phase.id" class="checkmark-svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="20 6 9 17 4 12"></polyline>
-              </svg>
-              
-              <!-- Active/Future Number -->
-              <span *ngIf="(product.pipeline_stage || 1) <= phase.id" class="node-number">{{ phase.id }}</span>
-              
-              <!-- Critical Amber Dot -->
-              <div *ngIf="[2, 5, 7].includes(phase.id)" class="critical-dot"></div>
-            </div>
-
-            <!-- Phase Name -->
-            <span class="phase-name">{{ PHASE_LABELS[phase.id] }}</span>
-            
-            <!-- Status Label -->
-            <span *ngIf="(product.pipeline_stage || 1) > phase.id && getPhaseCompletionDate(phase.id)" class="phase-sub completed-date">
-              {{ getPhaseCompletionDate(phase.id) }}
-            </span>
-            <span *ngIf="(product.pipeline_stage || 1) === phase.id && (product.pipeline_stage || 1) < 8" class="phase-sub active-label">
-              Current
-            </span>
-          </div>
-
-          <!-- Connecting Line -->
-          <div *ngIf="!last" class="connecting-line"
-               [class.completed]="(product.pipeline_stage || 1) > phase.id + 1"
-               [class.active-gradient]="(product.pipeline_stage || 1) === phase.id + 1 && (product.pipeline_stage || 1) < 8"
-               [class.future]="(product.pipeline_stage || 1) <= phase.id">
-          </div>
-        </ng-container>
-      </div>
-
-      <!-- Centered Progress Summary -->
-      <div class="stepper-summary">
-        {{ (product.pipeline_stage || 1) > 7 ? 7 : (product.pipeline_stage || 1) - 1 }} phases complete · {{ verifiedDocumentCount }} documents verified · Health {{ product.health_score || 0 }}%
-      </div>
-    </div>
-  </section>
-
-    <!-- SECTION 4 — THE "WHAT TO DO NOW" ACTION CARD -->
-    <ng-container *ngIf="product && getActionCardState() as card">
-      <div class="wtdn-card"
-           [style.background]="card.cardBg"
-           [style.border-left-color]="card.borderColor">
-
-        <!-- Row 1: Eyebrow label -->
-        <div class="wtdn-eyebrow" [style.color]="card.eyebrowColor">{{ card.eyebrow }}</div>
-
-        <!-- Row 2: Action title -->
-        <h2 class="wtdn-title">{{ card.title }}</h2>
-
-        <!-- Row 3: Explanation + Button / Checkmark -->
-        <div class="wtdn-footer">
-          <p class="wtdn-explanation">{{ card.explanation }}</p>
-
-          <!-- CTA Button (conditions 1–11, 13) -->
-          <button *ngIf="card.buttonLabel && !card.isComplete"
-                  class="wtdn-btn"
-                  [class.wtdn-btn-muted]="card.conditionId === 13"
-                  [style.background]="card.conditionId !== 13 ? card.accentColor : null"
-                  [disabled]="actionCardLoading || isUpdatingProduct"
-                  (click)="onActionCardClick()">
-            <ng-container *ngIf="!(actionCardLoading || isUpdatingProduct)">
-              {{ card.buttonLabel }}
-            </ng-container>
-            <ng-container *ngIf="actionCardLoading || isUpdatingProduct">
-              <svg class="wtdn-spinner" viewBox="0 0 24 24" fill="none">
-                <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.5"
-                        stroke-dasharray="31.4 31.4" stroke-linecap="round"/>
-              </svg>
-              Processing…
-            </ng-container>
-          </button>
-
-          <!-- Green Checkmark (condition 12 — deal closed) -->
-          <div *ngIf="card.isComplete" class="wtdn-complete-icon">
-            <svg viewBox="0 0 24 24" fill="none">
-              <circle cx="12" cy="12" r="11" stroke="#27C97E" stroke-width="1.5"/>
-              <path d="M7 12.5l3.5 3.5 6.5-7" stroke="#27C97E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-          </div>
-        </div>
-
-        <!-- Hidden file input for upload conditions (5, 8, 9) -->
-        <input type="file" #actionCardFileInput hidden
-               (change)="onActionCardFileSelected($event)"
-               accept=".pdf,.png,.jpg,.jpeg">
-      </div>
-    </ng-container>
-    <!-- SECTION 4.5 — HEALTH SCORE BREAKDOWN -->
-    <div class="health-inline-panel" [class.open]="showHealthPanel" *ngIf="product">
-      <div class="hip-header">
-        <div class="hip-title-group">
-          <h3 class="hip-title">Deal health score — {{ product.health_score || 0 }}/100</h3>
-          <div class="hip-progress-bar">
-            <div class="hip-progress-fill" 
-                 [style.width.%]="product.health_score || 0" 
-                 [style.background]="getHealthColor(product.health_score || 0)"></div>
-          </div>
-        </div>
-        <button class="hip-close" (click)="toggleHealthPanel()">×</button>
-      </div>
-
-      <div class="hip-grid">
-        <div *ngFor="let item of healthBreakdown" class="hip-criterion" [class.met]="item.met">
-          <div class="hip-crit-indicator">
-            <div class="hip-indicator-circle" [class.met]="item.met">
-              <svg *ngIf="item.met" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="20 6 9 17 4 12"></polyline>
-              </svg>
-            </div>
-          </div>
-          <div class="hip-crit-body">
-            <div class="hip-crit-row">
-              <span class="hip-crit-name">{{ item.name }}</span>
-              <span class="hip-crit-pts">{{ item.points_possible }} pts</span>
-            </div>
-            <div *ngIf="!item.met" class="hip-crit-action">
-              <ng-container *ngIf="item.action_if_not_met === 'Run screening now'; else plainText">
-                <a href="javascript:void(0)" (click)="runManualScreening()" style="color: #60a5fa; text-decoration: underline;">Run screening now</a>
-              </ng-container>
-              <ng-template #plainText>
-                {{ item.action_if_not_met }}
-              </ng-template>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- SECTION 4.5 — LIVE SHIPMENT TRACKING WIDGET -->
-    <section class="shipment-widget-section" style="margin-top: 2rem;">
-      <div class="wtdn-card" style="background: var(--bg-card); border: 1px solid var(--border-default); border-left: 4px solid var(--revoxim-blue); padding: 24px; border-radius: 16px; box-shadow: var(--revoxim-shadow-card); color: var(--text-primary);">
-        <h2 class="wtdn-title" style="margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.5rem; color: var(--text-primary);">
-          🚢 Live Shipment Tracking
-        </h2>
-
-        <!-- Link Form (if not linked) -->
-        <div *ngIf="!activeShipment" class="link-shipment-form" style="display: flex; gap: 1rem; align-items: center;">
-          <input type="text" [(ngModel)]="linkBlNumber" placeholder="Enter BL Number to link..." class="form-input" style="flex: 1; padding: 0.75rem 1rem; background: var(--bg-inset); border: 1px solid var(--border-default); border-radius: 8px; color: var(--text-primary);">
-          <button class="wtdn-btn" (click)="linkShipment()" [disabled]="isLinkingShipment" style="background: var(--revoxim-blue); color: white; padding: 0.75rem 1.5rem; border-radius: 8px; font-weight: 500; border: none; cursor: pointer;">
-            {{ isLinkingShipment ? 'Linking...' : 'Link Shipment' }}
-          </button>
-        </div>
-
-        <!-- Tracking Timeline (if linked) -->
-        <div *ngIf="activeShipment">
-          <app-shipment-timeline [shipment]="activeShipment"></app-shipment-timeline>
-        </div>
-      </div>
-    </section>
-
-       <!-- SECTION 5 — THE PHASE DETAIL PANEL -->
-    <section id="phase-detail-section" class="phase-detail-container" *ngIf="product">
-      <div class="phase-detail-card">
-
-        <!-- PANEL HEADER -->
-        <ng-container *ngIf="viewingStageId >= 8; else normalPhasePanel">
-           <div class="pdp-closed-state">
-             <svg class="pdp-closed-checkmark" viewBox="0 0 24 24" fill="none" width="48" height="48">
-               <circle cx="12" cy="12" r="11" stroke="#27C97E" stroke-width="1.5"/>
-               <path d="M7 12.5l3.5 3.5 6.5-7" stroke="#27C97E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-             </svg>
-             <h3 class="pdp-closed-heading">This deal is complete</h3>
-             <p class="pdp-closed-desc">All 7 phases have been completed. Payment has been received. All documents are stored in your vault.</p>
-             <div class="pdp-closed-actions">
-               <button class="btn-pdp-action-primary" (click)="scrollToElement('documents-hub-section')">View all documents</button>
-               <button class="btn-pdp-action-secondary" (click)="exportDealDiary()">Export deal diary PDF</button>
-             </div>
-           </div>
-        </ng-container>
-
-        <ng-template #normalPhasePanel>
-        <div class="pdp-header">
-          <div class="pdp-title-group">
-            <h3 class="pdp-phase-name">{{ PHASE_LABELS[viewingStageId] }}</h3>
-            <!-- State badges -->
-            <span class="pdp-status-badge badge-teal" *ngIf="viewingStageId === (product.pipeline_stage || 1)">Your current phase</span>
-            <span class="pdp-status-badge badge-green" *ngIf="viewingStageId < (product.pipeline_stage || 1)">Completed</span>
-            <span class="pdp-status-badge badge-grey" *ngIf="viewingStageId > (product.pipeline_stage || 1)">Upcoming</span>
-          </div>
-          <a class="pdp-learn-link" (click)="isHelpDrawerOpen = true">Learn about this phase →</a>
-        </div>
-
-        <!-- NOTICE BLOCK (when viewing different phase) -->
-        <div class="pdp-notice-block" *ngIf="viewingStageId !== (product.pipeline_stage || 1)">
-          You are viewing Phase {{ viewingStageId }} — {{ PHASE_LABELS[viewingStageId] }}. Your active phase is Phase {{ product.pipeline_stage || 1 }} — {{ PHASE_LABELS[product.pipeline_stage || 1] }}. Click the active phase node above to take action.
-        </div>
-
-        <!-- PHASE DESCRIPTION BLOCK -->
-        <div class="pdp-description-block">
-          <p class="pdp-description-text">{{ PHASE_DESCRIPTIONS[viewingStageId] }}</p>
-        </div>
-
-        <!-- CHECKLIST SECTION -->
-        <div class="pdp-checklist" id="phase-checklist-section">
-          <h4 class="pdp-checklist-title">Steps for this phase</h4>
-
-          <div class="pdp-checklist-container">
-            <ng-container *ngFor="let item of getSelectedPhaseChecklist(viewingStageId); let i = index">
-              <div class="pdp-checklist-row" *ngIf="!item.isHidden">
-                
-                <!-- Left Circle Indicator -->
-                <div class="pdp-checklist-circle"
-                     [class.circle-met]="item.isMet"
-                     [class.circle-unmet-active]="!item.isMet && viewingStageId === (product.pipeline_stage || 1)"
-                     [class.circle-unmet-inactive]="!item.isMet && viewingStageId !== (product.pipeline_stage || 1)">
-                  <svg *ngIf="item.isMet" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="pdp-check-svg">
-                    <polyline points="20 6 9 17 4 12"></polyline>
-                  </svg>
-                </div>
-
-                <!-- Centre Label & Notes -->
-                <div class="pdp-checklist-label-group">
-                  <span class="pdp-checklist-label" [class.label-met]="item.isMet">{{ item.label }}</span>
-                  <p class="pdp-checklist-note" *ngIf="item.note" [class.note-amber]="item.noteColor === 'amber'">{{ item.note }}</p>
-                </div>
-
-                <!-- Right Element (only active or past phases) -->
-                <div class="pdp-checklist-action" *ngIf="viewingStageId <= (product.pipeline_stage || 1)">
-                  
-                  <!-- Generic Manual Confirmation Button -->
-                  <ng-container *ngIf="item.isManual && item.actionType !== 'mark_payment_received'">
-                    <button *ngIf="!item.isMet" class="pdp-btn-action" (click)="setManualConfirmation(viewingStageId, item.manualKey, true)">
-                      Mark Complete
-                    </button>
-                    <button *ngIf="item.isMet" class="pdp-btn-undo" (click)="setManualConfirmation(viewingStageId, item.manualKey, false)">
-                      Undo
-                    </button>
-                  </ng-container>
-
-                  <!-- Phase 1 Item A: Generate/Send Quotation -->
-                  <button *ngIf="item.actionType === 'generate_quotation' && !item.isMet" 
-                          class="pdp-btn-action" 
-                          (click)="goToStudio('Quotation')">
-                    {{ getGeneratedDocStatus('Quotation').exists ? 'Send Quotation' : 'Generate Quotation' }}
-                  </button>
-
-                  <!-- Phase 1 Item B: Generate PI -->
-                  <button *ngIf="item.actionType === 'generate_pi' && !item.isMet" 
-                          class="pdp-btn-action" 
-                          (click)="goToStudio('ProformaInvoice')">
-                    Generate PI
-                  </button>
-
-                  <!-- Phase 1 Item C: Finalise PI -->
-                  <button *ngIf="item.actionType === 'finalize_pi' && !item.isMet" 
-                          class="pdp-btn-action" 
-                          (click)="finalizeDocById(getGeneratedDocStatus('ProformaInvoice').doc?.id || getGeneratedDocStatus('PI').doc?.id)">
-                    Finalise PI
-                  </button>
-
-                  <!-- Phase 2 Item B: Upload LC -->
-                  <ng-container *ngIf="item.actionType === 'upload_lc' && !item.isMet">
-                    <input type="file" #lcUploadPdp hidden (change)="uploadVaultDocument($event, 'lc')">
-                    <button class="pdp-btn-action" (click)="lcUploadPdp.click()">Upload LC</button>
-                  </ng-container>
-
-                  <!-- Phase 2 Item C: TT Confirmation (Handled by generic block) -->
-
-                  <!-- Phase 3 Item A: Inspection done (Handled by generic block) -->
-
-                  <!-- Phase 3 Item B: Generate Packing List -->
-                  <button *ngIf="item.actionType === 'generate_pl' && !item.isMet" 
-                          class="pdp-btn-action" 
-                          (click)="goToStudio('PackingList')">
-                    Generate
-                  </button>
-
-                  <!-- Phase 3 Item C: Shipping Instructions button / checkbox -->
-                  <div class="pdp-flex-row-gap" *ngIf="item.actionType === 'generate_si'">
-                    <ng-container *ngIf="item.manualKey === 'si_sent'">
-                      <button *ngIf="!item.isMet" class="pdp-btn-action" (click)="setManualConfirmation(3, 'si_sent', true)">Mark Sent</button>
-                      <button *ngIf="item.isMet" class="pdp-btn-undo" (click)="setManualConfirmation(3, 'si_sent', false)">Undo</button>
-                    </ng-container>
-                    <button *ngIf="!item.isMet" class="pdp-btn-action" (click)="goToStudio('ShippingInstructions')">Generate & Send</button>
-                  </div>
-
-                  <!-- Phase 4 Item A: CHA Briefed (Handled by generic block) -->
-
-                  <!-- Phase 4 Item B: Upload Shipping Bill -->
-                  <ng-container *ngIf="item.actionType === 'upload_sb' && !item.isMet">
-                    <input type="file" #sbUploadPdp hidden (change)="uploadVaultDocument($event, 'shipping_bill')">
-                    <button class="pdp-btn-action" (click)="sbUploadPdp.click()">Upload</button>
-                  </ng-container>
-
-                  <!-- Phase 5 Item A: BL reviewed (Handled by generic block) -->
-
-                  <!-- Phase 5 Item B: Upload BL -->
-                  <ng-container *ngIf="item.actionType === 'upload_bl' && !item.isMet">
-                    <input type="file" #blUploadPdp hidden (change)="uploadVaultDocument($event, 'bill_of_lading')">
-                    <button class="pdp-btn-action" (click)="blUploadPdp.click()">Upload BL</button>
-                  </ng-container>
-
-                  <!-- Phase 5 Item C: BL confirmed (Handled by generic block) -->
-
-                  <!-- Phase 6 Item A: Commercial Invoice -->
-                  <button *ngIf="item.actionType === 'generate_ci' && !item.isMet" 
-                          class="pdp-btn-action" 
-                          (click)="goToStudio('CommercialInvoice')">
-                    Generate CI
-                  </button>
-
-                  <!-- Phase 6 Item B: Certificate of Origin -->
-                  <button *ngIf="item.actionType === 'generate_coo' && !item.isMet" 
-                          class="pdp-btn-action" 
-                          (click)="goToStudio('CertificateOfOrigin')">
-                    Generate CoO
-                  </button>
-
-                  <!-- Phase 6 Item C: CoO certified (Handled by generic block) -->
-
-                  <!-- Phase 6 Item D: Docs ready (Handled by generic block) -->
-
-                  <!-- Phase 7 Item A: Docs presented (Handled by generic block) -->
-
-                  <!-- Phase 7 Item B: Payment received -->
-                  <ng-container *ngIf="item.actionType === 'mark_payment_received'">
-                    <button class="pdp-btn-action" *ngIf="!item.isMet" (click)="showPaymentConfirm = true">Mark payment received</button>
-                    <!-- Undo handled via standard activity log if needed -->
-                  </ng-container>
-
-                  <!-- Phase 7 Item C: Export Declaration filed -->
-                  <button *ngIf="item.actionType === 'mark_export_declaration_filed' && !item.isMet" 
-                          class="pdp-btn-action" 
-                          (click)="markExportDeclarationFiled()">
-                    Mark declaration filed
-                  </button>
-
-                </div>
-
-              </div>
-
-              <!-- Phase 2 Item A: Inline payment selection cards when unmet -->
-              <div class="pdp-inline-payment-cards" *ngIf="item.actionType === 'select_payment' && !product.payment_method && viewingStageId === (product.pipeline_stage || 1)">
-                <div class="pdp-payment-option-card" 
-                     *ngFor="let opt of PAYMENT_OPTIONS" 
-                     [class.selected]="product.payment_method === opt.value"
-                     (click)="setPaymentMethod(opt.value)">
-                  <div class="pdp-pay-header">
-                    <span class="pdp-pay-icon">{{ opt.icon }}</span>
-                    <span class="pdp-pay-name">{{ opt.label }}</span>
-                  </div>
-                  <span class="pdp-pay-details">{{ opt.desc }}</span>
-                </div>
-              </div>
-
-              <!-- Phase 7 Item B: Inline payment received confirmation for India firms -->
-              <div class="pdp-inline-payment-confirm" *ngIf="item.actionType === 'mark_payment_received' && showPaymentConfirm && viewingStageId === (product.pipeline_stage || 1)">
-                <p class="confirm-text">Confirm you have received payment for this deal in your bank account. This will record today as the payment date and close the deal.</p>
-                <div class="confirm-buttons">
-                  <button class="btn-confirm-yes" (click)="doMarkPaymentReceived()">Yes, payment received</button>
-                  <button class="btn-confirm-cancel" (click)="showPaymentConfirm = false">Cancel</button>
-                </div>
-              </div>
-
-            </ng-container>
-          </div>
-        </div>
-
-        <!-- DOCUMENTS SUBSECTION -->
-        <div class="pdp-documents-subsection">
-          <h5 class="pdp-docs-title">Documents for this phase</h5>
-          <div class="pdp-docs-carousel-container">
-            <ng-container *ngFor="let card of getPhaseDocCards(viewingStageId)">
-              <ng-container *ngTemplateOutlet="docCardTemplate; context: { card: card }"></ng-container>
-            </ng-container>
-          </div>
-        </div>
-
-        <!-- PHASE NAVIGATION ROW -->
-        <div class="pdp-navigation-row" *ngIf="viewingStageId === (product.pipeline_stage || 1); else pdpInactivePhaseView">
-          
-          <!-- LEFT SIDE: Revert Button -->
-          <div class="revert-container">
-            <button class="btn-pdp-revert" 
-                    *ngIf="(product.pipeline_stage || 1) >= 2"
-                    (click)="showRevertConfirm = true">
-              ← Back to {{ PHASE_LABELS[(product.pipeline_stage || 1) - 1] }}
-            </button>
-            <div *ngIf="(product.pipeline_stage || 1) < 2" style="width: 1px;"></div>
-
-            <!-- Inline Revert Confirmation Block -->
-            <div class="pdp-revert-confirm-inline" *ngIf="showRevertConfirm">
-              <div class="confirm-body">
-                <span class="warning-icon">⚠</span>
-                <span class="confirm-msg">Move back to {{ PHASE_LABELS[(product.pipeline_stage || 1) - 1] }}? Your activities, uploaded documents, and generated documents all stay exactly as they are — only the pipeline stage number changes back.</span>
-              </div>
-              <div class="confirm-actions">
-                <button class="btn-revert-confirm" (click)="updateProductStage((product.pipeline_stage || 1) - 1); showRevertConfirm = false">Yes, revert stage</button>
-                <button class="btn-revert-cancel" (click)="showRevertConfirm = false">Cancel</button>
-              </div>
-            </div>
-          </div>
-
-          <!-- RIGHT SIDE: Advance Button -->
-          <div class="advance-container">
-            <div class="advance-tooltip-wrapper" 
-                 [attr.data-tooltip]="!canActivePhaseAdvance() ? 'Complete all required steps above to advance.' : null">
-              <button class="btn-pdp-advance"
-                      [disabled]="!canActivePhaseAdvance() || isUpdatingProduct"
-                      [class.enabled]="canActivePhaseAdvance()"
-                      (click)="updateProductStage((product.pipeline_stage || 1) + 1)">
-                <span *ngIf="isUpdatingProduct" class="btn-spinner-sm"></span>
-                <span *ngIf="!isUpdatingProduct">{{ ADVANCE_LABELS[viewingStageId] }}</span>
-              </button>
-            </div>
-          </div>
-
-        </div>
-
-        <!-- Alternate View when viewing non-active phase -->
-        <ng-template #pdpInactivePhaseView>
-          <div class="pdp-inactive-nav-note">
-            You are viewing Phase {{ viewingStageId }}. Navigate to Phase {{ product.pipeline_stage || 1 }} to advance or revert.
-          </div>
-        </ng-template>
-      </ng-template>
-      </div>
-    </section>
-
-  <!-- SECTION 5.5 — THE DOCUMENTS HUB -->
-  <section class="documents-hub-section" id="documents-hub-section" *ngIf="product">
-    <div class="dh-card">
-      
-      <!-- Section Header Row -->
-      <div class="dh-header-row">
-        <h3 class="dh-title">Documents</h3>
-        <span class="dh-progress-text">
-          {{ getGlobalDocProgress().ready }} of {{ getGlobalDocProgress().total }} required ready
+  <!-- Main Guided Workspace Skeleton -->
+  <div class="deal-workspace-shell dw-skel-body">
+    <div class="guided-view-width">
+      <div class="dw-skel-sync-row">
+        <span class="dw-sync-pill">
+          <span class="dw-sync-dot"></span>
+          <span>Preparing Trade Workspace…</span>
         </span>
       </div>
 
-      <!-- Full-Width Progress Bar -->
-      <div class="dh-progress-bar-container">
-        <div class="dh-progress-bar-fill" [style.width.%]="getGlobalDocProgress().percent"></div>
+      <!-- Next Step Hero Card Skeleton -->
+      <div class="dw-skel-hero">
+        <div class="dw-skel-hero-copy">
+          <span class="dw-skel dw-skel-kicker"></span>
+          <span class="dw-skel dw-skel-hero-title"></span>
+          <span class="dw-skel dw-skel-subline"></span>
+        </div>
+        <span class="dw-skel dw-skel-btn-primary"></span>
       </div>
 
-      <!-- Phase Tab Row -->
-      <div class="dh-tabs-row">
-        <button class="dh-tab-pill"
-                [class.active]="selectedDocTabPhase === 0"
-                [class.inactive]="selectedDocTabPhase !== 0"
-                (click)="selectedDocTabPhase = 0">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 4px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
-          <span class="dh-tab-label">Vault Uploads</span>
-        </button>
-        <button *ngFor="let phaseId of [1, 2, 3, 4, 5, 6, 7]"
-                class="dh-tab-pill"
-                [class.active]="selectedDocTabPhase === phaseId"
-                [class.inactive]="selectedDocTabPhase !== phaseId"
-                (click)="selectedDocTabPhase = phaseId">
-          <span class="dh-tab-label">Phase {{ phaseId }}</span>
-          <span class="dh-tab-dot" [class]="'dot-' + getPhaseTabDotColor(phaseId)"></span>
-        </button>
-      </div>
-
-      <!-- Document Grid below the tabs -->
-      <div class="dh-docs-grid">
-        <ng-container *ngFor="let card of getPhaseDocCards(selectedDocTabPhase)">
-          <ng-container *ngTemplateOutlet="docCardTemplate; context: { card: card, isGrid: true }"></ng-container>
-        </ng-container>
-        <div class="dh-empty-grid-note" *ngIf="getPhaseDocCards(selectedDocTabPhase).length === 0">
-          No documents required for this phase.
-        </div>
-      </div>
-
-    </div>
-  </section>
-
-  <!-- REUSABLE DOCUMENT CARD TEMPLATE -->
-  <ng-template #docCardTemplate let-card="card" let-isGrid="isGrid">
-    <!-- GENERATED DOC CARD -->
-    <ng-container *ngIf="card.type === 'generated'">
-      <ng-container *ngIf="getGeneratedDocStatus(card.docType!) as docStatus">
-        
-        <!-- State 1: Generated type, not yet generated -->
-        <div *ngIf="!docStatus.exists" class="pdp-doc-card state-1" [class.dh-grid-card]="isGrid" (click)="goToStudio(card.docType!)">
-          <div class="pdp-doc-top">
-            <span class="pdp-doc-name">{{ card.name }}</span>
-            <span class="pdp-doc-meta">Not generated</span>
-          </div>
-          <div class="pdp-doc-bottom" style="margin-top: 12px;">
-            <button class="pdp-btn-action" style="width: 100%; justify-content: center;" (click)="$event.stopPropagation(); goToStudio(card.docType!)">
-              Generate Document
-            </button>
-          </div>
+      <!-- Stage Checklist Card Skeleton -->
+      <div class="dw-skel-card">
+        <div class="dw-skel-card-head">
+          <span class="dw-skel dw-skel-card-title"></span>
+          <span class="dw-skel dw-skel-subline wide"></span>
         </div>
 
-        <!-- State 2: Generated type, exists with status "draft" -->
-        <div *ngIf="docStatus.exists && docStatus.status === 'draft'" class="pdp-doc-card state-2" [class.dh-grid-card]="isGrid" (click)="finalizeDocById(docStatus.doc.id)">
-          <div class="pdp-doc-top">
-            <span class="pdp-doc-name">{{ card.name }}</span>
-            <span class="pdp-doc-badge badge-draft">Draft</span>
-          </div>
-          <div class="pdp-doc-bottom" style="margin-top: 12px;">
-            <button class="pdp-btn-action" style="width: 100%; justify-content: center; background: rgba(246,166,35,0.1); border-color: rgba(246,166,35,0.3); color: #F6A623;" (click)="$event.stopPropagation(); finalizeDocById(docStatus.doc.id)">
-              Finalise Document
-            </button>
-          </div>
-        </div>
-
-        <!-- State 3: Generated type, exists with status "final" -->
-        <div *ngIf="docStatus.exists && docStatus.status === 'final'" class="pdp-doc-card state-3" [class.dh-grid-card]="isGrid">
-          <div class="pdp-doc-top">
-            <div class="pdp-name-badge-row">
-              <span class="pdp-doc-name">{{ card.name }}</span>
-              <span class="pdp-doc-badge badge-final">✓ Final</span>
+        <div class="dw-skel-step-list">
+          <div class="dw-skel-step-row" *ngFor="let i of [1, 2]">
+            <div class="dw-skel-step-left">
+              <span class="dw-skel dw-skel-step-num"></span>
+              <div class="dw-skel-step-text">
+                <span class="dw-skel dw-skel-step-title"></span>
+                <span class="dw-skel dw-skel-subline"></span>
+              </div>
             </div>
-            <span class="pdp-doc-meta" *ngIf="docStatus.doc.doc_number">{{ docStatus.doc.doc_number }}</span>
-          </div>
-          <div class="pdp-doc-bottom">
-            <span class="pdp-doc-link state-3-download" (click)="openDoc(docStatus.doc)">Download</span>
-            <span class="pdp-doc-sep"> · </span>
-            <span class="pdp-doc-link state-3-send" (click)="sendDoc(docStatus.doc)">Send</span>
+            <span class="dw-skel dw-skel-btn-action"></span>
           </div>
         </div>
 
-      </ng-container>
-    </ng-container>
-
-    <!-- UPLOAD DOC CARD -->
-    <ng-container *ngIf="card.type === 'upload'">
-      <ng-container *ngIf="getDocForSlot(card.key) as uploadedDoc; else notUploaded">
-        <!-- State 5: Upload type, uploaded -->
-        <div class="pdp-doc-card state-5" [class.dh-grid-card]="isGrid">
-          <div class="pdp-doc-top">
-            <span class="pdp-doc-name">{{ card.name }}</span>
-            <span class="pdp-doc-badge badge-verified" *ngIf="uploadedDoc.is_verified">✓ Verified</span>
-            <span class="pdp-doc-badge badge-unverified" *ngIf="!uploadedDoc.is_verified" (click)="verifyDocument(uploadedDoc)">Uploaded · Verify →</span>
+        <div class="dw-skel-footer-rows">
+          <div class="dw-skel-hairline-row">
+            <span class="dw-skel dw-skel-line-md"></span>
+            <span class="dw-skel dw-skel-chip sm"></span>
           </div>
-          <div class="pdp-doc-bottom">
-            <span class="pdp-doc-meta">Vault copy safe</span>
+          <div class="dw-skel-hairline-row">
+            <span class="dw-skel dw-skel-line-lg"></span>
+            <span class="dw-skel dw-skel-chip xs"></span>
           </div>
-        </div>
-      </ng-container>
-      <!-- State 4: Upload type, not uploaded -->
-      <ng-template #notUploaded>
-        <div class="pdp-doc-card state-4 dropzone" 
-             [class.dh-grid-card]="isGrid"
-             [class.required]="card.required" 
-             [class.optional]="!card.required"
-             (click)="pdpSlotUpload.click()">
-          <input type="file" #pdpSlotUpload hidden (change)="uploadVaultDocument($event, card.key)">
-          
-          <!-- Top Row: Name and Badge -->
-          <div class="pdp-doc-top">
-            <span class="pdp-doc-name">{{ card.name }}</span>
-            <span class="pdp-doc-badge dropzone-badge" [class.badge-req]="card.required" [class.badge-opt]="!card.required">{{ card.required ? 'Required' : 'Optional' }}</span>
-          </div>
-
-          <!-- Bottom: Icon and Call to Action -->
-          <div class="dropzone-cta">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
-            <span class="cta-text">Click to browse files</span>
-          </div>
-        </div>
-      </ng-template>
-    </ng-container>
-  </ng-template>
-
-  <!-- SECTION 6 — THE ACTIVITY LOG -->
-  <app-activity-log #activityLog [product]="product" (activityAdded)="refreshProductStory(product)"></app-activity-log>
-
-  <!-- SECTION 7: THE BOTTOM ACCORDIONS -->
-  <div class="bottom-accordions-group">
-    
-    <app-shipment-details-accordion
-      [isExpanded]="isShipmentExpanded"
-      [product]="product"
-      [savingStatus]="shipmentSavingStatus"
-      (toggleExpand)="isShipmentExpanded = !isShipmentExpanded"
-      (shipmentChange)="onShipmentChange($event)">
-    </app-shipment-details-accordion>
-
-    <app-pnl-accordion
-      [isExpanded]="isPnlExpanded"
-      [dealCosts]="dealCosts"
-      [estimatedRevenue]="estimatedRevenue"
-      [totalCosts]="totalCosts"
-      [actualTotalCosts]="actualTotalCosts"
-      [grossProfit]="grossProfit"
-      [actualGrossProfit]="actualGrossProfit"
-      [marginPercentage]="marginPercentage"
-      [actualMarginPercentage]="actualMarginPercentage"
-      [liveMarginPercentage]="liveMarginPercentage"
-      [hasActualCosts]="hasActualCosts"
-      [showMarginAlert]="showMarginAlert"
-      [liveExchangeRate]="liveExchangeRate"
-      [editingCosts]="editingCosts"
-      [savingCosts]="savingCosts"
-      [costsForm]="costsForm"
-      [costCurrencies]="costCurrencies"
-      [product]="product"
-      (toggleExpand)="isPnlExpanded = !isPnlExpanded"
-      (toggleEdit)="toggleEditCosts()"
-      (save)="saveCosts()"
-      (useLiveRate)="applyLiveRate()">
-    </app-pnl-accordion>
-
-    <app-compliance-accordion
-      [isExpanded]="isComplianceExpanded"
-      [product]="product"
-      [complianceRule]="complianceRule"
-      [originFullName]="originFullName"
-      [destinationFullName]="destinationFullName"
-      [isFetchingCompliance]="isFetchingCompliance"
-      [complianceMessage]="complianceMessage"
-      (toggleExpand)="isComplianceExpanded = !isComplianceExpanded">
-    </app-compliance-accordion>
-
-    <app-deal-notes-accordion
-      [isExpanded]="isNotesExpanded"
-      [dealNotes]="dealNotes"
-      [dealNotesSavingStatus]="dealNotesSavingStatus"
-      (toggleExpand)="isNotesExpanded = !isNotesExpanded"
-      (notesChange)="onNotesChange($event)">
-    </app-deal-notes-accordion>
-
-  </div>
-
-
-
-
-<!-- Trade Academy -->
-
-
-  </div> <!-- End of OVERVIEW tab -->
-
-  <!-- Global Workspace Modals & Panels -->
-  <!-- Health Breakdown Panel (Slides down below stepper) -->
-  <div class="health-inline-panel" [class.open]="showHealthPanel" *ngIf="product" style="margin-top: 16px;">
-    <div class="health-panel-header">
-      <div style="display: flex; align-items: center; gap: 8px;">
-        <svg *ngIf="(product.health_score || 0) >= 80" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#27c97e" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
-        <svg *ngIf="(product.health_score || 0) >= 50 && (product.health_score || 0) < 80" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
-        <svg *ngIf="(product.health_score || 0) < 50" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2.5"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
-        <h3 style="margin:0; font-size: 1.1rem; font-weight: 800;">Deal Health: {{ product.health_score || 0 }}%</h3>
-      </div>
-      <button class="icon-btn-close" (click)="toggleHealthPanel()">✕</button>
-    </div>
-    
-    <div class="health-factors-grid" *ngIf="healthBreakdown.length">
-      <div class="health-factor-card" *ngFor="let factor of healthBreakdown" [ngClass]="factor.type">
-        <div class="factor-icon">
-          <span *ngIf="factor.type === 'positive'">+</span>
-          <span *ngIf="factor.type === 'negative'">−</span>
-        </div>
-        <div class="factor-content">
-          <div class="factor-title">{{ factor.label }}</div>
-          <div class="factor-desc">{{ factor.description }}</div>
-        </div>
-        <div class="factor-impact" [ngClass]="factor.type">
-          {{ factor.type === 'positive' ? '+' : '' }}{{ factor.impact }}
         </div>
       </div>
     </div>
-    <div *ngIf="!healthBreakdown.length" style="padding: 20px; text-align: center; color: var(--text-tertiary);">
-      Loading health analysis...
-    </div>
   </div>
+</div>
 
-  <app-command-palette 
-    [isOpen]="isCommandPaletteOpen" 
-    [categories]="commandCategories" 
-    (close)="isCommandPaletteOpen = false">
-  </app-command-palette>
+<div class="dw-state-box error" *ngIf="!loading && errorMessage">
+  <strong>Workspace Unavailable</strong>
+  <p>{{ errorMessage }}</p>
+</div>
 
-  <app-contextual-help-drawer
-    [isOpen]="isHelpDrawerOpen"
-    [currentPhase]="viewingStageId"
-    (close)="isHelpDrawerOpen = false">
-  </app-contextual-help-drawer>
+<!-- ACTIVE WORKSPACE -->
+<ng-container *ngIf="store.lead() as lead">
+  <ng-container *ngIf="store.product() as product">
+    <ng-container *ngIf="!loading">
 
-  <app-product-intelligence-modal
-    *ngIf="showProductIntelligence"
-    [productId]="product.id || 0"
-    [productName]="product.product_name || ''"
-    (close)="showProductIntelligence = false">
-  </app-product-intelligence-modal>
+      <!-- 1. UPGRADED COMMAND HEADER + 5 WORKSPACE TABS -->
+      <app-deal-header [leadId]="leadId" [product]="product" [lead]="lead" [pipelineStages]="pipelineStages"
+        [complianceStatus]="store.complianceStatus()" [activeTab]="store.activeTab()"
+        [shipmentCount]="store.workspaceDocState()?.shipment_vaults?.length || 0"
+        [blockerCount]="store.activePhaseGate().blockerCount" [activityCount]="product.activities?.length || 0"
+        [urgentReminderCount]="dealAttentionAlerts.length" [hasOverdueReminder]="dealHasOverdueReminder"
+        [netMarginPct]="pnl.activeEffectiveMargin" [totalDealValue]="store.totalDealValue()"
+        [canReassign]="canReassignDeal"
+        (activeTabChange)="setActiveTab($event)" (shareDeal)="generateShareLink()"
+        (shareDataPack)="generateDataPackLink()" (openNotes)="openNotesTab()" (openHelp)="isHelpDrawerOpen = true"
+        (openHealthPanel)="toggleHealthPanel()" (openProductIntelligence)="showProductIntelligence = !showProductIntelligence"
+        (openEditDeal)="isEditDealModalOpen = true" (openReassign)="isReassignModalOpen = true" (openStudio)="goToStudio()">
+      </app-deal-header>
 
-  <!-- MATCH INTELLIGENCE MODAL -->
-  <div class="modal-overlay" *ngIf="showMatchIntelligenceModal" (click)="closeMatchIntelligenceModal()">
-    <div class="modal-container" (click)="$event.stopPropagation()" style="max-width: 600px; padding: 0;">
-      <app-match-intelligence-card 
-        [screeningLog]="selectedScreeningLog!"
-        (overrideRequested)="onOverrideRequested($event)"
-        (cancelRequested)="closeMatchIntelligenceModal()">
-      </app-match-intelligence-card>
-    </div>
-  </div>
+      <div class="deal-workspace-shell" [class.pi-drawer-open]="showProductIntelligence">
 
-  <!-- COMPLIANCE OVERRIDE MODAL -->
-  <div class="modal-overlay" *ngIf="showOverrideModal" (click)="closeOverrideModal()">
-    <div class="modal-container" (click)="$event.stopPropagation()" style="max-width: 600px; padding: 0;">
-      <app-compliance-override-modal 
-        [screeningLog]="overrideLog!"
-        (overrideSubmitted)="onOverrideSubmitted()"
-        (cancelled)="closeOverrideModal()">
-      </app-compliance-override-modal>
-    </div>
-  </div>
+        <!-- STICKY DEAL REMINDER ALARM BANNER (Visible across ALL tabs when due <=24h / critical / overdue) -->
+        <div class="deal-alarm-banner" *ngIf="mostUrgentDealAlert as rem"
+          [ngClass]="'tier-' + rem.urgency.tier.toLowerCase()">
+          <div class="alarm-left">
+            <span class="alarm-dot"></span>
+            <span class="alarm-pill">{{ rem.urgency.badgeText }}</span>
+            <strong class="alarm-title">{{ rem.title }}</strong>
+            <span class="alarm-time">({{ rem.due_at | date:'d MMM, h:mm a' }})</span>
+            <span class="alarm-more" *ngIf="dealAttentionAlerts.length > 1">+{{ dealAttentionAlerts.length - 1 }}
+              more</span>
+          </div>
+          <div class="alarm-actions">
+            <button type="button" class="alarm-btn done" [disabled]="reminders.busyId() === rem.id"
+              (click)="reminders.markDone(rem.id)">✓ Mark Done</button>
+            <button type="button" class="alarm-btn snooze" [disabled]="reminders.busyId() === rem.id"
+              (click)="reminders.snooze(rem.id, 60)">Snooze 1h</button>
+            <button type="button" class="alarm-btn view" (click)="setActiveTab('activity')">Open Notes</button>
+          </div>
+        </div>
 
-  </div>
+        <!-- PINNED BUYER PLAYBOOK BANNER (Buyer-wide rules across all deals) -->
+        <div class="dw-playbook-banner" *ngIf="pinnedBuyerNotes.length > 0 && !hideBuyerPlaybookBanner">
+          <div class="dpb-left">
+            <span class="dpb-pill">📌 Buyer Playbook</span>
+            <span class="dpb-item" *ngFor="let pn of pinnedBuyerNotes; let last = last">
+              <strong>{{ buyerPlaybookCategoryLabel(pn.category) }}:</strong> {{ pn.body }}<span *ngIf="!last"> · </span>
+            </span>
+          </div>
+          <div class="dpb-actions">
+            <button type="button" class="dpb-link" (click)="openBuyerPlaybookPage()">Edit Rules ↗</button>
+            <button type="button" class="dpb-close" title="Hide for this session" (click)="hideBuyerPlaybookBanner = true">✕</button>
+          </div>
+        </div>
+
+        <!-- INLINE ENTERPRISE DEAL HEALTH PANEL -->
+        <div class="health-inline-panel" [class.open]="showHealthPanel">
+          <div class="health-panel-header">
+            <div class="health-title-row">
+              <h3>Deal Health: {{ store.healthAnalysis()?.score ?? product.health_score ?? 0 }}%</h3>
+              <span *ngIf="store.healthAnalysis()?.risk_band as band" class="health-risk-badge"
+                [ngClass]="'band-' + band.toLowerCase()">
+                {{ band.replace('_', ' ') }}
+              </span>
+              <span class="health-stage-meta" *ngIf="store.healthAnalysis() as ha">
+                Stage {{ ha.stage_evaluated || (product.pipeline_stage || 1) }} Evaluation
+                <ng-container *ngIf="ha.cap_applied?.capped"> • Uncapped Readiness: {{ ha.raw_score }}%</ng-container>
+              </span>
+            </div>
+            <button type="button" class="icon-btn-close" (click)="toggleHealthPanel()">✕</button>
+          </div>
+
+          <ng-container *ngIf="store.healthBreakdown().length; else loadingHealth">
+            <!-- Compliance / Risk Circuit Breaker Cap Banner -->
+            <div class="health-cap-banner" *ngIf="store.healthAnalysis()?.cap_applied as cap">
+              <div class="cap-copy">
+                <strong>Score Capped at {{ cap.max_score }}%:</strong> {{ cap.reason }}
+              </div>
+              <button type="button" class="btn-health-fix"
+                (click)="navigateFromHealth(cap.target_tab, 0, (cap.reason || '').toLowerCase().includes('flag') ? 'behavioral_risk_flags' : undefined)">
+                Resolve Blocker →
+              </button>
+            </div>
+
+            <!-- 4 Weighted EXIM Pillars -->
+            <div class="health-pillars-grid" *ngIf="store.healthAnalysis()?.pillars?.length">
+              <div class="pillar-card" *ngFor="let p of store.healthAnalysis()?.pillars"
+                [ngClass]="'pillar-' + p.status">
+                <div class="pillar-top">
+                  <span class="pillar-label">{{ p.label }}</span>
+                  <span class="pillar-score mono">{{ p.earned }} / {{ p.possible }}</span>
+                </div>
+                <div class="pillar-bar-track">
+                  <div class="pillar-bar-fill" [style.width.%]="p.possible ? (p.earned * 100 / p.possible) : 0"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Priority Action Items (Un-met Criteria Sorted First) -->
+            <div class="health-section-title" *ngIf="store.failingHealthItems().length">
+              <span>Needs Attention ({{ store.failingHealthItems().length }})</span>
+              <span class="section-sub-hint">Sorted by highest impact</span>
+            </div>
+            <div class="health-factors-grid" *ngIf="store.failingHealthItems().length">
+              <div class="health-factor-card" *ngFor="let factor of store.failingHealthItems()"
+                [ngClass]="factor.type || 'negative'">
+                <div class="factor-icon">{{ factor.severity === 'blocker' ? '!' : '−' }}</div>
+                <div class="factor-content">
+                  <div class="factor-title">{{ factor.label || factor.name }}</div>
+                  <div class="factor-desc">{{ factor.description || factor.action_if_not_met }}</div>
+                </div>
+                <div class="factor-right">
+                  <span class="factor-impact" [ngClass]="factor.type || 'negative'">{{ factor.impact ||
+                    (factor.points_earned + '/' + factor.points_possible) }} pts</span>
+                  <button *ngIf="factor.action_tab" type="button" class="btn-factor-fix"
+                    (click)="fixHealthCriterion(factor)">
+                    {{ factor.action_label || 'Fix' }} →
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Passing Criteria Toggle -->
+            <div class="health-passing-bar" *ngIf="store.passingHealthItems().length">
+              <button type="button" class="passing-toggle-btn" (click)="showPassingHealth = !showPassingHealth">
+                <span>✓ Passing Checks ({{ store.passingHealthItems().length }})</span>
+                <span>{{ showPassingHealth ? 'Hide ▴' : 'Show ▾' }}</span>
+              </button>
+              <div class="health-factors-grid passing-grid" *ngIf="showPassingHealth">
+                <div class="health-factor-card positive" *ngFor="let factor of store.passingHealthItems()">
+                  <div class="factor-icon">✓</div>
+                  <div class="factor-content">
+                    <div class="factor-title">{{ factor.label || factor.name }}</div>
+                    <div class="factor-desc">{{ factor.description || factor.action_if_not_met }}</div>
+                  </div>
+                  <div class="factor-right">
+                    <span class="factor-impact positive">{{ factor.impact || ('+' + factor.points_earned) }} pts</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </ng-container>
+
+          <ng-template #loadingHealth>
+            <div class="health-loading">Analyzing compliance, documents, P&amp;L, and shipment velocity…</div>
+          </ng-template>
+        </div>
+
+        @switch (store.activeTab()) {
+          @case ('workflow') {
+            <!-- VIEW 1: STEP-BY-STEP GUIDE (ZERO-TRAINING FLOW) -->
+            <div class="view-stack guided-view-width">
+              <app-bento-telemetry-strip [product]="product" [pipelineStages]="pipelineStages" [phaseLabels]="PHASE_LABELS"
+                [advanceLabels]="ADVANCE_LABELS" [viewingStageId]="store.viewingStageId()"
+                [activePhaseGate]="store.activePhaseGate()" [viewingPhaseGate]="store.viewingPhaseGate()"
+                [globalProgress]="store.globalProgress()" [isUpdatingProduct]="isUpdatingProduct"
+                [phaseCompletionDates]="phaseCompletionDatesMap"
+                [activeShipmentCode]="activeVaultSummary?.shipment?.shipment_code || null"
+                [shipmentCount]="store.workspaceDocState()?.shipment_vaults?.length || 0"
+                [allocatedQty]="activeVaultSummary?.shipment?.shipment_qty || 0"
+                [transportMode]="activeVaultSummary?.shipment?.transport_mode || product.transport_mode || 'Sea'"
+                [activeBlNumber]="activeBlNumberDisplay" [totalDealValue]="store.totalDealValue()"
+                [netProfit]="pnl.activeEffectiveProfit" [netMarginPct]="pnl.activeEffectiveMargin"
+                [costCurrency]="pnl.dealCosts?.currency || product.target_currency || 'USD'"
+                (stageSelected)="selectStage($event)" (advanceStage)="updateProductStage($event)"
+                (revertStage)="updateProductStage($event)" (jumpTab)="setActiveTab($event)"
+                (viewClosedDocs)="openClosedDealDocuments()" (exportDiary)="exportDealDiary()">
+              </app-bento-telemetry-strip>
+
+              <!-- PAYMENT & SPLIT TT ADVANCE CONTROLS (PHASE 2 / 5 / 7 CONTEXTUAL) -->
+              <app-phase-payment-controls [viewingStageId]="store.viewingStageId()" [product]="product"
+                [totalDealValue]="store.totalDealValue()" [canEditPaymentTerms]="canEditPaymentTerms"
+                [isSettingPayment]="isSettingPayment" [showPaymentConfirm]="showPaymentConfirm"
+                [hasBalanceReceipt]="!!getDocForSlot('tt_balance_receipt')" (selectPaymentMethod)="setPaymentMethod($event)"
+                (applyCustomDeposit)="confirmAndSaveDepositPercent($event)" (openCollectingBank)="openCollectingBankModal()"
+                (confirmBalancePaid)="markBalancePaymentReceived()" (authorizeTelex)="authorizeTelexRelease()"
+                (confirmFinalPayment)="doMarkPaymentReceived()" (cancelFinalPayment)="showPaymentConfirm = false">
+              </app-phase-payment-controls>
+
+              <!-- ZERO-CONFUSION SPOTLIGHT + NUMBERED STAGE CHECKLIST -->
+              <app-workflow-execution-pane [product]="product" [workspaceDocState]="store.workspaceDocState()"
+                [viewingStageId]="store.viewingStageId()" [selectedShipmentId]="store.selectedShipmentId()"
+                [phaseLabels]="PHASE_LABELS" [phaseDescriptions]="PHASE_DESCRIPTIONS" [advanceLabels]="ADVANCE_LABELS"
+                [stageChecklist]="store.stageChecklist()" [allUploadCards]="store.allVaultUploadCards()"
+                [advisories]="store.visibleAdvisories()" [availableOptionalCatalog]="store.availableOptionalCatalog()"
+                [customDocSlots]="store.workspaceDocState()?.custom_doc_slots || []"
+                [activePhaseGate]="store.activePhaseGate()" [viewingPhaseGate]="store.viewingPhaseGate()"
+                [isUploadingDoc]="isUploadingDoc" [uploadingSlotKey]="uploadingSlotKey" [verifyingDocId]="verifyingDocId"
+                [isUpdatingProduct]="isUpdatingProduct" (selectShipment)="onSelectWorkspaceShipment($event)"
+                (toggleManual)="setManualConfirmation($event.phase, $event.key, $event.checked)"
+                (milestoneAction)="handleMilestoneAction($event)"
+                (triggerUpload)="triggerDocUpload($event.slotKey, $event.event)"
+                (dropFile)="onDropFile($event.event, $event.slotKey)" (verifyUpload)="verifyDocument($event)"
+                (viewUpload)="openDocument($event)" (finalizeGenerated)="finalizeDocById($event)"
+                (openStudioDoc)="goToStudio($event)" (downloadGenerated)="openDoc($event)"
+                (assignLegacy)="assignLegacyCard($event)" (openCollectingBank)="openCollectingBankModal()"
+                (openHelp)="isHelpDrawerOpen = true" (advanceStage)="updateProductStage($event)"
+                (revertStage)="updateProductStage($event)" (addCustomSlot)="onManageCustomSlot($event, 'add')"
+                (removeCustomSlot)="onManageCustomSlot($event, 'remove')" (dismissAdvisory)="onDismissAdvisory($event)">
+              </app-workflow-execution-pane>
+            </div>
+          }
+          @case ('cargo') {
+            <!-- VIEW 2: CARGO, PARTIAL SHIPMENTS & LIVE VESSEL TRACKING -->
+            <app-cargo-tracking-workspace [product]="product"
+              [activeShipment]="store.activeShipment()" [originName]="originFullName" [destName]="destinationFullName"
+              [blNumber]="linkBlNumber" [isLinkingShipment]="isLinkingShipment" [currentStage]="product.pipeline_stage || 1"
+              (blNumberChange)="linkBlNumber = $event" (linkShipment)="linkShipment()"
+              (shipmentChange)="onShipmentChange($event)">
+            </app-cargo-tracking-workspace>
+          }
+          @case ('compliance') {
+            <!-- VIEW 3: UNIFIED COMPLIANCE, SANCTIONS & TRADE RULES -->
+            <app-compliance-workspace #complianceWorkspaceRef [lead]="lead"
+              [product]="product" [complianceStatus]="store.complianceStatus()" [complianceRule]="store.complianceRule()"
+              [complianceMatrix]="store.complianceMatrix()" [advisories]="store.visibleAdvisories()"
+              [advisoriesPending]="store.advisoriesPending()"
+              [highlightedAlert]="highlightedAdvisorySymbol" [originFullName]="originFullName" [destinationFullName]="destinationFullName"
+              [isFetchingCompliance]="isFetchingCompliance" [complianceMessage]="complianceMessage"
+              [isScreening]="isScreening" [isRefreshingNews]="isRefreshingNews" [isAcknowledgingFlag]="isAcknowledgingFlag"
+              [isViewingCompliancePdf]="isViewingCompliancePdf" [isDownloadingCompliancePdf]="isDownloadingCompliancePdf"
+              [savedCustomsFees]="pnl.dealCosts ? pnl.dealCosts.customs_fees : null"
+              [canViewCosts]="!pnl.costsRestricted"
+              [savedCostsCurrency]="pnl.dealCosts?.currency || ''"
+              (runScreening)="runManualScreening()" (refreshNews)="refreshBuyerOSINT()" (reviewMatch)="openMatchIntelligenceForFirstPossible($event)"
+              (requestOverride)="requestOverride($event)" (viewReport)="viewComplianceCertificate()"
+              (downloadReport)="downloadComplianceCertificate()" (acknowledgeFlag)="onAcknowledgeRedFlag($event)"
+              (dismissAdvisory)="onDismissAdvisory($event)"
+              (pnlUpdated)="preloadDealCosts(dealId)"
+              (hsCodeUpdated)="onHsCodeUpdated($event)"
+              (checklistUpdated)="loadWorkspaceDocState()">
+            </app-compliance-workspace>
+          }
+          @case ('financials') {
+            <!-- VIEW 4: FINANCIALS & P&L LEDGER -->
+            <div *ngIf="pnl.costsRestricted" class="dw-state-box" style="margin: 1rem 0; border-color: rgba(148, 163, 184, 0.25);">
+              <strong>Cost &amp; Margin Data Restricted</strong>
+              <p>Your Firm Owner has enabled cost privacy for employee accounts. Unit costs, total expenses, profit, and margins are hidden on this deal.</p>
+            </div>
+            <app-financials-workspace *ngIf="!pnl.costsRestricted" [product]="product"
+              [originCountry]="originFullName"
+              [dealCosts]="pnl.dealCosts" [estimatedRevenue]="pnl.estimatedRevenue" [totalCosts]="pnl.totalCosts"
+              [actualTotalCosts]="pnl.actualTotalCosts" [forecastTotalCosts]="pnl.forecastTotalCosts"
+              [grossProfit]="pnl.grossProfit" [actualGrossProfit]="pnl.actualGrossProfit"
+              [forecastGrossProfit]="pnl.forecastGrossProfit" [marginPercentage]="pnl.marginPercentage"
+              [actualMarginPercentage]="pnl.actualMarginPercentage"
+              [forecastMarginPercentage]="pnl.forecastMarginPercentage" [liveMarginPercentage]="pnl.liveMarginPercentage"
+              [hasActualCosts]="pnl.hasActualCosts" [showMarginAlert]="pnl.showMarginAlert"
+              [liveExchangeRate]="pnl.liveExchangeRate" [editingCosts]="pnl.editingCosts" [savingCosts]="pnl.savingCosts"
+              [costsForm]="pnl.costsForm" [costCurrencies]="costCurrencies" [isValuesConverted]="pnl.isValuesConverted"
+              (toggleEdit)="toggleEditCosts()" (save)="saveCosts()" (useLiveRate)="applyLiveRate()"
+              (convertCostAmounts)="onConvertCostAmounts($event)" (resetCostAmounts)="resetCostAmounts()"
+              (manualFxChange)="onManualFxChange($event)" (costItemChange)="onCostFieldChange($event)"
+              (currencyChange)="onCostCurrencyChange($event)">
+            </app-financials-workspace>
+          }
+          @case ('activity') {
+            <!-- VIEW 5: ACTIVITY TIMELINE & DEAL NOTES -->
+            <app-activity-notes-workspace #activityNotesRef [product]="product"
+              [dealNotes]="dealNotes" [dealNotesSavingStatus]="dealNotesSavingStatus"
+              (activityAdded)="store.touchProduct(); fetchHealth()" (notesChange)="onNotesChange($event)">
+            </app-activity-notes-workspace>
+          }
+        }
+
+      </div>
+
+      <!-- ═══════════════════════════════════════════════════════════
+       GLOBAL MODALS, PORTALS & HIDDEN UPLOAD TRIGGER
+       ═══════════════════════════════════════════════════════════ -->
+
+      <!-- Share Buyer Deal Modal -->
+      <div *ngIf="showSharePopup" class="share-overlay" (click)="showSharePopup = false">
+        <div class="share-card" (click)="$event.stopPropagation()">
+          <h3 class="share-title">{{ isGeneratingToken ? 'Generating Secure Link…' : 'Deal Status Link Ready' }}</h3>
+          <p class="share-desc">Share this read-only link with your buyer so they can track progress and verify
+            documents without logging in.</p>
+          <div class="share-link-box">
+            <div class="link-input-wrapper" [class.loading]="isGeneratingToken">
+              <input *ngIf="!isGeneratingToken" type="text" [value]="shareUrl" readonly class="share-link-input">
+              <div *ngIf="isGeneratingToken" class="skeleton-line"></div>
+            </div>
+            <button type="button" class="share-copy-btn" (click)="copyShareUrl()" [disabled]="isGeneratingToken">Copy
+              Link</button>
+          </div>
+          <button type="button" class="share-close-btn" (click)="showSharePopup = false">Close</button>
+        </div>
+      </div>
+
+      <!-- Share Forwarder Data Pack Modal -->
+      <div *ngIf="showDataPackModal" class="share-overlay" (click)="showDataPackModal = false">
+        <div class="share-card" (click)="$event.stopPropagation()">
+          <h3 class="share-title">{{ isGeneratingToken ? 'Generating Data Pack…' : 'Forwarder Data Pack Ready' }}</h3>
+          <p class="share-desc">Contains all 42 shipment &amp; cargo fields formatted for Excel, JSON, and PDF
+            downloads.</p>
+          <div class="share-link-box">
+            <div class="link-input-wrapper" [class.loading]="isGeneratingToken">
+              <input *ngIf="!isGeneratingToken" type="text" [value]="dataPackUrl" readonly class="share-link-input">
+              <div *ngIf="isGeneratingToken" class="skeleton-line"></div>
+            </div>
+            <button type="button" class="share-copy-btn" (click)="copyDataPackUrl()" [disabled]="isGeneratingToken">Copy
+              Link</button>
+          </div>
+          <button type="button" class="share-close-btn" (click)="showDataPackModal = false">Close</button>
+        </div>
+      </div>
+
+      <app-command-palette [isOpen]="isCommandPaletteOpen" [categories]="commandCategories"
+        (close)="isCommandPaletteOpen = false">
+      </app-command-palette>
+
+      <app-contextual-help-drawer [isOpen]="isHelpDrawerOpen" [currentPhase]="store.viewingStageId()"
+        (close)="isHelpDrawerOpen = false">
+      </app-contextual-help-drawer>
+
+      <app-product-intelligence-modal *ngIf="showProductIntelligence" [productId]="product.id || 0"
+        [productName]="product.product_name || ''"
+        [canViewCosts]="!pnl.costsRestricted"
+        (checklistUpdated)="loadWorkspaceDocState()"
+        (pnlUpdated)="preloadDealCosts(dealId)"
+        (close)="showProductIntelligence = false">
+      </app-product-intelligence-modal>
+
+      <div class="modal-overlay" *ngIf="showMatchIntelligenceModal" (click)="closeMatchIntelligenceModal()">
+        <div class="modal-container" (click)="$event.stopPropagation()">
+          <app-match-intelligence-card [screeningLog]="selectedScreeningLog!"
+            (overrideRequested)="onOverrideRequested($event)" (cancelRequested)="closeMatchIntelligenceModal()">
+          </app-match-intelligence-card>
+        </div>
+      </div>
+
+      <div class="modal-overlay" *ngIf="showOverrideModal" (click)="closeOverrideModal()">
+        <div class="modal-container" (click)="$event.stopPropagation()">
+          <app-compliance-override-modal [screeningLog]="overrideLog!" (overrideSubmitted)="onOverrideSubmitted()"
+            (cancelled)="closeOverrideModal()">
+          </app-compliance-override-modal>
+        </div>
+      </div>
+
+      <!-- COLLECTING BANK & PAYMENT TERMS MODAL (ICC URC 522) -->
+      <div class="modal-overlay" *ngIf="isCollectingBankModalOpen" (click)="closeCollectingBankModal()">
+        <div class="modal-container collecting-bank-modal" (click)="$event.stopPropagation()">
+          <div class="modal-header">
+            <div class="modal-title-group">
+              <span class="modal-badge-teal">ICC URC 522</span>
+              <h3 class="modal-heading">Buyer Nominated Collecting Bank</h3>
+            </div>
+            <button type="button" class="modal-close-icon" (click)="closeCollectingBankModal()">✕</button>
+          </div>
+          <div class="modal-body-content">
+            <p class="modal-explanation">Commercial &amp; transport documents are remitted to the buyer's nominated
+              collecting bank in the destination country.</p>
+            <div class="bank-form-grid">
+              <div class="field-item full-width">
+                <label class="field-label">Collecting Bank Name <span class="req">*</span></label>
+                <input type="text" [(ngModel)]="collectingBankForm.bank_name"
+                  appNormalizeInput="entity"
+                  placeholder="e.g. Emirates NBD, Deutsche Bank AG" class="field-input" />
+              </div>
+              <div class="field-item">
+                <label class="field-label">SWIFT / BIC Code</label>
+                <input type="text" [(ngModel)]="collectingBankForm.bank_swift" placeholder="e.g. EBILAEADXXX"
+                  appNormalizeInput="compact_code" style="text-transform: uppercase;"
+                  class="field-input mono" maxlength="11" />
+              </div>
+              <div class="field-item">
+                <label class="field-label">Branch Name / Code</label>
+                <input type="text" [(ngModel)]="collectingBankForm.collecting_bank_branch"
+                  appNormalizeInput="title"
+                  placeholder="e.g. Deira Main Branch" class="field-input" />
+              </div>
+              <div class="field-item full-width">
+                <label class="field-label">Bank Address / City / Country</label>
+                <input type="text" [(ngModel)]="collectingBankForm.collecting_bank_address"
+                  appNormalizeInput="sentence"
+                  placeholder="e.g. Baniyas Road, Dubai, UAE" class="field-input" />
+              </div>
+              <div class="field-item full-width" *ngIf="product.payment_method === 'DA'">
+                <label class="field-label">Agreed Usance Credit Tenor <span class="req">*</span></label>
+                <input type="text" [(ngModel)]="collectingBankForm.payment_tenor"
+                  placeholder="e.g. 60 Days from B/L date" class="field-input" />
+              </div>
+              <div class="field-item full-width" *ngIf="product.payment_method === 'DP'">
+                <label class="field-label">Payment Tenor</label>
+                <input type="text" [(ngModel)]="collectingBankForm.payment_tenor" placeholder="At Sight"
+                  class="field-input" />
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer-actions">
+            <button type="button" class="btn-modal-cancel" (click)="closeCollectingBankModal()">Cancel</button>
+            <button type="button" class="btn-modal-save"
+              [disabled]="!collectingBankForm.bank_name || isSavingCollectingBank" (click)="saveCollectingBank()">
+              {{ isSavingCollectingBank ? 'Saving…' : 'Save Bank Details' }}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- GLOBAL HIDDEN FILE INPUT FOR DEAL WORKSPACE UPLOADS -->
+      <input type="file" #globalDocUploadInput style="display: none;"
+        [attr.accept]="(currentUploadSlot === 'id_manifest' || currentUploadSlot === 'health_cert') ? '.pdf,.csv,.tsv,.xlsx,.xls,.png,.jpg,.jpeg' : '.pdf,.png,.jpg,.jpeg'"
+        (change)="onGlobalFileSelected($event)">
+
+      <!-- Edit Deal Modal -->
+      <app-edit-deal-modal *ngIf="isEditDealModalOpen" [product]="product" [firmProfile]="firmProfile"
+        (close)="isEditDealModalOpen = false" (saved)="onDealConfigUpdated($event)">
+      </app-edit-deal-modal>
+
+      <!-- Reassign Deal Owner Modal -->
+      <app-reassign-owner-modal
+        [open]="isReassignModalOpen"
+        [dealId]="product.id"
+        [dealLabel]="product.product_name"
+        (closed)="isReassignModalOpen = false"
+        (reassigned)="onDealOwnerReassigned($event)">
+      </app-reassign-owner-modal>
+
+    </ng-container>
+  </ng-container>
 </ng-container>

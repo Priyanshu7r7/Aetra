@@ -1,0 +1,407 @@
+<div id="printable-multi-page" class="q-wrapper">
+
+  <!-- PAGE 1: COMMERCIAL OFFER -->
+  <div class="a4-container q-page-container" [class.watermarked]="isDraft()">
+    
+    <!-- Top Header: Branding & Document Identity -->
+    <div class="q-header">
+      <div class="q-header-left">
+        <img *ngIf="parsedData?.firm_logo_path || parsedData?.seller_logo" 
+             [src]="getImageUrl(parsedData?.firm_logo_path || parsedData?.seller_logo)" 
+             class="q-logo" alt="Firm Logo">
+        <h2 class="q-seller-name">
+          <span [class.field-empty]="isDraft() && (getValue('seller_name', '[Firm Name]')) === '—'">
+            {{ getValue('seller_name', '[Firm Name]') }}
+          </span>
+        </h2>
+        <div class="q-seller-address">
+          <span [class.field-empty]="isDraft() && (getValue('seller_address', '[Firm Address]')) === '—'">
+            {{ getValue('seller_address', '[Firm Address]') }}
+          </span>
+        </div>
+
+        <div class="q-seller-contacts">
+          <span class="q-contact-item" *ngIf="getValue('seller_phone') !== '—'">
+            <strong>Tel:</strong> {{ getValue('seller_phone') }}
+          </span>
+          <span class="q-contact-item" *ngIf="getValue('seller_email') !== '—'">
+            <strong>Email:</strong> {{ getValue('seller_email') }}
+          </span>
+        </div>
+
+        <!-- Tax & Regulatory Identifiers -->
+        <div class="q-tax-row" *ngIf="getValue('seller_tax_slot1_value') !== '—' || getValue('seller_tax_slot2_value') !== '—' || getValue('seller_tax_slot3_value') !== '—'">
+          <span class="q-tax-tag" *ngIf="getValue('seller_tax_slot1_value') !== '—'">
+            <strong>{{ getValue('seller_tax_slot1_label', 'TAX ID') }}:</strong> {{ getValue('seller_tax_slot1_value') }}
+          </span>
+          <span class="q-tax-tag" *ngIf="getValue('seller_tax_slot2_value') !== '—'">
+            <strong>{{ getValue('seller_tax_slot2_label', 'IEC') }}:</strong> {{ getValue('seller_tax_slot2_value') }}
+          </span>
+          <span class="q-tax-tag" *ngIf="getValue('seller_tax_slot3_value') !== '—'">
+            <strong>{{ getValue('seller_tax_slot3_label', 'AD CODE') }}:</strong> {{ getValue('seller_tax_slot3_value') }}
+          </span>
+        </div>
+      </div>
+
+      <div class="q-header-right">
+        <div class="q-title-row">
+          <h1 class="q-title">QUOTATION</h1>
+          <span class="q-badge">OFFICIAL OFFER</span>
+        </div>
+
+        <div class="q-meta-card">
+          <table class="q-meta-table">
+            <tr>
+              <td class="q-meta-label">Quote No:</td>
+              <td class="q-meta-value">{{ doc?.doc_number || parsedData?.doc_number || 'PENDING' }}</td>
+            </tr>
+            <tr>
+              <td class="q-meta-label">Date:</td>
+              <td class="q-meta-value-date">{{ parsedData?.date || '[Date]' }}</td>
+            </tr>
+            <tr>
+              <td class="q-meta-label">Validity:</td>
+              <td class="q-meta-value">
+                <span class="q-validity-pill" [class.field-empty]="isDraft() && (getValue('validity', '30 Days')) === '—'">
+                  {{ getValue('validity', '30 Days') }}
+                </span>
+              </td>
+            </tr>
+            <tr>
+              <td class="q-meta-label">Currency:</td>
+              <td class="q-meta-value">
+                <span [class.field-empty]="isDraft() && (getValue('currency', 'USD')) === '—'">
+                  {{ getValue('currency', 'USD') }}
+                </span>
+              </td>
+            </tr>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dual Parties Grid: Exporter & Importer -->
+    <div class="q-parties-grid">
+      <!-- Exporter / Seller Card -->
+      <div class="q-party-card">
+        <div class="q-party-header">ISSUED BY (EXPORTER / SELLER)</div>
+        <div class="q-party-body">
+          <div class="q-party-name">
+            <span [class.field-empty]="isDraft() && (getValue('seller_name', '[Firm Name]')) === '—'">
+              {{ getValue('seller_name', '[Firm Name]') }}
+            </span>
+          </div>
+          <div class="q-party-address">
+            <span [class.field-empty]="isDraft() && (getValue('seller_address', '[Firm Address]')) === '—'">
+              {{ getValue('seller_address', '[Firm Address]') }}
+            </span>
+          </div>
+          <div class="q-party-meta">
+            <div *ngIf="getValue('seller_email') !== '—'">
+              <strong>Email:</strong> {{ getValue('seller_email') }}
+            </div>
+            <div *ngIf="getValue('seller_phone') !== '—'">
+              <strong>Phone:</strong> {{ getValue('seller_phone') }}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Importer / Buyer Card -->
+      <div class="q-party-card">
+        <div class="q-party-header">PREPARED FOR (BUYER / IMPORTER)</div>
+        <div class="q-party-body">
+          <div class="q-party-name">
+            <span [class.field-empty]="isDraft() && (getValue('buyer_name', '[Buyer Name]')) === '—'">
+              {{ getValue('buyer_name', '[Buyer Name]') }}
+            </span>
+          </div>
+          <div class="q-party-address">
+            <span [class.field-empty]="isDraft() && (getValue('buyer_address', '[Buyer Address]')) === '—'">
+              {{ getValue('buyer_address', '[Buyer Address]') }}
+            </span>
+          </div>
+          <div class="q-party-country" *ngIf="getValue('buyer_country') !== '—'">
+            <span [class.field-empty]="isDraft() && (getValue('buyer_country')) === '—'">
+              {{ getValue('buyer_country') }}
+            </span>
+          </div>
+          <div class="q-party-meta">
+            <div *ngIf="getValue('buyer_contact_name') !== '—'">
+              <strong>Attn:</strong> {{ getValue('buyer_contact_name') }}
+            </div>
+            <div *ngIf="getValue('buyer_phone') !== '—'">
+              <strong>Phone:</strong> {{ getValue('buyer_phone') }}
+            </div>
+            <div *ngIf="getValue('buyer_email') !== '—'">
+              <strong>Email:</strong> {{ getValue('buyer_email') }}
+            </div>
+            <div *ngIf="getValue('buyer_tax_id') !== '—'">
+              <strong>{{ getValue('buyer_tax_label', 'Tax ID') }}:</strong> {{ getValue('buyer_tax_id') }}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RFQ Context Prelude (if applicable) -->
+    <div *ngIf="parsedData?.rfq_quantity" class="q-context-banner">
+      In reference to your recent inquiry, we are pleased to submit the following formal commercial quotation regarding your request for 
+      <strong><span [class.field-empty]="isDraft() && (getValue('rfq_quantity')) === '—'">{{ getValue('rfq_quantity') }}</span> <span [class.field-empty]="isDraft() && (getValue('rfq_unit')) === '—'">{{ getValue('rfq_unit') }}</span></strong> 
+      of <strong><span [class.field-empty]="isDraft() && (getValue('rfq_quality')) === '—'">{{ getValue('rfq_quality') }}</span></strong>.
+    </div>
+
+    <!-- Product / Pricing Table -->
+    <div class="q-table-container">
+      <table class="q-table">
+        <thead>
+          <tr>
+            <th class="col-num">#</th>
+            <th class="col-desc">PRODUCT &amp; SPECIFICATIONS</th>
+            <th class="col-hs">HS CODE</th>
+            <th class="col-qty">QUANTITY</th>
+            <th class="col-price">UNIT PRICE (<span [class.field-empty]="isDraft() && (getValue('currency', 'USD')) === '—'">{{ getValue('currency', 'USD') }}</span>)</th>
+            <th class="col-total">TOTAL (<span [class.field-empty]="isDraft() && (getValue('currency', 'USD')) === '—'">{{ getValue('currency', 'USD') }}</span>)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="col-num">01</td>
+            <td class="col-desc">
+              <div class="q-item-title">
+                <span [class.field-empty]="isDraft() && (getValue('product_name')) === '—'">
+                  {{ getValue('product_name') }}
+                </span>
+              </div>
+              <div class="q-item-tags">
+                <span class="q-item-tag" *ngIf="getValue('origin_country') !== '—'">
+                  <strong>Origin:</strong> <span [class.field-empty]="isDraft() && (getValue('origin_country')) === '—'">{{ getValue('origin_country') }}</span>
+                </span>
+                <span class="q-item-tag" *ngIf="getValue('quality_grade') !== '—'">
+                  <strong>Grade / Quality:</strong> <span [class.field-empty]="isDraft() && (getValue('quality_grade')) === '—'">{{ getValue('quality_grade') }}</span>
+                </span>
+              </div>
+              <div class="q-item-specs" *ngIf="getValue('technical_specifications') !== '—'">
+                {{ getValue('technical_specifications') }}
+              </div>
+            </td>
+            <td class="col-hs">
+              <span class="q-hs-badge">
+                <span [class.field-empty]="isDraft() && (getValue('hs_code')) === '—'">{{ getValue('hs_code') }}</span>
+              </span>
+            </td>
+            <td class="col-qty">
+              <span [class.field-empty]="isDraft() && (getValue('estimated_qty')) === '—'">{{ formatQty(getValue('estimated_qty')) }}</span>
+              <span [class.field-empty]="isDraft() && (getValue('estimated_qty_unit')) === '—'"> {{ getValue('estimated_qty_unit') }}</span>
+            </td>
+            <td class="col-price">
+              <span [class.field-empty]="isDraft() && (getValue('unit_price')) === '—'">{{ formatNumber(getValue('unit_price')) }}</span>
+            </td>
+            <td class="col-total">
+              <span [class.field-empty]="isDraft() && (getValue('total_value')) === '—'">{{ formatNumber(getValue('total_value')) }}</span>
+            </td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colspan="4" class="q-summary-label">NET SUB-TOTAL:</td>
+            <td colspan="2" class="q-summary-value">
+              <span [class.field-empty]="isDraft() && (getValue('currency', 'USD')) === '—'">{{ getValue('currency', 'USD') }}</span> 
+              <span [class.field-empty]="isDraft() && (getValue('total_value')) === '—'">{{ formatNumber(getValue('total_value')) }}</span>
+            </td>
+          </tr>
+          <tr class="q-total-row">
+            <td colspan="4" class="q-total-banner-label">TOTAL QUOTATION VALUE:</td>
+            <td colspan="2" class="q-total-banner-value">
+              <span [class.field-empty]="isDraft() && (getValue('currency', 'USD')) === '—'">{{ getValue('currency', 'USD') }}</span> 
+              <span [class.field-empty]="isDraft() && (getValue('total_value')) === '—'">{{ formatNumber(getValue('total_value')) }}</span>
+            </td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+
+    <!-- Commercial Terms & Logistics Matrix -->
+    <div class="q-section-header">
+      <h3 class="q-section-title">COMMERCIAL TERMS &amp; LOGISTICS</h3>
+      <span class="q-section-sub">Standard Trade Parameters</span>
+    </div>
+    
+    <div class="q-terms-grid">
+      <div class="q-term-card">
+        <span class="q-term-card-label">Incoterms® 2020</span>
+        <span class="q-term-card-val">
+          <span [class.field-empty]="isDraft() && (getValue('incoterm')) === '—'">{{ getValue('incoterm') }}</span>
+          <span *ngIf="getValue('port_of_loading') !== '—'"> {{ getValue('port_of_loading') }}</span>
+        </span>
+      </div>
+
+      <div class="q-term-card">
+        <span class="q-term-card-label">Payment Terms</span>
+        <span class="q-term-card-val">
+          <span [class.field-empty]="isDraft() && (getValue('payment_terms')) === '—'">{{ getValue('payment_terms') }}</span>
+        </span>
+      </div>
+
+      <div class="q-term-card">
+        <span class="q-term-card-label">Est. Shipment Date</span>
+        <span class="q-term-card-val">
+          <span [class.field-empty]="isDraft() && (getValue('vessel_etd')) === '—'">{{ getValue('vessel_etd') }}</span>
+        </span>
+      </div>
+
+      <div class="q-term-card">
+        <span class="q-term-card-label">Port of Loading</span>
+        <span class="q-term-card-val">
+          <span [class.field-empty]="isDraft() && (getValue('port_of_loading')) === '—'">{{ getValue('port_of_loading') }}</span>
+        </span>
+      </div>
+    </div>
+
+    <!-- Special Conditions / Notes -->
+    <div class="q-conditions-card">
+      <span class="q-conditions-title">Special Conditions &amp; Order Notes</span>
+      <ul class="q-conditions-list">
+        <li *ngFor="let condition of getSpecialConditions()">
+          {{ condition }}
+        </li>
+      </ul>
+    </div>
+
+    <!-- Page 1 Footer -->
+    <div class="q-footer">
+      <div class="q-footer-left">
+        Quotation Ref: {{ doc?.doc_number || parsedData?.doc_number || 'PENDING' }} &bull; Strictly Confidential &bull; Commercial Offer
+      </div>
+      <div class="q-footer-right">
+        Page 1 of 2
+      </div>
+    </div>
+  </div> <!-- END PAGE 1 -->
+
+  <!-- PAGE 2: TERMS & ACCEPTANCE -->
+  <div class="a4-container q-page-container" [class.watermarked]="isDraft()">
+    
+    <div class="q-section-header">
+      <h3 class="q-section-title">STANDARD TERMS &amp; CONDITIONS OF QUOTATION</h3>
+      <span class="q-section-sub">Governing Commercial Provisions</span>
+    </div>
+    
+    <div class="q-terms-clauses-grid">
+      <div class="q-clause-card">
+        <div class="q-clause-header">1. Validity of Offer</div>
+        <p class="q-clause-body">
+          This quotation remains valid for 
+          <strong><span [class.field-empty]="isDraft() && (getValue('validity', '30 Days')) === '—'">{{ getValue('validity', '30 Days') }}</span></strong> 
+          from the date of issuance. The Seller reserves the right to withdraw or adjust this offer prior to formal written acceptance or receipt of a confirmed Purchase Order.
+        </p>
+      </div>
+
+      <div class="q-clause-card">
+        <div class="q-clause-header">2. Payment Terms &amp; Security</div>
+        <p class="q-clause-body">
+          Payment shall be executed strictly in accordance with the terms designated on Page 1. Delayed remittances or unconfirmed instruments entitle the Seller to suspend shipment, adjust delivery schedules, or cancel without liability.
+        </p>
+      </div>
+
+      <div class="q-clause-card">
+        <div class="q-clause-header">3. Delivery, Risk &amp; Title</div>
+        <p class="q-clause-body">
+          Delivery terms are interpreted under ICC Incoterms® 2020. The Seller's risk of loss transfers to the Buyer upon delivery to the carrier or agreed named point. Title passes upon receipt of payment in full.
+        </p>
+      </div>
+
+      <div class="q-clause-card">
+        <div class="q-clause-header">4. Inspection &amp; Quality Warranty</div>
+        <p class="q-clause-body">
+          Commodities are guaranteed to conform to the specifications stated in this quotation. Any quality or quantity discrepancies must be notified in writing within 14 calendar days of discharge at destination port, accompanied by an independent surveyor's report.
+        </p>
+      </div>
+
+      <div class="q-clause-card">
+        <div class="q-clause-header">5. Force Majeure</div>
+        <p class="q-clause-body">
+          Neither party shall be held liable for failure or delay in performance caused by circumstances beyond reasonable control, including natural disasters, armed conflict, civil strife, strikes, port blockades, or governmental trade restrictions.
+        </p>
+      </div>
+
+      <div class="q-clause-card">
+        <div class="q-clause-header">6. Governing Law &amp; Confidentiality</div>
+        <p class="q-clause-body">
+          All pricing, technical data, and terms contained herein are strictly confidential between the Parties. This quotation shall be governed by and construed in accordance with established international commercial trade law.
+        </p>
+      </div>
+    </div>
+
+    <!-- Dual Sign-Off: Buyer Acceptance & Seller Execution -->
+    <div class="q-dual-auth-container">
+      <!-- Buyer Acceptance Box -->
+      <div class="q-auth-card buyer">
+        <div class="q-auth-header">
+          <div class="q-auth-title">BUYER ACCEPTANCE &amp; CONFIRMATION</div>
+          <div class="q-auth-subtitle">We hereby accept and confirm this Quotation, including all pricing, specifications, and terms set forth herein.</div>
+        </div>
+        <div class="q-auth-body">
+          <div class="q-buyer-fields">
+            <div class="q-field-line">
+              <span class="q-field-label">Accepted By:</span>
+              <span class="q-field-blank"></span>
+            </div>
+            <div class="q-field-line">
+              <span class="q-field-label">Title / Role:</span>
+              <span class="q-field-blank"></span>
+            </div>
+            <div class="q-field-line">
+              <span class="q-field-label">Signature:</span>
+              <span class="q-field-blank"></span>
+            </div>
+            <div class="q-field-line">
+              <span class="q-field-label">Date &amp; Seal:</span>
+              <span class="q-field-blank"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Seller Execution Box -->
+      <div class="q-auth-card">
+        <div class="q-auth-header">
+          <div class="q-auth-title">ISSUED FOR &amp; ON BEHALF OF SELLER</div>
+          <div class="q-auth-subtitle">Authorized commercial offer issued by the Seller.</div>
+        </div>
+        <div class="q-auth-body">
+          <div class="q-auth-entity">
+            <span [class.field-empty]="isDraft() && (getValue('seller_name', '[Firm Name]')) === '—'">
+              {{ getValue('seller_name', '[Firm Name]') }}
+            </span>
+          </div>
+          
+          <div class="q-sig-stamp-zone">
+            <img *ngIf="parsedData?.firm_signature_path || parsedData?.seller_signature" 
+                 [src]="getImageUrl(parsedData?.firm_signature_path || parsedData?.seller_signature)" 
+                 class="q-sig-img" alt="Signature">
+            <img *ngIf="parsedData?.firm_stamp_path || parsedData?.seller_stamp" 
+                 [src]="getImageUrl(parsedData?.firm_stamp_path || parsedData?.seller_stamp)" 
+                 class="q-stamp-img" alt="Stamp">
+          </div>
+
+          <div class="q-sig-line">
+            <strong>Authorized Signatory</strong>
+            <span>{{ parsedData?.date || '[Date]' }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Page 2 Footer -->
+    <div class="q-footer">
+      <div class="q-footer-left">
+        Quotation Ref: {{ doc?.doc_number || parsedData?.doc_number || 'PENDING' }} &bull; Strictly Confidential &bull; Standard Terms &amp; Conditions
+      </div>
+      <div class="q-footer-right">
+        Page 2 of 2
+      </div>
+    </div>
+  </div> <!-- END PAGE 2 -->
+
+</div>

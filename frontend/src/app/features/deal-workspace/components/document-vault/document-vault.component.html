@@ -75,7 +75,7 @@
                     <button class="btn btn-sm btn-upload" [disabled]="isUploading[slot.key]">
                       {{ isUploading[slot.key] ? 'Uploading...' : 'Upload' }}
                     </button>
-                    <input type="file" id="file_input_{{slot.key}}" (change)="onUpload($event, slot)" [disabled]="isUploading[slot.key]" accept=".pdf,.png,.jpg,.jpeg">
+                    <input type="file" id="file_input_{{slot.key}}" (change)="onUpload($event, slot)" [disabled]="isUploading[slot.key]" [attr.accept]="(slot.key === 'id_manifest' || slot.key === 'health_cert') ? '.pdf,.csv,.tsv,.xlsx,.xls,.png,.jpg,.jpeg' : '.pdf,.png,.jpg,.jpeg'">
                   </div>
 
                   <!-- Uploaded Actions -->
@@ -96,7 +96,7 @@
                       <button class="btn btn-sm btn-text replace-btn" [disabled]="isUploading[slot.key]">
                         🔄 Replace
                       </button>
-                      <input type="file" id="file_input_{{slot.key}}" (change)="onUpload($event, slot)" [disabled]="isUploading[slot.key]" accept=".pdf,.png,.jpg,.jpeg">
+                      <input type="file" id="file_input_{{slot.key}}" (change)="onUpload($event, slot)" [disabled]="isUploading[slot.key]" [attr.accept]="(slot.key === 'id_manifest' || slot.key === 'health_cert') ? '.pdf,.csv,.tsv,.xlsx,.xls,.png,.jpg,.jpeg' : '.pdf,.png,.jpg,.jpeg'">
                     </div>
                   </div>
                 </div>

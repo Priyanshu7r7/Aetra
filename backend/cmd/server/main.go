@@ -13,11 +13,13 @@ import (
 	"exim-backend/internal/cache"
 	"exim-backend/internal/config"
 	"exim-backend/internal/database"
+	"exim-backend/internal/governance"
 	"exim-backend/internal/handler"
 	"exim-backend/internal/repository"
 	"exim-backend/internal/router"
 	"exim-backend/internal/service"
 	"exim-backend/internal/store"
+	"exim-backend/internal/tariff"
 	"exim-backend/internal/worker"
 
 	"github.com/hibiken/asynq"
@@ -44,11 +46,18 @@ func main() {
 	genDocRepo := repository.NewGeneratedDocRepository(db)
 	notifRepo := repository.NewNotificationRepository(db)
 	auditRepo := repository.NewAuditRepository(db)
+	spaClauseRepo := repository.NewSpaClauseRepository(db)
+	clauseLibraryRepo := repository.NewClauseLibraryRepository(db)
 
 	// ── 5. Initialize services ─────────────────────────────────
 	geminiService := service.NewGeminiService()
 	serperService := service.NewSerperService()
 	osClient := service.NewOpenSanctionsClient()
+	watchlistSync := service.NewWatchlistSyncService(db)
+	if count, err := watchlistSync.LoadFromDB(); err == nil && count > 0 {
+		log.Printf("✅ Loaded %d live official government watchlist entries from DB", count)
+	}
+	osClient.SetLocalWatchlists(watchlistSync)
 	scraperSvc := service.NewScraperService(db, geminiService, serperService)
 
 	var tokenStore store.TokenStore
@@ -88,12 +97,19 @@ func main() {
 	firmService := service.NewFirmService(firmRepo, r2Service)
 	genDocService := service.NewGeneratedDocService(genDocRepo, leadRepo, firmRepo, leadService)
 	notifService := service.NewNotificationService(notifRepo)
+	watchlistSync.SetNotifier(notifService)
 	scannerService := service.NewScannerService(leadService, notifService)
 	baselineService := service.NewBaselineService(db, geminiService, serperService)
 	complianceService := service.NewComplianceService(db, baselineService)
 	searchService := service.NewSearchService(db)
-	productIntelligenceService := service.NewProductIntelligenceService(db, geminiService, serperService)
+	ftaService := service.NewFtaService(db, geminiService)
+	productIntelligenceService := service.NewProductIntelligenceService(db, geminiService, serperService, ftaService, service.SharedAdvisoryEPingService(db))
+	euTaricSyncService := service.NewEUTaricSyncService(db)
+	euTaricSyncService.SetNotifier(notifService)
+	euTaricSyncService.StartBackgroundScheduler()
 	auditSvc := service.NewAuditService(auditRepo)
+	spaClauseService := service.NewSpaClauseService(spaClauseRepo)
+	clauseLibraryService := service.NewClauseLibraryService(clauseLibraryRepo)
 
 	// Start Audit Writer (Async Queue)
 	auditWriter := audit.NewWriter(db)
@@ -113,6 +129,12 @@ func main() {
 	// ── 6. Initialize handlers ─────────────────────────────────
 	authHandler := handler.NewAuthHandler(authService)
 	leadHandler := handler.NewLeadHandler(leadService)
+	analyticsHandler := handler.NewAnalyticsHandler(leadService)
+	dealActivityHandler := handler.NewDealActivityHandler(leadService)
+	documentHandler := handler.NewDocumentHandler(leadService)
+	dealHealthHandler := handler.NewDealHealthHandler(leadService)
+	dealSharingHandler := handler.NewDealSharingHandler(leadService)
+	productHandler := handler.NewProductHandler(leadService)
 	scoHandler := handler.NewSCOHandler(scoService)
 	firmHandler := handler.NewFirmHandler(firmService)
 	genDocHandler := handler.NewGeneratedDocHandler(genDocService, taskClient)
@@ -128,11 +150,22 @@ func main() {
 	webhookHandler := handler.NewWebhookHandler(shipmentRepo)
 	auditHandler := handler.NewAuditHandler(auditSvc)
 	jobHandler := handler.NewJobHandler(taskClient, redisOpt)
+	ftaHandler := handler.NewFtaHandler(ftaService)
+	spaClauseHandler := handler.NewSpaClauseHandler(spaClauseService)
+	clauseLibraryHandler := handler.NewClauseLibraryHandler(clauseLibraryService)
+	tariffSvc := tariff.GetGlobalTariffScheduleService(db)
+	tariffHandler := handler.NewTariffHandler(tariffSvc)
 
 	// ── 7. Setup router ────────────────────────────────────────
 	routerEngine := router.Setup(
 		authHandler,
 		leadHandler,
+		analyticsHandler,
+		dealActivityHandler,
+		documentHandler,
+		dealHealthHandler,
+		dealSharingHandler,
+		productHandler,
 		scoHandler,
 		firmHandler,
 		genDocHandler,
@@ -148,6 +181,10 @@ func main() {
 		webhookHandler,
 		auditHandler,
 		jobHandler,
+		ftaHandler,
+		spaClauseHandler,
+		clauseLibraryHandler,
+		tariffHandler,
 		auditWriter,
 		cfg.UploadDir,
 		cfg.JWTSecret,
@@ -157,22 +194,25 @@ func main() {
 	// ── 7.5 Start background jobs ──────────────────────────────
 	scannerService.StartScanner()
 	archivalService.StartArchivalCron()
+	govEscalationWorker := governance.NewEscalationWorker(db, 5*time.Minute)
+	govEscalationWorker.Start()
 
-	// OFAC Monitor Cron Job (Layer 3)
+	// OFAC Monitor & Official Watchlist Sync Cron Job (Layer 3)
+	// Note: Retired OFAC RSS (Jan 2025) and broken EUR-Lex /RSSFL removed; real additions/removals
+	// are now computed safely inside WatchlistSyncService via snapshot diffing (with >=80% count guard).
 	go func() {
-		log.Println("[OFAC Cron] Starting 24-hour OFAC monitor...")
-		// Run immediately on startup
+		log.Println("[OFAC Cron] Starting 24-hour OFAC & Official Watchlist sync...")
+		if err := watchlistSync.SyncAllIfStale(24 * time.Hour); err != nil {
+			log.Printf("[WatchlistSync] Startup sync warning: %v", err)
+		}
 		service.FetchFederalRegisterOFACNotices(db)
-		service.FetchOFACRSSFeed(db)
-		service.FetchEURLexRSS(db)
 
 		ticker := time.NewTicker(24 * time.Hour)
 		defer ticker.Stop()
 		for range ticker.C {
-			log.Println("[OFAC Cron] Running scheduled OFAC monitor...")
+			log.Println("[OFAC Cron] Running scheduled OFAC & Official Watchlist sync...")
+			_ = watchlistSync.SyncAll()
 			service.FetchFederalRegisterOFACNotices(db)
-			service.FetchOFACRSSFeed(db)
-			service.FetchEURLexRSS(db)
 		}
 	}()
 
@@ -210,6 +250,7 @@ func main() {
 	}
 
 	// Stop background workers
+	govEscalationWorker.Stop()
 	aisStreamService.Stop()
 	airTrackingService.Stop()
 	taskServer.Stop()

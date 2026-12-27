@@ -28,14 +28,14 @@ func AuditMiddleware(writer *audit.Writer) gin.HandlerFunc {
 		// Extract user details set by AuthMiddleware
 		userIDRaw, userExists := c.Get("user_id")
 		roleRaw, roleExists := c.Get("role")
-		
+
 		if !userExists || !roleExists {
 			return // Cannot audit without user context (e.g. public login route)
 		}
-		
+
 		userID := userIDRaw.(uint)
 		role := roleRaw.(string)
-		
+
 		var firmIDPtr *uint
 		if firmIDRaw, firmExists := c.Get("firm_id"); firmExists {
 			firmID := firmIDRaw.(uint)
@@ -59,7 +59,7 @@ func AuditMiddleware(writer *audit.Writer) gin.HandlerFunc {
 		case "DELETE":
 			action = "DELETE_" + strings.ToUpper(resourceType)
 		}
-		
+
 		// If there is an ID in the path (e.g., /api/leads/123), capture it
 		resourceID := ""
 		if len(parts) >= 3 {

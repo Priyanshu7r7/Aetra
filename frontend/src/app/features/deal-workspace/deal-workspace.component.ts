@@ -1,1436 +1,1222 @@
-import { Component, OnInit, ChangeDetectorRef, NgZone, HostListener, ViewChild, ElementRef, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import {
+  ApplicationRef,
+  ChangeDetectorRef,
+  Component,
+  ElementRef,
+  HostListener,
+  NgZone,
+  OnDestroy,
+  OnInit,
+  ViewChild,
+  inject
+} from '@angular/core';
+import { CommonModule, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterModule, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
+import { EMPTY, Subject, Subscription } from 'rxjs';
+import { debounceTime, distinctUntilChanged, finalize, map, switchMap } from 'rxjs/operators';
+import { buildDealDocumentsRoute, buildDealRoute, buildLeadRoute } from '../../core/utils/route.util';
+
 import { ApiService } from '../../core/services/api.service';
-import { ShortcutService } from '../../core/services/shortcut.service';
+import { AuthService } from '../../core/services/auth.service';
+import { DocumentCatalogService } from '../../core/services/document-catalog.service';
+import { DocumentWorkspaceStateService } from '../../core/services/document-workspace-state.service';
+import { GlobalRemindersService } from '../../core/services/global-reminders.service';
 import { ConfirmService } from '../../shared/components/confirm-modal/confirm.service';
+import { Shipment, ShipmentService } from '../../core/services/shipment';
+import { ShortcutService } from '../../core/services/shortcut.service';
 import { ToastService } from '../../core/services/toast.service';
-import { Lead } from '../../core/models/lead.interface';
-import { LeadProduct } from '../../core/models/lead-product.interface';
-import { ProductDocument } from '../../core/models/product-document.interface';
-import { finalize, debounceTime, distinctUntilChanged } from 'rxjs/operators';
-import { Subject } from 'rxjs';
-import { PIPELINE_STAGES } from '../../core/constants/pipeline.constants';
-
-import { ComplianceRule, ComplianceResult } from '../../core/models/compliance-rule.interface';
-import { DealCosts } from '../../core/models/deal-costs.interface';
 import { COUNTRIES } from '../../core/constants/countries.constants';
+import { PIPELINE_STAGES } from '../../core/constants/pipeline.constants';
+import { DocumentRequirement } from '../../core/models/compliance-rule.interface';
+import { WorkspaceDocCard } from '../../core/models/document-workspace.models';
+import { DealHealthAnalysis, HealthCriterionItem, LeadProduct } from '../../core/models/lead-product.interface';
+import { LeadNoteEntry, LEAD_NOTE_CATEGORY_META } from '../../core/models/lead-note.interface';
+import { ProductDocument } from '../../core/models/product-document.interface';
+import { SanctionsScreeningLog } from '../../core/models/sanctions-screening-log.interface';
+import {
+  buildCatalogAliasMap,
+  resolveActiveShipmentVault,
+  resolveCanonicalSlotKey
+} from '../../core/utils/document-index.util';
 
-import { CommandPaletteComponent, CommandCategory, CommandItem } from './components/command-palette/command-palette.component';
-import { ContextualHelpDrawerComponent } from './components/contextual-help-drawer/contextual-help-drawer.component';
+import { DealWorkspaceStore } from './state/deal-workspace.store';
+import { DealPnlFacade, PNL_CURRENCIES } from './state/deal-pnl.facade';
+import { NonDocMilestone, WorkspaceTab } from './state/deal-workspace-gate.util';
+
 import { DealHeaderComponent } from './components/deal-header/deal-header.component';
-import { PnlAccordionComponent } from './components/pnl-accordion/pnl-accordion.component';
-import { ComplianceAccordionComponent } from './components/compliance-accordion/compliance-accordion.component';
-import { DealNotesAccordionComponent } from './components/deal-notes-accordion/deal-notes-accordion.component';
-import { ActivityLogComponent } from './components/activity-log/activity-log.component';
-import { ShipmentDetailsAccordionComponent } from './components/shipment-details-accordion/shipment-details-accordion.component';
+import { BentoTelemetryStripComponent } from './components/bento-telemetry-strip/bento-telemetry-strip.component';
+import { PhasePaymentControlsComponent } from './components/phase-payment-controls/phase-payment-controls.component';
+import { WorkflowExecutionPaneComponent } from './components/workflow-execution-pane/workflow-execution-pane.component';
+import { CargoTrackingWorkspaceComponent } from './components/cargo-tracking-workspace/cargo-tracking-workspace.component';
+import { ComplianceWorkspaceComponent } from './components/compliance-workspace/compliance-workspace.component';
+import { FinancialsWorkspaceComponent } from './components/financials-workspace/financials-workspace.component';
+import { ActivityNotesWorkspaceComponent } from './components/activity-notes-workspace/activity-notes-workspace.component';
+import { CommandCategory, CommandPaletteComponent } from './components/command-palette/command-palette.component';
+import { ContextualHelpDrawerComponent } from './components/contextual-help-drawer/contextual-help-drawer.component';
+import { ProductIntelligenceModalComponent } from './components/product-intelligence-modal/product-intelligence-modal.component';
 import { MatchIntelligenceCardComponent } from '../../shared/components/match-intelligence-card/match-intelligence-card.component';
 import { ComplianceOverrideModalComponent } from '../../shared/components/compliance-override-modal/compliance-override-modal.component';
-import { SanctionsScreeningLog } from '../../core/models/sanctions-screening-log.interface';
-import { ProductIntelligenceModalComponent } from './components/product-intelligence-modal/product-intelligence-modal.component';
-import { ShipmentTimelineComponent } from '../shipments/components/shipment-timeline/shipment-timeline';
-import { ShipmentService, Shipment } from '../../core/services/shipment';
+import { EditDealModalComponent } from '../lead-detail/components/edit-deal-modal/edit-deal-modal.component';
+import { ReassignOwnerModalComponent } from './components/reassign-owner-modal/reassign-owner-modal.component';
+import { ReassignDealResponse } from '../../core/services/access-control.service';
+import { NormalizeInputDirective } from '../../shared/directives/normalize-input.directive';
+import {
+  cleanSingleLine,
+  normalizeCompactCode,
+  normalizeEntityTitle,
+  normalizeSentence,
+  normalizeSmartTitle
+} from '../../core/utils/text-normalize.util';
 
 @Component({
   selector: 'app-deal-workspace',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, CommandPaletteComponent, ContextualHelpDrawerComponent, DealHeaderComponent, PnlAccordionComponent, ComplianceAccordionComponent, DealNotesAccordionComponent, ActivityLogComponent, ShipmentDetailsAccordionComponent, MatchIntelligenceCardComponent, ComplianceOverrideModalComponent, ProductIntelligenceModalComponent, ShipmentTimelineComponent],
+  providers: [DealWorkspaceStore, DealPnlFacade],
+  imports: [
+    CommonModule,
+    FormsModule,
+    RouterModule,
+    DealHeaderComponent,
+    BentoTelemetryStripComponent,
+    PhasePaymentControlsComponent,
+    WorkflowExecutionPaneComponent,
+    CargoTrackingWorkspaceComponent,
+    ComplianceWorkspaceComponent,
+    FinancialsWorkspaceComponent,
+    ActivityNotesWorkspaceComponent,
+    CommandPaletteComponent,
+    ContextualHelpDrawerComponent,
+    ProductIntelligenceModalComponent,
+    MatchIntelligenceCardComponent,
+    ComplianceOverrideModalComponent,
+    EditDealModalComponent,
+    ReassignOwnerModalComponent,
+    NormalizeInputDirective
+  ],
   templateUrl: './deal-workspace.component.html',
   styleUrls: ['./deal-workspace.css']
 })
-export class DealWorkspaceComponent implements OnInit {
+export class DealWorkspaceComponent implements OnInit, OnDestroy {
+  readonly store = inject(DealWorkspaceStore);
+  readonly pnl = inject(DealPnlFacade);
+
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
+  private location = inject(Location);
+  private api = inject(ApiService);
+  private catalogService = inject(DocumentCatalogService);
+  private workspaceStateSvc = inject(DocumentWorkspaceStateService);
+  private shipmentService = inject(ShipmentService);
+  private shortcutService = inject(ShortcutService);
+  private confirmSvc = inject(ConfirmService);
+  private toast = inject(ToastService);
+  private authService = inject(AuthService);
+  private cdr = inject(ChangeDetectorRef);
+  private zone = inject(NgZone);
+  private appRef = inject(ApplicationRef);
+
+  @ViewChild('activityNotesRef') activityNotesRef?: ActivityNotesWorkspaceComponent;
+  @ViewChild('globalDocUploadInput') globalDocUploadInput?: ElementRef<HTMLInputElement>;
+
   leadId!: number;
   dealId!: number;
-  lead: Lead | null = null;
-  product: LeadProduct | null = null;
   firmProfile: any = null;
-  activeShipment: Shipment | null = null;
-  linkBlNumber = '';
-  isLinkingShipment = false;
-  private shipmentService = inject(ShipmentService);
-
-  @ViewChild('activityLog') activityLogComponent!: ActivityLogComponent;
-  @ViewChild('actionCardFileInput') actionCardFileInput!: ElementRef<HTMLInputElement>;
-
   loading = true;
   errorMessage = '';
 
-  viewingStageId = 1;
+  linkBlNumber = '';
+  isLinkingShipment = false;
   isUpdatingProduct = false;
   isUploadingDoc = false;
-  isDeletingDoc = false;
+  uploadingSlotKey: string | null = null;
+  verifyingDocId: number | null = null;
+  currentUploadSlot: string | null = null;
   isSettingPayment = false;
-  actionCardLoading = false;
-  actionCardUploadSlot = '';
-  
-  showProductIntelligence = false;
-  activeAcademyTab: 'process' | 'docs' | 'incoterms' = 'process';
+  showPaymentConfirm = false;
 
-  // Physical Export Pipeline Phases
-  pipelineStages = PIPELINE_STAGES;
-  readonly PHASE_LABELS: { [key: number]: string } = {
-    1: 'Buyer Qualification',
-    2: 'Payment Arrangement',
-    3: 'Pre-Shipment',
-    4: 'Export Clearance',
-    5: 'Shipment',
-    6: 'Post-Shipment',
-    7: 'Payment Collection'
-  };
+  originFullName = '';
+  destinationFullName = '';
+  complianceMessage = '';
+  highlightedAdvisorySymbol = '';
+  isFetchingCompliance = false;
+  isScreening = false;
+  isRefreshingNews = false;
+  isAcknowledgingFlag = false;
+  isViewingCompliancePdf = false;
+  isDownloadingCompliancePdf = false;
 
-  readonly PHASE_DESCRIPTIONS: { [key: number]: string } = {
-    1: 'You have a buyer interested in your product. Your goal here is to agree on price and terms, then send a formal Proforma Invoice. The buyer uses the PI to arrange payment or open a Letter of Credit at their bank. Do not move to Phase 2 until the buyer has confirmed they accept your PI.',
-    2: 'The buyer is now arranging to pay you. If paying by TT Advance they will wire the money. If paying by Letter of Credit their bank will issue an LC via SWIFT. Wait for written or bank confirmation before preparing the shipment.',
-    3: 'Goods are being prepared for export. Arrange quality inspection if your buyer or their LC requires it. Pack goods into containers or bags. Generate the Packing List for your freight forwarder. Send Shipping Instructions so your forwarder knows exactly how to handle the cargo.',
-    4: 'Your Customs House Agent (CHA) or freight forwarder files the export declaration with your country\'s customs. In India this is the Shipping Bill on ICEGATE. Goods cannot leave the country without customs approval. Upload the approved Shipping Bill when your CHA confirms clearance.',
-    5: 'Your goods are being loaded onto the vessel. The shipping line will send you a Bill of Lading draft — check every field against your PI and LC before approving. Any error causes LC payment rejection. Upload the final BL the moment you receive it.',
-    6: 'The vessel has sailed. Generate the final Commercial Invoice using the actual BL number and ship date. Get the Certificate of Origin stamped by your Chamber of Commerce. Every document must be consistent — the bank rejects the entire presentation if anything conflicts.',
-    7: 'Present all documents to your bank (for LC payment) or send directly to your buyer (for TT balance). Once payment arrives in your bank account, mark it received to close the deal.'
-  };
-
-  readonly ADVANCE_LABELS: { [key: number]: string } = {
-    1: 'Confirmed — move to Payment Arrangement →',
-    2: 'Payment confirmed — move to Pre-Shipment →',
-    3: 'Goods ready — move to Export Clearance →',
-    4: 'Cleared — move to Shipment →',
-    5: 'BL received — move to Post-Shipment Docs →',
-    6: 'Documents ready — move to Payment Collection →',
-    7: 'Payment received — close deal →'
-  };
-
-  readonly PAYMENT_OPTIONS = [
-    { value: 'TT Advance', label: 'TT Advance', icon: '⚡', desc: 'Buyer wires funds before shipment' },
-    { value: 'Letter of Credit', label: 'Letter of Credit', icon: '🏛️', desc: 'Bank guarantee — safest option' },
-    { value: 'DP', label: 'DP', icon: '📄', desc: 'Documents Against Payment' },
-    { value: 'DA', label: 'DA', icon: '🤝', desc: 'Documents Against Acceptance' },
-  ];
-
-  readonly PHASE_DOC_CARDS: { [key: number]: { key: string; name: string; type: 'generated' | 'upload'; docType?: string; required: boolean; indiaOnly?: boolean }[] } = {
-    1: [
-      { key: 'quotation',       name: 'Quotation',         type: 'generated', docType: 'Quotation',        required: false },
-      { key: 'proforma_invoice',name: 'Proforma Invoice',  type: 'generated', docType: 'ProformaInvoice',  required: true },
-      { key: 'sales_contract',  name: 'Sales Contract',    type: 'generated', docType: 'SalesContract',    required: true },
-    ],
-    2: [
-      { key: 'lc',               name: 'Letter of Credit',      type: 'upload',    required: true },
-      { key: 'lc_compliance_report', name: 'LC Compliance Report', type: 'generated', docType: 'LcComplianceReport', required: false },
-    ],
-    3: [
-      { key: 'inspection_cert', name: 'Inspection Certificate',    type: 'upload',    required: false },
-      { key: 'phytosanitary',   name: 'Phytosanitary Certificate', type: 'upload',    required: false },
-      { key: 'packing_list',    name: 'Packing List',              type: 'generated', docType: 'PackingList', required: true },
-      { key: 'shipping_instructions', name: 'Shipping Instructions', type: 'generated', docType: 'ShippingInstructions', required: true },
-    ],
-    4: [
-      { key: 'shipping_bill',   name: 'Shipping Bill',     type: 'upload',    required: true },
-      { key: 'eway_bill',       name: 'e-Way Bill',        type: 'upload',    required: false, indiaOnly: true },
-    ],
-    5: [
-      { key: 'bl_draft',        name: 'BL Draft',          type: 'upload',    required: true },
-      { key: 'bill_of_lading',  name: 'Final Bill of Lading', type: 'upload', required: true },
-    ],
-    6: [
-      { key: 'commercial_invoice', name: 'Commercial Invoice',   type: 'generated', docType: 'CommercialInvoice',  required: true },
-      { key: 'coo',                name: 'Certificate of Origin', type: 'generated', docType: 'CertificateOfOrigin', required: true },
-      { key: 'non_dg_declaration', name: 'Non-DG Declaration',   type: 'generated', docType: 'NonDgDeclaration',   required: false },
-      { key: 'insurance_cert',     name: 'Insurance Certificate', type: 'upload',    required: false },
-    ],
-    7: [
-      { key: 'bank_cover_letter', name: 'Bank Cover Letter', type: 'generated', docType: 'BankCoverLetter',  required: true },
-      { key: 'bill_of_exchange',  name: 'Bill of Exchange',  type: 'generated', docType: 'BillOfExchange',  required: false },
-      { key: 'ebrc',              name: 'eBRC',              type: 'upload',    required: false, indiaOnly: true },
-    ],
-  };
-
-  isRfqModalOpen = false;
-  isSaving = false;
-  rfqQuantity = '';
-  rfqQuality = '';
-  rfqDuration = '';
-  editingRfq = false;
-
-  getPhaseCompletionDate(phaseId: number): string | null {
-    if (!this.product?.stage_history) return null;
-    const history = this.product.stage_history.find(h => h.stage_id === phaseId);
-    if (!history) return null;
-    const date = new Date(history.created_at);
-    return `Done ${date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
-  }
-
-  // Real-time Deal Story Cache
-  groupedStory: any[] = [];
-
-  // Health Score System
   showHealthPanel = false;
-  healthBreakdown: any[] = [];
-  fetchingHealth = false;
+  showPassingHealth = false;
+  isCommandPaletteOpen = false;
+  isHelpDrawerOpen = false;
+  showProductIntelligence = false;
+  isEditDealModalOpen = false;
+  isReassignModalOpen = false;
 
-  showRevertConfirm = false;
-
-  @HostListener('document:click', ['$event'])
-  onClickOutside(event: Event) {
-    // If the click is outside the revert button container, close the confirm
-    const target = event.target as HTMLElement;
-    if (this.showRevertConfirm && !target.closest('.revert-container')) {
-      this.showRevertConfirm = false;
-    }
+  get canReassignDeal(): boolean {
+    const role = (this.authService.getUserRole() || '').toLowerCase();
+    return role === 'firm_owner' || role === 'manager' || role === 'super_admin';
   }
-
-  // Inline Document Vault Data
-  // ─── DOCUMENTS SECTION STATE ───
-  selectedDocTabPhase = 1;
-
-  // Compliance Engine
-  complianceRule: ComplianceRule | null = null;
-  complianceMessage: string = '';
-  originFullName: string = '';
-  destinationFullName: string = '';
-  isFetchingCompliance: boolean = false;
-  showComplianceCheck: boolean = false;
-
-  // Tabs
-  activeTab: 'OVERVIEW' | 'COMPLIANCE' = 'OVERVIEW';
-
-  // Compliance
-  complianceStatus: any = null;
   showMatchIntelligenceModal = false;
   selectedScreeningLog: SanctionsScreeningLog | null = null;
-
   showOverrideModal = false;
   overrideLog: SanctionsScreeningLog | null = null;
 
-  // P&L Engine
-  dealCosts: DealCosts | null = null;
-  editingCosts = false;
-
-  // Command Palette & Contextual Help
-  isCommandPaletteOpen = false;
-  isHelpDrawerOpen = false;
-  commandCategories: CommandCategory[] = [];
-  costsForm: Partial<DealCosts> & { manual_fx_rate?: number | null } = {};
-  savingCosts = false;
-  readonly costCurrencies = ['USD', 'EUR', 'GBP', 'AED', 'INR', 'CNY', 'AUD', 'CAD', 'SGD', 'JPY', 'CHF', 'ZAR', 'BRL', 'NGN', 'KES', 'MYR', 'THB', 'IDR', 'PKR', 'BDT'];
-  
-  estimatedRevenue: number | null = null;
-  totalCosts: number = 0;
-  actualTotalCosts: number = 0;
-  grossProfit: number = 0;
-  actualGrossProfit: number = 0;
-  marginPercentage: number = 0;
-  actualMarginPercentage: number = 0;
-  hasActualCosts: boolean = false;
-  
-  // Live FX Margin Tracking
-  liveMarginPercentage: number | null = null;
-  showMarginAlert: boolean = false;
-  liveExchangeRate: number | null = null;
-  liveGrossProfit: number | null = null;
-  liveEstimatedRevenue: number | null = null;
-
-  // India Compliance (only rendered when firmProfile.firm_country === 'IN')
-  showPaymentConfirm = false;
-  markingPayment = false;
-
-  // Share Deal State
   showSharePopup = false;
   shareUrl = '';
   isGeneratingToken = false;
-  showInviteModal = false;
-  showShareTokenModal = false;
-  dataPackUrl = '';
-  isGeneratingDataPack = false;
   showDataPackModal = false;
+  dataPackUrl = '';
 
+  isCollectingBankModalOpen = false;
+  pinnedBuyerNotes: LeadNoteEntry[] = [];
+  hideBuyerPlaybookBanner = false;
+  isSavingCollectingBank = false;
+  collectingBankForm = {
+    bank_name: '',
+    bank_swift: '',
+    collecting_bank_branch: '',
+    collecting_bank_address: '',
+    payment_tenor: ''
+  };
 
-
-  // Notes state
   dealNotes = '';
   dealNotesSavingStatus: 'idle' | 'saving' | 'saved' | 'error' = 'idle';
   private notesSubject = new Subject<string>();
 
-  // Accordion expansion states
-  isPnlExpanded = false;
-  isComplianceExpanded = false;
-  isNotesExpanded = false;
-  isShipmentExpanded = false;
-  shipmentSavingStatus: 'idle' | 'saving' | 'saved' | 'error' = 'idle';
+  commandCategories: CommandCategory[] = [];
+  readonly reminders = inject(GlobalRemindersService);
+  private reminderChangesSub?: Subscription;
+  private routeLoadSub?: Subscription;
+  private shortcutsSub?: Subscription;
+  private notesSub?: Subscription;
+  private firmProfileSub?: Subscription;
+  private catalogSub?: Subscription;
+  private queryParamSub?: Subscription;
+  private syncScheduled = false;
+  private isDestroyed = false;
+  private advisoryRetryTimer: ReturnType<typeof setTimeout> | null = null;
+  private advisoryRetryAttempt = 0;
+  private static readonly ADVISORY_RETRY_DELAYS_MS = [1500, 2500, 4000];
+  readonly pipelineStages = PIPELINE_STAGES;
+  readonly costCurrencies = PNL_CURRENCIES;
 
-  // Document/Generation UI
-  generatedDocs: any[] = [];
+  readonly PHASE_LABELS: Record<number, string> = {
+    1: 'Quote & PI',
+    2: 'Payment Setup',
+    3: 'Prepare Goods',
+    4: 'Customs',
+    5: 'Shipped',
+    6: 'Final Docs',
+    7: 'Paid'
+  };
 
+  readonly PHASE_DESCRIPTIONS: Record<number, string> = {
+    1: 'Agree on price and terms, then create and approve your official Proforma Invoice.',
+    2: 'Choose how your buyer pays: advance wire transfer, Letter of Credit (LC), or bank collection.',
+    3: 'Finish packing your goods, prepare packing lists, and send instructions to your freight forwarder.',
+    4: 'Your customs broker files export clearance. Upload and verify the approved customs document.',
+    5: 'Check your shipping draft carefully, then upload and verify the final Bill of Lading.',
+    6: 'Create the Commercial Invoice with shipment details and collect final stamped certificates.',
+    7: 'Confirm buyer payment landed in your bank and authorize cargo release.'
+  };
 
-  manualConfirmations: string[] = [];
+  readonly ADVANCE_LABELS: Record<number, string> = {
+    1: 'Move to Payment Setup →',
+    2: 'Move to Prepare Goods →',
+    3: 'Move to Customs →',
+    4: 'Move to Shipped →',
+    5: 'Move to Final Docs →',
+    6: 'Move to Paid →',
+    7: 'Finish & Close Deal →'
+  };
 
-  // ── Guided Tour (First Run) ──
-	showGuidedTour = false;
-	tourStep = 1;
-	isScreening = false;
-  isDownloadingCompliancePdf = false;
-  isViewingCompliancePdf = false;
-
-	loadComplianceStatus() {
-    if (!this.product) return;
-    this.api.getDealComplianceStatus(this.product.id).subscribe({
-      next: (status) => {
-        this.zone.run(() => {
-          this.complianceStatus = status;
-          this.cdr.detectChanges();
-        });
-      },
-			error: (e) => console.error('Could not load compliance status', e)
-		});
-	}
-
-	get hasPendingOfac50(): boolean {
-		if (!this.complianceStatus?.entities) return false;
-		return Object.values(this.complianceStatus.entities).some((e: any) => e.ofac50_status === 'PENDING');
-	}
-
-	downloadComplianceCertificate() {
-		if (!this.product || this.hasPendingOfac50 || this.isDownloadingCompliancePdf) return;
-		this.isDownloadingCompliancePdf = true;
-		this.api.getComplianceCertificatePdf(this.product.id).pipe(
-			finalize(() => {
-				this.isDownloadingCompliancePdf = false;
-				this.cdr.detectChanges();
-			})
-		).subscribe({
-			next: (blob) => {
-				const url = window.URL.createObjectURL(blob);
-				const a = document.createElement('a');
-				a.href = url;
-				a.download = `Compliance_Certificate_${this.product?.id}.pdf`;
-				a.click();
-				window.URL.revokeObjectURL(url);
-				this.toast.success('Compliance Certificate downloaded successfully.');
-			},
-			error: (e) => {
-				this.toast.error('Failed to download Compliance Certificate.');
-				console.error(e);
-			}
-		});
-	}
-
-	viewComplianceCertificate() {
-		if (!this.product || this.hasPendingOfac50 || this.isViewingCompliancePdf) return;
-		this.isViewingCompliancePdf = true;
-
-		// Open window immediately to prevent popup blocker
-		const newWindow = window.open('', '_blank');
-		if (newWindow) {
-			newWindow.document.write('<div style="display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif;color:#333;background:#f8f9fa;">Generating Compliance Report... Please wait.</div>');
-		}
-
-		this.api.getComplianceCertificatePdf(this.product.id).pipe(
-			finalize(() => {
-				this.isViewingCompliancePdf = false;
-				this.cdr.detectChanges();
-			})
-		).subscribe({
-			next: (blob) => {
-				const url = window.URL.createObjectURL(blob);
-				if (newWindow) {
-					newWindow.location.href = url;
-				} else {
-					window.open(url, '_blank');
-				}
-				// Clean up the object URL after a while so the browser can GC it,
-				// but give the new tab time to load it first.
-				setTimeout(() => window.URL.revokeObjectURL(url), 10000);
-			},
-			error: (e) => {
-				if (newWindow) {
-					newWindow.close();
-				}
-				this.toast.error('Failed to generate Compliance Certificate.');
-				console.error(e);
-			}
-		});
-	}
-
-	getPossibleEntities(): any[] {
-    if (!this.complianceStatus?.entities) return [];
-    return Object.values(this.complianceStatus.entities).filter((e: any) => e.status === 'POSSIBLE' && !e.overridden);
+  get dealAttentionAlerts() {
+    if (!this.dealId) return [];
+    return this.reminders
+      .liveAlerts()
+      .filter((a) => a.product_id === this.dealId && a.urgency.tier !== 'CALM' && a.urgency.tier !== 'DONE');
   }
 
-  getMatchedEntities(): any[] {
-    if (!this.complianceStatus?.entities) return [];
-    return Object.values(this.complianceStatus.entities).filter((e: any) => e.status === 'MATCH' && !e.overridden);
+  get mostUrgentDealAlert() {
+    return this.dealAttentionAlerts[0] || null;
   }
 
-  getOfac50MatchEntities(): any[] {
-    if (!this.complianceStatus?.entities) return [];
-    return Object.values(this.complianceStatus.entities).filter((e: any) => e.ofac50_status === 'MATCH' && !e.overridden);
+  get dealHasOverdueReminder(): boolean {
+    return this.dealAttentionAlerts.some((a) => a.urgency.tier === 'OVERDUE' || a.urgency.tier === 'CRITICAL');
   }
 
-  getPendingOfac50Entities(): any[] {
-    if (!this.complianceStatus?.entities) return [];
-    return Object.values(this.complianceStatus.entities).filter((e: any) => e.ofac50_status === 'PENDING');
+  get canEditPaymentTerms(): boolean {
+    const role = (this.authService.getUserRole() || '').toLowerCase();
+    return !role || role === 'firm_owner' || role === 'super_admin' || role === 'admin' || role === 'individual';
   }
 
-  openMatchIntelligenceForFirstPossible() {
-    const possible = this.getPossibleEntities();
-    if (possible.length > 0) {
-      this.selectedScreeningLog = possible[0] as SanctionsScreeningLog;
-      this.showMatchIntelligenceModal = true;
-    }
+  get activeVaultSummary(): any {
+    return resolveActiveShipmentVault(this.store.workspaceDocState(), this.store.selectedShipmentId());
   }
 
-  requestOverride() {
-    const matched = this.getMatchedEntities();
-    if (matched.length > 0) {
-      this.overrideLog = matched[0] as SanctionsScreeningLog;
-      this.showOverrideModal = true;
-    }
+  get activeBlNumberDisplay(): string | null {
+    const ship = this.store.activeShipment();
+    const vaultShip = this.activeVaultSummary?.shipment;
+    return ship?.bl_number || vaultShip?.bl_awb_number || (this.store.product() as any)?.bl_number || null;
   }
 
-  closeOverrideModal() {
-    this.showOverrideModal = false;
-    this.overrideLog = null;
-  }
-
-  onOverrideSubmitted() {
-    this.closeOverrideModal();
-    // Reload compliance status to reflect the override
-    this.loadComplianceStatus();
-    // Re-fetch the product health and workspace details to refresh overall status
-    this.fetchWorkspaceDetails();
-  }
-
-  closeMatchIntelligenceModal() {
-    this.showMatchIntelligenceModal = false;
-    this.selectedScreeningLog = null;
-  }
-
-  onOverrideRequested(log: SanctionsScreeningLog) {
-    this.closeMatchIntelligenceModal();
-    this.overrideLog = log;
-    this.showOverrideModal = true;
-  }
-
-  // ── "What To Do Now" Action Card ──
-  getActionCardState(): any {
-    if (!this.product) return null;
-    const stage = this.product.pipeline_stage || 1;
-
-    const piDoc = this.generatedDocs.find(d => d.doc_type === 'PI' || d.doc_type === 'ProformaInvoice');
-
-    // CONDITION 12 — Deal closed
-    if (stage >= 8 || (stage === 7 && this.product.payment_received_at)) {
-      return {
-        conditionId: 12, eyebrow: 'DEAL COMPLETE', eyebrowColor: '#27C97E',
-        title: 'Payment received \u2014 this deal is closed',
-        explanation: 'Congratulations. All phases complete. Documents are archived in your vault.',
-        buttonLabel: '', accentColor: '#27C97E',
-        cardBg: 'rgba(39,201,126,0.07)', borderColor: '#27C97E', isComplete: true
-      };
-    }
-
-    // CONDITION 1 — Phase 1, no PI
-    if (stage === 1 && !piDoc) {
-      return {
-        conditionId: 1, eyebrow: 'PHASE 1 \u2014 NEXT ACTION', eyebrowColor: '#00C896',
-        title: 'Generate your Proforma Invoice',
-        explanation: 'Your buyer needs this to arrange payment or open a Letter of Credit. Takes one click.',
-        buttonLabel: 'Generate PI', accentColor: '#00C896',
-        cardBg: 'rgba(0,200,150,0.07)', borderColor: '#00C896', isComplete: false
-      };
-    }
-
-    // CONDITION 2 — Phase 1, PI exists but not final
-    if (stage === 1 && piDoc && piDoc.status !== 'final') {
-      return {
-        conditionId: 2, eyebrow: 'PHASE 1 \u2014 ACTION NEEDED', eyebrowColor: '#F6A623',
-        title: 'Finalise your Proforma Invoice',
-        explanation: 'PI has been generated. Review it carefully, then finalise it to give your buyer an official document.',
-        buttonLabel: 'Finalise PI', accentColor: '#F6A623',
-        cardBg: 'rgba(246,166,35,0.07)', borderColor: '#F6A623', isComplete: false
-      };
-    }
-
-    // CONDITION 3 — Phase 1, PI is final
-    if (stage === 1 && piDoc && piDoc.status === 'final') {
-      return {
-        conditionId: 3, eyebrow: 'PHASE 1 \u2014 READY TO ADVANCE', eyebrowColor: '#27C97E',
-        title: 'PI finalised \u2014 confirm and move to payment',
-        explanation: 'Your buyer has the Proforma Invoice. When they confirm the terms, advance to the Payment Arrangement phase.',
-        buttonLabel: 'Advance to Phase 2 \u2192', accentColor: '#27C97E',
-        cardBg: 'rgba(39,201,126,0.07)', borderColor: '#27C97E', isComplete: false
-      };
-    }
-
-    // CONDITION 4 — Phase 2, no payment method
-    if (stage === 2 && !this.product.payment_method) {
-      return {
-        conditionId: 4, eyebrow: 'PHASE 2 \u2014 FIRST STEP', eyebrowColor: '#4FACFE',
-        title: 'Select how your buyer will pay',
-        explanation: 'Payment method determines which documents are required for the rest of this deal.',
-        buttonLabel: 'Set payment method', accentColor: '#4FACFE',
-        cardBg: 'rgba(79,172,254,0.07)', borderColor: '#4FACFE', isComplete: false
-      };
-    }
-
-    // CONDITION 5 — Phase 2, LC payment, no LC uploaded
-    const lcDoc = this.getDocForSlot('lc');
-    if (stage === 2 && this.product.payment_method === 'Letter of Credit' && !lcDoc) {
-      return {
-        conditionId: 5, eyebrow: 'PHASE 2 \u2014 WAITING', eyebrowColor: '#F6A623',
-        title: 'Upload Letter of Credit when received',
-        explanation: "Your buyer's bank will send the LC via SWIFT to your bank. Upload it here as soon as you receive it.",
-        buttonLabel: 'Upload LC', accentColor: '#F6A623',
-        cardBg: 'rgba(246,166,35,0.07)', borderColor: '#F6A623', isComplete: false,
-        uploadDocSlot: 'lc'
-      };
-    }
-
-    // CONDITION 6 — Phase 2, TT Advance OR LC uploaded
-    if (stage === 2 && (this.product.payment_method === 'TT Advance' || (this.product.payment_method === 'Letter of Credit' && lcDoc))) {
-      return {
-        conditionId: 6, eyebrow: 'PHASE 2 \u2014 READY TO ADVANCE', eyebrowColor: '#27C97E',
-        title: 'Payment confirmed \u2014 move to pre-shipment',
-        explanation: 'Payment arrangement is in place. Begin preparing goods and shipment documentation.',
-        buttonLabel: 'Advance to Phase 3 \u2192', accentColor: '#27C97E',
-        cardBg: 'rgba(39,201,126,0.07)', borderColor: '#27C97E', isComplete: false
-      };
-    }
-
-    // CONDITION 7 — Phase 3, no Packing List
-    const packingList = this.generatedDocs.find(d => d.doc_type === 'PackingList');
-    if (stage === 3 && !packingList) {
-      return {
-        conditionId: 7, eyebrow: 'PHASE 3 \u2014 NEXT ACTION', eyebrowColor: '#00C896',
-        title: 'Generate your Packing List',
-        explanation: 'Your freight forwarder needs this to book the container and arrange loading.',
-        buttonLabel: 'Generate Packing List', accentColor: '#00C896',
-        cardBg: 'rgba(0,200,150,0.07)', borderColor: '#00C896', isComplete: false
-      };
-    }
-
-    // CONDITION 8 — Phase 4
-    if (stage === 4) {
-      return {
-        conditionId: 8, eyebrow: 'PHASE 4 \u2014 ACTION NEEDED', eyebrowColor: '#4FACFE',
-        title: 'Brief your Customs Agent for export clearance',
-        explanation: 'Your CHA will file the export declaration. Upload the approved Shipping Bill when received.',
-        buttonLabel: 'Upload Shipping Bill', accentColor: '#4FACFE',
-        cardBg: 'rgba(79,172,254,0.07)', borderColor: '#4FACFE', isComplete: false,
-        uploadDocSlot: 'shipping_bill'
-      };
-    }
-
-    // CONDITION 9 — Phase 5, no BL
-    const blDoc = this.getDocForSlot('bill_of_lading');
-    if (stage === 5 && !blDoc) {
-      return {
-        conditionId: 9, eyebrow: 'PHASE 5 \u2014 CRITICAL ACTION', eyebrowColor: '#F05454',
-        title: 'Upload the Bill of Lading immediately',
-        explanation: 'The BL is the title document for your goods. Upload it the moment you receive it from your freight forwarder.',
-        buttonLabel: 'Upload BL', accentColor: '#F05454',
-        cardBg: 'rgba(240,84,84,0.07)', borderColor: '#F05454', isComplete: false,
-        uploadDocSlot: 'bill_of_lading'
-      };
-    }
-
-    // CONDITION 10 — Phase 6, no Commercial Invoice
-    const ciDoc = this.generatedDocs.find(d => d.doc_type === 'CommercialInvoice');
-    if (stage === 6 && !ciDoc) {
-      return {
-        conditionId: 10, eyebrow: 'PHASE 6 \u2014 NEXT ACTION', eyebrowColor: '#00C896',
-        title: 'Generate your final Commercial Invoice',
-        explanation: 'Add the actual BL number and ship date. This is the invoice your bank or buyer uses for clearance.',
-        buttonLabel: 'Generate Commercial Invoice', accentColor: '#00C896',
-        cardBg: 'rgba(0,200,150,0.07)', borderColor: '#00C896', isComplete: false
-      };
-    }
-
-    // CONDITION 11 — Phase 7, payment not received
-    if (stage === 7 && !this.product.payment_received_at) {
-      return {
-        conditionId: 11, eyebrow: 'PHASE 7 \u2014 FINAL STEP', eyebrowColor: '#F6A623',
-        title: 'Present documents and confirm payment received',
-        explanation: 'Submit all documents to your bank. Once payment arrives in your account, mark this deal closed.',
-        buttonLabel: 'Mark payment received', accentColor: '#F6A623',
-        cardBg: 'rgba(246,166,35,0.07)', borderColor: '#F6A623', isComplete: false
-      };
-    }
-
-
-
-    // CONDITION 13 — Default fallback
-    return {
-      conditionId: 13, eyebrow: 'ON TRACK', eyebrowColor: 'rgba(255,255,255,0.5)',
-      title: `${this.PHASE_LABELS[stage]} in progress`,
-      explanation: 'Complete the steps in the phase checklist below, then advance when ready.',
-      buttonLabel: 'View checklist', accentColor: 'rgba(255,255,255,0.15)',
-      cardBg: 'rgba(255,255,255,0.03)', borderColor: 'rgba(255,255,255,0.2)', isComplete: false
-    };
-  }
-
-  onActionCardClick() {
-    const state = this.getActionCardState();
-    if (!state) return;
-
-    switch (state.conditionId) {
-      case 1: this.goToStudio('ProformaInvoice'); break;
-      case 2: {
-        const piDoc = this.generatedDocs.find(d => d.doc_type === 'PI' || d.doc_type === 'ProformaInvoice');
-        if (piDoc) {
-          this.actionCardLoading = true;
-          this.api.finalizeDocument(piDoc.id).subscribe({
-            next: () => {
-              this.zone.run(() => {
-                piDoc.status = 'final';
-                this.actionCardLoading = false;
-                this.toast.success('Proforma Invoice finalised — ready to send.');
-                this.cdr.detectChanges();
-              });
-            },
-            error: () => {
-              this.actionCardLoading = false;
-              this.toast.error('Failed to finalise PI');
-            }
-          });
-        }
-        break;
-      }
-      case 3: this.advanceStage(); break;
-      case 4: this.scrollToElement('payment-selector-node'); break;
-      case 5: this.triggerActionCardUpload('lc'); break;
-      case 6: this.advanceStage(); break;
-      case 7: this.goToStudio('PackingList'); break;
-      case 8: this.triggerActionCardUpload('shipping_bill'); break;
-      case 9: this.triggerActionCardUpload('bill_of_lading'); break;
-      case 10: this.goToStudio('CommercialInvoice'); break;
-      case 11: this.showPaymentConfirm = true; this.scrollToElement('phase-detail-section'); break;
-      case 13: this.scrollToElement('phase-detail-section'); break;
-    }
-  }
-
-  triggerActionCardUpload(docSlot: string) {
-    this.actionCardUploadSlot = docSlot;
-    if (this.actionCardFileInput) {
-      this.actionCardFileInput.nativeElement.value = '';
-      this.actionCardFileInput.nativeElement.click();
-    }
-  }
-
-  onActionCardFileSelected(event: any) {
-    if (this.actionCardUploadSlot) {
-      this.uploadVaultDocument(event, this.actionCardUploadSlot);
-    }
-  }
-
-  isActivityStale(): boolean {
-    if (!this.groupedStory || this.groupedStory.length === 0) return true;
-    let mostRecentDate = 0;
-    for (const group of this.groupedStory) {
-      if (group.events) {
-        for (const event of group.events) {
-          const eventTime = new Date(event.timestamp).getTime();
-          if (eventTime > mostRecentDate) {
-            mostRecentDate = eventTime;
-          }
+  get phaseCompletionDatesMap(): Record<number, string | null> {
+    const map: Record<number, string | null> = {};
+    const prod = this.store.product();
+    const history = prod?.stage_history;
+    if (!prod || !history?.length) return map;
+    for (let id = 1; id <= 7; id++) {
+      if ((prod.pipeline_stage || 1) > id) {
+        const entry = history.find((h: any) => h.stage_id === id + 1);
+        if (entry?.created_at) {
+          map[id] = new Date(entry.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
         }
       }
     }
-    if (mostRecentDate === 0) return true;
-    const fiveDaysInMs = 5 * 24 * 60 * 60 * 1000;
-    return (Date.now() - mostRecentDate) > fiveDaysInMs;
+    return map;
   }
 
-  loadDealConfirmations() {
-    if (!this.product) return;
-    this.api.getDealConfirmations(this.product.id).subscribe({
-      next: (confs) => {
-        this.zone.run(() => {
-          this.manualConfirmations = confs.map(c => c.confirmation_key);
-        });
-      },
-      error: (e) => console.error('Could not load deal confirmations', e)
-    });
-  }
-
-  isManualChecked(key: string): boolean {
-    return this.manualConfirmations.includes(key);
-  }
-
-  setManualConfirmation(phaseNumber: number, key: string, isChecked: boolean) {
-    if (!this.product) return;
-
-    if (isChecked) {
-      if (!this.manualConfirmations.includes(key)) {
-        this.manualConfirmations.push(key);
-      }
-      this.api.saveDealConfirmation(this.product.id, phaseNumber, key).subscribe({
-        error: (e) => console.error('Failed to save confirmation', e)
-      });
-    } else {
-      this.manualConfirmations = this.manualConfirmations.filter(k => k !== key);
-      this.api.deleteDealConfirmation(this.product.id, key).subscribe({
-        error: (e) => console.error('Failed to delete confirmation', e)
-      });
-    }
-  }
-
-  getPhaseChecklist(phaseId: number): any[] {
-    return this.getSelectedPhaseChecklist(phaseId);
-  }
-
-  getSelectedPhaseChecklist(phaseId: number): any[] {
-    if (!this.product) return [];
-
-    switch (phaseId) {
-      case 1: {
-        const piDoc = this.generatedDocs.find(d => d.doc_type === 'PI' || d.doc_type === 'ProformaInvoice');
-        const piExists = !!piDoc;
-        const piFinal = piDoc?.status === 'final';
-        return [
-          {
-            key: 'send_quotation',
-            label: 'Generate Quotation',
-            isMet: this.generatedDocs.some(d => d.doc_type === 'Quotation'),
-            isRequired: true,
-            isManual: false,
-            actionType: 'generate_quotation'
-          },
-          {
-            key: 'generate_pi',
-            label: 'Generate Proforma Invoice',
-            isMet: piExists,
-            isRequired: true,
-            isManual: false,
-            actionType: 'generate_pi'
-          },
-          {
-            key: 'buyer_confirmed_pi',
-            label: 'PI finalised and accepted by buyer',
-            isMet: piFinal,
-            isRequired: true,
-            isManual: false,
-            isHidden: !piExists,
-            actionType: 'finalize_pi',
-            note: 'Buyer must confirm they accept the PI terms before you advance.'
-          }
-        ];
-      }
-      case 2: {
-        const lcDoc = this.getDocForSlot('lc');
-        const isLc = this.product.payment_method === 'Letter of Credit';
-        const isTt = this.product.payment_method === 'TT Advance';
-        const hasPaymentMethod = !!this.product.payment_method;
-        return [
-          {
-            key: 'payment_selected',
-            label: 'Payment method selected',
-            isMet: hasPaymentMethod,
-            isRequired: true,
-            isManual: false,
-            actionType: 'select_payment'
-          },
-          {
-            key: 'lc_received',
-            label: 'Letter of Credit received and uploaded',
-            isMet: !!lcDoc,
-            isRequired: true,
-            isManual: false,
-            isHidden: !isLc,
-            actionType: 'upload_lc'
-          },
-          {
-            key: 'tt_received',
-            label: 'TT payment confirmation received',
-            isMet: !!this.product.activities?.some((a: any) => a.summary?.toLowerCase().includes('tt') || a.summary?.toLowerCase().includes('transfer')) || 
-                   this.isManualChecked('tt_confirmed'),
-            isRequired: false,
-            isManual: true,
-            isHidden: !isTt,
-            actionType: 'confirm_tt',
-            manualKey: 'tt_confirmed'
-          }
-        ];
-      }
-      case 3: {
-        const hasPackingList = this.generatedDocs.some(d => d.doc_type === 'PackingList');
-        const hasSI = this.generatedDocs.some(d => d.doc_type === 'ShippingInstructions' && !!d.sent_at) || 
-                      this.isManualChecked('si_sent');
-        return [
-          {
-            key: 'inspection_done',
-            label: 'Quality inspection arranged (if required by buyer)',
-            isMet: this.isManualChecked('inspection_done'),
-            isRequired: false,
-            isManual: true,
-            note: 'Tick if inspection is not required for this product.',
-            manualKey: 'inspection_done'
-          },
-          {
-            key: 'packing_list',
-            label: 'Packing List generated',
-            isMet: hasPackingList,
-            isRequired: true,
-            isManual: false,
-            actionType: 'generate_pl'
-          },
-          {
-            key: 'si_sent',
-            label: 'Shipping Instructions sent to freight forwarder',
-            isMet: hasSI,
-            isRequired: true,
-            isManual: false,
-            actionType: 'generate_si',
-            manualKey: 'si_sent'
-          }
-        ];
-      }
-      case 4: {
-        return [
-          {
-            key: 'cha_briefed',
-            label: 'Cargo data provided to Customs Agent',
-            isMet: this.isManualChecked('cha_briefed'),
-            isRequired: false,
-            isManual: true,
-            manualKey: 'cha_briefed'
-          },
-          {
-            key: 'shipping_bill',
-            label: 'Shipping Bill uploaded from Customs',
-            isMet: !!this.getDocForSlot('shipping_bill'),
-            isRequired: true,
-            isManual: false,
-            actionType: 'upload_sb'
-          }
-        ];
-      }
-      case 5: {
-        const hasBL = !!this.getDocForSlot('bill_of_lading');
-        return [
-          {
-            key: 'bl_reviewed',
-            label: 'BL draft reviewed for errors against PI and LC',
-            isMet: this.isManualChecked('bl_reviewed'),
-            isRequired: false,
-            isManual: true,
-            manualKey: 'bl_reviewed',
-            note: 'Check: consignee name, port names, goods description, quantity, and BL date all match your PI and LC exactly.',
-            noteColor: 'amber'
-          },
-          {
-            key: 'bill_of_lading',
-            label: 'Final Bill of Lading uploaded',
-            isMet: hasBL,
-            isRequired: true,
-            isManual: false,
-            actionType: 'upload_bl'
-          },
-          {
-            key: 'bl_confirmed',
-            label: 'BL details confirmed matching PI and LC',
-            isMet: this.isManualChecked('bl_confirmed'),
-            isRequired: false,
-            isManual: true,
-            isHidden: !hasBL,
-            manualKey: 'bl_confirmed'
-          }
-        ];
-      }
-      case 6: {
-        return [
-          {
-            key: 'commercial_invoice',
-            label: 'Commercial Invoice generated with BL number',
-            isMet: this.generatedDocs.some(d => d.doc_type === 'CommercialInvoice'),
-            isRequired: true,
-            isManual: false,
-            actionType: 'generate_ci'
-          },
-          {
-            key: 'coo',
-            label: 'Certificate of Origin generated',
-            isMet: this.generatedDocs.some(d => d.doc_type === 'CertificateOfOrigin'),
-            isRequired: true,
-            isManual: false,
-            actionType: 'generate_coo'
-          },
-          {
-            key: 'coo_certified',
-            label: 'CoO certified by Chamber of Commerce',
-            isMet: this.isManualChecked('coo_certified'),
-            isRequired: false,
-            isManual: true,
-            manualKey: 'coo_certified',
-            note: '\u26A0 Take your printed CoO draft to your Chamber of Commerce for official stamping before presenting to the bank.',
-            noteColor: 'amber'
-          },
-          {
-            key: 'docs_ready',
-            label: 'Full document set prepared for bank or buyer',
-            isMet: this.isManualChecked('docs_ready'),
-            isRequired: false,
-            isManual: true,
-            manualKey: 'docs_ready'
-          }
-        ];
-      }
-      case 7: {
-        const isIndia = this.firmProfile?.firm_country === 'IN';
-        const hasPaymentReceived = !!this.product.payment_received_at;
-        return [
-          {
-            key: 'docs_presented',
-            label: 'Documents presented to bank or buyer',
-            isMet: this.isManualChecked('docs_presented'),
-            isRequired: false,
-            isManual: true,
-            manualKey: 'docs_presented'
-          },
-          {
-            key: 'payment_received',
-            label: 'Payment received in bank account',
-            isMet: isIndia ? hasPaymentReceived : (this.isManualChecked('payment_received') || hasPaymentReceived),
-            isRequired: isIndia,
-            isManual: !isIndia,
-            actionType: isIndia ? 'mark_payment_received' : undefined,
-            manualKey: isIndia ? undefined : 'payment_received'
-          },
-          {
-            key: 'ebrc_filed',
-            label: 'Export Declaration Filed',
-            isMet: !!this.product.export_declaration_filed,
-            isRequired: true,
-            isManual: false,
-            isHidden: false,
-            actionType: 'mark_export_declaration_filed'
-          }
-        ];
-      }
-      default:
-        return [];
-    }
-  }
-
-  canActivePhaseAdvance(): boolean {
-    if (!this.product) return false;
-    const stage = this.product.pipeline_stage || 1;
-    const items = this.getSelectedPhaseChecklist(stage);
-    const requiredItems = items.filter(item => item.isRequired && !item.isManual && !item.isHidden);
-    return requiredItems.every(item => item.isMet);
-  }
-
-  isPhaseComplete(phaseId: number): boolean {
-    const checklist = this.getSelectedPhaseChecklist(phaseId);
-    return checklist.filter(item => item.isRequired && !item.isHidden).every(item => item.isMet);
-  }
-
-  getPhaseDocCards(phaseId: number): { key: string; name: string; type: 'generated' | 'upload'; docType?: string; required: boolean; indiaOnly?: boolean }[] {
-    let cards: { key: string; name: string; type: 'generated' | 'upload'; docType?: string; required: boolean; indiaOnly?: boolean }[] = [];
-    if (phaseId === 0) {
-      Object.keys(this.PHASE_DOC_CARDS).forEach(key => {
-        cards = cards.concat(this.PHASE_DOC_CARDS[parseInt(key)] || []);
-      });
-      // Filter out 'generated' documents so the Vault Uploads tab only shows manual uploads
-      cards = cards.filter(c => c.type === 'upload');
-    } else {
-      cards = this.PHASE_DOC_CARDS[phaseId] || [];
-    }
-    return cards.filter(c => !c.indiaOnly || this.firmProfile?.firm_country === 'IN');
-  }
-
-  getGeneratedDocStatus(docType: string): { exists: boolean; status?: string; doc?: any } {
-    const doc = this.generatedDocs.find(d => d.doc_type === docType);
-    if (!doc) return { exists: false };
-    return { exists: true, status: doc.status, doc };
-  }
-
-  advanceStage() {
-    this.updateProductStage((this.product!.pipeline_stage || 1) + 1);
-  }
-
-  scrollToElement(elementId: string) {
-    this.cdr.detectChanges();
+  @HostListener('window:keydown.control.shift.l', ['$event'])
+  @HostListener('window:keydown.meta.shift.l', ['$event'])
+  handleQuickLogShortcut(event: any): void {
+    event.preventDefault();
+    this.setActiveTab('activity');
     setTimeout(() => {
-      const el = document.getElementById(elementId);
-      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 50);
+      const el = document.getElementById('activitySummaryTextarea') as HTMLTextAreaElement;
+      if (el) el.focus();
+    }, 80);
   }
 
-  openNotesAccordion() {
-    this.cdr.detectChanges();
-    setTimeout(() => {
-      const accordion = document.getElementById('notes-accordion') as HTMLDetailsElement;
-      if (accordion) {
-        accordion.open = true;
-      }
-    }, 50);
+  @HostListener('window:keydown.control.k', ['$event'])
+  @HostListener('window:keydown.meta.k', ['$event'])
+  handleCommandPaletteShortcut(event: any): void {
+    event.preventDefault();
+    this.initCommandPalette();
+    this.isCommandPaletteOpen = !this.isCommandPaletteOpen;
   }
 
-  readonly DOCUMENT_TYPES = [
-    { type: 'Quotation', label: 'Quotation', icon: '📝', desc: 'Initial offer to buyer' },
-    { type: 'ProformaInvoice', label: 'Proforma Invoice (PI)', icon: '📄', desc: 'Binding sales offer', subtitle: 'Sent before shipment. Used by the buyer to arrange payment or open a Letter of Credit. Not used for customs clearance at the destination.' },
-    { type: 'SalesContract', label: 'Sales Contract (SPA)', icon: '🤝', desc: 'Legally binding agreement' },
-    { type: 'CommercialInvoice', label: 'Commercial Invoice', icon: '💰', desc: 'Final export invoice', subtitle: 'Sent after shipment. Contains the actual Bill of Lading number and ship date. Used for customs clearance at the destination. Must match the Proforma Invoice in price, quantity, and terms.' },
-    { type: 'PackingList', label: 'Packing List', icon: '📦', desc: 'Detailed cargo breakdown' },
-    { type: 'ShippingInstructions', label: 'Shipping Instructions', icon: '🚢', desc: 'Carrier instructions', warning: 'Send this document to your freight forwarder after generating. Your freight forwarder uses these instructions to request the Bill of Lading from the shipping line on your behalf. Do not send Shipping Instructions directly to the shipping line.' },
-    { type: 'CertificateOfOrigin', label: 'Certificate of Origin', icon: '🌍', desc: 'Customs declaration', warning: 'This is a draft Certificate of Origin. Before it is legally valid you must have it certified by the Chamber of Commerce or authorised trade body in your country. Take the printed draft to your local Chamber of Commerce for stamping. Processing typically takes 1 to 3 business days. Some countries also require the CoO to be attested by the destination country\'s embassy — confirm this requirement with your buyer before shipment.' },
-    { type: 'BillOfExchange', label: 'Bill of Exchange', icon: '🏦', desc: 'Draft for payment' },
-    { type: 'BankCoverLetter', label: 'Bank Cover Letter', icon: '🏛️', desc: 'LC submission letter' }
-  ];
+  ngOnInit(): void {
+    // Warm firm profile & unified doc catalog immediately in parallel (cached in service)
+    this.firmProfileSub = this.api.getFirmProfile().subscribe({
+      next: fp => {
+        this.firmProfile = fp;
+        this.store.firmProfile.set(fp);
+        if (this.store.product()) {
+          this.pnl.calculate(this.store.product(), this.firmProfile, () => this.syncView());
+        }
+      },
+      error: e => console.error('Could not load firm profile', e)
+    });
+    this.catalogSub = this.catalogService.getUnifiedCatalog().subscribe({
+      next: docs => this.store.catalogAliasMap.set(buildCatalogAliasMap(docs))
+    });
 
-  loadGeneratedDocs() {
-    if (!this.product) return;
-    this.api.getGeneratedDocs(this.product.id).subscribe({
-      next: (docs) => {
+    this.routeLoadSub = this.route.paramMap.pipe(
+      map(params => ({
+        leadRef: params.get('id') || '',
+        dealRef: params.get('dealId') || ''
+      })),
+      distinctUntilChanged((a, b) => a.leadRef === b.leadRef && a.dealRef === b.dealRef),
+      switchMap(({ leadRef, dealRef }) => {
+        if (!leadRef || !dealRef) return EMPTY;
+        this.loading = true;
+        this.errorMessage = '';
+        this.syncView();
+        return this.api.resolveDealRef(dealRef).pipe(
+          map(res => ({ res, leadRef, dealRef }))
+        );
+      })
+    ).subscribe({
+      next: ({ res, leadRef, dealRef }) => {
         this.zone.run(() => {
-          this.generatedDocs = docs || [];
-          this.cdr.detectChanges();
+          this.leadId = res.lead_id;
+          this.dealId = res.deal_id;
+          if (
+            res.lead_public_id &&
+            res.deal_public_id &&
+            (leadRef !== res.lead_public_id || dealRef !== res.deal_public_id)
+          ) {
+            const canonicalUrl = this.router.serializeUrl(
+              this.router.createUrlTree(
+                buildDealRoute(res.lead_public_id, res.deal_public_id, this.router.url),
+                { queryParams: this.route.snapshot.queryParams }
+              )
+            );
+            this.location.replaceState(canonicalUrl);
+          }
+          this.fetchWorkspaceDetails();
         });
       },
-      error: (err) => console.error('Failed to load generated docs', err)
-    });
-  }
-
-  getDocStatus(type: string): any {
-    const docs = this.generatedDocs.filter(d => d.doc_type === type);
-    if (!docs.length) return { status: 'Not Started', class: 'badge-inactive', doc: null };
-    const latest = docs.reduce((prev, current) => (prev.doc_version > current.doc_version) ? prev : current);
-    
-    if (latest.status === 'final') return { status: 'Final', class: 'badge-success', doc: latest };
-    return { status: 'Draft', class: 'badge-draft', doc: latest };
-  }
-
-
-
-  printDocument() {
-    window.print();
-  }
-
-
-
-  exportDealDiary() {
-    if (!this.product) return;
-    this.api.exportDealDiary(this.product.id).subscribe({
-      next: (blob: Blob) => {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        const date = new Date().toISOString().split('T')[0];
-        const pName = (this.product?.product_name || 'Deal').replace(/ /g, '_');
-        a.href = url;
-        a.download = `Revoxim_DealDiary_${pName}_${date}.pdf`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-      },
-      error: (err) => console.error('Failed to export diary:', err)
-    });
-  }
-
-  generateShareLink() {
-    if (!this.product) return;
-    
-    // Open the popup immediately to provide instant visual feedback
-    this.showSharePopup = true;
-    this.shareUrl = ''; // Clear previous URL so we can show loading state
-    this.isGeneratingToken = true;
-    this.cdr.detectChanges();
-
-    this.api.generateShareToken(this.product.id).subscribe({
-      next: (res) => {
-        const baseUrl = window.location.origin;
-        this.shareUrl = `${baseUrl}/share/${res.token}`;
-        this.isGeneratingToken = false;
-        this.cdr.detectChanges();
-      },
-      error: (err) => {
-        console.error('Failed to generate share token:', err);
-        this.isGeneratingToken = false;
-      }
-    });
-  }
-
-  copyShareUrl() {
-    navigator.clipboard.writeText(this.shareUrl).then(() => {
-      this.toast.success('Link copied to clipboard');
-    });
-  }
-
-  generateDataPackLink() {
-    if (!this.product) return;
-    
-    this.showDataPackModal = true;
-    this.dataPackUrl = '';
-    this.isGeneratingToken = true;
-    this.cdr.detectChanges();
-
-    this.api.generateDataPackToken(this.product.id).subscribe({
-      next: (res) => {
-        const baseUrl = window.location.origin;
-        this.dataPackUrl = `${baseUrl}/pack/${res.token}`;
-        this.isGeneratingToken = false;
-        this.cdr.detectChanges();
-      },
-      error: (err) => {
-        console.error('Failed to generate data pack token:', err);
-        this.isGeneratingToken = false;
-      }
-    });
-  }
-
-  copyDataPackUrl() {
-    navigator.clipboard.writeText(this.dataPackUrl).then(() => {
-      this.toast.success('Data Pack link copied');
-    });
-  }
-
-  constructor(
-    private route: ActivatedRoute,
-    private router: Router,
-    private api: ApiService,
-    private cdr: ChangeDetectorRef,
-    private zone: NgZone,
-    private confirmSvc: ConfirmService,
-    private shortcutService: ShortcutService,
-    private toast: ToastService
-  ) {}
-
-  isMac(): boolean {
-    if (typeof navigator === 'undefined') return false;
-    return navigator.platform.toUpperCase().indexOf('MAC') >= 0;
-  }
-
-  @HostListener('document:keydown.alt.a', ['$event'])
-  handleQuickLogShortcut(event: any) {
-    if (this.lead && this.product && !this.isCommandPaletteOpen) {
-      event.preventDefault();
-      // Scroll to activity log
-      this.scrollToElement('activity-log-section');
-      
-      if (this.activityLogComponent) {
-        if (!this.activityLogComponent.isFormExpanded) {
-          this.activityLogComponent.isFormExpanded = true;
-          setTimeout(() => {
-            const ta = document.getElementById('activitySummaryTextarea');
-            if (ta) ta.focus();
-          }, 50);
-        } else {
-          const ta = document.getElementById('activitySummaryTextarea');
-          if (ta) ta.focus();
-        }
-      }
-    }
-  }
-
-  @HostListener('document:keydown.control.k', ['$event'])
-  @HostListener('document:keydown.meta.k', ['$event'])
-  handleCommandPaletteShortcut(event: any) {
-    if (this.lead && this.product) {
-      event.preventDefault();
-      event.stopPropagation();
-      this.initCommandPalette();
-      this.isCommandPaletteOpen = true;
-    }
-  }
-
-  goToStudio(docType?: string) {
-    const queryParams = docType ? { type: docType } : {};
-    this.router.navigate(['/firm/lead', this.leadId, 'deal', this.dealId, 'documents'], { queryParams });
-  }
-
-  goToVault() {
-    this.router.navigate(['/firm/lead', this.leadId, 'deal', this.dealId, 'vault']);
-  }
-
-  initCommandPalette() {
-    // Check for BL existence
-    let hasBL = false;
-    if (this.product && this.product.documents) {
-      hasBL = this.product.documents.some(d => d.doc_slot === 'billOfLading');
-    }
-
-    this.commandCategories = [
-      {
-        name: 'Generate documents',
-        items: [
-          { id: 'gen_quotation', label: 'Generate Quotation', icon: '📄', action: () => this.goToStudio('Quotation') },
-          { id: 'gen_pi', label: 'Generate Proforma Invoice', icon: '📄', action: () => this.goToStudio('ProformaInvoice') },
-          { id: 'gen_sc', label: 'Generate Sales Contract', icon: '📄', action: () => this.goToStudio('SalesContract') },
-          { id: 'gen_ci', label: 'Generate Commercial Invoice', icon: '📄', disabled: !hasBL, disabledReason: 'Requires BL number', action: () => this.goToStudio('CommercialInvoice') },
-          { id: 'gen_pl', label: 'Generate Packing List', icon: '📄', action: () => this.goToStudio('PackingList') },
-          { id: 'gen_si', label: 'Generate Shipping Instructions', icon: '📄', action: () => this.goToStudio('ShippingInstructions') },
-          { id: 'gen_coo', label: 'Generate Certificate of Origin', icon: '📄', action: () => this.goToStudio('CertificateOfOrigin') },
-          { id: 'gen_boe', label: 'Generate Bill of Exchange', icon: '📄', action: () => this.goToStudio('BillOfExchange') },
-          { id: 'gen_bcl', label: 'Generate Bank Cover Letter', icon: '📄', action: () => this.goToStudio('BankCoverLetter') }
-        ]
-      },
-      {
-        name: 'Document vault',
-        items: [
-          { id: 'open_vault_direct', label: '🛡️ View Document Vault', icon: '🔒', action: () => this.goToVault() },
-          { id: 'up_generic', label: 'Upload document to vault', icon: '📤', action: () => this.goToVault() }
-        ]
-      },
-      {
-        name: 'Deal actions',
-        items: [
-          { id: 'log_call', label: 'Log a phone call', icon: '📞', action: () => { this.scrollToElement('activity-log-section'); if(this.activityLogComponent) this.activityLogComponent.quickLog('Phone Call', 'Called buyer. '); } },
-          { id: 'log_wa', label: 'Log a WhatsApp update', icon: '💬', action: () => { this.scrollToElement('activity-log-section'); if(this.activityLogComponent) this.activityLogComponent.quickLog('WhatsApp', 'WhatsApp conversation. '); } },
-          { id: 'open_studio', label: '✨ Open Document Studio', icon: '🎨', action: () => this.goToStudio() },
-          { id: 'open_vault', label: '🛡️ Open Document Vault', icon: '🔒', action: () => this.goToVault() },
-          { id: 'set_payment', label: 'Set payment method', icon: '💳', action: () => { this.updateProductStage(2); setTimeout(() => this.scrollToElement('payment-method-cards'), 100); } },
-          { id: 'advance_phase', label: 'Advance to next phase', icon: '⏭️', action: () => { 
-              const cardState = this.getActionCardState();
-              if (cardState && ![3, 6, 12].includes(cardState.conditionId)) {
-                this.toast.error('Cannot advance: ' + cardState.title);
-              } else {
-                this.updateProductStage((this.product?.pipeline_stage || 1) + 1);
-              }
-            } 
-          },
-          { id: 'view_health', label: 'View deal health breakdown', icon: '❤️', action: () => { if (!this.showHealthPanel) this.toggleHealthPanel(); } },
-          { id: 'copy_link', label: 'Copy share link', icon: '🔗', action: () => { this.generateShareLink(); setTimeout(() => this.copyShareUrl(), 500); } }
-        ]
-      },
-      {
-        name: 'Navigation',
-        items: [
-          { id: 'nav_p1', label: 'Switch to phase 1: Buyer Qualification', icon: '📍', action: () => this.updateProductStage(1) },
-          { id: 'nav_p2', label: 'Switch to phase 2: Payment Arrangement', icon: '📍', action: () => this.updateProductStage(2) },
-          { id: 'nav_p3', label: 'Switch to phase 3: Pre-Shipment', icon: '📍', action: () => this.updateProductStage(3) },
-          { id: 'nav_p4', label: 'Switch to phase 4: Export Clearance', icon: '📍', action: () => this.updateProductStage(4) },
-          { id: 'nav_p5', label: 'Switch to phase 5: Shipment', icon: '📍', action: () => this.updateProductStage(5) },
-          { id: 'nav_p6', label: 'Switch to phase 6: Post-Shipment', icon: '📍', action: () => this.updateProductStage(6) },
-          { id: 'nav_p7', label: 'Switch to phase 7: Payment Collection', icon: '📍', action: () => this.updateProductStage(7) }
-        ]
-      }
-    ];
-  }
-
-
-  ngOnInit() {
-    this.checkTourState();
-
-
-    this.route.paramMap.subscribe(params => {
-      this.leadId = Number(params.get('id'));
-      this.dealId = Number(params.get('dealId'));
-      if (this.leadId && this.dealId) {
-        this.fetchWorkspaceDetails();
+      error: err => {
+        this.zone.run(() => {
+          this.loading = false;
+          this.errorMessage = err?.status === 404
+            ? 'Deal Workspace not found or access denied.'
+            : 'Failed to resolve deal workspace. Is the server running?';
+          this.syncView();
+        });
       }
     });
 
-    this.notesSubject.pipe(
-      debounceTime(1500),
-      distinctUntilChanged()
-    ).subscribe(notes => {
+    this.queryParamSub = this.route.queryParamMap.subscribe(q => {
+      const requestedTab = q.get('tab') as WorkspaceTab | null;
+      this.highlightedAdvisorySymbol = (q.get('alert') || '').trim();
+      if (requestedTab && ['workflow', 'cargo', 'compliance', 'financials', 'activity'].includes(requestedTab)) {
+        this.store.activeTab.set(requestedTab);
+        this.syncView();
+      }
+    });
+
+    this.reminderChangesSub = this.reminders.changes$.subscribe(() => {
+      this.fetchHealth();
+    });
+
+    this.notesSub = this.notesSubject.pipe(debounceTime(1500), distinctUntilChanged()).subscribe(notes => {
       this.saveDealNotes(notes);
     });
 
-    this.shortcutService.shortcuts$.subscribe(action => {
-      if (action === 'SAVE' && this.editingCosts) {
-        this.saveCosts();
-      }
-      if (action === 'CLOSE') {
-        this.editingCosts = false;
-        this.showInviteModal = false;
-        this.showShareTokenModal = false;
-        this.editingRfq = false;
-        this.showComplianceCheck = false;
+    this.shortcutsSub = this.shortcutService.shortcuts$.subscribe(action => {
+      if (action === 'SAVE' && this.pnl.editingCosts) this.saveCosts();
+      if (action === 'CLOSE') this.pnl.editingCosts = false;
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.isDestroyed = true;
+    this.clearAdvisoryRetryTimer();
+    this.routeLoadSub?.unsubscribe();
+    this.queryParamSub?.unsubscribe();
+    this.reminderChangesSub?.unsubscribe();
+    this.shortcutsSub?.unsubscribe();
+    this.notesSub?.unsubscribe();
+    this.firmProfileSub?.unsubscribe();
+    this.catalogSub?.unsubscribe();
+  }
+
+  private syncView(): void {
+    if (this.isDestroyed) return;
+    this.cdr.markForCheck();
+    if (this.syncScheduled) return;
+    this.syncScheduled = true;
+    queueMicrotask(() => {
+      this.syncScheduled = false;
+      if (this.isDestroyed) return;
+      try {
+        this.cdr.detectChanges();
+      } catch (_) {
+        // Guard against re-entrant or destroyed view detection errors
       }
     });
   }
 
-  checkTourState() {
-    if (localStorage.getItem('revoxim_deal_tour_v1') !== '1') {
-      this.showGuidedTour = true;
-      this.tourStep = 1;
-    }
-  }
-
-  nextTourStep() {
-    if (this.tourStep < 3) {
-      this.tourStep++;
-    } else {
-      this.closeTour();
-    }
-  }
-
-  skipTour() {
-    this.closeTour();
-  }
-
-  closeTour() {
-    localStorage.setItem('revoxim_deal_tour_v1', 'hidden');
-    this.showGuidedTour = false;
-  }
-
-  checkPhaseCompletion(stageId: number): boolean {
-    const items = this.getPhaseChecklist(stageId);
-    return items.filter((i: any) => i.isRequired && !i.isHidden).every((i: any) => i.isChecked);
-  }
-
-  fetchWorkspaceDetails() {
+  fetchWorkspaceDetails(): void {
     this.loading = true;
     this.errorMessage = '';
-    
-    // Fetch Firm Profile for Document Vault features 
-    this.api.getFirmProfile().subscribe({
-      next: (firmProfile: any) => {
-        this.firmProfile = firmProfile;
-      },
-      error: (e) => console.error('Could not load firm profile', e)
-    });
+    this.clearAdvisoryRetryTimer();
+
+    // Clear stale signals when navigating between deals
+    this.store.lead.set(null);
+    this.store.product.set(null);
+    this.store.workspaceDocState.set(null);
+    this.store.complianceStatus.set(null);
+    this.store.complianceMatrix.set(null);
+    this.store.complianceRule.set(null);
+    this.store.activeShipment.set(null);
+    this.store.healthAnalysis.set(null);
+    this.store.healthBreakdown.set([]);
+    this.store.manualConfirmations.set([]);
+    this.pnl.dealCosts = null;
+    this.pinnedBuyerNotes = [];
+
+    // Ensure cached firm profile is populated if missing
+    if (!this.firmProfile) {
+      this.api.getFirmProfile().subscribe({
+        next: fp => {
+          this.firmProfile = fp;
+          this.store.firmProfile.set(fp);
+        },
+        error: e => console.error('Could not load firm profile', e)
+      });
+    }
+
+    // Fire ALL deal/lead endpoints concurrently instead of serially waiting behind getLead()
+    this.loadWorkspaceDocState();
+    this.loadShipment(this.dealId);
+    this.fetchHealth(this.dealId);
+    this.preloadDealCosts(this.dealId);
+    this.loadDealConfirmations(this.dealId);
+    this.loadComplianceStatus(this.dealId);
+    this.loadDealComplianceMatrix(this.dealId);
+    this.loadBuyerPlaybookNotes();
 
     this.api.getLead(this.leadId).subscribe({
-      next: (lead) => {
+      next: lead => {
         this.zone.run(() => {
-          try {
-            if (!lead) { this.errorMessage = 'Empty lead data returned from server.'; return; }
-            this.lead = lead;
-            if (this.lead.products && Array.isArray(this.lead.products)) {
-              this.product = this.lead.products.find(p => p.id === this.dealId) || null;
-              if (this.product) {
-                this.dealNotes = this.product.deal_notes || '';
-                // Map stage 9 (legacy closed) to 8
-                if ((this.product.pipeline_stage || 1) > 8) this.product.pipeline_stage = 8;
-                this.viewingStageId = this.product.pipeline_stage || 1;
-                this.selectedDocTabPhase = this.product.pipeline_stage || 1;
-                this.refreshProductStory(this.product);
-                this.fetchHealth(); // Fetch health score
-                this.fetchComplianceRule(); // Fetch compliance rule
-                this.loadDealCosts();
-                this.loadGeneratedDocs();
-                this.loadDealConfirmations(); // NEW
-                this.loadComplianceStatus();
-              } else {
-                this.errorMessage = 'Deal Workspace could not be loaded. Contract might have been deleted.';
-              }
-            } else {
-              this.errorMessage = 'No active contracts found for this lead.';
-            }
-          } catch (e) {
-            this.errorMessage = 'Error processing workspace data. Please contact support.';
-          } finally {
+          if (!lead) {
+            this.errorMessage = 'Empty lead data returned from server.';
             this.loading = false;
-            this.cdr.detectChanges();
+            return;
           }
+          this.store.lead.set(lead);
+          const prod = lead.products?.find(p => p.id === this.dealId) || null;
+          if (!prod) {
+            this.errorMessage = 'Deal Workspace could not be loaded.';
+            this.loading = false;
+            return;
+          }
+          if ((prod.pipeline_stage || 1) > 8) prod.pipeline_stage = 8;
+          const preloadedHealth = this.store.healthAnalysis();
+          if (preloadedHealth && typeof preloadedHealth.score === 'number') {
+            prod.health_score = preloadedHealth.score;
+          }
+          const preloadedComp = this.store.complianceStatus();
+          if (preloadedComp?.entities?.BUYER && preloadedComp?.overall_status) {
+            prod.overall_compliance_status = preloadedComp.overall_status;
+          }
+
+          this.dealNotes = prod.deal_notes || '';
+          this.store.product.set(prod);
+
+          const stage = prod.pipeline_stage || 1;
+          this.store.viewingStageId.set(stage);
+          this.store.selectedDocTabPhase.set(stage <= 7 ? stage : 0);
+
+          this.fetchComplianceRule();
+          this.pnl.calculate(prod, this.firmProfile, () => this.syncView());
+
+          this.loading = false;
+          this.syncView();
         });
       },
-      error: (err) => {
+      error: err => {
         this.zone.run(() => {
           this.errorMessage = err.status === 404
             ? 'Lead not found in the database.'
             : 'Failed to load workspace details. Is the server running?';
           this.loading = false;
-          this.cdr.detectChanges();
+          this.syncView();
         });
       }
     });
   }
 
-  selectStage(stageId: number) {
-    this.viewingStageId = stageId;
-    this.cdr.detectChanges();
-  }
-
-  openRfqModal() {
-    if (!this.product) return;
-    this.rfqQuantity = this.product.rfq_quantity || '';
-    this.rfqQuality = this.product.rfq_quality || '';
-    this.rfqDuration = this.product.rfq_duration || '';
-    this.isRfqModalOpen = true;
-  }
-
-  saveRfqDetails() {
-    if (!this.product) return;
-    this.isSaving = true;
-    this.api.updateProductRFQ(this.product.id, {
-      quantity: this.rfqQuantity,
-      quality: this.rfqQuality,
-      duration: this.rfqDuration
-    }).subscribe({
-      next: () => { this.isRfqModalOpen = false; this.isSaving = false; this.fetchWorkspaceDetails(); },
-      error: (err) => { console.error(err); this.isSaving = false; }
-    });
-  }
-
-  // ── Payment Method ─────────────────────────────────────────────
-  needsPaymentSelection(): boolean {
-    if (!this.product) return false;
-    const stage = this.product.pipeline_stage || 1;
-    return stage >= 2 && !this.product.payment_method;
-  }
-
-  setPaymentMethod(method: string) {
-    if (!this.product || this.isSettingPayment) return;
-    this.isSettingPayment = true;
-    this.api.updatePaymentMethod(this.product.id, method).subscribe({
-      next: () => {
+  loadBuyerPlaybookNotes(): void {
+    if (!this.leadId) return;
+    this.api.getBuyerNotes(this.leadId).subscribe({
+      next: notes => {
         this.zone.run(() => {
-          if (this.product) this.product.payment_method = method;
-          this.isSettingPayment = false;
-          this.cdr.detectChanges();
+          this.pinnedBuyerNotes = (Array.isArray(notes) ? notes : []).filter(n => n.is_pinned);
+          this.syncView();
         });
       },
-      error: (err) => {
-        console.error('Failed to set payment method', err);
-        this.isSettingPayment = false;
-      }
+      error: () => {}
     });
   }
 
-  getPhase2SubLabel(): string {
-    const m = this.product?.payment_method;
-    if (m === 'TT Advance') return 'TT Advance — waiting for wire transfer confirmation';
-    if (m === 'Letter of Credit') return 'Letter of Credit — waiting for LC from buyer\'s bank';
-    if (m === 'DP') return 'Documents Against Payment — documents released upon payment';
-    if (m === 'DA') return 'Documents Against Acceptance — documents released upon acceptance';
-    return 'Select payment method below';
+  buyerPlaybookCategoryLabel(cat: string): string {
+    return LEAD_NOTE_CATEGORY_META[(cat as keyof typeof LEAD_NOTE_CATEGORY_META) || 'GENERAL']?.label || 'Rule';
   }
 
-  getAdvanceLabel(): string {
-    const stage = this.product?.pipeline_stage || 1;
-    const found = this.pipelineStages.find(s => s.id === stage);
-    if (!found) return 'Advance';
-    if (stage === 2) {
-      const m = this.product?.payment_method;
-      if (m === 'TT Advance') return 'Mark TT Received';
-      if (m === 'Letter of Credit') return 'LC Received';
+  openBuyerPlaybookPage(): void {
+    const leadRef = this.store.lead()?.public_id || this.leadId;
+    this.router.navigate(buildLeadRoute(leadRef, this.router.url));
+  }
+
+  loadWorkspaceDocState(): void {
+    if (!this.dealId) return;
+    this.catalogService.getUnifiedCatalog().subscribe({
+      next: docs => this.store.catalogAliasMap.set(buildCatalogAliasMap(docs))
+    });
+    this.workspaceStateSvc.getWorkspaceDocumentState(this.dealId).subscribe({
+      next: state => {
+        this.zone.run(() => {
+          this.store.workspaceDocState.set(state);
+          if (state?.has_shipments && state.shipment_vaults?.length) {
+            const remembered = this.workspaceStateSvc.getSelectedShipmentId(this.dealId);
+            const activeVault = resolveActiveShipmentVault(state, this.store.selectedShipmentId() || remembered);
+            const shipId = activeVault?.shipment?.id ?? state.shipment_vaults[0].shipment.id;
+            this.store.selectedShipmentId.set(shipId);
+            if (shipId) this.workspaceStateSvc.setSelectedShipmentId(this.dealId, shipId);
+          } else {
+            this.store.selectedShipmentId.set(null);
+          }
+          if (state?.advisories_pending) {
+            this.scheduleAdvisoryRefresh(this.dealId);
+          } else {
+            this.clearAdvisoryRetryTimer();
+          }
+          this.syncView();
+        });
+      },
+      error: err => console.warn('Could not load unified workspace document state', err)
+    });
+  }
+
+  private clearAdvisoryRetryTimer(): void {
+    if (this.advisoryRetryTimer !== null) {
+      clearTimeout(this.advisoryRetryTimer);
+      this.advisoryRetryTimer = null;
     }
-    return found.advanceLabel;
+    this.advisoryRetryAttempt = 0;
   }
 
-  // ── Stage Navigation ───────────────────────────────────────────
-  async updateProductStage(newStage: number) {
-    if (!this.product || newStage < 1 || newStage > 8 || this.isUpdatingProduct) return;
-
-    const currentStage = this.product.pipeline_stage || 1;
-    const isAdvancing = newStage > currentStage;
-
-    // Phase 2 gate: must select payment method before advancing past phase 2
-    if (isAdvancing && currentStage === 2 && !this.product.payment_method) {
-      await this.confirmSvc.confirm({
-        title: '⚠️ Payment Method Required',
-        message: 'Please select a payment method (TT Advance, Letter of Credit, DP, or DA) before advancing to Pre-Shipment Preparation.',
-        type: 'warning',
-        confirmLabel: 'OK',
-        cancelLabel: ''
+  private scheduleAdvisoryRefresh(expectedDealId: number): void {
+    if (this.isDestroyed || this.advisoryRetryTimer !== null) return;
+    const delays = DealWorkspaceComponent.ADVISORY_RETRY_DELAYS_MS;
+    if (this.advisoryRetryAttempt >= delays.length) return;
+    const delay = delays[this.advisoryRetryAttempt++];
+    this.advisoryRetryTimer = setTimeout(() => {
+      this.advisoryRetryTimer = null;
+      if (this.isDestroyed || this.dealId !== expectedDealId) return;
+      this.workspaceStateSvc.getWorkspaceDocumentState(expectedDealId).subscribe({
+        next: state => {
+          if (this.isDestroyed || this.dealId !== expectedDealId) return;
+          this.zone.run(() => {
+            this.store.workspaceDocState.set(state);
+            if (state?.advisories_pending) {
+              this.scheduleAdvisoryRefresh(expectedDealId);
+            } else {
+              this.clearAdvisoryRetryTimer();
+            }
+            this.syncView();
+          });
+        },
+        error: () => {
+          this.clearAdvisoryRetryTimer();
+        }
       });
+    }, delay);
+  }
+
+  setActiveTab(tab: WorkspaceTab): void {
+    if (this.store.activeTab() === tab) {
+      this.cdr.markForCheck();
+      return;
+    }
+    this.store.activeTab.set(tab);
+    this.syncView();
+  }
+
+  openNotesTab(): void {
+    this.setActiveTab('activity');
+    setTimeout(() => document.getElementById('notes-accordion')?.scrollIntoView({ behavior: 'smooth' }), 60);
+  }
+
+  selectStage(stageId: number): void {
+    this.store.viewingStageId.set(stageId);
+    if (stageId >= 1 && stageId <= 7) {
+      this.store.selectedDocTabPhase.set(stageId);
+    }
+    this.syncView();
+  }
+
+  openClosedDealDocuments(): void {
+    this.store.viewingStageId.set(7);
+    this.store.selectedDocTabPhase.set(0);
+    this.syncView();
+  }
+
+  onSelectWorkspaceShipment(shipmentId: number): void {
+    this.store.selectedShipmentId.set(shipmentId);
+    if (this.dealId) this.workspaceStateSvc.setSelectedShipmentId(this.dealId, shipmentId);
+    this.syncView();
+  }
+
+  onManageCustomSlot(slotKey: string, action: 'add' | 'remove'): void {
+    if (!this.dealId || !slotKey) return;
+    this.workspaceStateSvc.manageCustomDocSlot(this.dealId, slotKey, action).subscribe({
+      next: state => {
+        this.zone.run(() => {
+          this.store.workspaceDocState.set(state);
+          this.toast.success(action === 'add' ? 'Added certificate to checklist' : 'Removed optional certificate');
+          this.syncView();
+        });
+      },
+      error: err => this.toast.error(err.error?.error || 'Could not update optional certificate')
+    });
+  }
+
+  onDismissAdvisory(advisoryId: string): void {
+    if (!this.dealId || !advisoryId) return;
+    this.workspaceStateSvc.dismissAdvisory(this.dealId, advisoryId, true).subscribe({
+      next: state => {
+        this.zone.run(() => {
+          this.store.workspaceDocState.set(state);
+          this.toast.success('Notice dismissed for this deal');
+          this.syncView();
+        });
+      },
+      error: err => this.toast.error(err.error?.error || 'Could not dismiss notice')
+    });
+  }
+
+  getDocForSlot(slotKey: string): ProductDocument | undefined {
+    const clean = resolveCanonicalSlotKey(slotKey, this.store.catalogAliasMap()) || slotKey.toLowerCase();
+    const card = this.store.snapshotIndex().cardsBySlotKey.get(clean) || this.store.snapshotIndex().cardsBySlotKey.get(slotKey.toLowerCase());
+    return card?.vault_doc;
+  }
+
+  // ── Non-Doc Milestone Handlers ────────────────────────────────────────────
+  loadDealConfirmations(targetDealId?: number): void {
+    const id = targetDealId || this.store.product()?.id || this.dealId;
+    if (!id) return;
+    this.api.getDealConfirmations(id).subscribe({
+      next: confs => {
+        this.store.manualConfirmations.set((confs || []).map((c: any) => c.confirmation_key));
+        this.syncView();
+      },
+      error: e => console.error('Failed to load deal confirmations', e)
+    });
+  }
+
+  setManualConfirmation(phaseNumber: number, key: string, isChecked: boolean): void {
+    const prod = this.store.product();
+    if (!prod) return;
+    const prev = this.store.manualConfirmations();
+    if (isChecked) {
+      if (!prev.includes(key)) this.store.manualConfirmations.set([...prev, key]);
+      this.api.saveDealConfirmation(prod.id, phaseNumber, key).subscribe({
+        error: () => this.toast.error('Failed to save confirmation')
+      });
+    } else {
+      this.store.manualConfirmations.set(prev.filter(k => k !== key));
+      this.api.deleteDealConfirmation(prod.id, key).subscribe({
+        error: () => this.toast.error('Failed to remove confirmation')
+      });
+    }
+    this.syncView();
+  }
+
+  handleMilestoneAction(item: NonDocMilestone): void {
+    switch (item.actionType) {
+      case 'finalize_pi': {
+        const piCard = this.store.snapshotIndex().cardsByDocType.get('proformainvoice');
+        if (piCard?.generated_doc?.id) this.finalizeDocById(piCard.generated_doc.id);
+        break;
+      }
+      case 'select_payment':
+        document.getElementById('payment-selector-node')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        break;
+      case 'confirm_tt_direct':
+        this.markTTReceivedDirectly();
+        break;
+      case 'mark_payment_received':
+        this.showPaymentConfirm = true;
+        break;
+      case 'mark_export_declaration_filed':
+        this.markExportDeclarationFiled();
+        break;
+      case 'authorize_telex':
+        this.authorizeTelexRelease();
+        break;
+    }
+  }
+
+  // ── Document Upload, Verification & Generation Actions ───────────────────
+  triggerDocUpload(slotKey: string, event?: Event): void {
+    if (event) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    this.currentUploadSlot = slotKey;
+    if (this.globalDocUploadInput?.nativeElement) {
+      this.globalDocUploadInput.nativeElement.value = '';
+      this.globalDocUploadInput.nativeElement.click();
+    }
+  }
+
+  onGlobalFileSelected(event: any): void {
+    const file = event?.target?.files?.[0];
+    if (file && this.currentUploadSlot) {
+      this.uploadVaultDocument(file, this.currentUploadSlot);
+    }
+  }
+
+  onDropFile(event: DragEvent, slotKey: string): void {
+    const file = event?.dataTransfer?.files?.[0];
+    if (file) this.uploadVaultDocument(file, slotKey);
+  }
+
+  uploadVaultDocument(eventOrFile: any, slotKey: string): void {
+    const prod = this.store.product();
+    if (!prod) return;
+    const file = (eventOrFile instanceof File)
+      ? eventOrFile
+      : (eventOrFile?.target?.files?.[0] || eventOrFile?.dataTransfer?.files?.[0] || null);
+    if (!file) return;
+
+    if (file.size > 10 * 1024 * 1024) {
+      this.toast.error('File exceeds maximum 10MB limit');
       return;
     }
 
-    // Closing deal (phase 7 → 8)
+    const aliasMap = this.store.catalogAliasMap();
+    const canonicalSlot = resolveCanonicalSlotKey(slotKey, aliasMap) || slotKey;
+    const card = this.store.snapshotIndex().cardsBySlotKey.get(canonicalSlot.toLowerCase());
+    const desc = aliasMap.get(canonicalSlot.toLowerCase());
+    const stage = card?.phase || desc?.phase || 1;
+    const scope = card?.scope || desc?.scope || (stage <= 2 ? 'ORDER' : 'SHIPMENT');
+    const targetShipmentId = scope === 'SHIPMENT'
+      ? (this.store.selectedShipmentId() || this.store.workspaceDocState()?.shipment_vaults?.[0]?.shipment?.id || null)
+      : null;
+
+    this.isUploadingDoc = true;
+    this.uploadingSlotKey = canonicalSlot;
+    this.syncView();
+
+    const resetUi = () => {
+      this.isUploadingDoc = false;
+      this.uploadingSlotKey = null;
+      this.currentUploadSlot = null;
+      if (this.globalDocUploadInput?.nativeElement) this.globalDocUploadInput.nativeElement.value = '';
+    };
+
+    this.workspaceStateSvc.uploadSlotDocument(prod.id, canonicalSlot, stage, file, scope, targetShipmentId).pipe(
+      finalize(() => this.zone.run(() => { resetUi(); this.syncView(); }))
+    ).subscribe({
+      next: doc => {
+        this.zone.run(() => {
+          resetUi();
+          prod.documents = [doc, ...(prod.documents || []).filter(d => d.id !== doc.id)];
+          this.store.touchProduct(prod);
+          this.patchUploadedDocInState(slotKey, canonicalSlot, doc, targetShipmentId);
+          this.fetchHealth();
+          this.loadWorkspaceDocState();
+          this.toast.success(`Document uploaded: ${doc.file_name || doc.doc_slot || 'Success'}`);
+        });
+      },
+      error: err => {
+        this.zone.run(() => {
+          resetUi();
+          this.syncView();
+          this.toast.error(err.error?.error || 'Upload failed — file must be PDF, PNG, or JPG under 10MB');
+        });
+      }
+    });
+  }
+
+  private patchUploadedDocInState(slotKey: string, canonicalSlot: string, doc: ProductDocument, shipmentId: number | null): void {
+    const state = this.store.workspaceDocState();
+    if (!state || !doc) return;
+    const status = doc.is_verified ? 'verified' : 'uploaded';
+    const apply = (groups?: any[]) => {
+      for (const pg of groups || []) {
+        for (const c of pg.docs || []) {
+          if (c.source_type === 'upload' && (c.key === canonicalSlot || c.key === slotKey)) {
+            c.vault_doc = doc;
+            c.status = status;
+            c.status_label = doc.is_verified ? 'Verified' : 'Uploaded';
+            c.status_class = doc.is_verified ? 'badge-green' : 'badge-amber';
+          }
+        }
+      }
+    };
+    apply(state.master_phases);
+    for (const v of state.shipment_vaults || []) {
+      if (!shipmentId || v.shipment?.id === shipmentId) apply(v.phases);
+    }
+    this.store.touchWorkspaceState(state);
+  }
+
+  verifyDocument(doc: ProductDocument): void {
+    if (this.isUpdatingProduct) return;
+    this.isUpdatingProduct = true;
+    this.verifyingDocId = doc.id;
+    this.api.verifyDocument(doc.id).pipe(
+      finalize(() => this.zone.run(() => { this.isUpdatingProduct = false; this.verifyingDocId = null; this.syncView(); }))
+    ).subscribe({
+      next: updatedDoc => {
+        this.zone.run(() => {
+          const prod = this.store.product();
+          if (prod?.documents) {
+            const idx = prod.documents.findIndex(d => d.id === doc.id);
+            if (idx !== -1) prod.documents[idx] = updatedDoc;
+            this.store.touchProduct(prod);
+          }
+          if (updatedDoc?.doc_slot) {
+            this.patchUploadedDocInState(updatedDoc.doc_slot, updatedDoc.doc_slot, updatedDoc, updatedDoc.shipment_id ?? null);
+          }
+          this.fetchHealth();
+          this.loadWorkspaceDocState();
+          this.toast.success('Document verified and recorded.');
+        });
+      },
+      error: () => this.zone.run(() => this.toast.error('Could not verify document'))
+    });
+  }
+
+  openDocument(doc: ProductDocument): void {
+    if (doc.file_path) window.open(doc.file_path, '_blank');
+  }
+
+  finalizeDocById(docId: number): void {
+    this.api.finalizeDocument(docId).subscribe({
+      next: () => {
+        this.toast.success('Document finalised — ready to send.');
+        this.loadWorkspaceDocState();
+      },
+      error: () => this.toast.error('Failed to finalise document')
+    });
+  }
+
+  openDoc(doc: any): void {
+    if (!doc) return;
+    if (doc.file_path) { this.openDocument(doc); return; }
+    if (doc.id && doc.doc_type) {
+      this.api.downloadPDF(doc.id).subscribe({
+        next: (blob: Blob) => {
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `${doc.doc_number || doc.doc_type || 'document'}.pdf`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+        },
+        error: () => this.toast.error('Could not download PDF — try opening in Document Studio')
+      });
+    }
+  }
+
+  assignLegacyCard(card: WorkspaceDocCard): void {
+    const prod = this.store.product();
+    const targetShipmentId = this.store.selectedShipmentId() || this.store.workspaceDocState()?.shipment_vaults?.[0]?.shipment?.id;
+    const legacyDoc = card.legacy_generated_doc || card.legacy_vault_doc;
+    if (!prod || !targetShipmentId || !legacyDoc?.id) return;
+    const sourceType: 'upload' | 'generated' = card.legacy_generated_doc ? 'generated' : 'upload';
+    this.workspaceStateSvc.assignDocumentShipment(prod.id, legacyDoc.id, targetShipmentId, sourceType).subscribe({
+      next: () => {
+        this.toast.success(`Assigned "${card.name}" to Shipment.`);
+        this.loadWorkspaceDocState();
+      },
+      error: err => this.toast.error(err?.error?.error || 'Could not assign document to shipment.')
+    });
+  }
+
+  goToStudio(docType?: string): void {
+    const queryParams: any = {};
+    if (docType) queryParams.type = docType;
+    const shipId = this.store.selectedShipmentId();
+    if (shipId) queryParams.shipment_id = shipId;
+    const leadRef = this.store.lead()?.public_id || this.leadId;
+    const dealRef = this.store.product()?.public_id || this.dealId;
+    this.router.navigate(buildDealDocumentsRoute(leadRef, dealRef, this.router.url), { queryParams });
+  }
+
+  // ── Payment & Split TT Handlers ───────────────────────────────────────────
+  setPaymentMethod(method: string): void {
+    const prod = this.store.product();
+    if (!prod || this.isSettingPayment) return;
+    this.isSettingPayment = true;
+    this.api.updatePaymentMethod(prod.id, method).subscribe({
+      next: () => {
+        this.zone.run(() => {
+          prod.payment_method = method;
+          this.store.touchProduct(prod);
+          this.isSettingPayment = false;
+          this.loadDealComplianceMatrix();
+          this.loadWorkspaceDocState();
+          this.loadBuyerPlaybookNotes();
+          this.syncView();
+        });
+      },
+      error: () => {
+        this.isSettingPayment = false;
+        this.toast.error('Failed to set payment method');
+      }
+    });
+  }
+
+  async confirmAndSaveDepositPercent(percent: number): Promise<void> {
+    const prod = this.store.product();
+    if (!prod || this.isSettingPayment || !this.canEditPaymentTerms) return;
+
+    const currentAdv = prod.payment_deposit_percent ?? 100;
+    if (currentAdv === percent) return;
+
+    const curr = prod.target_currency || 'USD';
+    const total = this.store.totalDealValue();
+    const fmt = (p: number) => ((total * p) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    const confirmed = await this.confirmSvc.confirm({
+      title: 'Confirm Payment Structure Revision',
+      message: `Previous: ${currentAdv}% Advance (${fmt(currentAdv)} ${curr}) + ${100 - currentAdv}% Balance (${fmt(100 - currentAdv)} ${curr})\n\nNew: ${percent}% Advance (${fmt(percent)} ${curr}) + ${100 - percent}% Balance (${fmt(100 - percent)} ${curr})\n\nApply this payment structure?`,
+      type: 'warning',
+      confirmLabel: 'Confirm & Apply',
+      cancelLabel: 'Keep Current Terms'
+    });
+    if (!confirmed) return;
+
+    this.isSettingPayment = true;
+    const user = this.authService.getCurrentUser();
+    const userName = user?.name || user?.email || 'Authorized User';
+
+    this.api.updateLeadProduct(prod.id, { payment_deposit_percent: percent, updated_by: userName }).subscribe({
+      next: () => {
+        this.zone.run(() => {
+          prod.payment_deposit_percent = percent;
+          const now = new Date().toISOString();
+          prod.activities = [
+            {
+              id: Date.now(),
+              product_id: prod.id,
+              platform: 'System Audit',
+              activity_type: 'Terms Revision',
+              summary: `${userName} changed payment structure to ${percent}% Advance / ${100 - percent}% Balance`,
+              remarks: `Payment terms revised to ${percent}% Advance Deposit + ${100 - percent}% Balance against B/L Copy`,
+              occurred_at: now,
+              created_at: now,
+              stage_id: prod.pipeline_stage || 2
+            },
+            ...(prod.activities || [])
+          ];
+          this.store.touchProduct(prod);
+          this.isSettingPayment = false;
+          this.loadDealComplianceMatrix();
+          this.loadWorkspaceDocState();
+          this.loadBuyerPlaybookNotes();
+          this.toast.success(percent >= 100 ? 'Set to 100% Upfront Advance' : `Set to Split TT: ${percent}% Advance / ${100 - percent}% Balance`);
+          this.syncView();
+        });
+      },
+      error: err => {
+        this.isSettingPayment = false;
+        this.toast.error(err?.error?.error || 'Failed to update payment structure.');
+        this.syncView();
+      }
+    });
+  }
+
+  openCollectingBankModal(): void {
+    const prod = this.store.product();
+    if (!prod) return;
+    this.collectingBankForm = {
+      bank_name: prod.bank_name || '',
+      bank_swift: prod.bank_swift || '',
+      collecting_bank_branch: prod.collecting_bank_branch || '',
+      collecting_bank_address: prod.collecting_bank_address || '',
+      payment_tenor: prod.payment_tenor || (prod.payment_method === 'DA' ? '60 Days from B/L' : 'At Sight')
+    };
+    this.isCollectingBankModalOpen = true;
+    this.syncView();
+  }
+
+  closeCollectingBankModal(): void {
+    this.isCollectingBankModalOpen = false;
+    this.syncView();
+  }
+
+  saveCollectingBank(): void {
+    const prod = this.store.product();
+    if (!prod || this.isSavingCollectingBank) return;
+    this.collectingBankForm = {
+      ...this.collectingBankForm,
+      bank_name: normalizeEntityTitle(this.collectingBankForm.bank_name),
+      bank_swift: normalizeCompactCode(this.collectingBankForm.bank_swift),
+      collecting_bank_branch: normalizeSmartTitle(this.collectingBankForm.collecting_bank_branch),
+      collecting_bank_address: normalizeSentence(this.collectingBankForm.collecting_bank_address),
+      payment_tenor: cleanSingleLine(this.collectingBankForm.payment_tenor)
+    };
+    this.isSavingCollectingBank = true;
+    this.api.updateLeadProduct(prod.id, { ...prod, ...this.collectingBankForm }).subscribe({
+      next: () => {
+        this.zone.run(() => {
+          Object.assign(prod, this.collectingBankForm);
+          this.store.touchProduct(prod);
+          this.isSavingCollectingBank = false;
+          this.isCollectingBankModalOpen = false;
+          this.loadWorkspaceDocState();
+          this.toast.success('Collecting bank & payment terms updated.');
+          this.syncView();
+        });
+      },
+      error: () => {
+        this.isSavingCollectingBank = false;
+        this.toast.error('Failed to save collecting bank details.');
+      }
+    });
+  }
+
+  async markTTReceivedDirectly(): Promise<void> {
+    const prod = this.store.product();
+    if (!prod) return;
+    const confirmed = await this.confirmSvc.confirm({
+      title: 'Confirm Wire Transfer Receipt',
+      message: 'Confirm you have received the advance wire transfer in your bank account?',
+      type: 'info',
+      confirmLabel: 'Yes, Funds Received',
+      cancelLabel: 'Cancel'
+    });
+    if (!confirmed) return;
+    const now = new Date().toISOString();
+    this.api.updateLeadProduct(prod.id, { payment_verified_at: now, payment_received_at: now }).subscribe({
+      next: () => {
+        this.zone.run(() => {
+          prod.payment_verified_at = now;
+          prod.payment_received_at = now;
+          this.store.touchProduct(prod);
+          this.setManualConfirmation(2, 'tt_confirmed', true);
+          this.loadWorkspaceDocState();
+          this.toast.success('TT Advance payment confirmed.');
+        });
+      },
+      error: () => this.toast.error('Failed to update payment status.')
+    });
+  }
+
+  async markBalancePaymentReceived(): Promise<void> {
+    const prod = this.store.product();
+    if (!prod) return;
+    const balPct = 100 - (prod.payment_deposit_percent ?? 100);
+    const confirmed = await this.confirmSvc.confirm({
+      title: 'Confirm Balance Wire (MT103)',
+      message: `Confirm the remaining ${balPct}% balance remittance is credited to your bank account? This unlocks Telex Release.`,
+      type: 'info',
+      confirmLabel: 'Confirm Funds Credited',
+      cancelLabel: 'Cancel'
+    });
+    if (!confirmed) return;
+    const now = new Date().toISOString();
+    const payload = {
+      balance_payment_confirmed: true,
+      balance_payment_verified_at: now,
+      payment_received_at: now,
+      balance_payment_reference: prod.balance_payment_reference || 'DIRECT-CONFIRMED'
+    };
+    this.api.updateLeadProduct(prod.id, payload).subscribe({
+      next: () => {
+        this.zone.run(() => {
+          Object.assign(prod, payload);
+          this.store.touchProduct(prod);
+          this.toast.success(`Part 2 (${balPct}%) balance payment confirmed.`);
+          this.syncView();
+        });
+      },
+      error: () => this.toast.error('Failed to update balance payment status.')
+    });
+  }
+
+  async authorizeTelexRelease(): Promise<void> {
+    const prod = this.store.product();
+    if (!prod) return;
+    const confirmed = await this.confirmSvc.confirm({
+      title: 'Authorize Telex Release',
+      message: 'Ensure cleared funds have arrived. Once authorized, carrier can release physical cargo possession to the buyer.',
+      type: 'warning',
+      confirmLabel: 'Authorize Telex Release',
+      cancelLabel: 'Keep On Hold'
+    });
+    if (!confirmed) return;
+    this.api.updateLeadProduct(prod.id, { telex_release_authorized: true }).subscribe({
+      next: () => {
+        this.zone.run(() => {
+          prod.telex_release_authorized = true;
+          this.store.touchProduct(prod);
+          this.toast.success('Telex Release authorized.');
+          this.syncView();
+        });
+      },
+      error: () => this.toast.error('Failed to authorize telex release.')
+    });
+  }
+
+  doMarkPaymentReceived(): void {
+    const prod = this.store.product();
+    if (!prod) return;
+    this.api.markPaymentReceived(prod.id).subscribe({
+      next: updated => {
+        this.zone.run(() => {
+          this.store.product.set({ ...prod, ...updated });
+          this.showPaymentConfirm = false;
+          this.toast.success('Payment marked as received.');
+          this.syncView();
+        });
+      },
+      error: err => this.toast.error(err?.error?.error || 'Failed to mark payment received.')
+    });
+  }
+
+  markExportDeclarationFiled(): void {
+    const prod = this.store.product();
+    if (!prod) return;
+    this.api.updateExportDeclarationStatus(prod.id, 'SUBMITTED_TO_BANK').subscribe({
+      next: () => {
+        prod.export_declaration_filed = true;
+        this.store.touchProduct(prod);
+        this.toast.success('Declaration marked as filed');
+        this.syncView();
+      },
+      error: () => this.toast.error('Failed to mark declaration filed')
+    });
+  }
+
+  // ── Pipeline Stage Advance / Close ────────────────────────────────────────
+  async updateProductStage(newStage: number): Promise<void> {
+    const prod = this.store.product();
+    if (!prod || newStage < 1 || newStage > 8 || this.isUpdatingProduct) return;
+
+    const currentStage = prod.pipeline_stage || 1;
+    const isAdvancing = newStage > currentStage;
+
+    if (isAdvancing && currentStage === 2) {
+      if (!prod.payment_method) {
+        await this.confirmSvc.confirm({
+          title: 'Payment Method Required',
+          message: 'Please select a payment method before advancing to Pre-Shipment.',
+          type: 'warning',
+          confirmLabel: 'OK',
+          cancelLabel: ''
+        });
+        return;
+      }
+      if ((prod.payment_method === 'DP' || prod.payment_method === 'DA') && !prod.bank_name) {
+        const enterNow = await this.confirmSvc.confirm({
+          title: 'Buyer Collecting Bank Missing',
+          message: 'No collecting bank is recorded yet under ICC URC 522. Enter it now?',
+          type: 'warning',
+          confirmLabel: 'Enter Bank Details',
+          cancelLabel: 'Proceed Without Bank'
+        });
+        if (enterNow) { this.openCollectingBankModal(); return; }
+      }
+    }
+
+    if (isAdvancing && this.store.complianceMatrix()?.checklist) {
+      const currentReqs = this.store.complianceMatrix()!.checklist.filter(
+        r => r.phase === currentStage && r.is_mandatory
+      );
+      const idx = this.store.snapshotIndex();
+      const missingMandatory: DocumentRequirement[] = currentReqs.filter(req => {
+        if (req.source_type === 'upload') return !idx.cardsBySlotKey.get(req.slot_key.toLowerCase())?.vault_doc;
+        const card = idx.cardsByDocType.get((req.doc_type || req.slot_key).toLowerCase());
+        return !card?.generated_doc;
+      });
+      if (missingMandatory.length > 0) {
+        const docList = missingMandatory.map(d => `• ${d.name} (${d.statute})`).join('\n');
+        const confirmed = await this.confirmSvc.confirm({
+          title: 'Statutory Compliance Gatekeeper',
+          message: `Phase ${currentStage} has ${missingMandatory.length} mandatory document(s) missing:\n\n${docList}\n\nProceed anyway?`,
+          type: 'warning',
+          confirmLabel: 'Proceed Anyway',
+          cancelLabel: 'Resolve First'
+        });
+        if (!confirmed) return;
+      }
+    }
+
     if (newStage === 8) {
       this.completeTransaction();
       return;
     }
 
-    // Crucial phase warning
     const currentPhaseDef = this.pipelineStages.find(s => s.id === currentStage);
     if (isAdvancing && currentPhaseDef?.crucial) {
       const confirmed = await this.confirmSvc.confirm({
-        title: '⚠️ Critical Phase Checkpoint',
-        message: `You are advancing from "${currentPhaseDef.label}". Ensure all requirements are complete before proceeding.`,
+        title: 'Critical Phase Checkpoint',
+        message: `Advancing from "${currentPhaseDef.label}". Ensure all prerequisites are satisfied.`,
         type: 'warning',
         confirmLabel: 'Yes, Advance',
         cancelLabel: 'Go Back'
@@ -1439,1049 +1225,617 @@ export class DealWorkspaceComponent implements OnInit {
     }
 
     this.isUpdatingProduct = true;
-    this.api.updateProductStage(this.product.id, newStage).subscribe({
+    this.api.updateProductStage(prod.id, newStage).subscribe({
       next: () => {
         this.zone.run(() => {
-          if (this.product) {
-            this.product.pipeline_stage = newStage;
-            if (!this.product.stage_history) this.product.stage_history = [];
-            this.product.stage_history.push({
-              id: 0, product_id: this.product.id, stage_id: newStage, created_at: new Date().toISOString()
-            });
-            this.refreshProductStory(this.product);
-            this.viewingStageId = newStage;
-            const phaseName = this.pipelineStages.find(s => s.id === newStage)?.label || `Phase ${newStage}`;
-            if (isAdvancing) {
-               this.toast.success(`Advanced to ${phaseName}. See your next steps above.`);
-             } else {
-               this.toast.success(`Reverted to ${phaseName}.`);
-             }
-          }
+          prod.pipeline_stage = newStage;
+          prod.stage_history = [...(prod.stage_history || []), { id: 0, product_id: prod.id, stage_id: newStage, created_at: new Date().toISOString() }];
+          this.store.touchProduct(prod);
+          this.store.viewingStageId.set(newStage);
+          this.store.selectedDocTabPhase.set(newStage <= 7 ? newStage : 0);
           this.isUpdatingProduct = false;
-          this.cdr.detectChanges();
+          this.loadWorkspaceDocState();
+          const phaseName = this.PHASE_LABELS[newStage] || `Phase ${newStage}`;
+          this.toast.success(isAdvancing ? `Advanced to ${phaseName}.` : `Reverted to ${phaseName}.`);
+          this.syncView();
         });
-      },
-      error: (err) => {
-        this.zone.run(() => {
-          console.error('Update failed:', err);
-          this.toast.error('Could not advance phase — please refresh and try again');
-          this.isUpdatingProduct = false;
-          this.cdr.detectChanges();
-        });
-      }
-    });
-  }
-
-  async completeTransaction() {
-    if (!this.product) return;
-    const payLabel = this.product.payment_method || 'Agreed Payment Method';
-    const confirmed = await this.confirmSvc.confirm({
-      title: '🎉 Deal Successfully Closed',
-      message: `Product: ${this.product.product_name}
-Destination: ${this.product.destination_port || 'Not Specified'}
-Payment: ${payLabel}
-Incoterm: ${this.product.incoterm || 'FOB'}
-Documents: ${this.product.documents?.length || 0} on record
-
-Congratulations on completing this export deal via Revoxim.`,
-      type: 'success',
-      confirmLabel: 'Close Deal 🔗',
-      cancelLabel: 'Keep Viewing'
-    });
-
-    if (confirmed) {
-      this.isUpdatingProduct = true;
-      this.api.updateProductStage(this.product.id, 8).subscribe({
-        next: () => {
-          this.zone.run(() => {
-            if (this.product) {
-              this.product.pipeline_stage = 8;
-              this.refreshProductStory(this.product);
-            }
-            this.isUpdatingProduct = false;
-            this.toast.success('Deal successfully closed — congratulations!');
-            this.cdr.detectChanges();
-          });
-        },
-        error: (err) => {
-          this.zone.run(() => {
-            console.error('Failed to close deal:', err);
-            this.isUpdatingProduct = false;
-            this.toast.error('Failed to close deal — please try again');
-            this.cdr.detectChanges();
-          });
-        }
-      });
-    }
-  }
-
-  onNotesChange(val: string) {
-    this.dealNotes = val;
-    if (this.dealNotes.length <= 2000) {
-      this.dealNotesSavingStatus = 'saving';
-      this.notesSubject.next(val);
-    }
-  }
-
-  onShipmentChange(details: Partial<LeadProduct>) {
-    if (!this.product) return;
-    this.shipmentSavingStatus = 'saving';
-    
-    // Merge details with existing product to satisfy backend validation
-    const payload = { ...this.product, ...details };
-
-    this.api.updateLeadProduct(this.product.id, payload).subscribe({
-      next: (res) => {
-        Object.assign(this.product!, details);
-        this.shipmentSavingStatus = 'saved';
-        this.cdr.detectChanges();
-        setTimeout(() => {
-          if (this.shipmentSavingStatus === 'saved') {
-            this.shipmentSavingStatus = 'idle';
-            this.cdr.detectChanges();
-          }
-        }, 2000);
-      },
-      error: (err) => {
-        console.error('Failed to save shipment details:', err);
-        this.shipmentSavingStatus = 'error';
-        this.cdr.detectChanges();
-        this.toast.error('Failed to save shipment details');
-        setTimeout(() => {
-          this.shipmentSavingStatus = 'idle';
-          this.cdr.detectChanges();
-        }, 3000);
-      }
-    });
-  }
-
-  saveDealNotes(notes: string) {
-    if (!this.product) return;
-    this.api.updateProductNotes(this.product.id, notes).subscribe({
-      next: () => {
-        this.dealNotesSavingStatus = 'saved';
-        this.cdr.detectChanges();
-        setTimeout(() => {
-          if (this.dealNotesSavingStatus === 'saved') {
-            this.dealNotesSavingStatus = 'idle';
-            this.cdr.detectChanges();
-          }
-        }, 2000);
-      },
-      error: (err) => {
-        console.error('Failed to save notes:', err);
-        this.dealNotesSavingStatus = 'error';
-        this.cdr.detectChanges();
-        this.toast.error('Notes could not be saved — check your connection');
-        setTimeout(() => {
-          this.dealNotesSavingStatus = 'idle';
-          this.cdr.detectChanges();
-        }, 3000);
-      }
-    });
-  }
-
-  isClosed(): boolean {
-    return (this.product?.pipeline_stage || 0) >= 8;
-  }
-
-  // ── Documents ─────────────────────────────────────────────────
-  getDocForStage(stage: number): ProductDocument | undefined {
-    return this.product?.documents?.find(d => d.stage === stage);
-  }
-
-  canAdvanceStage(stageId: number): boolean {
-    if (!this.product) return false;
-    if (stageId === 1) {
-      const hasDoc = !!this.getDocForStage(1);
-      const hasData = !!(this.product.rfq_quantity && this.product.rfq_quality && this.product.rfq_duration);
-      return hasDoc || hasData;
-    }
-    return !!this.getDocForStage(stageId);
-  }
-
-  onFileSelected(event: any, stage: number) {
-    if (!this.product) return;
-    const file = event.target.files[0];
-    if (!file) return;
-
-    this.isUploadingDoc = true;
-    const formData = new FormData();
-    formData.append('document', file);
-    formData.append('stage', stage.toString());
-
-    this.api.uploadProductDocument(this.product.id, formData).pipe(
-      finalize(() => {
-        this.zone.run(() => {
-          this.isUploadingDoc = false;
-          if (event.target) event.target.value = '';
-          this.cdr.detectChanges();
-        });
-      })
-    ).subscribe({
-      next: (doc) => {
-        this.zone.run(() => {
-          if (this.product) {
-            if (!this.product.documents) this.product.documents = [];
-            this.product.documents.push(doc);
-            this.refreshProductStory(this.product);
-          }
-          this.toast.success(`Document uploaded: ${doc.doc_type}`);
-          this.cdr.detectChanges();
-        });
-      },
-      error: (err) => {
-        this.zone.run(() => {
-          this.isUploadingDoc = false;
-          this.cdr.detectChanges();
-          const errorMsg = err.error?.error || 'Upload failed — file must be PDF, PNG, or JPG under 10MB';
-          this.toast.error(errorMsg);
-        });
-      }
-    });
-  }
-
-  uploadVaultDocument(event: any, slotKey: string) {
-    if (!this.product) return;
-    const file = event.target.files[0];
-    if (!file) return;
-
-    let stage = 1;
-    for (const [phaseKey, cards] of Object.entries(this.PHASE_DOC_CARDS)) {
-      if (cards.some(c => c.key === slotKey)) {
-        stage = parseInt(phaseKey);
-        break;
-      }
-    }
-
-    this.isUploadingDoc = true;
-    const formData = new FormData();
-    formData.append('document', file);
-    formData.append('stage', stage.toString());
-    formData.append('doc_slot', slotKey);
-
-    this.api.uploadProductDocument(this.product.id, formData).pipe(
-      finalize(() => {
-        this.zone.run(() => {
-          this.isUploadingDoc = false;
-          if (event.target) event.target.value = '';
-          this.cdr.detectChanges();
-        });
-      })
-    ).subscribe({
-      next: (doc) => {
-        this.zone.run(() => {
-          if (this.product) {
-            if (!this.product.documents) this.product.documents = [];
-            this.product.documents.push(doc);
-            this.refreshProductStory(this.product);
-          }
-          this.toast.success(`Document uploaded: ${doc.doc_type}`);
-          this.cdr.detectChanges();
-        });
-      },
-      error: (err) => {
-        this.zone.run(() => {
-          this.isUploadingDoc = false;
-          this.cdr.detectChanges();
-          const errorMsg = err.error?.error || 'Upload failed — file must be PDF, PNG, or JPG under 10MB';
-          this.toast.error(errorMsg);
-        });
-      }
-    });
-  }
-
-  handleDocCardClick(slotKey: string, fileInputElement: HTMLInputElement) {
-    const generatorMap: { [key: string]: string } = {
-      'quotation': 'Quotation',
-      'proforma_invoice': 'ProformaInvoice',
-      'sales_contract': 'SalesContract',
-      'commercial_invoice': 'CommercialInvoice',
-      'packing_list': 'PackingList',
-      'shipping_instructions': 'ShippingInstructions',
-      'coo': 'CertificateOfOrigin',
-      'bill_of_exchange': 'BillOfExchange',
-      'bank_cover_letter': 'BankCoverLetter'
-    };
-    
-    const docType = generatorMap[slotKey];
-    if (docType) {
-      this.goToStudio(docType);
-    } else {
-      fileInputElement.click();
-    }
-  }
-
-  async removeDocument(stage: number) {
-    if (!this.product) return;
-    const stageName = this.pipelineStages.find(s => s.id === stage)?.label || 'Document';
-    const confirmed = await this.confirmSvc.confirm({
-      title: 'Delete Document?',
-      message: `Permanently remove the ${stageName} document?`,
-      type: 'danger',
-      confirmLabel: 'Delete Permanently',
-      cancelLabel: 'Cancel'
-    });
-
-    if (!confirmed || this.isDeletingDoc) return;
-    this.isDeletingDoc = true;
-    this.api.deleteProductDocument(this.product.id, stage).pipe(
-      finalize(() => {
-        this.zone.run(() => { this.isDeletingDoc = false; this.cdr.detectChanges(); })
-      })
-    ).subscribe({
-      next: () => {
-        this.zone.run(() => {
-          if (this.product) {
-            this.product.documents = (this.product.documents || []).filter(d => d.stage !== stage);
-            this.refreshProductStory(this.product);
-          }
-          this.toast.success('Document removed');
-        });
-      },
-      error: (err) => {
-        console.error('Error deleting document:', err);
-        this.toast.error('Could not delete document');
-      }
-    });
-  }
-
-  openDocument(doc: ProductDocument) {
-    window.open(`http://localhost:8080/${doc.file_path}`, '_blank');
-  }
-
-  // ── Deal Story ─────────────────────────────────────────────────
-  refreshProductStory(product: LeadProduct) {
-    if (!product) return;
-    const groups: any[] = [];
-    const currentStage = product.pipeline_stage || 1;
-    const getTime = (ts: any) => ts ? new Date(ts).getTime() : 0;
-    const history = [...(product.stage_history || [])].sort((a, b) => getTime(a.created_at) - getTime(b.created_at));
-
-    this.pipelineStages.forEach(stageDef => {
-      const stageId = stageDef.id;
-      const stageEvents: any[] = [];
-
-      const entryRecord = history.find(h => h.stage_id === stageId);
-      if (entryRecord) {
-        stageEvents.push({ type: 'milestone', label: `Milestone Reached: ${stageDef.label}`, icon: '🚩', timestamp: entryRecord.created_at });
-      }
-
-      (product.documents || []).filter(d => d.stage === stageId).forEach(d => {
-        stageEvents.push({ type: 'macro', label: `Document Uploaded: ${stageDef.label}`, icon: '📄', timestamp: d.created_at });
-      });
-
-      (product.activities || []).filter(a => a.stage_id === stageId).forEach(a => {
-        stageEvents.push({ type: 'micro', id: a.id, platform: a.platform, summary: a.summary, remarks: a.remarks, timestamp: a.occurred_at || a.created_at, nextAction: a.next_action, followUpDate: a.follow_up_date });
-      });
-
-      stageEvents.sort((a, b) => getTime(a.timestamp) - getTime(b.timestamp));
-
-      let durationDays = 0;
-      if (entryRecord) {
-        const entryTime = getTime(entryRecord.created_at);
-        const nextEntry = history.find(h => getTime(h.created_at) > entryTime);
-        const endTime = nextEntry ? getTime(nextEntry.created_at) : new Date().getTime();
-        if (entryTime > 0) durationDays = Math.ceil((endTime - entryTime) / (1000 * 60 * 60 * 24));
-      }
-
-      const existingGroup = this.groupedStory.find(g => g.stageId === stageId);
-      groups.push({
-        stageId, label: stageDef.label, icon: stageDef.icon,
-        events: stageEvents,
-        isExpanded: existingGroup ? existingGroup.isExpanded : (currentStage === stageId),
-        durationDays, isCurrent: currentStage === stageId, totalUpdates: stageEvents.length,
-        hasDocument: product.documents?.some(d => d.stage === stageId) || false
-      });
-    });
-
-    this.groupedStory = groups;
-  }
-
-  toggleStageCollapse(stageId: number) {
-    const group = this.groupedStory.find(g => g.stageId === stageId);
-    if (group) { group.isExpanded = !group.isExpanded; this.cdr.detectChanges(); }
-  }
-
-  getPlatformIcon(platform: string): string {
-    const p = platform.toLowerCase();
-    if (p.includes('whatsapp')) return '💬';
-    if (p.includes('linkedin')) return '🔗';
-    if (p.includes('email')) return '📧';
-    return '🌐';
-  }
-
-  getRelativeTime(dateStr: string | Date | undefined): string {
-    if (!dateStr) return '';
-    const date = new Date(dateStr);
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffMins = Math.floor(diffMs / 60000);
-    const diffHours = Math.floor(diffMs / 3600000);
-    if (diffMins < 1) return 'Just now';
-    if (diffMins < 60) return `${diffMins}m ago`;
-    if (diffHours < 24) return `${diffHours}h ago`;
-    return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-  }
-
-  getFormattedTitle(docType: string): string {
-    const titles: { [key: string]: string } = {
-      'Quotation': 'QUOTATION',
-      'ProformaInvoice': 'PROFORMA INVOICE',
-      'SalesContract': 'SALES CONTRACT',
-      'PackingList': 'PACKING LIST',
-      'ShippingInstructions': 'SHIPPING INSTRUCTIONS',
-      'CommercialInvoice': 'COMMERCIAL INVOICE',
-      'CertificateOfOrigin': 'CERTIFICATE OF ORIGIN',
-      'BillOfExchange': 'BILL OF EXCHANGE',
-      'BankCoverLetter': 'BANK COVER LETTER'
-    };
-    return titles[docType] || docType.toUpperCase();
-  }
-
-  // --- Shipment Tracking ---
-  loadShipment(): void {
-    if (!this.product) return;
-    this.shipmentService.getDealShipment(this.product.id).subscribe({
-      next: (res: Shipment) => {
-        this.activeShipment = res;
       },
       error: () => {
-        this.activeShipment = null;
+        this.zone.run(() => {
+          this.isUpdatingProduct = false;
+          this.toast.error('Could not update phase — please try again.');
+          this.syncView();
+        });
       }
+    });
+  }
+
+  async completeTransaction(): Promise<void> {
+    const prod = this.store.product();
+    if (!prod) return;
+    const confirmed = await this.confirmSvc.confirm({
+      title: 'Close Completed Export Deal',
+      message: `Product: ${prod.product_name}\nPayment: ${prod.payment_method || 'Agreed Terms'}\nIncoterm: ${prod.incoterm || 'FOB'}\n\nMark deal closed?`,
+      type: 'success',
+      confirmLabel: 'Close Deal',
+      cancelLabel: 'Keep Open'
+    });
+    if (!confirmed) return;
+
+    this.isUpdatingProduct = true;
+    this.api.updateProductStage(prod.id, 8).subscribe({
+      next: () => {
+        this.zone.run(() => {
+          prod.pipeline_stage = 8;
+          this.store.touchProduct(prod);
+          this.store.viewingStageId.set(8);
+          this.isUpdatingProduct = false;
+          this.toast.success('Deal successfully closed!');
+          this.syncView();
+        });
+      },
+      error: () => {
+        this.isUpdatingProduct = false;
+        this.toast.error('Failed to close deal.');
+      }
+    });
+  }
+
+  // ── Cargo & Live Tracking Sync ────────────────────────────────────────────
+  loadShipment(targetDealId?: number): void {
+    const id = targetDealId || this.store.product()?.id || this.dealId;
+    if (!id) return;
+    this.shipmentService.getDealShipment(id).subscribe({
+      next: (res: Shipment) => {
+        this.store.activeShipment.set(res);
+        if (res?.bl_number) this.linkBlNumber = res.bl_number;
+        this.syncView();
+      },
+      error: () => this.store.activeShipment.set(null)
     });
   }
 
   linkShipment(): void {
-    if (!this.linkBlNumber.trim() || !this.product) return;
+    const prod = this.store.product();
+    if (!this.linkBlNumber.trim() || !prod) return;
     this.isLinkingShipment = true;
-    this.shipmentService.trackShipment(this.linkBlNumber, this.product.id).subscribe({
+    this.shipmentService.trackShipment(this.linkBlNumber.trim(), prod.id).subscribe({
       next: (res: Shipment) => {
         this.zone.run(() => {
-          this.activeShipment = res;
+          this.store.activeShipment.set(res);
           this.isLinkingShipment = false;
-          this.toast.success('Shipment linked to deal!');
-          this.cdr.detectChanges();
+          this.toast.success('Live vessel tracking linked!');
+          this.syncView();
         });
       },
       error: (err: any) => {
         this.zone.run(() => {
           this.isLinkingShipment = false;
           this.toast.error(err.error?.error || 'Failed to link shipment');
-          this.cdr.detectChanges();
+          this.syncView();
         });
       }
     });
   }
 
-  // --- Helpers ---Score Actions ───────────────────────────────────
-  fetchHealth() {
-    if (!this.product) return;
-    this.api.getProductHealth(this.product.id).subscribe({
-      next: (data) => {
-        this.healthBreakdown = data.breakdown;
-        if (this.product) {
-          this.product.health_score = data.score;
-        }
-        this.cdr.detectChanges();
-      }
-    });
-  }
+  onShipmentChange(details?: any): void {
+    const prod = this.store.product();
+    if (!prod) return;
+    const masterId = this.dealId || prod.id;
+    prod.id = masterId;
+    if (details?.bl_awb_number) this.linkBlNumber = details.bl_awb_number;
 
-  toggleHealthPanel() {
-    this.showHealthPanel = !this.showHealthPanel;
-    if (this.showHealthPanel) {
-      this.fetchHealth();
-    }
-  }
-
-  runManualScreening() {
-    if (!this.dealId || this.isScreening) return;
-    this.isScreening = true;
-    this.api.runManualScreening(this.dealId).subscribe({
-      next: () => {
-        // Reload compliance status and wait for fresh data before acting
-        this.api.getDealComplianceStatus(this.dealId!).subscribe({
-          next: (status) => {
-            this.zone.run(() => {
-              this.complianceStatus = status;
-              this.cdr.detectChanges();
-              this.isScreening = false;
-
-              const entities = Object.values(status.entities || {}) as any[];
-              const hasMatch = entities.some(e => e.status === 'MATCH' || e.status === 'POSSIBLE');
-              const hasPending = entities.some(e => e.ofac50_status === 'PENDING');
-
-              if (hasMatch) {
-                this.toast.warning('Sanctions issue detected — review required before proceeding.');
-              } else if (!hasPending) {
-                this.toast.success('Buyer screening passed — no sanctions found.');
-                // Auto-generate compliance report
-                this.downloadComplianceCertificate();
-              } else {
-                this.toast.success('Screening complete. UBO analysis is still running...');
-              }
-            });
-          },
-          error: () => {
-            this.isScreening = false;
-            this.toast.success('Sanctions screening complete.');
-          }
-        });
-        this.fetchHealth();
-        this.loadShipment();
-      },
-      error: () => {
-        this.toast.error('Failed to run manual sanctions screening.');
-        this.isScreening = false;
-      }
-    });
-  }
-
-  // ── Compliance Rules Actions ───────────────────────────────
-  fetchComplianceRule() {
-    if (!this.product || !this.product.origin_country || !this.product.destination_country) {
-      this.complianceRule = null;
-      this.complianceMessage = '';
-      return;
-    }
-
-    this.isFetchingCompliance = true;
-    const origin = this.product.origin_country;
-    const dest = this.product.destination_country;
-    
-    this.originFullName = COUNTRIES.find(c => c.code === origin)?.name || origin;
-    this.destinationFullName = COUNTRIES.find(c => c.code === dest)?.name || dest;
-
-    this.api.getComplianceRule(origin, dest).pipe(
-      finalize(() => {
-        this.zone.run(() => {
-          this.isFetchingCompliance = false;
-          this.cdr.detectChanges();
-        });
-      })
-    ).subscribe({
-      next: (res: ComplianceResult) => {
-        this.zone.run(() => {
-          this.complianceRule = res.rule;
-          this.complianceMessage = res.message;
-        });
-      },
-      error: (err) => console.error('Failed to fetch compliance rules', err)
-    });
-  }
-
-  isComplianceDocVerified(slotName: string): boolean {
-    if (!this.product || !this.product.documents) return false;
-    return this.product.documents.some(d => d.doc_slot === slotName && d.is_verified);
-  }
-
-  hasComplianceDoc(slotName: string): boolean {
-    if (!this.product || !this.product.documents) return false;
-    return this.product.documents.some(d => d.doc_slot === slotName);
-  }
-
-  formatVaultSlotName(slot: string): string {
-    return slot.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
-  }
-
-  getHealthColor(score: number): string {
-    if (score >= 70) return '#22c55e'; // Green
-    if (score >= 40) return '#f59e0b'; // Amber
-    return '#ef4444'; // Red
-  }
-
-  getDashOffset(score: number): number {
-    const circumference = 176;
-    return circumference - (score / 100) * circumference;
-  }
-
-  // ── P&L Tracker ─────────────────────────────────────────────
-  loadDealCosts() {
-    if (!this.product) return;
-    this.api.getDealCosts(this.product.id).subscribe({
-      next: (costs) => {
-        this.zone.run(() => {
-          this.dealCosts = costs;
-          this.calculatePnL();
-          this.cdr.detectChanges();
-        });
-      },
-      error: (err) => console.error('Failed to load deal costs', err)
-    });
-  }
-
-  calculatePnL() {
-    if (!this.product) return;
-
-    this.estimatedRevenue = null;
-    if (this.product.target_price && this.product.estimated_qty) {
-      const priceStr = String(this.product.target_price).replace(/,/g, '');
-      const qtyStr = String(this.product.estimated_qty).replace(/,/g, '');
-      const price = parseFloat(priceStr);
-      const qty = parseFloat(qtyStr);
-      if (!isNaN(price) && !isNaN(qty)) {
-        this.estimatedRevenue = price * qty;
-      }
-    }
-
-    this.totalCosts = 0;
-    this.actualTotalCosts = 0;
-    this.hasActualCosts = false;
-    if (this.dealCosts) {
-      this.totalCosts = (this.dealCosts.cost_of_goods || 0) +
-                        (this.dealCosts.freight_cost || 0) +
-                        (this.dealCosts.insurance_cost || 0) +
-                        (this.dealCosts.inspection_fees || 0) +
-                        (this.dealCosts.customs_fees || 0) +
-                        (this.dealCosts.bank_charges || 0) +
-                        (this.dealCosts.other_costs || 0);
-
-      this.actualTotalCosts = (this.dealCosts.actual_cost_of_goods || 0) +
-                              (this.dealCosts.actual_freight_cost || 0) +
-                              (this.dealCosts.actual_insurance_cost || 0) +
-                              (this.dealCosts.actual_inspection_fees || 0) +
-                              (this.dealCosts.actual_customs_fees || 0) +
-                              (this.dealCosts.actual_bank_charges || 0) +
-                              (this.dealCosts.actual_other_costs || 0);
-                              
-      this.hasActualCosts = this.actualTotalCosts > 0 || (this.dealCosts.actual_cost_of_goods !== undefined && this.dealCosts.actual_cost_of_goods > 0);
-    }
-
-    if (this.estimatedRevenue !== null) {
-      let contractedEstimatedRevenue = this.estimatedRevenue;
-      const revCurrency = this.product.target_currency || 'USD';
-      const costCurrency = this.dealCosts?.currency || 'USD';
-      
-      // If currencies differ, apply the manual FX rate to calculate the contracted margin correctly in the cost currency
-      if (revCurrency !== costCurrency && this.product.manual_fx_rate) {
-        contractedEstimatedRevenue = this.estimatedRevenue * this.product.manual_fx_rate;
-      }
-
-      this.grossProfit = contractedEstimatedRevenue - this.totalCosts;
-      this.marginPercentage = contractedEstimatedRevenue > 0 ? (this.grossProfit / contractedEstimatedRevenue) * 100 : 0;
-      
-      this.actualGrossProfit = contractedEstimatedRevenue - this.actualTotalCosts;
-      this.actualMarginPercentage = contractedEstimatedRevenue > 0 ? (this.actualGrossProfit / contractedEstimatedRevenue) * 100 : 0;
-    } else {
-      this.grossProfit = 0 - this.totalCosts;
-      this.marginPercentage = 0;
-      this.actualGrossProfit = 0 - this.actualTotalCosts;
-      this.actualMarginPercentage = 0;
-    }
-
-    this.checkLiveMargin();
-  }
-
-  checkLiveMargin() {
-    if (!this.product || !this.dealCosts || this.estimatedRevenue === null || this.estimatedRevenue <= 0) {
-      this.liveMarginPercentage = null;
-      this.showMarginAlert = false;
-      return;
-    }
-
-    const revCurrency = this.product.target_currency || 'USD';
-    const costCurrency = this.dealCosts.currency || 'USD';
-
-    // If they are the same, margin is perfectly tracked
-    if (revCurrency === costCurrency) {
-      this.liveMarginPercentage = this.marginPercentage;
-      this.showMarginAlert = false;
-      return;
-    }
-
-    // Otherwise, fetch the live exchange rate
-    this.api.getLiveExchangeRate(revCurrency).subscribe({
-      next: (data) => {
-        if (data && data.rates && data.rates[costCurrency]) {
-          this.liveExchangeRate = data.rates[costCurrency];
-          
-          // Cost is in costCurrency (e.g., INR)
-          // Rev is in revCurrency (e.g., USD)
-          // Live Revenue in costCurrency = estimatedRevenue * liveExchangeRate
-          const rate = this.liveExchangeRate || 1;
-          this.liveEstimatedRevenue = (this.estimatedRevenue || 0) * rate;
-          this.liveGrossProfit = this.liveEstimatedRevenue - this.totalCosts;
-          
-          if (this.liveEstimatedRevenue > 0) {
-            this.liveMarginPercentage = (this.liveGrossProfit / this.liveEstimatedRevenue) * 100;
-          } else {
-            this.liveMarginPercentage = 0;
-          }
-
-          const threshold = this.firmProfile?.margin_drop_alert_threshold ?? 2.0;
-          
-          // If the LIVE margin drops MORE than [threshold]% below the recorded/expected margin
-          this.showMarginAlert = this.liveMarginPercentage < (this.marginPercentage - threshold);
-          this.cdr.detectChanges();
-        }
-      },
-      error: (err) => console.error('Failed to fetch live FX rate', err)
-    });
-  }
-
-  getMarginColor(margin: number): string {
-    if (margin >= 15) return '#3B6D11';
-    if (margin >= 5) return '#854F0B';
-    return '#A32D2D';
-  }
-
-  toggleEditCosts() {
-    this.editingCosts = !this.editingCosts;
-    if (this.editingCosts && this.dealCosts) {
-      this.costsForm = { ...this.dealCosts };
-      this.costsForm['manual_fx_rate'] = this.product?.manual_fx_rate;
-      if (!this.costsForm.currency) {
-        const tgt = this.product?.target_currency;
-        this.costsForm.currency = tgt && this.costCurrencies.includes(tgt) ? tgt : 'USD';
-      }
-    } else if (this.editingCosts) {
-      const tgt = this.product?.target_currency;
-      this.costsForm = {
-        cost_of_goods: 0,
-        actual_cost_of_goods: 0,
-        freight_cost: 0,
-        actual_freight_cost: 0,
-        insurance_cost: 0,
-        actual_insurance_cost: 0,
-        inspection_fees: 0,
-        actual_inspection_fees: 0,
-        customs_fees: 0,
-        actual_customs_fees: 0,
-        bank_charges: 0,
-        actual_bank_charges: 0,
-        other_costs: 0,
-        actual_other_costs: 0,
-        other_costs_description: '',
-        currency: tgt && this.costCurrencies.includes(tgt) ? tgt : 'USD',
-        manual_fx_rate: this.product?.manual_fx_rate
-      };
-    }
-
-    // Proactively fetch live rate whenever form opens
-    if (this.editingCosts) {
-      this.fetchLiveRateForForm();
-    }
-  }
-
-  /** Fetch the live FX rate proactively when the cost form opens */
-  fetchLiveRateForForm() {
-    const revCurrency = this.product?.target_currency || 'USD';
-    const costCurrency = this.costsForm?.currency || this.dealCosts?.currency || 'USD';
-
-    if (revCurrency === costCurrency) {
-      this.liveExchangeRate = null;
-      return;
-    }
-
-    this.api.getLiveExchangeRate(revCurrency).subscribe({
-      next: (data) => {
-        if (data && data.rates && data.rates[costCurrency]) {
-          this.liveExchangeRate = data.rates[costCurrency];
-          this.cdr.detectChanges();
-        }
-      },
-      error: (err) => console.error('Failed to fetch live FX rate for form', err)
-    });
-  }
-
-  /** One-click apply the live rate into the manual FX rate field */
-  applyLiveRate() {
-    if (this.liveExchangeRate) {
-      this.costsForm['manual_fx_rate'] = this.liveExchangeRate;
-      this.cdr.detectChanges();
-    }
-  }
-
-  saveCosts() {
-    if (!this.product) return;
-    this.savingCosts = true;
-    
-    const payload: DealCosts = {
-      id: this.dealCosts?.id || 0,
-      product_id: this.product.id,
-      cost_of_goods: Number(this.costsForm.cost_of_goods) || 0,
-      actual_cost_of_goods: Number(this.costsForm.actual_cost_of_goods) || 0,
-      freight_cost: Number(this.costsForm.freight_cost) || 0,
-      actual_freight_cost: Number(this.costsForm.actual_freight_cost) || 0,
-      insurance_cost: Number(this.costsForm.insurance_cost) || 0,
-      actual_insurance_cost: Number(this.costsForm.actual_insurance_cost) || 0,
-      inspection_fees: Number(this.costsForm.inspection_fees) || 0,
-      actual_inspection_fees: Number(this.costsForm.actual_inspection_fees) || 0,
-      customs_fees: Number(this.costsForm.customs_fees) || 0,
-      actual_customs_fees: Number(this.costsForm.actual_customs_fees) || 0,
-      bank_charges: Number(this.costsForm.bank_charges) || 0,
-      actual_bank_charges: Number(this.costsForm.actual_bank_charges) || 0,
-      other_costs: Number(this.costsForm.other_costs) || 0,
-      actual_other_costs: Number(this.costsForm.actual_other_costs) || 0,
-      other_costs_description: this.costsForm.other_costs_description || '',
-      currency: this.costsForm.currency || 'USD'
-    };
-
-    this.api.updateDealCosts(this.product.id, payload).subscribe({
-      next: (savedCosts) => {
-        // Also save manual_fx_rate if it was entered
-        const newFx = this.costsForm['manual_fx_rate'];
-        const oldFx = this.product?.manual_fx_rate || null;
-        if (newFx !== undefined && newFx !== oldFx) {
-          const productPayload = { ...this.product, manual_fx_rate: newFx };
-          this.api.updateLeadProduct(this.product!.id, productPayload).subscribe({
+    if (details) {
+      const { id, product_id, firm_id, created_at, updated_at, containers, events, line_items, containers_data, _shipmentCount, ...cleanDetails } = details;
+      const isSingle = (_shipmentCount === undefined || _shipmentCount <= 1);
+      if (!isSingle) {
+        const routeBackfill: any = {};
+        if (cleanDetails.port_of_discharge && !prod.destination_port) routeBackfill.destination_port = cleanDetails.port_of_discharge;
+        if (cleanDetails.port_of_loading && !prod.loading_port) routeBackfill.loading_port = cleanDetails.port_of_loading;
+        if (Object.keys(routeBackfill).length > 0) {
+          this.api.updateLeadProduct(masterId, routeBackfill).subscribe({
             next: () => {
-              this.product!.manual_fx_rate = newFx === null ? undefined : newFx;
-              this.zone.run(() => {
-                this.dealCosts = savedCosts;
-                this.calculatePnL();
-                this.savingCosts = false;
-                this.editingCosts = false;
-                this.cdr.detectChanges();
-                this.toast.success('Costs saved — margin updated.');
-              });
+              Object.assign(prod, routeBackfill);
+              this.store.touchProduct(prod);
+              this.fetchHealth();
+              this.loadWorkspaceDocState();
             }
           });
         } else {
-          this.zone.run(() => {
-            this.dealCosts = savedCosts;
-            this.calculatePnL();
-            this.savingCosts = false;
-            this.editingCosts = false;
-            this.cdr.detectChanges();
-            this.toast.success('Costs saved — margin updated.');
-          });
+          this.fetchHealth();
+          this.loadWorkspaceDocState();
         }
+        return;
+      }
+
+      const payload: any = { ...prod, ...cleanDetails, id: masterId };
+      if (cleanDetails.port_of_discharge) payload.destination_port = cleanDetails.port_of_discharge;
+      if (cleanDetails.port_of_loading) payload.loading_port = cleanDetails.port_of_loading;
+      if (cleanDetails.package_type && !cleanDetails.packaging_type) payload.packaging_type = cleanDetails.package_type;
+      ['gross_weight', 'net_weight', 'cbm', 'total_packages', 'target_price', 'estimated_qty'].forEach(f => {
+        if (typeof payload[f] === 'string') payload[f] = payload[f].trim() === '' ? 0 : Number(payload[f]);
+      });
+      this.api.updateLeadProduct(masterId, payload).subscribe({
+        next: () => {
+          Object.assign(prod, cleanDetails);
+          prod.id = masterId;
+          this.store.touchProduct(prod);
+          this.fetchHealth();
+          this.loadWorkspaceDocState();
+        }
+      });
+    } else {
+      this.fetchHealth();
+      this.loadWorkspaceDocState();
+    }
+  }
+
+  // ── Compliance & Screening ────────────────────────────────────────────────
+  loadComplianceStatus(targetDealId?: number): void {
+    const prod = this.store.product();
+    const id = targetDealId || prod?.id || this.dealId;
+    if (!id) return;
+    this.api.getDealComplianceStatus(id).subscribe({
+      next: (res: any) => {
+        this.zone.run(() => {
+          this.store.complianceStatus.set(res);
+          const currentProd = this.store.product();
+          if (currentProd && res?.entities?.BUYER) {
+            currentProd.overall_compliance_status = res.overall_status;
+            this.store.touchProduct(currentProd);
+          }
+          this.syncView();
+        });
       },
-      error: (err) => {
-        console.error('Failed to save costs', err);
-        this.savingCosts = false;
-        this.toast.error('Changes not saved — your connection may be interrupted');
+      error: (e: any) => console.error('Failed loading compliance status', e)
+    });
+  }
+
+  runManualScreening(): void {
+    const prod = this.store.product();
+    if (!prod || this.isScreening) return;
+    const buyer = this.store.complianceStatus()?.entities?.BUYER;
+    const buyerAlreadyScreened = !!buyer?.status && !['UNSCREENED', 'ERROR'].includes(buyer.status);
+    const targetType = buyerAlreadyScreened ? 'DEAL_PARTIES' : undefined;
+
+    this.isScreening = true;
+    this.api.runManualScreening(prod.id, targetType).subscribe({
+      next: (res: any) => {
+        this.zone.run(() => {
+          this.isScreening = false;
+          this.loadComplianceStatus();
+          this.fetchHealth();
+          this.toast.success(
+            res?.screened_buyer
+              ? 'Buyer & shipment parties screened (1 token used).'
+              : 'Shipment parties checked against official watchlists (0 tokens used).'
+          );
+        });
+      },
+      error: (err: any) => {
+        this.zone.run(() => {
+          this.isScreening = false;
+          if (err?.status === 402) {
+            this.toast.error(err?.error?.error || 'Insufficient screening tokens remaining.');
+          } else {
+            this.toast.error('Screening request failed.');
+          }
+        });
       }
     });
   }
 
-  // ── India Compliance ─────────────────────────────────────────
-  // Guard: UI only renders when firmProfile?.firm_country === 'IN'.
-  // Backend also enforces 403 for non-IN firms.
-
-  confirmMarkPayment() {
-    this.showPaymentConfirm = true;
-  }
-
-  cancelMarkPayment() {
-    this.showPaymentConfirm = false;
-  }
-
-  doMarkPaymentReceived() {
-    if (!this.product) return;
-    this.markingPayment = true;
-    this.api.markPaymentReceived(this.product.id).subscribe({
+  refreshBuyerOSINT(): void {
+    const leadId = this.store.lead()?.id || this.store.product()?.lead_id;
+    if (!leadId || this.isRefreshingNews) return;
+    this.isRefreshingNews = true;
+    this.api.refreshLeadOSINT(leadId).subscribe({
       next: (res: any) => {
         this.zone.run(() => {
-          if (this.product) {
-            this.product.payment_received_at = res.payment_received_at;
-            this.product.pipeline_stage = 8;
+          this.isRefreshingNews = false;
+          this.loadComplianceStatus();
+          this.fetchHealth();
+          if (res?.osint_result?.status === 'UNAVAILABLE') {
+            this.toast.warning('News & AI service is still busy. Try again shortly.');
+          } else {
+            this.toast.success('Background news check updated (0 tokens used).');
           }
-          this.showPaymentConfirm = false;
-          this.markingPayment = false;
-          this.cdr.detectChanges();
-          this.toast.success('Payment received recorded. Deal closed.');
+        });
+      },
+      error: (err: any) => {
+        this.zone.run(() => {
+          this.isRefreshingNews = false;
+          this.toast.error(err?.error?.error || 'Could not refresh background news.');
+        });
+      }
+    });
+  }
+
+  private pickActiveDealComplianceLog(): SanctionsScreeningLog | null {
+    const entities = this.store.complianceStatus()?.entities;
+    const list = [entities?.BUYER, entities?.PERSON, entities?.BANK, entities?.VESSEL, entities?.NOTIFY_PARTY];
+    for (const target of ['MATCH', 'POSSIBLE']) {
+      const hit = list.find((e) => e && !e.overridden && e.status === target && e.latest_log);
+      if (hit?.latest_log) return hit.latest_log;
+    }
+    return entities?.BUYER?.latest_log || entities?.PERSON?.latest_log || null;
+  }
+
+  openMatchIntelligenceForFirstPossible(specificLog?: SanctionsScreeningLog): void {
+    const log = specificLog || this.pickActiveDealComplianceLog();
+    if (log) {
+      this.selectedScreeningLog = log;
+      this.showMatchIntelligenceModal = true;
+    }
+  }
+
+  closeMatchIntelligenceModal(): void {
+    this.showMatchIntelligenceModal = false;
+    this.selectedScreeningLog = null;
+  }
+
+  requestOverride(specificLog?: SanctionsScreeningLog): void {
+    const log = specificLog || this.pickActiveDealComplianceLog();
+    if (log) {
+      this.overrideLog = log;
+      this.showOverrideModal = true;
+    }
+  }
+
+  onOverrideRequested(log: SanctionsScreeningLog): void {
+    this.closeMatchIntelligenceModal();
+    this.overrideLog = log;
+    this.showOverrideModal = true;
+  }
+
+  closeOverrideModal(): void {
+    this.showOverrideModal = false;
+    this.overrideLog = null;
+  }
+
+  onOverrideSubmitted(): void {
+    this.closeOverrideModal();
+    this.loadComplianceStatus();
+    this.fetchHealth();
+    this.toast.success('Compliance override recorded.');
+  }
+
+  onAcknowledgeRedFlag(ev: { patternCode: string; note: string }): void {
+    const prod = this.store.product();
+    if (!prod || this.isAcknowledgingFlag) return;
+    this.isAcknowledgingFlag = true;
+    this.api.acknowledgeRedFlag(prod.id, ev.patternCode, ev.note).subscribe({
+      next: (res: any) => {
+        this.zone.run(() => {
+          this.isAcknowledgingFlag = false;
+          const curStatus = this.store.complianceStatus();
+          if (curStatus && Array.isArray(res?.red_flags)) {
+            const active = res.red_flags.filter((f: any) => !f.acknowledged).length;
+            this.store.complianceStatus.set({ ...curStatus, red_flags: res.red_flags, red_flag_count: active });
+          }
+          this.loadComplianceStatus();
+          this.fetchHealth();
+          this.toast.success('Advisory check verified & Deal Health updated');
         });
       },
       error: (err) => {
-        console.error('Failed to mark payment received', err);
-        this.markingPayment = false;
-        this.showPaymentConfirm = false;
-        this.toast.error('Could not advance phase — please refresh and try again');
+        this.zone.run(() => {
+          this.isAcknowledgingFlag = false;
+          this.toast.error(err?.error?.error || 'Could not verify advisory check.');
+        });
       }
     });
   }
 
-  formatIndiaDate(dateStr: string | null | undefined): string {
-    if (!dateStr) return '';
-    const d = new Date(dateStr);
-    const day = String(d.getDate()).padStart(2, '0');
-    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-    return `${day} ${months[d.getMonth()]} ${d.getFullYear()}`;
-  }
-
-  // ─── INLINE VAULT HELPERS ───
-  getDocForSlot(slotKey: string): ProductDocument | undefined {
-    return this.product?.documents?.find(d => d.doc_slot === slotKey);
-  }
-
-  getPhaseTabDotColor(phaseId: number): 'green' | 'amber' | 'red' | 'grey' {
-    if (!this.product || phaseId > (this.product.pipeline_stage || 1)) {
-      return 'grey';
-    }
-    const cards = this.getPhaseDocCards(phaseId);
-    if (cards.length === 0) return 'grey';
-
-    let hasMissingRequired = false;
-    let hasAllRequiredVerified = true;
-    let hasAnyRequired = false;
-
-    for (const card of cards) {
-      if (!card.required) continue;
-      hasAnyRequired = true;
-
-      if (card.type === 'generated') {
-        const status = this.getGeneratedDocStatus(card.docType!);
-        if (!status.exists) {
-          hasMissingRequired = true;
-          hasAllRequiredVerified = false;
-        } else if (status.status !== 'final') {
-          hasAllRequiredVerified = false;
-        }
-      } else {
-        const doc = this.getDocForSlot(card.key);
-        if (!doc) {
-          hasMissingRequired = true;
-          hasAllRequiredVerified = false;
-        } else if (!doc.is_verified) {
-          hasAllRequiredVerified = false;
-        }
-      }
-    }
-
-    if (!hasAnyRequired) return 'grey';
-    if (hasMissingRequired) return 'red';
-    if (hasAllRequiredVerified) return 'green';
-    return 'amber';
-  }
-
-  get verifiedDocumentCount(): number {
-    if (!this.product?.documents) return 0;
-    return this.product.documents.filter(d => d.product_id === this.product?.id && d.is_verified === true).length;
-  }
-
-  getGlobalDocProgress() {
-    let requiredTotal = 0;
-    let readyTotal = 0;
-
-    for (let phaseId = 1; phaseId <= 7; phaseId++) {
-      const cards = this.getPhaseDocCards(phaseId);
-      for (const card of cards) {
-        if (!card.required) continue;
-        requiredTotal++;
-        
-        if (card.type === 'generated') {
-          const status = this.getGeneratedDocStatus(card.docType!);
-          if (status.exists && status.status === 'final') readyTotal++;
-        } else {
-          const doc = this.getDocForSlot(card.key);
-          if (doc && doc.is_verified) readyTotal++;
-        }
-      }
-    }
-
-    return {
-      ready: readyTotal,
-      total: requiredTotal,
-      percent: requiredTotal > 0 ? (readyTotal / requiredTotal) * 100 : 0
-    };
-  }
-
-  getFriendlyDocName(docType: string): string {
-    const mapping: { [key: string]: string } = {
-      'Quotation': 'Quotation',
-      'PI': 'Proforma Invoice',
-      'ProformaInvoice': 'Proforma Invoice',
-      'SalesContract': 'Sales Contract',
-      'CommercialInvoice': 'Commercial Invoice',
-      'PackingList': 'Packing List',
-      'ShippingInstructions': 'Shipping Instructions',
-      'CertificateOfOrigin': 'Certificate of Origin',
-      'BillOfExchange': 'Bill of Exchange',
-      'BankCoverLetter': 'Bank Cover Letter'
-    };
-    return mapping[docType] || docType;
-  }
-
-  async verifyDocument(doc: ProductDocument) {
-    if (this.isUpdatingProduct) return;
-    this.isUpdatingProduct = true;
-    this.api.verifyDocument(doc.id).pipe(
-      finalize(() => this.isUpdatingProduct = false)
-    ).subscribe({
-      next: (updatedDoc) => {
-        const idx = this.product?.documents?.findIndex(d => d.id === doc.id) ?? -1;
-        if (idx !== -1 && this.product?.documents) this.product.documents[idx] = updatedDoc;
-        this.toast.success('Document verified and recorded.');
-        this.cdr.detectChanges();
+  viewComplianceCertificate(): void {
+    const prod = this.store.product();
+    if (!prod) return;
+    this.isViewingCompliancePdf = true;
+    this.api.getComplianceCertificatePdf(prod.id).subscribe({
+      next: (blob: Blob) => {
+        this.isViewingCompliancePdf = false;
+        window.open(URL.createObjectURL(blob), '_blank');
+        this.syncView();
       },
-      error: () => this.toast.error('Could not verify document')
+      error: () => { this.isViewingCompliancePdf = false; this.toast.error('Failed to open compliance report'); }
     });
   }
 
-  formatDatasetName(raw: string): string {
-    const mapping: Record<string, string> = {
-      'us_ofac_cons': 'US OFAC Consolidated',
-      'ext_eu_esma_firds': 'EU ESMA FIRDS',
-      'ext_ru_egrul': 'Russia EGRUL Registry',
-      'ext_gb_coh_psc': 'UK Companies House (PSC)',
-      'us_trade_csl': 'US Trade Consolidated',
-      'us_sam_exclusions': 'US SAM Exclusions',
-      'nz_russia_sanctions': 'New Zealand Russia Sanctions',
-      'ca_dfatd_sema_sanctions': 'Canada DFATD SEMA',
-      'au_dfat_sanctions': 'Australia DFAT Sanctions',
-      'eu_esma_saris': 'EU ESMA SARIS',
-      'pl_mswia_sanctions': 'Poland MSWiA Sanctions',
-      'ext_ua_edr': 'Ukraine EDR Registry',
-      'ua_war_sanctions': 'Ukraine War Sanctions',
-      'ext_gleif': 'Global LEI Foundation',
-      'gcm_energy_ownership': 'GCM Energy Ownership',
-      'permid': 'OpenPermID',
-      'ir_uani_business_registry': 'Iran UANI Registry',
-      'ext_us_ofac_press_releases': 'US OFAC Press Releases',
-      'ext_icij_offshoreleaks': 'ICIJ Offshore Leaks',
-      'ext_gb_fca_firds': 'UK FCA FIRDS'
-    };
-    return mapping[raw] || raw.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+  downloadComplianceCertificate(): void {
+    const prod = this.store.product();
+    if (!prod) return;
+    this.isDownloadingCompliancePdf = true;
+    this.api.getComplianceCertificatePdf(prod.id).subscribe({
+      next: (blob: Blob) => {
+        this.isDownloadingCompliancePdf = false;
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Compliance_Audit_Deal_${prod.id}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        this.syncView();
+      },
+      error: () => { this.isDownloadingCompliancePdf = false; this.toast.error('Failed to download report'); }
+    });
   }
 
-  formatCountries(codes: string[]): string {
-    if (!codes || !codes.length) return '';
-    try {
-      const displayNames = new Intl.DisplayNames(['en'], { type: 'region' });
-      return codes.map(code => {
-        if (code.length === 2) return displayNames.of(code.toUpperCase()) || code.toUpperCase();
-        return code;
-      }).join(', ');
-    } catch {
-      return codes.map(c => c.toUpperCase()).join(', ');
+  fetchComplianceRule(): void {
+    const prod = this.store.product();
+    if (!prod?.origin_country || !prod?.destination_country) return;
+    this.originFullName = COUNTRIES.find(c => c.code === prod.origin_country)?.name || prod.origin_country;
+    this.destinationFullName = COUNTRIES.find(c => c.code === prod.destination_country)?.name || prod.destination_country;
+    this.isFetchingCompliance = true;
+    this.api.getComplianceRule(prod.origin_country, prod.destination_country).subscribe({
+      next: (res: any) => {
+        this.zone.run(() => {
+          this.isFetchingCompliance = false;
+          if (res?.rule) {
+            this.store.complianceRule.set(res.rule);
+            this.complianceMessage = '';
+          } else {
+            this.complianceMessage = res?.message || 'No country rules on file for this corridor.';
+          }
+          this.syncView();
+        });
+      },
+      error: () => { this.isFetchingCompliance = false; this.syncView(); }
+    });
+  }
+
+  loadDealComplianceMatrix(targetDealId?: number): void {
+    const id = targetDealId || this.store.product()?.id || this.dealId;
+    if (!id) return;
+    this.api.getDealComplianceMatrix(id).subscribe({
+      next: matrix => this.zone.run(() => { this.store.complianceMatrix.set(matrix); this.syncView(); }),
+      error: e => console.error('Failed to load compliance matrix', e)
+    });
+  }
+
+  // ── Health, P&L Forwarding, Notes, Share & Command Palette ───────────────
+  fetchHealth(targetDealId?: number): void {
+    const id = targetDealId || this.store.product()?.id || this.dealId;
+    if (!id) return;
+    this.api.getProductHealth(id).subscribe({
+      next: (data: DealHealthAnalysis) => {
+        this.store.healthAnalysis.set(data);
+        this.store.healthBreakdown.set(data.breakdown || []);
+        const currentProd = this.store.product();
+        if (currentProd) {
+          currentProd.health_score = data.score;
+          this.store.touchProduct(currentProd);
+        }
+        this.syncView();
+      }
+    });
+  }
+
+  toggleHealthPanel(): void {
+    this.showHealthPanel = !this.showHealthPanel;
+    if (this.showHealthPanel) this.fetchHealth();
+    this.syncView();
+  }
+
+  navigateFromHealth(tab?: string, targetStage?: number, criterionKey?: string): void {
+    const validTabs: WorkspaceTab[] = ['workflow', 'cargo', 'compliance', 'financials', 'activity'];
+    if (tab && validTabs.includes(tab as WorkspaceTab)) {
+      this.setActiveTab(tab as WorkspaceTab);
+    }
+    if (targetStage && targetStage >= 1 && targetStage <= 7) {
+      this.selectStage(targetStage);
+    }
+    if (criterionKey === 'behavioral_risk_flags') {
+      setTimeout(() => {
+        document.querySelector('.flag-item')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 80);
     }
   }
 
-  // ─── PDP Helper Aliases ───
-  finalizeDocById(docId: number) {
-    this.api.finalizeDocument(docId).subscribe({
+  fixHealthCriterion(item: HealthCriterionItem): void {
+    this.navigateFromHealth(item.action_tab, item.target_stage, item.key);
+  }
+
+  onHsCodeUpdated(newHsCode: string): void {
+    const clean = (newHsCode || '').trim();
+    if (!clean) return;
+    const prod = this.store.product();
+    if (prod) {
+      this.store.product.set({ ...prod, hs_code: clean });
+      this.syncView();
+    }
+  }
+
+  preloadDealCosts(dealId: number): void {
+    if (!dealId) return;
+    this.api.getDealCosts(dealId).subscribe({
+      next: costs => {
+        this.zone.run(() => {
+          this.pnl.costsRestricted = false;
+          this.pnl.dealCosts = costs;
+          if (this.store.product()) {
+            this.pnl.calculate(this.store.product(), this.firmProfile, () => this.syncView());
+          }
+          this.syncView();
+        });
+      },
+      error: err => {
+        this.zone.run(() => {
+          if (err?.status === 403) {
+            this.pnl.costsRestricted = true;
+            this.pnl.dealCosts = null;
+            this.pnl.editingCosts = false;
+            this.syncView();
+            return;
+          }
+          console.error('Failed to preload deal costs', err);
+        });
+      }
+    });
+  }
+
+  loadDealCosts(): void { this.pnl.load(this.store.product(), this.firmProfile, () => this.syncView()); }
+  toggleEditCosts(): void { this.pnl.toggleEdit(this.store.product(), this.firmProfile, () => this.syncView()); }
+  onCostFieldChange(ev: { key: string; value: any }): void { this.pnl.onCostFieldChange(ev, this.store.product(), this.firmProfile, () => this.syncView()); }
+  onCostCurrencyChange(curr: string): void { this.pnl.onCostCurrencyChange(curr, this.store.product(), this.firmProfile, () => this.syncView()); }
+  applyLiveRate(): void { this.pnl.applyLiveRate(this.store.product(), this.firmProfile, () => this.syncView()); }
+  onConvertCostAmounts(dir: 'multiply' | 'divide'): void { this.pnl.convertAmounts(dir, this.store.product(), this.firmProfile, () => this.syncView()); }
+  resetCostAmounts(): void { this.pnl.resetAmounts(this.store.product(), this.firmProfile, () => this.syncView()); }
+  onManualFxChange(rate: any): void { this.pnl.onManualFxChange(rate, this.store.product(), this.firmProfile, () => this.syncView()); }
+  saveCosts(): void { this.pnl.save(this.store.product(), this.firmProfile, () => this.syncView()); }
+
+  triggerQuickLog(summary: string): void {
+    this.setActiveTab('activity');
+    setTimeout(() => this.activityNotesRef?.quickLog(summary), 60);
+  }
+
+  onNotesChange(val: string): void {
+    this.dealNotes = val;
+    if (val.length <= 2000) {
+      this.dealNotesSavingStatus = 'saving';
+      this.notesSubject.next(val);
+    }
+  }
+
+  saveDealNotes(notes: string): void {
+    const prod = this.store.product();
+    if (!prod) return;
+    this.api.updateProductNotes(prod.id, notes).subscribe({
       next: () => {
-        const doc = this.generatedDocs.find(d => d.id === docId);
-        if (doc) doc.status = 'final';
-        const docName = doc ? this.getFriendlyDocName(doc.doc_type) : 'Document';
-        this.toast.success(`${docName} finalised — ready to send.`);
-        this.cdr.detectChanges();
+        this.dealNotesSavingStatus = 'saved';
+        this.syncView();
+        setTimeout(() => {
+          if (this.dealNotesSavingStatus === 'saved') { this.dealNotesSavingStatus = 'idle'; this.syncView(); }
+        }, 2000);
       },
-      error: () => this.toast.error('Failed to finalise document')
+      error: () => {
+        this.dealNotesSavingStatus = 'error';
+        this.toast.error('Notes could not be saved.');
+      }
     });
   }
 
-  markExportDeclarationFiled() {
-    if (!this.product) return;
-    this.api.updateExportDeclarationStatus(this.product.id, 'SUBMITTED_TO_BANK').subscribe({
-      next: () => {
-        if (this.product) this.product.export_declaration_filed = true;
-        this.toast.success('Declaration marked as filed');
-        this.cdr.detectChanges();
+  exportDealDiary(): void {
+    const prod = this.store.product();
+    if (!prod) return;
+    this.api.exportDealDiary(prod.id).subscribe({
+      next: (blob: Blob) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Deal_Diary_${prod.product_name || prod.id}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
       },
-      error: () => this.toast.error('Failed to mark declaration filed')
+      error: () => this.toast.error('Could not export deal diary')
     });
   }
 
-  openDoc(doc: any) {
-    this.openDocument(doc as any);
+  generateShareLink(): void {
+    const prod = this.store.product();
+    if (!prod) return;
+    this.showSharePopup = true;
+    this.isGeneratingToken = true;
+    this.api.generateShareToken(prod.id).subscribe({
+      next: (res: { token: string }) => {
+        this.zone.run(() => {
+          this.shareUrl = `${window.location.origin}/share/${res.token}`;
+          this.isGeneratingToken = false;
+          this.syncView();
+        });
+      },
+      error: () => { this.isGeneratingToken = false; this.toast.error('Failed to generate share link'); }
+    });
   }
 
-  sendDoc(doc: any) {
-    // Placeholder: route to send flow for the generated document
-    this.goToStudio(doc?.doc_type);
+  copyShareUrl(): void {
+    navigator.clipboard.writeText(this.shareUrl).then(() => this.toast.success('Buyer link copied!'));
+  }
+
+  generateDataPackLink(): void {
+    const prod = this.store.product();
+    if (!prod) return;
+    this.showDataPackModal = true;
+    this.isGeneratingToken = true;
+    this.api.generateDataPackToken(prod.id).subscribe({
+      next: (res: { token: string }) => {
+        this.zone.run(() => {
+          this.dataPackUrl = `${window.location.origin}/share/data-pack/${res.token}`;
+          this.isGeneratingToken = false;
+          this.syncView();
+        });
+      },
+      error: () => { this.isGeneratingToken = false; this.toast.error('Failed to generate data pack'); }
+    });
+  }
+
+  copyDataPackUrl(): void {
+    navigator.clipboard.writeText(this.dataPackUrl).then(() => this.toast.success('Forwarder Data Pack copied!'));
+  }
+
+  onDealConfigUpdated(updatedProduct: any): void {
+    this.isEditDealModalOpen = false;
+    const current = this.store.product();
+    if (updatedProduct && current) {
+      this.store.product.set({ ...current, ...updatedProduct });
+    }
+    this.fetchWorkspaceDetails();
+    this.loadDealCosts();
+    this.toast.success('Deal details updated successfully.');
+  }
+
+  onDealOwnerReassigned(res: ReassignDealResponse): void {
+    const current = this.store.product();
+    if (current) {
+      this.store.product.set({ ...current, owner_user_id: res.owner_user_id });
+    }
+    this.toast.success(`Deal reassigned to ${res.owner_name}`);
+    this.fetchWorkspaceDetails();
+  }
+
+  initCommandPalette(): void {
+    const hasBL = !!this.getDocForSlot('bill_of_lading');
+    this.commandCategories = [
+      {
+        name: 'Workspace Views',
+        items: [
+          { id: 'tab_wf', label: 'Switch to Workflow & Docs', icon: '⚡', action: () => this.setActiveTab('workflow') },
+          { id: 'tab_cargo', label: 'Switch to Cargo & Live Tracking', icon: '🚢', action: () => this.setActiveTab('cargo') },
+          { id: 'tab_comp', label: 'Switch to Compliance & Trade Rules', icon: '🛡️', action: () => this.setActiveTab('compliance') },
+          { id: 'tab_fin', label: 'Switch to Financials (P&L)', icon: '💰', action: () => this.setActiveTab('financials') },
+          { id: 'tab_act', label: 'Switch to Activity & Notes', icon: '📝', action: () => this.setActiveTab('activity') }
+        ]
+      },
+      {
+        name: 'Generate Documents',
+        items: [
+          { id: 'gen_pi', label: 'Generate Proforma Invoice', icon: '📄', action: () => this.goToStudio('ProformaInvoice') },
+          { id: 'gen_pl', label: 'Generate Packing List', icon: '📦', action: () => this.goToStudio('PackingList') },
+          { id: 'gen_si', label: 'Generate Shipping Instructions', icon: '🚢', action: () => this.goToStudio('ShippingInstructions') },
+          { id: 'gen_ci', label: 'Generate Commercial Invoice', icon: '📄', disabled: !hasBL, disabledReason: 'Requires Bill of Lading', action: () => this.goToStudio('CommercialInvoice') },
+          { id: 'gen_coo', label: 'Generate Certificate of Origin', icon: '🌍', action: () => this.goToStudio('CertificateOfOrigin') }
+        ]
+      },
+      {
+        name: 'Deal Actions',
+        items: [
+          {
+            id: 'advance_phase', label: 'Advance to next phase', icon: '⏭️', action: () => {
+              if (!this.store.activePhaseGate().canAdvance) {
+                this.toast.error('Cannot advance: complete remaining mandatory blockers first.');
+              } else {
+                this.updateProductStage((this.store.product()?.pipeline_stage || 1) + 1);
+              }
+            }
+          },
+          { id: 'open_studio', label: 'Open Document Studio', icon: '🎨', action: () => this.goToStudio() },
+          { id: 'view_health', label: 'Toggle Deal Health Breakdown', icon: '❤️', action: () => this.toggleHealthPanel() },
+          { id: 'edit_deal', label: 'Edit Deal Config & Pricing', icon: '✏️', action: () => { this.isEditDealModalOpen = true; } }
+        ]
+      }
+    ];
   }
 }

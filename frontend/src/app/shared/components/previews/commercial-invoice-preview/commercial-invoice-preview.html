@@ -1,0 +1,365 @@
+<div class="unece-ci-wrapper">
+  <div class="unece-a4-sheet" [class.watermarked]="isDraft()">
+
+    <!-- Document Top Header -->
+    <div class="unece-title-bar">
+      <h1 class="doc-main-title">COMMERCIAL INVOICE</h1>
+    </div>
+
+    <!-- Main UN/ECE Form Grid Frame -->
+    <div class="unece-grid">
+
+      <!-- Tier 1: Exporter & Invoice/BL Reference Grid -->
+      <div class="grid-row tier-top">
+        <!-- Left: Exporter Box -->
+        <div class="grid-col col-50 col-border-right">
+          <div class="box-cell cell-exporter">
+            <div class="cell-label">Exporter</div>
+            <div class="exporter-body">
+              <div class="exporter-text">
+                <div class="entity-name">{{ getValue('seller_name', '[Firm Name]') }}</div>
+                <div class="entity-address">{{ getValue('seller_address', '[Firm Address]') }}</div>
+                <div class="entity-meta">
+                  <span><strong>Country:</strong> {{ getSellerCountry() }}</span>
+                  <span *ngIf="parsedData?.seller_tax_slot1_value"> • <strong>{{ getValue('seller_tax_slot1_label', 'TAX ID/IEC') }}:</strong> {{ getValue('seller_tax_slot1_value') }}</span>
+                  <span *ngIf="parsedData?.seller_tax_slot2_value"> • <strong>{{ getValue('seller_tax_slot2_label', 'GSTIN') }}:</strong> {{ getValue('seller_tax_slot2_value') }}</span>
+                </div>
+                <div class="entity-contact">
+                  <span *ngIf="parsedData?.seller_phone">Tel: {{ getValue('seller_phone') }}</span>
+                  <span *ngIf="parsedData?.seller_email"> • Email: {{ getValue('seller_email') }}</span>
+                </div>
+              </div>
+              <div class="exporter-logo-wrap" *ngIf="parsedData?.firm_logo_path || parsedData?.seller_logo">
+                <img [src]="getImageUrl(parsedData?.firm_logo_path || parsedData?.seller_logo)" class="ci-brand-logo" (error)="$any($event.target).style.display='none'">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: 3-row Meta Sub-grid -->
+        <div class="grid-col col-50">
+          <!-- Row 1: Pages bar -->
+          <div class="sub-grid-row cell-pages-strip">
+            <span class="pages-text">Pages:</span>
+            <span class="pages-val">1 of {{ 1 + (parsedData?.continuation_pages?.length || 0) }}</span>
+          </div>
+          <!-- Row 2: Invoice Number & Date | Bill of Lading Number -->
+          <div class="sub-grid-row cell-border-top">
+            <div class="box-cell col-50 col-border-right cell-meta">
+              <div class="cell-label-row">
+                <span class="cell-label">Invoice Number &amp; Date</span>
+              </div>
+              <div class="ref-value">{{ doc?.doc_number || parsedData?.doc_number || 'PENDING' }}</div>
+              <div class="ref-sub">{{ parsedData?.date || parsedData?.issue_date || '[Date]' }}</div>
+            </div>
+            <div class="box-cell col-50 cell-meta">
+              <div class="cell-label-row">
+                <span class="cell-label">Bill of Lading Number</span>
+              </div>
+              <div class="ref-value">{{ getValue('bl_number', getValue('bl_awb_number', 'PENDING')) }}</div>
+              <div class="ref-sub" *ngIf="parsedData?.bl_date">Date: {{ getValue('bl_date') }}</div>
+            </div>
+          </div>
+          <!-- Row 3: Reference | Buyer Reference -->
+          <div class="sub-grid-row cell-border-top">
+            <div class="box-cell col-50 col-border-right cell-meta">
+              <div class="cell-label">Reference</div>
+              <div class="ref-value">{{ getValue('export_invoice_no', getValue('invoice_reference', getValue('sales_contract_no', '—'))) }}</div>
+            </div>
+            <div class="box-cell col-50 cell-meta">
+              <div class="cell-label">Buyer Reference</div>
+              <div class="ref-value">{{ getValue('purchase_order_ref', getValue('buyer_reference', '—')) }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tier 2: Consignee & Buyer (if not Consignee) -->
+      <div class="grid-row tier-consignee cell-border-top">
+        <!-- Left: Consignee -->
+        <div class="grid-col col-50 col-border-right">
+          <div class="box-cell cell-consignee">
+            <div class="cell-label">Consignee</div>
+            <div class="entity-name">{{ getValue('consignee_name', getValue('buyer_name')) }}</div>
+            <div class="entity-address">{{ getValue('consignee_address', getValue('buyer_address')) }}</div>
+            <div class="entity-meta">
+              <strong>Country:</strong> {{ getValue('destination_country', getValue('buyer_country')) }}
+              <span *ngIf="parsedData?.buyer_tax_id"> • <strong>{{ getValue('buyer_tax_label', 'Tax ID') }}:</strong> {{ getValue('buyer_tax_id') }}</span>
+            </div>
+            <div class="entity-contact">
+              <span *ngIf="parsedData?.buyer_contact_name">Attn: {{ getValue('buyer_contact_name') }}</span>
+              <span *ngIf="parsedData?.buyer_phone"> • Tel: {{ getValue('buyer_phone') }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Buyer (if not Consignee) -->
+        <div class="grid-col col-50">
+          <div class="box-cell cell-buyer">
+            <div class="cell-label">Buyer (if not Consignee)</div>
+            <div class="same-as-consignee" *ngIf="getBuyerNotConsignee() === 'SAME AS CONSIGNEE'">SAME AS CONSIGNEE</div>
+            <div class="entity-body" *ngIf="getBuyerNotConsignee() !== 'SAME AS CONSIGNEE'">
+              {{ getBuyerNotConsignee() }}
+            </div>
+            <!-- Notify Party Information -->
+            <div class="notify-block" *ngIf="parsedData?.notify_party_name || parsedData?.notify_party">
+              <span class="notify-lbl">NOTIFY PARTY:</span>
+              <span class="notify-val">{{ getValue('notify_party_name', getValue('notify_party')) }}</span>
+              <span class="notify-addr" *ngIf="parsedData?.notify_party_address && getValue('notify_party_address') !== '—'">
+                — {{ getValue('notify_party_address') }}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tier 3: UN/ECE Transport Matrix (4 Rows) -->
+      <div class="grid-row tier-transport cell-border-top">
+        <div class="grid-col col-100">
+          
+          <!-- Sub-row 1: 4 columns -->
+          <div class="sub-grid-row">
+            <div class="box-cell col-25 col-border-right">
+              <div class="cell-label">Method of Dispatch</div>
+              <div class="transport-val">{{ getMethodOfDispatch() }}</div>
+            </div>
+            <div class="box-cell col-25 col-border-right">
+              <div class="cell-label">Type of Shipment</div>
+              <div class="transport-val">{{ getTypeOfShipment() }}</div>
+            </div>
+            <div class="box-cell col-25 col-border-right">
+              <div class="cell-label">Country of Origin of Goods</div>
+              <div class="transport-val font-bold">{{ getOriginCountry() }}</div>
+              <div *ngIf="parsedData?.is_reexport_dispatch && parsedData?.dispatch_country_name" style="font-size: 6.5pt; color: #475569; margin-top: 1px;">
+                Shipped From: {{ parsedData?.dispatch_country_name }}
+              </div>
+            </div>
+            <div class="box-cell col-25">
+              <div class="cell-label">Country of Final Destination</div>
+              <div class="transport-val font-bold">{{ getValue('destination_country', getValue('buyer_country')) }}</div>
+            </div>
+          </div>
+
+          <!-- Sub-row 2 & 3: Vessel / Voyage / Port of Loading / Departure + Terms/Method of Payment -->
+          <div class="sub-grid-row cell-border-top">
+            <!-- Left 50%: 2 stacked rows of 2 columns each -->
+            <div class="grid-col col-50 col-border-right">
+              <div class="sub-grid-row">
+                <div class="box-cell col-50 col-border-right">
+                  <div class="cell-label">Vessel / Aircraft</div>
+                  <div class="transport-val">{{ getValue('vessel_name') }}</div>
+                </div>
+                <div class="box-cell col-50">
+                  <div class="cell-label">Voyage No</div>
+                  <div class="transport-val">{{ getValue('voyage_number') }}</div>
+                </div>
+              </div>
+              <div class="sub-grid-row cell-border-top">
+                <div class="box-cell col-50 col-border-right">
+                  <div class="cell-label">Port of Loading</div>
+                  <div class="transport-val">{{ getValue('port_of_loading') }}</div>
+                </div>
+                <div class="box-cell col-50">
+                  <div class="cell-label">Date of Departure</div>
+                  <div class="transport-val">{{ getValue('actual_ship_date', getValue('date_of_departure', getValue('date'))) }}</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right 50%: Terms / Method of Payment (2 rows tall) -->
+            <div class="grid-col col-50">
+              <div class="box-cell cell-payment">
+                <div class="cell-label">Terms / Method of Payment</div>
+                <div class="payment-terms-val font-bold">{{ getTermsOfPayment() }}</div>
+                <div class="payment-delivery-sub">Delivery Term: <strong>{{ getValue('incoterm') | uppercase }} ({{ getValue('port_of_loading') }} to {{ getValue('port_of_discharge') }})</strong></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub-row 4: Port of Discharge / Final Destination / Marine Policy / LC No -->
+          <div class="sub-grid-row cell-border-top">
+            <div class="box-cell col-25 col-border-right">
+              <div class="cell-label">Port of Discharge</div>
+              <div class="transport-val">{{ getValue('port_of_discharge') }}</div>
+            </div>
+            <div class="box-cell col-25 col-border-right">
+              <div class="cell-label">Final Destination</div>
+              <div class="transport-val">{{ getValue('final_destination', getValue('port_of_discharge')) }}</div>
+            </div>
+            <div class="box-cell col-25 col-border-right">
+              <div class="cell-label">Marine Cover Policy No</div>
+              <div class="transport-val">{{ getMarineCoverPolicyNo() }}</div>
+            </div>
+            <div class="box-cell col-25">
+              <div class="cell-label">Letter of Credit No</div>
+              <div class="transport-val">{{ getLetterOfCreditNo() }}</div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Tier 4: Cargo Line Items Table (flex: 1 stretches to fill page) -->
+      <div class="grid-row tier-cargo cell-border-top">
+        <table class="unece-cargo-table">
+          <thead>
+            <tr>
+              <th style="width: 14%; border-right: 1px solid #000;">Product Code</th>
+              <th style="width: 36%; border-right: 1px solid #000;">Description of Goods</th>
+              <th style="width: 10%; border-right: 1px solid #000; text-align: center;">HS Code</th>
+              <th style="width: 12%; border-right: 1px solid #000; text-align: right;">Unit Quantity</th>
+              <th style="width: 8%; border-right: 1px solid #000; text-align: center;">Unit Type</th>
+              <th style="width: 10%; border-right: 1px solid #000; text-align: right;">Price</th>
+              <th style="width: 10%; text-align: right;">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="col-prod-code font-bold">
+                <div>{{ getValue('container_number', '01') }}</div>
+                <div class="code-sub" *ngIf="getValue('seal_number') !== '—'">Seal: {{ getValue('seal_number') }}</div>
+                <div class="code-sub">{{ getValue('marks_and_numbers') }}</div>
+              </td>
+              <td class="col-desc">
+                <div class="item-name font-bold">{{ getValue('product_name') }}</div>
+                <div class="item-meta" *ngIf="parsedData?.quality_grade && getValue('quality_grade') !== '—'">Grade: {{ getValue('quality_grade') }}</div>
+                <div class="item-specs" *ngIf="parsedData?.specifications || parsedData?.technical_specifications">{{ getValue('specifications', getValue('technical_specifications')) }}</div>
+                <div class="item-specs" *ngIf="parsedData?.traceability_clause" style="font-weight: 600;">{{ getValue('traceability_clause') }}</div>
+                <div class="item-meta">Gross: {{ getValue('gross_weight') }} • Net: {{ getValue('net_weight') }} • Packages: {{ getValue('number_of_packages') }} {{ getValue('packaging_type') }}</div>
+              </td>
+              <td class="text-center font-mono">{{ getValue('hs_code') }}</td>
+              <td class="text-right font-bold">{{ getValue('quantity', '250000') }}</td>
+              <td class="text-center">{{ getValue('quantity_unit', 'KG') }}</td>
+              <td class="text-right font-mono">{{ formatNumber(getValue('unit_price')) }}</td>
+              <td class="text-right font-mono font-bold">{{ formatNumber(getValue('total_value', getValue('total_amount'))) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Subtotals Strip (Total This Page & Consignment Total) -->
+      <div class="grid-row tier-subtotals cell-border-top">
+        <!-- Row 1: Total This Page -->
+        <div class="subtot-row">
+          <div class="subtotals-left col-60">
+            <div class="subtot-label">Total This Page</div>
+          </div>
+          <div class="subtotals-qty col-20 text-right">
+            <div class="subtot-val">{{ getValue('quantity', '250000') }}</div>
+          </div>
+          <div class="subtotals-amt col-20 text-right">
+            <div class="subtot-val font-mono">{{ formatNumber(getValue('total_value', getValue('total_amount'))) }}</div>
+          </div>
+        </div>
+        <!-- Row 2: Consignment Total -->
+        <div class="subtot-row subtot-row-total">
+          <div class="subtotals-left col-60">
+            <div class="subtot-label font-bold">Consignment Total</div>
+          </div>
+          <div class="subtotals-qty col-20 text-right">
+            <div class="subtot-val font-bold">{{ getValue('quantity', '250000') }}</div>
+          </div>
+          <div class="subtotals-amt col-20 text-right">
+            <div class="subtot-val font-mono font-bold">{{ formatNumber(getValue('total_value', getValue('total_amount'))) }}</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tier 5: Bottom Tier (Additional Info / Bank Details & Total / Signatures) -->
+      <div class="grid-row tier-bottom cell-border-top">
+        <!-- Left: Additional Info & Bank Details -->
+        <div class="grid-col col-50 col-border-right">
+          <!-- Additional Info -->
+          <div class="box-cell cell-additional">
+            <div class="cell-label">Additional Info</div>
+            <div class="additional-body">
+              <div *ngIf="parsedData?.total_amount_words" class="amount-words-text">
+                <strong>Amount in Words:</strong> {{ getValue('total_amount_words') | uppercase }}
+              </div>
+              <div *ngIf="isSplitTT()" class="split-tt-text">
+                <span>Less: Advance Received ({{ parsedData?.deposit_percent || '25%' }}): <strong>-{{ getDepositAmountFormatted() }}</strong></span><br>
+                <span><strong>NET BALANCE DUE ({{ parsedData?.balance_percent || '75%' }}): {{ getBalanceAmountFormatted() }}</strong></span>
+              </div>
+              <div *ngIf="!hasFtaDeclaration()" class="statutory-note">
+                We hereby certify that this commercial invoice is true and correct, and that the goods described originate in {{ getOriginCountry() }}.
+              </div>
+              <div *ngIf="hasFtaDeclaration()" class="fta-statutory-box">
+                <div class="fta-badge">PREFERENTIAL ORIGIN DECLARATION ({{ getFtaTreatyTitle() }})</div>
+                <div class="fta-text">{{ getFtaDeclarationText() }}</div>
+                <div class="fta-meta" *ngIf="parsedData?.fta_auth_number">
+                  <span>Exporter Auth/REX No: <strong>{{ parsedData.fta_auth_number }}</strong></span>
+                </div>
+              </div>
+              <div *ngIf="getValue('seller_regulatory_permits') || getValue('importer_regulatory_permits') || getValue('deal_regulatory_permits') || getValue('preferential_coo_ref')" style="margin-top: 5px; padding: 4px 6px; border: 1px solid #cbd5e1; background: #f8fafc; border-radius: 3px; font-size: 8px; line-height: 1.35; color: #1e293b;">
+                <div *ngIf="getValue('seller_regulatory_permits')"><strong>Exporter Permits:</strong> {{ getValue('seller_regulatory_permits') }}</div>
+                <div *ngIf="getValue('importer_regulatory_permits')"><strong>Importer Permits:</strong> {{ getValue('importer_regulatory_permits') }}</div>
+                <div *ngIf="getValue('deal_regulatory_permits')"><strong>Certificates / Refs:</strong> {{ getValue('deal_regulatory_permits') }}</div>
+                <div *ngIf="getValue('preferential_coo_ref')"><strong>Preferential COO Ref:</strong> {{ getValue('preferential_coo_ref') }}</div>
+              </div>
+            </div>
+          </div>
+          <!-- Bank Details -->
+          <div class="box-cell cell-bank cell-border-top">
+            <div class="cell-label">Bank Details</div>
+            <div class="bank-details-body">
+              <div><strong>BENEFICIARY'S BANK NAME:</strong> {{ getValue('seller_bank_name', getValue('bank_name')) | uppercase }}</div>
+              <div><strong>BENEFICIARY'S NAME:</strong> {{ getValue('seller_name', '[Firm Name]') | uppercase }}</div>
+              <div><strong>BANK ACCOUNT NO:</strong> {{ getValue('seller_bank_account_no', getValue('bank_account_no')) }}</div>
+              <div><strong>SWIFT CODE:</strong> {{ getValue('seller_bank_swift', getValue('bank_swift')) }}</div>
+              <div *ngIf="parsedData?.seller_bank_iban || parsedData?.bank_iban"><strong>IBAN:</strong> {{ getValue('seller_bank_iban', getValue('bank_iban')) }}</div>
+              <div *ngIf="parsedData?.seller_bank_branch || parsedData?.bank_branch"><strong>BRANCH:</strong> {{ getValue('seller_bank_branch', getValue('bank_branch')) }}</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: TOTAL & Currency, Signatory Company, Name of Authorized Signatory, Signature -->
+        <div class="grid-col col-50">
+          <!-- TOTAL Box with vertical split for Currency -->
+          <div class="cell-total-split">
+            <div class="total-left-pane">
+              <div class="total-hdr">TOTAL:</div>
+              <div class="incoterms-sub">Incoterms® 2020: <strong>{{ getIncotermsFull() }}</strong></div>
+            </div>
+            <div class="total-right-pane">
+              <div class="grand-total-val">{{ getCurrency() }} {{ formatNumber(getValue('total_value', getValue('total_amount'))) }}</div>
+              <div class="curr-label">Currency</div>
+            </div>
+          </div>
+
+          <!-- Signatory Company -->
+          <div class="box-cell cell-signatory-company cell-border-top">
+            <div class="cell-label">Signatory Company</div>
+            <div class="sig-company-name font-bold">{{ getValue('seller_name', '[Firm Name]') | uppercase }}</div>
+          </div>
+
+          <!-- Name of Authorized Signatory -->
+          <div class="box-cell cell-signatory-name cell-border-top">
+            <div class="cell-label">Name of Authorized Signatory</div>
+            <div class="sig-person-name font-bold">{{ getValue('signatory_name', 'Authorized Signatory') }} ({{ getValue('signatory_designation', 'Export Manager') }})</div>
+          </div>
+
+          <!-- Signature & Stamp Box -->
+          <div class="box-cell cell-signature-box cell-border-top">
+            <div class="cell-label">Signature</div>
+            <div class="sig-stamp-container">
+              <img *ngIf="parsedData?.firm_stamp_path || parsedData?.seller_stamp" [src]="getImageUrl(parsedData?.firm_stamp_path || parsedData?.seller_stamp)" class="official-stamp-img" (error)="$any($event.target).style.display='none'">
+              <img *ngIf="parsedData?.firm_signature_path || parsedData?.seller_signature" [src]="getImageUrl(parsedData?.firm_signature_path || parsedData?.seller_signature)" class="official-signature-img" (error)="$any($event.target).style.display='none'">
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div> <!-- End Main UN/ECE Grid -->
+
+  </div>
+
+<app-continuation-sheets-preview
+  [parsedData]="parsedData"
+  parentDocLabel="Commercial Invoice"
+  [docNumber]="doc?.doc_number || getValue('doc_number', '')"
+  [isDraft]="isDraft()"
+  [sellerName]="getValue('seller_name', '')"
+  [stampUrl]="(parsedData?.firm_stamp_path || parsedData?.seller_stamp) ? (getImageUrl(parsedData?.firm_stamp_path || parsedData?.seller_stamp) || '') : ''"
+  [signatureUrl]="(parsedData?.firm_signature_path || parsedData?.seller_signature) ? (getImageUrl(parsedData?.firm_signature_path || parsedData?.seller_signature) || '') : ''">
+</app-continuation-sheets-preview>
+</div>

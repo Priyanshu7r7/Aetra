@@ -51,7 +51,7 @@ func Connect(cfg *config.Config) *gorm.DB {
 	// Enterprise Scale: Configure strict connection limits to prevent DB crash
 	sqlDB, err := db.DB()
 	if err == nil {
-		sqlDB.SetMaxOpenConns(25) 
+		sqlDB.SetMaxOpenConns(25)
 		sqlDB.SetMaxIdleConns(10)
 		sqlDB.SetConnMaxLifetime(5 * time.Minute)
 		sqlDB.SetConnMaxIdleTime(2 * time.Minute)
@@ -59,7 +59,7 @@ func Connect(cfg *config.Config) *gorm.DB {
 
 	// Run Enterprise Golang Migrations
 	log.Println("Running database migrations from db/migration...")
-	
+
 	// Create DSN specifically for golang-migrate (needs standard postgres:// URI)
 	migrateDSN := fmt.Sprintf("postgres://%s:%s@%s:%s/%s?sslmode=%s",
 		os.Getenv("DB_USER"),
@@ -69,7 +69,7 @@ func Connect(cfg *config.Config) *gorm.DB {
 		os.Getenv("DB_NAME"),
 		sslMode,
 	)
-	
+
 	d, err := iofs.New(migration.FS, ".")
 	if err != nil {
 		log.Fatalf("Failed to load embedded migration files: %v", err)

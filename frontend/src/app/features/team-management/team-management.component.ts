@@ -1,8 +1,17 @@
 import { Component, OnInit, ChangeDetectorRef, NgZone } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { AuthService } from '../../core/services/auth.service';
+import { ApiService } from '../../core/services/api.service';
+import { AccessControlService, AssignableOwner, DealVisibilityMode, TeamSummaryMember } from '../../core/services/access-control.service';
+import { BillingEntitlements, BillingService } from '../../core/services/billing.service';
+import {
+  DESK_PRESET_CARDS,
+  DeskPreset,
+  GovernancePolicy,
+  GovernanceService,
+} from '../../core/services/governance.service';
 
 @Component({
   selector: 'app-team-management',
@@ -12,36 +21,353 @@ import { AuthService } from '../../core/services/auth.service';
   styleUrl: './team-management.component.css'
 })
 export class TeamManagementComponent implements OnInit {
-  team: any[] = [];
+  team: TeamSummaryMember[] = [];
   showTeamModal = false;
   newTeamMember = { name: '', email: '', password: '' };
   isCreatingMember = false;
   teamError = '';
+  loadError = '';
+
+  // Reassign & Deactivate modal
+  showDeactivateModal = false;
+  deactivatingMember: TeamSummaryMember | null = null;
+  assignableTargets: AssignableOwner[] = [];
+  deactivateTargetUserId = 0;
+  deactivateLoading = false;
+  deactivateSaving = false;
+  deactivateError = '';
+
+  // Deal Visibility & Cost Privacy Policy (firm_owner edits; manager reads)
+  policyLoading = false;
+  policySaving = false;
+  policyMessage = '';
+  policyError = '';
+  canManagePolicy = false;
+  visibilityMode: DealVisibilityMode = 'open';
+  hideCostsFromEmployees = false;
+
+  // Billing usage meter & upgrade requests
+  entitlements: BillingEntitlements | null = null;
+  upgradeRequesting = false;
+  upgradeMessage = '';
+  upgradeError = '';
+
+  // Governance policy & 5-card Desk Picker
+  readonly deskCards = DESK_PRESET_CARDS;
+  govPolicy: GovernancePolicy | null = null;
+  govMode: 'standard' | 'strict_four_eyes' = 'standard';
+  govSlaHours = 24;
+  govRequireBankHold = false;
+  govSaving = false;
+  govMessage = '';
+  govError = '';
+
+  showDeskModal = false;
+  deskMember: TeamSummaryMember | null = null;
+  selectedDesk: DeskPreset = 'general';
+  showAdvancedPerms = false;
+  advancedPermsJson = '{}';
+  deskSaving = false;
+  deskError = '';
 
   constructor(
     private http: HttpClient,
+    private api: ApiService,
     private authService: AuthService,
+    private accessControl: AccessControlService,
+    private billingService: BillingService,
+    private govService: GovernanceService,
     private cdr: ChangeDetectorRef,
     private zone: NgZone
   ) {}
 
+  get isManager(): boolean {
+    return (this.authService.getUserRole() || '').toLowerCase() === 'manager';
+  }
+
+  get memberLabel(): string {
+    return this.isManager ? 'Employee' : 'Manager';
+  }
+
   ngOnInit() {
     this.fetchTeam();
+    this.fetchAccessPolicy();
+    this.fetchEntitlements();
+    this.fetchGovernancePolicy();
   }
 
-  private getAuthHeaders(): HttpHeaders {
-    return new HttpHeaders({ 'Authorization': `Bearer ${this.authService.getToken()}` });
-  }
-
-  fetchTeam() {
-    this.http.get<any[]>('http://localhost:8080/api/users/my-team', { headers: this.getAuthHeaders() }).subscribe({
-      next: (data) => {
+  fetchGovernancePolicy() {
+    this.govService.getGovernancePolicy().subscribe({
+      next: (p) => {
         this.zone.run(() => {
-          this.team = data;
+          this.govPolicy = p;
+          this.govMode = p.governance_mode === 'strict_four_eyes' ? 'strict_four_eyes' : 'standard';
+          this.govSlaHours = p.approval_sla_hours || 24;
+          this.govRequireBankHold = !!p.require_bank_change_approval;
           this.cdr.detectChanges();
         });
       },
       error: () => {}
+    });
+  }
+
+  saveGovernancePolicy() {
+    if (!this.canManagePolicy || this.govSaving) return;
+    this.govSaving = true;
+    this.govMessage = '';
+    this.govError = '';
+    this.govService.updateGovernancePolicy({
+      governance_mode: this.govMode,
+      approval_sla_hours: Number(this.govSlaHours) || 24,
+      require_bank_change_approval: this.govRequireBankHold,
+    }).subscribe({
+      next: (p) => {
+        this.zone.run(() => {
+          this.govPolicy = p;
+          this.govMode = p.governance_mode;
+          this.govSlaHours = p.approval_sla_hours;
+          this.govRequireBankHold = !!p.require_bank_change_approval;
+          this.govSaving = false;
+          this.govMessage = 'Governance policy updated.';
+          this.cdr.detectChanges();
+        });
+      },
+      error: (err) => {
+        this.zone.run(() => {
+          if (this.govPolicy) {
+            this.govMode = this.govPolicy.governance_mode === 'strict_four_eyes' ? 'strict_four_eyes' : 'standard';
+            this.govSlaHours = this.govPolicy.approval_sla_hours || 24;
+            this.govRequireBankHold = !!this.govPolicy.require_bank_change_approval;
+          }
+          this.govError = err?.error?.error || 'Could not update governance policy.';
+          this.govSaving = false;
+          this.cdr.detectChanges();
+        });
+      }
+    });
+  }
+
+  openDeskModal(member: TeamSummaryMember) {
+    this.deskMember = member;
+    const rawDesk = (member.desk || 'general').toLowerCase() as DeskPreset;
+    this.selectedDesk = this.deskCards.some(c => c.key === rawDesk) ? rawDesk : 'general';
+    this.showAdvancedPerms = false;
+    this.advancedPermsJson = '{}';
+    this.deskError = '';
+    this.showDeskModal = true;
+  }
+
+  closeDeskModal() {
+    this.showDeskModal = false;
+    this.deskMember = null;
+  }
+
+  saveMemberDesk() {
+    if (!this.deskMember || this.deskSaving) return;
+    let parsedPerms: Record<string, boolean> | undefined;
+    if (this.showAdvancedPerms && this.hasFeature('advanced_permissions')) {
+      try {
+        const obj = JSON.parse(this.advancedPermsJson || '{}');
+        if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
+          this.deskError = 'Advanced permissions must be a JSON object of {"capability": true/false}.';
+          return;
+        }
+        parsedPerms = obj;
+      } catch {
+        this.deskError = 'Advanced permissions JSON is invalid.';
+        return;
+      }
+    }
+    this.deskSaving = true;
+    this.deskError = '';
+    this.govService.updateUserDesk(this.deskMember.id, this.selectedDesk, parsedPerms).subscribe({
+      next: () => {
+        this.zone.run(() => {
+          this.deskSaving = false;
+          this.policyMessage = `Assigned "${this.selectedDesk}" desk to ${this.deskMember?.name}.`;
+          this.closeDeskModal();
+          this.fetchTeam();
+          this.fetchGovernancePolicy();
+          this.cdr.detectChanges();
+        });
+      },
+      error: (err) => {
+        this.zone.run(() => {
+          this.deskError = err?.error?.error || 'Failed to update desk.';
+          this.deskSaving = false;
+          this.cdr.detectChanges();
+        });
+      }
+    });
+  }
+
+  fetchEntitlements() {
+    this.billingService.getEntitlements().subscribe({
+      next: (ent) => {
+        this.zone.run(() => {
+          this.entitlements = ent;
+          this.cdr.detectChanges();
+        });
+      },
+      error: () => {}
+    });
+  }
+
+  hasFeature(key: string): boolean {
+    return !!this.entitlements?.features?.includes(key);
+  }
+
+  requestPlanUpgrade(planCode = 'team_10', note = '') {
+    if (this.upgradeRequesting) return;
+    this.upgradeRequesting = true;
+    this.upgradeMessage = '';
+    this.upgradeError = '';
+    this.billingService.requestUpgrade(planCode, note).subscribe({
+      next: (res) => {
+        this.zone.run(() => {
+          this.upgradeMessage = res?.message || 'Upgrade request submitted.';
+          this.upgradeRequesting = false;
+          this.cdr.detectChanges();
+        });
+      },
+      error: (err) => {
+        this.zone.run(() => {
+          this.upgradeError = err?.error?.error || 'Could not submit upgrade request.';
+          this.upgradeRequesting = false;
+          this.cdr.detectChanges();
+        });
+      }
+    });
+  }
+
+  fetchAccessPolicy() {
+    this.policyLoading = true;
+    this.policyError = '';
+    this.accessControl.getAccessPolicy().subscribe({
+      next: (p) => {
+        this.zone.run(() => {
+          this.visibilityMode = p?.deal_visibility_mode === 'team_private' ? 'team_private' : 'open';
+          this.hideCostsFromEmployees = !!p?.hide_costs_from_employees;
+          this.canManagePolicy = !!p?.can_manage_policy;
+          this.policyLoading = false;
+          this.cdr.detectChanges();
+        });
+      },
+      error: (err) => {
+        this.zone.run(() => {
+          this.policyError = err?.error?.error || 'Could not load visibility policy.';
+          this.policyLoading = false;
+          this.cdr.detectChanges();
+        });
+      }
+    });
+  }
+
+  setVisibilityMode(mode: DealVisibilityMode) {
+    if (!this.canManagePolicy) return;
+    this.visibilityMode = mode;
+    this.policyMessage = '';
+    this.policyError = '';
+  }
+
+  saveAccessPolicy() {
+    if (!this.canManagePolicy) return;
+    this.policySaving = true;
+    this.policyMessage = '';
+    this.policyError = '';
+    this.accessControl.updateAccessPolicy({
+      deal_visibility_mode: this.visibilityMode,
+      hide_costs_from_employees: this.hideCostsFromEmployees
+    }).subscribe({
+      next: (p) => {
+        this.zone.run(() => {
+          this.visibilityMode = p.deal_visibility_mode;
+          this.hideCostsFromEmployees = p.hide_costs_from_employees;
+          this.policySaving = false;
+          this.policyMessage = 'Visibility policy saved and applied immediately across your team.';
+          this.cdr.detectChanges();
+        });
+      },
+      error: (err) => {
+        this.zone.run(() => {
+          this.policyError = err?.error?.error || 'Failed to save visibility policy.';
+          this.policySaving = false;
+          this.cdr.detectChanges();
+        });
+      }
+    });
+  }
+
+  fetchTeam() {
+    this.loadError = '';
+    this.accessControl.getTeamSummary().subscribe({
+      next: (data) => {
+        this.zone.run(() => {
+          this.team = Array.isArray(data) ? data : [];
+          this.cdr.detectChanges();
+        });
+      },
+      error: (err) => {
+        this.zone.run(() => {
+          this.loadError = err?.error?.error || 'Failed to load team members.';
+          this.cdr.detectChanges();
+        });
+      }
+    });
+  }
+
+  openDeactivateModal(member: TeamSummaryMember) {
+    this.deactivatingMember = member;
+    this.showDeactivateModal = true;
+    this.deactivateLoading = true;
+    this.deactivateError = '';
+    this.deactivateTargetUserId = 0;
+    this.accessControl.getAssignableUsers().subscribe({
+      next: (users) => {
+        this.zone.run(() => {
+          this.assignableTargets = (Array.isArray(users) ? users : []).filter(u => u.id !== member.id);
+          this.deactivateTargetUserId = this.assignableTargets[0]?.id || 0;
+          this.deactivateLoading = false;
+          this.cdr.detectChanges();
+        });
+      },
+      error: (err) => {
+        this.zone.run(() => {
+          this.deactivateError = err?.error?.error || 'Failed to load replacement owners.';
+          this.deactivateLoading = false;
+          this.cdr.detectChanges();
+        });
+      }
+    });
+  }
+
+  closeDeactivateModal() {
+    this.showDeactivateModal = false;
+    this.deactivatingMember = null;
+  }
+
+  confirmDeactivate() {
+    if (!this.deactivatingMember || !this.deactivateTargetUserId) return;
+    this.deactivateSaving = true;
+    this.deactivateError = '';
+    this.accessControl.reassignAndDeactivateUser(this.deactivatingMember.id, this.deactivateTargetUserId).subscribe({
+      next: (res) => {
+        this.zone.run(() => {
+          this.deactivateSaving = false;
+          this.policyMessage = `Member deactivated. Transferred ${res.leads_moved} lead(s) and ${res.deals_moved} deal(s).`;
+          this.closeDeactivateModal();
+          this.fetchTeam();
+          this.fetchEntitlements();
+          this.cdr.detectChanges();
+        });
+      },
+      error: (err) => {
+        this.zone.run(() => {
+          this.deactivateError = err?.error?.error || 'Failed to deactivate team member.';
+          this.deactivateSaving = false;
+          this.cdr.detectChanges();
+        });
+      }
     });
   }
 
@@ -55,25 +381,37 @@ export class TeamManagementComponent implements OnInit {
     this.showTeamModal = false;
   }
 
-  createManager() {
+  createMember() {
     if (!this.newTeamMember.name || !this.newTeamMember.email || !this.newTeamMember.password) return;
     this.isCreatingMember = true;
     this.teamError = '';
 
-    this.http.post('http://localhost:8080/api/users', this.newTeamMember, { headers: this.getAuthHeaders() }).subscribe({
+    this.http.post(`${this.api.apiUrl}/users`, this.newTeamMember).subscribe({
       next: () => {
-        this.fetchTeam();
-        this.closeTeamModal();
         this.isCreatingMember = false;
+        this.closeTeamModal();
+        this.fetchTeam();
+        this.fetchEntitlements();
       },
       error: (err) => {
-        this.teamError = err.error?.error || 'Failed to create manager.';
-        this.isCreatingMember = false;
+        this.zone.run(() => {
+          const msg = err?.error?.error || `Failed to create ${this.memberLabel.toLowerCase()}.`;
+          this.teamError = err?.error?.code === 'SEAT_LIMIT_REACHED'
+            ? `${msg} Click "Request Upgrade" on the usage bar to add more seats.`
+            : msg;
+          this.isCreatingMember = false;
+          this.cdr.detectChanges();
+        });
       }
     });
   }
 
   getTeamInitial(name: string): string {
     return name ? name.charAt(0).toUpperCase() : '?';
+  }
+
+  getDeskLabel(desk?: string): string {
+    const key = (desk || 'general').toLowerCase();
+    return this.deskCards.find(c => c.key === key)?.title || 'General';
   }
 }

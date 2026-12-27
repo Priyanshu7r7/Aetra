@@ -1,14 +1,7 @@
-import { Component, Input, OnInit, forwardRef, HostListener } from '@angular/core';
+import { Component, Input, OnInit, OnChanges, SimpleChanges, forwardRef, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
-import { getAllCountries } from 'country-phonecode-flag/dist';
-
-interface Country {
-  name: string;
-  code: string;
-  flag: string;
-  phoneCode: string;
-}
+import { COUNTRIES, Country } from '../../../core/constants/countries.constants';
 
 @Component({
   selector: 'app-country-select',
@@ -24,9 +17,11 @@ interface Country {
     }
   ]
 })
-export class CountrySelectComponent implements OnInit, ControlValueAccessor {
-  allCountries: Country[] = [];
-  filteredCountries: Country[] = [];
+export class CountrySelectComponent implements OnInit, OnChanges, ControlValueAccessor {
+  @Input() countryCode?: string;
+
+  allCountries: Country[] = COUNTRIES;
+  filteredCountries: Country[] = COUNTRIES;
   selectedCountry: Country | null = null;
   searchQuery = '';
   isOpen = false;
@@ -36,8 +31,27 @@ export class CountrySelectComponent implements OnInit, ControlValueAccessor {
   private onTouched = () => {};
 
   ngOnInit() {
-    this.allCountries = getAllCountries();
+    this.allCountries = COUNTRIES;
     this.filteredCountries = this.allCountries;
+    if (this.countryCode && !this.selectedCountry) {
+      this.syncWithCountryCode(this.countryCode);
+    }
+  }
+
+  ngOnChanges(changes: SimpleChanges) {
+    if (changes['countryCode'] && changes['countryCode'].currentValue) {
+      this.syncWithCountryCode(changes['countryCode'].currentValue);
+    }
+  }
+
+  syncWithCountryCode(code: string) {
+    if (!code) return;
+    const match = this.allCountries.find(c => c.code.toUpperCase() === code.toUpperCase());
+    if (match) {
+      this.selectedCountry = match;
+      this.onChange(match.phoneCode);
+      this.onTouched();
+    }
   }
 
   toggleDropdown() {
@@ -72,7 +86,18 @@ export class CountrySelectComponent implements OnInit, ControlValueAccessor {
   // Implementation of ControlValueAccessor
   writeValue(value: any): void {
     if (value) {
+      if (this.countryCode) {
+        const exact = this.allCountries.find(
+          c => c.code.toUpperCase() === this.countryCode!.toUpperCase() && c.phoneCode === value
+        );
+        if (exact) {
+          this.selectedCountry = exact;
+          return;
+        }
+      }
       this.selectedCountry = this.allCountries.find(c => c.phoneCode === value) || null;
+    } else if (this.countryCode) {
+      this.syncWithCountryCode(this.countryCode);
     } else {
       this.selectedCountry = null;
     }

@@ -2,7 +2,6 @@ package handler
 
 import (
 	"archive/zip"
-	"bytes"
 	"encoding/csv"
 	"errors"
 	"fmt"
@@ -13,11 +12,13 @@ import (
 	"strings"
 	"time"
 
+	"exim-backend/internal/authz"
 	"exim-backend/internal/models"
 	"exim-backend/internal/service"
+	"exim-backend/internal/utils"
 
 	"github.com/gin-gonic/gin"
-	"github.com/go-pdf/fpdf"
+	"gorm.io/datatypes"
 	"gorm.io/gorm"
 )
 
@@ -36,6 +37,16 @@ func getTargetFirmID(c *gin.Context) uint {
 	return 0
 }
 
+// getTargetUserID returns the strictly authenticated user_id from JWT claims (0 if absent).
+func getTargetUserID(c *gin.Context) uint {
+	if userID, exists := c.Get("user_id"); exists {
+		if val, ok := userID.(uint); ok {
+			return val
+		}
+	}
+	return 0
+}
+
 type LeadHandler struct {
 	service *service.LeadService
 }
@@ -45,54 +56,237 @@ func NewLeadHandler(s *service.LeadService) *LeadHandler {
 	return &LeadHandler{service: s}
 }
 
+// Service returns the underlying LeadService
+func (h *LeadHandler) Service() *service.LeadService {
+	return h.service
+}
+
 // GetAll handles GET /api/leads
 func (h *LeadHandler) GetAll(c *gin.Context) {
-	leads, err := h.service.GetAllLeads(getTargetFirmID(c))
+	firmID := getTargetFirmID(c)
+	scope := requestAccessScope(c, firmID)
+	if c.Query("fields") == "minimal" {
+		leads, err := h.service.GetAllLeadsMinimalScoped(scope)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, leads)
+		return
+	}
+
+	if c.Query("view") == "contacts" {
+		leads, err := h.service.GetAllLeadsForContactsScoped(scope)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		if !scope.CanViewCosts() {
+			redactLeadsCosts(leads)
+		}
+		c.JSON(http.StatusOK, leads)
+		return
+	}
+
+	leads, err := h.service.GetAllLeadsScoped(scope)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	if !scope.CanViewCosts() {
+		redactLeadsCosts(leads)
+	}
 	c.JSON(http.StatusOK, leads)
 }
 
-// GetByID handles GET /api/leads/:id
+// GetByID handles GET /api/leads/:id (supports numeric ID or lead_... public_id)
 func (h *LeadHandler) GetByID(c *gin.Context) {
-	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	firmID := getTargetFirmID(c)
+	scope := requestAccessScope(c, firmID)
+	id, err := h.service.ResolveLeadID(firmID, c.Param("id"))
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid lead ID"})
+		id64, parseErr := strconv.ParseUint(c.Param("id"), 10, 32)
+		if parseErr != nil {
+			c.JSON(http.StatusNotFound, gin.H{"error": "lead not found"})
+			return
+		}
+		id = uint(id64)
+	}
+
+	if c.Query("view") == "summary" {
+		if ok, err := authz.CanAccessLead(h.service.DB(), scope, id, false); err != nil || !ok {
+			c.JSON(http.StatusNotFound, gin.H{"error": "lead not found"})
+			return
+		}
+		lead, err := h.service.GetLeadSummaryByID(firmID, id)
+		if err != nil {
+			c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, lead)
 		return
 	}
 
-	lead, err := h.service.GetLeadByID(getTargetFirmID(c), uint(id))
+	lead, err := h.service.GetLeadByIDScoped(scope, id)
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
 		return
+	}
+	if !scope.CanViewCosts() {
+		redactLeadCosts(lead)
 	}
 	c.JSON(http.StatusOK, lead)
 }
 
 // Create handles POST /api/leads
 func (h *LeadHandler) Create(c *gin.Context) {
-	var lead models.Lead
-	userID, _ := c.Get("user_id")
-	lead.UserID = userID.(uint)
-	lead.FirmID = getTargetFirmID(c)
-	if err := c.ShouldBindJSON(&lead); err != nil {
+	var req struct {
+		models.Lead
+		OwnerUserID *uint `json:"owner_user_id"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
+	}
+	lead := req.Lead
+	// Always stamp ownership and tenant AFTER binding so clients cannot spoof user_id or firm_id.
+	creatorID := getTargetUserID(c)
+	firmID := getTargetFirmID(c)
+	lead.ID = 0
+	lead.UserID = creatorID
+	lead.FirmID = firmID
+	if lead.UserID == 0 || lead.FirmID == 0 {
+		c.JSON(http.StatusForbidden, gin.H{"error": "unable to resolve lead owner"})
+		return
+	}
+
+	// Optional "Assign To" at creation time (strictly validated for managers/owners).
+	scope := requestAccessScope(c, firmID)
+	assignedToOther := false
+	if req.OwnerUserID != nil && *req.OwnerUserID != 0 && *req.OwnerUserID != creatorID {
+		if !scope.CanManageTeam() {
+			c.JSON(http.StatusForbidden, gin.H{"error": "only managers or firm owners can assign new leads to another user"})
+			return
+		}
+		targetScope := scope
+		if scope.IsSuperAdmin {
+			// Enforce same-firm tenant isolation even when super_admin assigns on a firm's behalf.
+			targetScope = authz.AccessScope{
+				FirmID:       firmID,
+				UserID:       scope.UserID,
+				Role:         scope.Role,
+				Mode:         authz.VisibilityOpen,
+				Unrestricted: true,
+			}
+		}
+		ok, err := authz.CanReassignTarget(h.service.DB(), targetScope, *req.OwnerUserID)
+		if err != nil || !ok {
+			c.JSON(http.StatusForbidden, gin.H{"error": "selected assignee is not an active member of your team"})
+			return
+		}
+		lead.UserID = *req.OwnerUserID
+		assignedToOther = true
+	}
+
+	// Reset privileged / compliance / nested association fields so POST /api/leads cannot spoof
+	// screening status, archive metadata, or child deal ownership (owner_user_id / firm_id).
+	lead.PublicID = ""
+	lead.Status = "potential"
+	lead.ScamReason = ""
+	lead.SanctionsStatus = "UNSCREENED"
+	lead.SanctionsScore = nil
+	lead.SanctionsScreenedAt = nil
+	lead.MonitoringElevated = false
+	lead.MonitoringElevatedSince = nil
+	lead.KybTier = "STANDARD"
+	lead.EmailMxStatus = "UNCHECKED"
+	lead.KybCheckedAt = nil
+	lead.LastDealNumber = 0
+	lead.DeletedByUserID = nil
+	lead.DeletedByName = ""
+	lead.DeleteReason = ""
+	lead.PlatformHistory = nil
+	lead.SCOs = nil
+	if len(lead.Products) > 0 {
+		ownerID := lead.UserID
+		sanitized := make([]models.LeadProduct, 0, len(lead.Products))
+		for _, p := range lead.Products {
+			if strings.TrimSpace(p.ProductName) == "" {
+				continue
+			}
+			ownerCopy := ownerID
+			sanitized = append(sanitized, models.LeadProduct{
+				OwnerUserID:        &ownerCopy,
+				ProductName:        p.ProductName,
+				Category:           p.Category,
+				SubCategory:        p.SubCategory,
+				CategoryData:       p.CategoryData,
+				PipelineStage:      1,
+				PipelineMode:       "physical",
+				PaymentMethod:      p.PaymentMethod,
+				DestinationPort:    p.DestinationPort,
+				Specifications:     p.Specifications,
+				Incoterm:           p.Incoterm,
+				EstimatedQty:       p.EstimatedQty,
+				EstimatedQtyUnit:   p.EstimatedQtyUnit,
+				TargetPrice:        p.TargetPrice,
+				TargetCurrency:     p.TargetCurrency,
+				EstimatedUnitCost:  p.EstimatedUnitCost,
+				UnitCostCurrency:   p.UnitCostCurrency,
+				DestinationCountry: utils.NormalizeCountry(p.DestinationCountry),
+				OriginCountry:      utils.NormalizeCountry(p.OriginCountry),
+				DispatchCountry:    utils.NormalizeCountry(p.DispatchCountry),
+				PackagingType:      p.PackagingType,
+				LoadingPort:        p.LoadingPort,
+				ValidityPeriod:     p.ValidityPeriod,
+				HsCode:             p.HsCode,
+				DealNotes:          p.DealNotes,
+			})
+		}
+		lead.Products = sanitized
 	}
 
 	if err := h.service.CreateLead(&lead); err != nil {
 		var dupErr *service.DuplicateLeadError
 		if errors.As(err, &dupErr) {
+			if ok, accErr := authz.CanAccessLead(h.service.DB(), scope, dupErr.ExistingLeadID, false); accErr == nil && ok {
+				c.JSON(http.StatusConflict, gin.H{
+					"error":            dupErr.Error(),
+					"existing_lead_id": dupErr.ExistingLeadID,
+				})
+				return
+			}
+			// Do not leak another team's lead ID under team_private visibility.
 			c.JSON(http.StatusConflict, gin.H{
-				"error":            dupErr.Error(),
-				"existing_lead_id": dupErr.ExistingLeadID,
+				"error": "a buyer contact with this email or mobile number already exists in your firm under another team; ask your Firm Owner to reassign it",
 			})
 			return
 		}
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
 		return
+	}
+
+	var ownerRow struct {
+		Name string `gorm:"column:name"`
+	}
+	if err := h.service.DB().Table("users").Select("name").Where("id = ?", lead.UserID).Limit(1).Take(&ownerRow).Error; err == nil {
+		lead.OwnerName = ownerRow.Name
+	}
+	if assignedToOther {
+		leadIDCopy := lead.ID
+		label := strings.TrimSpace(lead.OrganizationName)
+		if label == "" {
+			label = strings.TrimSpace(lead.ContactName)
+		}
+		_ = h.service.DB().Create(&models.Notification{
+			UserID:   lead.UserID,
+			FirmID:   firmID,
+			Type:     "lead_assigned",
+			Title:    "New Lead Assigned",
+			Message:  fmt.Sprintf("A new buyer lead (%s) was assigned to you.", label),
+			LeadID:   &leadIDCopy,
+			Severity: "info",
+		}).Error
 	}
 	c.JSON(http.StatusCreated, lead)
 }
@@ -157,52 +351,85 @@ func (h *LeadHandler) AddProduct(c *gin.Context) {
 	}
 
 	var input struct {
-		ProductName        string  `json:"product_name" binding:"required"`
-		Category           string  `json:"category"`
-		SubCategory        string  `json:"sub_category"`
-		PipelineStage      int     `json:"pipeline_stage"`
-		DestinationPort    string  `json:"destination_port"`
-		Specifications     string  `json:"specifications"`
-		Incoterm           string  `json:"incoterm"`
-		EstimatedQty       float64 `json:"estimated_qty"`
-		EstimatedQtyUnit   string  `json:"estimated_qty_unit"`
-		EstimatedUnitCost  float64 `json:"estimated_unit_cost"`
-		UnitCostCurrency   string  `json:"unit_cost_currency"`
-		TargetPrice        float64 `json:"target_price"`
-		TargetCurrency     string  `json:"target_currency"`
-		DestinationCountry string  `json:"destination_country"`
-		OriginCountry      string  `json:"origin_country"`
-		PackagingType      string  `json:"packaging_type"`
-		LoadingPort        string  `json:"loading_port"`
-		ValidityPeriod     string  `json:"validity_period"`
-		HsCode             string  `json:"hs_code"`
+		ProductName          string         `json:"product_name" binding:"required"`
+		Category             string         `json:"category"`
+		SubCategory          string         `json:"sub_category"`
+		PipelineStage        int            `json:"pipeline_stage"`
+		DestinationPort      string         `json:"destination_port"`
+		Specifications       string         `json:"specifications"`
+		Incoterm             string         `json:"incoterm"`
+		EstimatedQty         float64        `json:"estimated_qty"`
+		EstimatedQtyUnit     string         `json:"estimated_qty_unit"`
+		EstimatedUnitCost    float64        `json:"estimated_unit_cost"`
+		UnitCostCurrency     string         `json:"unit_cost_currency"`
+		TargetPrice          float64        `json:"target_price"`
+		TargetCurrency       string         `json:"target_currency"`
+		DestinationCountry   string         `json:"destination_country"`
+		OriginCountry        string         `json:"origin_country"`
+		DispatchCountry      string         `json:"dispatch_country"`
+		PackagingType        string         `json:"packaging_type"`
+		LoadingPort          string         `json:"loading_port"`
+		ValidityPeriod       string         `json:"validity_period"`
+		HsCode               string         `json:"hs_code"`
+		PaymentMethod        string         `json:"payment_method"`
+		IsHazardous          bool           `json:"is_hazardous"`
+		UnNumber             string         `json:"un_number"`
+		ImdgClass            string         `json:"imdg_class"`
+		PackingGroup         string         `json:"packing_group"`
+		DgProperShippingName string         `json:"dg_proper_shipping_name"`
+		DgEmergencyContact   string         `json:"dg_emergency_contact"`
+		GrossWeight          float64        `json:"gross_weight"`
+		NetWeight            float64        `json:"net_weight"`
+		WeightUnit           string         `json:"weight_unit"`
+		CategoryData         datatypes.JSON `json:"category_data"`
+		SyncFirmSectorKeys   []string       `json:"sync_firm_sector_keys,omitempty"`
 	}
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
+	var ownerPtr *uint
+	if uidRaw, ok := c.Get("user_id"); ok {
+		if uid, ok := uidRaw.(uint); ok && uid > 0 {
+			ownerPtr = &uid
+		}
+	}
+
 	product := &models.LeadProduct{
-		LeadID:             uint(id),
-		ProductName:        input.ProductName,
-		Category:           input.Category,
-		SubCategory:        input.SubCategory,
-		DestinationPort:    input.DestinationPort,
-		Specifications:     input.Specifications,
-		Incoterm:           input.Incoterm,
-		EstimatedQty:       input.EstimatedQty,
-		EstimatedQtyUnit:   input.EstimatedQtyUnit,
-		TargetPrice:        input.TargetPrice,
-		TargetCurrency:     input.TargetCurrency,
-		EstimatedUnitCost:  input.EstimatedUnitCost,
-		UnitCostCurrency:   input.UnitCostCurrency,
-		DestinationCountry: input.DestinationCountry,
-		OriginCountry:      input.OriginCountry,
-		PackagingType:      input.PackagingType,
-		LoadingPort:        input.LoadingPort,
-		ValidityPeriod:     input.ValidityPeriod,
-		HsCode:             input.HsCode,
-		PipelineStage:      1,
+		LeadID:               uint(id),
+		OwnerUserID:          ownerPtr,
+		ProductName:          input.ProductName,
+		Category:             input.Category,
+		SubCategory:          input.SubCategory,
+		DestinationPort:      input.DestinationPort,
+		Specifications:       input.Specifications,
+		Incoterm:             input.Incoterm,
+		EstimatedQty:         input.EstimatedQty,
+		EstimatedQtyUnit:     input.EstimatedQtyUnit,
+		TargetPrice:          input.TargetPrice,
+		TargetCurrency:       input.TargetCurrency,
+		EstimatedUnitCost:    input.EstimatedUnitCost,
+		UnitCostCurrency:     input.UnitCostCurrency,
+		DestinationCountry:   utils.NormalizeCountry(input.DestinationCountry),
+		OriginCountry:        utils.NormalizeCountry(input.OriginCountry),
+		DispatchCountry:      utils.NormalizeCountry(input.DispatchCountry),
+		PackagingType:        input.PackagingType,
+		LoadingPort:          input.LoadingPort,
+		ValidityPeriod:       input.ValidityPeriod,
+		HsCode:               input.HsCode,
+		PaymentMethod:        input.PaymentMethod,
+		IsHazardous:          input.IsHazardous,
+		UnNumber:             input.UnNumber,
+		ImdgClass:            input.ImdgClass,
+		PackingGroup:         input.PackingGroup,
+		DgProperShippingName: input.DgProperShippingName,
+		DgEmergencyContact:   input.DgEmergencyContact,
+		GrossWeight:          input.GrossWeight,
+		NetWeight:            input.NetWeight,
+		WeightUnit:           input.WeightUnit,
+		CategoryData:         input.CategoryData,
+		PipelineStage:        1,
 	}
 
 	if err := h.service.CreateLeadProduct(product); err != nil {
@@ -210,8 +437,13 @@ func (h *LeadHandler) AddProduct(c *gin.Context) {
 		return
 	}
 
-	// Auto-initialize DealCosts if EstimatedUnitCost is provided
-	if input.EstimatedUnitCost > 0 {
+	syncDealSectorLicenses(c, h.service, product, input.SyncFirmSectorKeys)
+
+	// Auto-initialize DealCosts if EstimatedUnitCost is provided and caller can view/edit costs
+	scope := requestAccessScope(c, getTargetFirmID(c))
+	if !scope.CanViewCosts() {
+		redactDealCosts(product)
+	} else if input.EstimatedUnitCost > 0 {
 		initialCosts := &models.DealCosts{
 			ProductID:   product.ID,
 			CostOfGoods: input.EstimatedUnitCost * input.EstimatedQty,
@@ -227,6 +459,117 @@ func (h *LeadHandler) AddProduct(c *gin.Context) {
 	c.JSON(http.StatusCreated, product)
 }
 
+// resolveArchiveActor looks up the caller's display name and role for audit tagging.
+func (h *LeadHandler) resolveArchiveActor(c *gin.Context) (uint, string, string) {
+	uid := getTargetUserID(c)
+	role := strings.ToLower(c.GetString("role"))
+	name := ""
+	if uid > 0 && h.service.DB() != nil {
+		var u models.User
+		if err := h.service.DB().Select("id, name, email").First(&u, uid).Error; err == nil {
+			if strings.TrimSpace(u.Name) != "" {
+				name = strings.TrimSpace(u.Name)
+			} else {
+				name = strings.TrimSpace(u.Email)
+			}
+		}
+	}
+	return uid, name, role
+}
+
+// extractArchiveReason reads an optional reason from JSON body or query string.
+func extractArchiveReason(c *gin.Context) string {
+	reason := strings.TrimSpace(c.Query("reason"))
+	if len(reason) > 500 {
+		reason = reason[:500]
+	}
+	return reason
+}
+
+// notifyArchiveAction alerts the firm owner and managers whenever a team member archives a lead or deal.
+func (h *LeadHandler) notifyArchiveAction(firmID, actorID uint, actorName, actorRole, entityType, entityLabel, reason string, leadID, dealID *uint) {
+	if h.service.DB() == nil || firmID == 0 {
+		return
+	}
+	// Only alert on manager/employee actions so solo owners aren't spammed by their own cleanup.
+	if actorRole != "employee" && actorRole != "manager" {
+		return
+	}
+	var recipients []models.User
+	var modeRow struct {
+		DealVisibilityMode string `gorm:"column:deal_visibility_mode"`
+	}
+	_ = h.service.DB().Table("firm_profiles").
+		Select("deal_visibility_mode").
+		Where("user_id = ? AND deleted_at IS NULL", firmID).
+		Limit(1).Take(&modeRow).Error
+
+	if strings.EqualFold(strings.TrimSpace(modeRow.DealVisibilityMode), authz.VisibilityTeamPrivate) {
+		// In team_private mode, notify ONLY the Firm Owner + the actor's ancestor Manager chain
+		// (never unrelated sibling managers).
+		allowedIDs := map[uint]struct{}{firmID: {}}
+		if actorID > 0 {
+			visited := map[uint]struct{}{actorID: {}}
+			cur := actorID
+			for depth := 0; depth < 16; depth++ {
+				var parent struct {
+					CreatedByID *uint `gorm:"column:created_by_id"`
+				}
+				if err := h.service.DB().Table("users").Select("created_by_id").Where("id = ? AND deleted_at IS NULL", cur).Limit(1).Take(&parent).Error; err != nil || parent.CreatedByID == nil || *parent.CreatedByID == 0 {
+					break
+				}
+				pID := *parent.CreatedByID
+				if _, seen := visited[pID]; seen {
+					break
+				}
+				visited[pID] = struct{}{}
+				allowedIDs[pID] = struct{}{}
+				cur = pID
+			}
+		}
+		delete(allowedIDs, actorID)
+		idList := make([]uint, 0, len(allowedIDs))
+		for id := range allowedIDs {
+			idList = append(idList, id)
+		}
+		if len(idList) == 0 {
+			return
+		}
+		if err := h.service.DB().Select("id").
+			Where("id IN ? AND LOWER(role) IN ? AND deleted_at IS NULL", idList, []string{"firm_owner", "individual", "manager"}).
+			Find(&recipients).Error; err != nil || len(recipients) == 0 {
+			return
+		}
+	} else {
+		if err := h.service.DB().Select("id").
+			Where("(id = ? OR firm_id = ?) AND LOWER(role) IN ? AND id != ? AND deleted_at IS NULL", firmID, firmID, []string{"firm_owner", "individual", "manager"}, actorID).
+			Find(&recipients).Error; err != nil || len(recipients) == 0 {
+			return
+		}
+	}
+	if actorName == "" {
+		actorName = "A team member"
+	}
+	title := fmt.Sprintf("%s Archived by %s", entityType, actorName)
+	msg := fmt.Sprintf("%s (%s) moved %s to the Archive Bin.", actorName, actorRole, entityLabel)
+	if reason != "" {
+		msg += fmt.Sprintf(" Reason: %s", reason)
+	}
+	for _, r := range recipients {
+		n := models.Notification{
+			UserID:        r.ID,
+			FirmID:        firmID,
+			Type:          "item_archived",
+			Title:         title,
+			Message:       msg,
+			LeadID:        leadID,
+			DealProductID: dealID,
+			Severity:      "warning",
+		}
+		_ = h.service.DB().Create(&n).Error
+	}
+}
+
 // RemoveProduct handles DELETE /api/leads/products/:id
 func (h *LeadHandler) RemoveProduct(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
@@ -234,11 +577,33 @@ func (h *LeadHandler) RemoveProduct(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid product ID"})
 		return
 	}
+	firmID := getTargetFirmID(c)
+	actorID, actorName, actorRole := h.resolveArchiveActor(c)
+	reason := extractArchiveReason(c)
+	if actorRole == "employee" && reason == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Please provide a reason for archiving this deal."})
+		return
+	}
 
-	if err := h.service.RemoveProduct(getTargetFirmID(c), uint(id)); err != nil {
+	var prod models.LeadProduct
+	_ = h.service.DB().Select("id, lead_id, product_name").
+		Where("id = ? AND lead_id IN (SELECT id FROM leads WHERE firm_id = ?)", uint(id), firmID).
+		First(&prod).Error
+
+	if err := h.service.RemoveProductWithMeta(firmID, uint(id), actorID, actorName, reason); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	label := fmt.Sprintf("deal #%d", id)
+	var leadIDPtr, dealIDPtr *uint
+	if prod.ID > 0 {
+		label = fmt.Sprintf("deal \"%s\"", prod.ProductName)
+		lid := prod.LeadID
+		did := prod.ID
+		leadIDPtr = &lid
+		dealIDPtr = &did
+	}
+	h.notifyArchiveAction(firmID, actorID, actorName, actorRole, "Deal", label, reason, leadIDPtr, dealIDPtr)
 	c.JSON(http.StatusOK, gin.H{"message": "Soft deleted successfully"})
 }
 
@@ -264,17 +629,23 @@ func (h *LeadHandler) GetDeletedProductsByLead(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid lead ID"})
 		return
 	}
-
-	fmt.Printf("[DEBUG] Syncing Recycle Bin for Lead %d (Firm %d)\n", id, getTargetFirmID(c))
-
-	products, err := h.service.GetDeletedProductsByLead(getTargetFirmID(c), uint(id))
-	if err != nil {
-		fmt.Printf("[ERROR] Recycle Bin sync failed: %v\n", err)
+	firmID := getTargetFirmID(c)
+	scope := requestAccessScope(c, firmID)
+	var products []models.LeadProduct
+	q := h.service.DB().Unscoped().Table("lead_products lp").
+		Select("lp.*").
+		Joins("JOIN leads l ON l.id = lp.lead_id").
+		Where("lp.lead_id = ? AND lp.deleted_at IS NOT NULL", uint(id))
+	q = authz.ApplyDealScope(q, scope, "l", "lp")
+	if err := q.Find(&products).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
-
-	fmt.Printf("[DEBUG] Sync complete. Found %d products.\n", len(products))
+	if !scope.CanViewCosts() {
+		for i := range products {
+			redactDealCosts(&products[i])
+		}
+	}
 	c.JSON(http.StatusOK, products)
 }
 
@@ -305,10 +676,33 @@ func (h *LeadHandler) RestoreAllProducts(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid lead ID"})
 		return
 	}
-
-	if err := h.service.RestoreAllProducts(getTargetFirmID(c), uint(id)); err != nil {
+	firmID := getTargetFirmID(c)
+	scope := requestAccessScope(c, firmID)
+	if scope.Unrestricted || scope.IsSuperAdmin {
+		if err := h.service.RestoreAllProducts(firmID, uint(id)); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.Status(http.StatusNoContent)
+		return
+	}
+	var ids []uint
+	q := h.service.DB().Unscoped().Table("lead_products lp").
+		Select("lp.id").
+		Joins("JOIN leads l ON l.id = lp.lead_id").
+		Where("lp.lead_id = ? AND lp.deleted_at IS NOT NULL", uint(id))
+	q = authz.ApplyDealScope(q, scope, "l", "lp")
+	if err := q.Pluck("lp.id", &ids).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
+	}
+	if len(ids) > 0 {
+		if err := h.service.DB().Unscoped().Model(&models.LeadProduct{}).
+			Where("id IN ?", ids).
+			Update("deleted_at", nil).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
 	}
 	c.Status(http.StatusNoContent)
 }
@@ -336,16 +730,64 @@ func (h *LeadHandler) UpdateProduct(c *gin.Context) {
 		return
 	}
 
-	var input models.UpdateProductInput
-	if err := c.ShouldBindJSON(&input); err != nil {
+	input, err := BindUpdateProductInput(c)
+	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
+	}
+
+	if input.OriginCountry != "" {
+		input.OriginCountry = utils.NormalizeCountry(input.OriginCountry)
+	}
+	if input.DispatchCountry != "" {
+		input.DispatchCountry = utils.NormalizeCountry(input.DispatchCountry)
+	}
+	if input.DestinationCountry != "" {
+		input.DestinationCountry = utils.NormalizeCountry(input.DestinationCountry)
+	}
+
+	if input.PaymentDepositPercent != nil {
+		roleVal, exists := c.Get("role")
+		if exists {
+			role, _ := roleVal.(string)
+			if role != "" && role != "firm_owner" && role != "admin" && role != "super_admin" && role != "individual" {
+				c.JSON(http.StatusForbidden, gin.H{"error": "Permission Denied: Only Firm Owner or Admin can modify deal payment terms"})
+				return
+			}
+		}
+	}
+
+	if input.UpdatedBy == "" {
+		if uid, exists := c.Get("user_id"); exists {
+			var u models.User
+			if err := h.service.DB().First(&u, uid).Error; err == nil && u.Name != "" {
+				input.UpdatedBy = u.Name
+			}
+		}
+	}
+
+	scope := requestAccessScope(c, getTargetFirmID(c))
+	if !scope.CanViewCosts() {
+		// Preserve existing unit cost fields so restricted employees cannot overwrite or zero them.
+		var existing struct {
+			EstimatedUnitCost float64
+			UnitCostCurrency  string
+		}
+		if err := h.service.DB().Table("lead_products").Select("estimated_unit_cost, unit_cost_currency").Where("id = ?", uint(id)).Take(&existing).Error; err == nil {
+			input.EstimatedUnitCost = existing.EstimatedUnitCost
+			input.UnitCostCurrency = existing.UnitCostCurrency
+		}
 	}
 
 	product, err := h.service.UpdateLeadProduct(uint(id), input)
 	if err != nil {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
 		return
+	}
+
+	syncDealSectorLicenses(c, h.service, product, input.SyncFirmSectorKeys)
+	if !scope.CanViewCosts() {
+		redactDealCosts(product)
 	}
 	c.JSON(http.StatusOK, product)
 }
@@ -427,9 +869,17 @@ func (h *LeadHandler) UploadProductDocument(c *gin.Context) {
 	}
 
 	// Parse new optional fields
+	// Parse new optional fields
 	docSlot := c.PostForm("doc_slot")
 	notes := c.PostForm("notes")
 	expiresAtStr := c.PostForm("expires_at")
+	shipmentIDStr := c.PostForm("shipment_id")
+
+	shipmentID, validShip := parseOptionalShipmentID(shipmentIDStr)
+	if !validShip {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid shipment_id"})
+		return
+	}
 
 	var expiresAt *time.Time
 	if expiresAtStr != "" {
@@ -445,6 +895,15 @@ func (h *LeadHandler) UploadProductDocument(c *gin.Context) {
 		}
 	}
 
+	if !validateUploadShipmentScope(c, h.service, uint(productID), shipmentID) {
+		return
+	}
+
+	var uploadedBy *uint
+	if uid, ok := extractAuthenticatedUserID(c); ok {
+		uploadedBy = &uid
+	}
+
 	// Open the file to get an io.Reader
 	fileReader, err := file.Open()
 	if err != nil {
@@ -454,8 +913,12 @@ func (h *LeadHandler) UploadProductDocument(c *gin.Context) {
 	defer fileReader.Close()
 
 	// Upload to R2 and Persist metadata
-	doc, err := h.service.UploadAndAddProductDocument(uint(productID), stage, file.Filename, docSlot, notes, expiresAt, fileReader)
+	doc, err := h.service.UploadAndAddProductDocumentWithActor(uint(productID), stage, file.Filename, docSlot, notes, expiresAt, shipmentID, uploadedBy, fileReader)
 	if err != nil {
+		if strings.Contains(err.Error(), "shipment_id is required") {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to save document metadata"})
 		return
 	}
@@ -471,7 +934,15 @@ func (h *LeadHandler) GetVaultDocuments(c *gin.Context) {
 		return
 	}
 
-	vault, err := h.service.GetVaultDocuments(uint(productID))
+	var shipmentIDPtr *uint
+	if sidStr := c.Query("shipment_id"); sidStr != "" {
+		if sid, parseErr := strconv.ParseUint(sidStr, 10, 32); parseErr == nil {
+			val := uint(sid)
+			shipmentIDPtr = &val
+		}
+	}
+
+	vault, err := h.service.GetVaultDocumentsScoped(uint(productID), shipmentIDPtr)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -499,15 +970,47 @@ func (h *LeadHandler) GetProductComplianceRules(c *gin.Context) {
 
 // VerifyDocument handles POST /api/leads/documents/:id/verify
 func (h *LeadHandler) VerifyDocument(c *gin.Context) {
+	role := strings.ToLower(strings.TrimSpace(c.GetString("role")))
+	switch role {
+	case "firm_owner", "individual", "manager", "employee":
+	default:
+		c.JSON(http.StatusForbidden, gin.H{"error": "access denied"})
+		return
+	}
+	actorID, ok := extractAuthenticatedUserID(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+
 	docID, err := strconv.ParseUint(c.Param("id"), 10, 32)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid document ID"})
 		return
 	}
 
-	doc, err := h.service.VerifyProductDocument(uint(docID))
+	if firmID := getTargetFirmID(c); firmID > 0 {
+		var mode string
+		_ = h.service.DB().Table("firm_profiles").Select("governance_mode").Where("user_id = ?", firmID).Limit(1).Scan(&mode).Error
+		if strings.EqualFold(strings.TrimSpace(mode), "strict_four_eyes") {
+			c.JSON(http.StatusConflict, gin.H{
+				"error": "Strict Four-Eyes governance is active. Submit this document to the Approval Inbox for independent verification.",
+				"code":  "APPROVAL_REQUIRED",
+			})
+			return
+		}
+	}
+
+	doc, err := h.service.VerifyProductDocumentByActor(uint(docID), actorID, role)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		switch {
+		case errors.Is(err, service.ErrSelfVerificationForbidden):
+			c.JSON(http.StatusForbidden, gin.H{"error": err.Error()})
+		case strings.Contains(err.Error(), "document not found"):
+			c.JSON(http.StatusNotFound, gin.H{"error": "document not found"})
+		default:
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		}
 		return
 	}
 
@@ -516,15 +1019,47 @@ func (h *LeadHandler) VerifyDocument(c *gin.Context) {
 
 // AIVerifyDocument handles POST /api/leads/documents/:id/verify-ai
 func (h *LeadHandler) AIVerifyDocument(c *gin.Context) {
+	role := strings.ToLower(strings.TrimSpace(c.GetString("role")))
+	switch role {
+	case "firm_owner", "individual", "manager", "employee":
+	default:
+		c.JSON(http.StatusForbidden, gin.H{"error": "access denied"})
+		return
+	}
+	actorID, ok := extractAuthenticatedUserID(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+
 	docID, err := strconv.ParseUint(c.Param("id"), 10, 32)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid document ID"})
 		return
 	}
 
-	doc, err := h.service.AIVerifyProductDocument(uint(docID))
+	if firmID := getTargetFirmID(c); firmID > 0 {
+		var mode string
+		_ = h.service.DB().Table("firm_profiles").Select("governance_mode").Where("user_id = ?", firmID).Limit(1).Scan(&mode).Error
+		if strings.EqualFold(strings.TrimSpace(mode), "strict_four_eyes") {
+			c.JSON(http.StatusConflict, gin.H{
+				"error": "Strict Four-Eyes governance is active. Submit this document to the Approval Inbox for independent verification.",
+				"code":  "APPROVAL_REQUIRED",
+			})
+			return
+		}
+	}
+
+	doc, err := h.service.AIVerifyProductDocumentByActor(uint(docID), actorID, role)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		switch {
+		case errors.Is(err, service.ErrSelfVerificationForbidden):
+			c.JSON(http.StatusForbidden, gin.H{"error": err.Error()})
+		case strings.Contains(err.Error(), "document not found"):
+			c.JSON(http.StatusNotFound, gin.H{"error": "document not found"})
+		default:
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		}
 		return
 	}
 
@@ -581,6 +1116,14 @@ func (h *LeadHandler) BulkDownloadDocuments(c *gin.Context) {
 
 // DeleteProductDocument handles DELETE /api/leads/products/:id/documents/:stage
 func (h *LeadHandler) DeleteProductDocument(c *gin.Context) {
+	role := strings.ToLower(strings.TrimSpace(c.GetString("role")))
+	switch role {
+	case "firm_owner", "individual", "manager", "employee":
+	default:
+		c.JSON(http.StatusForbidden, gin.H{"error": "access denied"})
+		return
+	}
+
 	productID, err := strconv.ParseUint(c.Param("id"), 10, 32)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid product ID"})
@@ -588,13 +1131,20 @@ func (h *LeadHandler) DeleteProductDocument(c *gin.Context) {
 	}
 
 	stage, err := strconv.Atoi(c.Param("stage"))
-	if err != nil || stage < 1 || stage > 8 {
+	if err != nil || stage < 1 || stage > 9 {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid stage"})
 		return
 	}
 
-	if err := h.service.DeleteProductDocument(uint(productID), stage); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+	if err := h.service.DeleteProductDocumentByActor(uint(productID), stage, role); err != nil {
+		switch {
+		case errors.Is(err, service.ErrVerifiedDocumentDeleteForbidden):
+			c.JSON(http.StatusForbidden, gin.H{"error": err.Error()})
+		case strings.Contains(err.Error(), "document not found"):
+			c.JSON(http.StatusNotFound, gin.H{"error": "document not found"})
+		default:
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		}
 		return
 	}
 
@@ -626,17 +1176,22 @@ func (h *LeadHandler) UpdatePaymentMethod(c *gin.Context) {
 
 // GetDeleted handles GET /api/leads/deleted
 func (h *LeadHandler) GetDeleted(c *gin.Context) {
-	leads, err := h.service.GetDeletedLeads(getTargetFirmID(c))
+	scope := requestAccessScope(c, getTargetFirmID(c))
+	leads, err := h.service.GetDeletedLeadsScoped(scope)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
+	}
+	if !scope.CanViewCosts() {
+		redactLeadsCosts(leads)
 	}
 	c.JSON(http.StatusOK, leads)
 }
 
 // GetArchiveItems handles GET /api/archive
 func (h *LeadHandler) GetArchiveItems(c *gin.Context) {
-	items, err := h.service.GetArchiveItems(getTargetFirmID(c))
+	scope := requestAccessScope(c, getTargetFirmID(c))
+	items, err := h.service.GetArchiveItemsScoped(scope)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -650,17 +1205,63 @@ func (h *LeadHandler) GetArchiveItems(c *gin.Context) {
 // BulkDelete handles POST /api/leads/bulk-delete
 func (h *LeadHandler) BulkDelete(c *gin.Context) {
 	var input struct {
-		IDs []uint `json:"ids" binding:"required"`
+		IDs    []uint `json:"ids" binding:"required"`
+		Reason string `json:"reason"`
 	}
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
+	firmID := getTargetFirmID(c)
+	scope := requestAccessScope(c, firmID)
+	if len(input.IDs) == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "at least one lead id is required"})
+		return
+	}
+	for _, leadID := range input.IDs {
+		allowed, err := authz.CanAccessLead(h.service.DB(), scope, leadID, false)
+		if err != nil || !allowed {
+			c.JSON(http.StatusNotFound, gin.H{"error": "one or more leads not found"})
+			return
+		}
+	}
+	actorID, actorName, actorRole := h.resolveArchiveActor(c)
+	reason := strings.TrimSpace(input.Reason)
+	if len(reason) > 500 {
+		reason = reason[:500]
+	}
+	if actorRole == "employee" && reason == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Please provide a reason for archiving leads."})
+		return
+	}
 
-	if err := h.service.BulkDeleteLeads(getTargetFirmID(c), input.IDs); err != nil {
+	var leadNames []string
+	var firstLeadID *uint
+	if h.service.DB() != nil && len(input.IDs) > 0 {
+		var found []models.Lead
+		_ = h.service.DB().Select("id, contact_name").
+			Where("firm_id = ? AND id IN ? AND deleted_at IS NULL", firmID, input.IDs).
+			Find(&found).Error
+		if len(found) > 0 {
+			lid := found[0].ID
+			firstLeadID = &lid
+			for _, f := range found {
+				if len(leadNames) < 3 {
+					leadNames = append(leadNames, f.ContactName)
+				}
+			}
+		}
+	}
+
+	if err := h.service.BulkDeleteLeadsWithMeta(firmID, input.IDs, actorID, actorName, reason); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	label := fmt.Sprintf("%d lead(s)", len(input.IDs))
+	if len(leadNames) > 0 {
+		label = fmt.Sprintf("%d lead(s) (%s)", len(input.IDs), strings.Join(leadNames, ", "))
+	}
+	h.notifyArchiveAction(firmID, actorID, actorName, actorRole, "Lead", label, reason, firstLeadID, nil)
 	c.JSON(http.StatusOK, gin.H{"message": "Soft deleted successfully"})
 }
 
@@ -671,11 +1272,29 @@ func (h *LeadHandler) Delete(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid lead ID"})
 		return
 	}
+	firmID := getTargetFirmID(c)
+	actorID, actorName, actorRole := h.resolveArchiveActor(c)
+	reason := extractArchiveReason(c)
+	if actorRole == "employee" && reason == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Please provide a reason for archiving this lead."})
+		return
+	}
 
-	if err := h.service.BulkDeleteLeads(getTargetFirmID(c), []uint{uint(id)}); err != nil {
+	var lead models.Lead
+	_ = h.service.DB().Select("id, contact_name").Where("firm_id = ? AND id = ?", firmID, uint(id)).First(&lead).Error
+
+	if err := h.service.BulkDeleteLeadsWithMeta(firmID, []uint{uint(id)}, actorID, actorName, reason); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	label := fmt.Sprintf("lead #%d", id)
+	var lidPtr *uint
+	if lead.ID > 0 {
+		label = fmt.Sprintf("lead \"%s\"", lead.ContactName)
+		lid := lead.ID
+		lidPtr = &lid
+	}
+	h.notifyArchiveAction(firmID, actorID, actorName, actorRole, "Lead", label, reason, lidPtr, nil)
 	c.JSON(http.StatusOK, gin.H{"message": "Soft deleted successfully"})
 }
 
@@ -720,7 +1339,25 @@ func (h *LeadHandler) EmptyDeleted(c *gin.Context) {
 
 // RestoreDeleted handles POST /api/leads/restore
 func (h *LeadHandler) RestoreDeleted(c *gin.Context) {
-	if err := h.service.RestoreRecycleBin(getTargetFirmID(c)); err != nil {
+	firmID := getTargetFirmID(c)
+	scope := requestAccessScope(c, firmID)
+	if scope.Unrestricted || scope.IsSuperAdmin {
+		if err := h.service.RestoreRecycleBin(firmID); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.Status(http.StatusNoContent)
+		return
+	}
+	if scope.IsDenied() {
+		c.Status(http.StatusNoContent)
+		return
+	}
+	if err := authz.ApplyLeadOnlyScope(
+		h.service.DB().Unscoped().Model(&models.Lead{}).Where("deleted_at IS NOT NULL"),
+		scope,
+		"leads",
+	).Update("deleted_at", nil).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
@@ -736,13 +1373,17 @@ func (h *LeadHandler) Update(c *gin.Context) {
 	}
 
 	var input struct {
-		OrganizationName *string `json:"organization_name"`
-		ContactName     *string `json:"contact_name"`
-		Email           *string `json:"email"`
-		MobileNo        *string `json:"mobile_no"`
-		CurrentPlatform *string `json:"current_platform"`
-		LeadRole        *string `json:"lead_role"`
-		BuyerAddress    *string `json:"buyer_address"`
+		OrganizationName   *string `json:"organization_name"`
+		ContactName        *string `json:"contact_name"`
+		Email              *string `json:"email"`
+		MobileNo           *string `json:"mobile_no"`
+		PhoneNo            *string `json:"phone_no"`
+		CurrentPlatform    *string `json:"current_platform"`
+		LeadRole           *string `json:"lead_role"`
+		BuyerAddress       *string `json:"buyer_address"`
+		BuyerCountry       *string `json:"buyer_country"`
+		TaxID              *string `json:"tax_id"`
+		RegistrationNumber *string `json:"registration_number"`
 	}
 
 	if err := c.ShouldBindJSON(&input); err != nil {
@@ -757,9 +1398,13 @@ func (h *LeadHandler) Update(c *gin.Context) {
 		input.ContactName,
 		input.Email,
 		input.MobileNo,
+		input.PhoneNo,
 		input.CurrentPlatform,
 		input.LeadRole,
 		input.BuyerAddress,
+		input.BuyerCountry,
+		input.TaxID,
+		input.RegistrationNumber,
 	)
 	if err != nil {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
@@ -768,97 +1413,41 @@ func (h *LeadHandler) Update(c *gin.Context) {
 	c.JSON(http.StatusOK, lead)
 }
 
-// AddActivity handles POST /api/leads/products/:id/activities
-func (h *LeadHandler) AddActivity(c *gin.Context) {
-	productID, err := strconv.ParseUint(c.Param("id"), 10, 32)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid product ID"})
-		return
-	}
-
-	var input struct {
-		Platform   string `json:"platform" binding:"required"`
-		Summary    string `json:"summary" binding:"required"`
-		Remarks    string `json:"remarks"`
-		StageID    int    `json:"stage_id"`
-		OccurredAt string `json:"occurred_at"`
-	}
-
-	if err := c.ShouldBindJSON(&input); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-		return
-	}
-
-	if strings.TrimSpace(input.Summary) == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "summary must not be empty or whitespace only"})
-		return
-	}
-
-	var occurredTime *time.Time
-	if input.OccurredAt != "" {
-		t, err := time.Parse(time.RFC3339, input.OccurredAt)
-		if err == nil {
-			occurredTime = &t
-		} else {
-			// fallback for datetime-local string format if the frontend doesn't format it as RFC3339
-			t2, err2 := time.Parse("2006-01-02T15:04", input.OccurredAt)
-			if err2 == nil {
-				occurredTime = &t2
-			}
-		}
-	}
-	if occurredTime == nil {
-		now := time.Now()
-		occurredTime = &now
-	}
-
-	activity, err := h.service.AddProductActivity(uint(productID), input.Platform, input.Summary, input.Remarks, input.StageID, occurredTime)
-	if err != nil {
-		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
-		return
-	}
-
-	c.JSON(http.StatusCreated, activity)
-}
-
-// DeleteActivity handles DELETE /api/leads/activities/:id
-func (h *LeadHandler) DeleteActivity(c *gin.Context) {
-	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid activity ID"})
-		return
-	}
-
-	if err := h.service.DeleteProductActivity(uint(id)); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-		return
-	}
-
-	c.Status(http.StatusNoContent)
-}
+// Activity endpoints consolidated into DealActivityHandler (deal_activity_handler.go).
 
 // GetAnalytics handles GET /api/analytics/dashboard — returns pipeline stats.
 func (h *LeadHandler) GetAnalytics(c *gin.Context) {
 	firmID := getTargetFirmID(c)
+	scope := requestAccessScope(c, firmID)
+	hideCosts := !scope.CanViewCosts()
 	var leads []models.Lead
-	err := h.service.DB().
-		Preload("Products", "deleted_at IS NULL").
+	q := authz.ApplySharedLeadScope(h.service.DB().Model(&models.Lead{}), scope, "leads").
+		Preload("Products", func(db *gorm.DB) *gorm.DB {
+			db = db.Where("lead_products.deleted_at IS NULL")
+			if !scope.Unrestricted && !scope.IsSuperAdmin {
+				db = db.Joins("JOIN leads _az_l ON _az_l.id = lead_products.lead_id").
+					Where("COALESCE(lead_products.owner_user_id, _az_l.user_id) IN ?", scope.AllowedUserIDs).
+					Select("lead_products.*")
+			}
+			return db
+		}).
 		Preload("Products.Documents", func(db *gorm.DB) *gorm.DB {
 			return db.Select("id, product_id")
 		}).
 		Preload("Products.Activities", func(db *gorm.DB) *gorm.DB {
-			return db.Select("id, product_id, created_at, follow_up_date").Order("created_at DESC").Limit(1)
+			return db.Select("id, product_id, created_at, occurred_at, follow_up_date, next_action").Order("created_at DESC")
 		}).
 		Preload("Products.StageHistory", func(db *gorm.DB) *gorm.DB {
-			return db.Select("id, product_id, stage_id, created_at").Order("created_at DESC").Limit(1)
-		}).
-		Preload("Products.Costs", "deleted_at IS NULL").
-		Where("firm_id = ? AND deleted_at IS NULL", firmID).
-		Find(&leads).Error
+			return db.Select("id, product_id, stage_id, created_at").Order("created_at DESC")
+		})
+	if !hideCosts {
+		q = q.Preload("Products.Costs", "deleted_at IS NULL")
+	}
+	err := q.Find(&leads).Error
 
 	var firmProfile models.FirmProfile
-	h.service.DB().Where("id = ?", firmID).First(&firmProfile)
-	
+	h.service.DB().Where("user_id = ?", firmID).First(&firmProfile)
+
 	stuckDaysLimit := float64(firmProfile.StuckDaysLimit)
 	if stuckDaysLimit == 0 {
 		stuckDaysLimit = 14
@@ -923,6 +1512,46 @@ func (h *LeadHandler) GetAnalytics(c *gin.Context) {
 	var complianceRiskExposure float64 = 0
 	var dealsUnderComplianceReview int = 0
 
+	// Resolve BOTH lead owner IDs and deal-level owner_user_id overrides in one batched query (O(N), zero N+1).
+	ownerNameMap := make(map[uint]string, len(leads))
+	ownerIDs := make([]uint, 0, len(leads))
+	ownerSeen := make(map[uint]struct{}, len(leads))
+	queueOwnerID := func(uid uint) {
+		if uid == 0 {
+			return
+		}
+		if _, seen := ownerSeen[uid]; !seen {
+			ownerSeen[uid] = struct{}{}
+			ownerIDs = append(ownerIDs, uid)
+		}
+	}
+	for _, lead := range leads {
+		queueOwnerID(lead.UserID)
+		for _, p := range lead.Products {
+			if p.OwnerUserID != nil && *p.OwnerUserID > 0 {
+				queueOwnerID(*p.OwnerUserID)
+			}
+		}
+	}
+	if len(ownerIDs) > 0 {
+		var users []struct {
+			ID   uint   `gorm:"column:id"`
+			Name string `gorm:"column:name"`
+		}
+		if err := h.service.DB().Table("users").Select("id, name").Where("id IN ?", ownerIDs).Scan(&users).Error; err == nil {
+			for _, u := range users {
+				ownerNameMap[u.ID] = u.Name
+			}
+		}
+	}
+	resolveActionOwner := func(l models.Lead, p models.LeadProduct) (uint, string) {
+		oid := l.UserID
+		if p.OwnerUserID != nil && *p.OwnerUserID > 0 {
+			oid = *p.OwnerUserID
+		}
+		return oid, ownerNameMap[oid]
+	}
+
 	for _, lead := range leads {
 		if lead.Status == "verified" {
 			verifiedLeads++
@@ -949,13 +1578,19 @@ func (h *LeadHandler) GetAnalytics(c *gin.Context) {
 
 					daysStuck := int(time.Since(mostRecentStageTime).Hours() / 24)
 					if time.Since(mostRecentStageTime).Hours() > stuckDaysLimit*24 {
+						oid, oname := resolveActionOwner(lead, p)
 						pendingActions = append(pendingActions, map[string]interface{}{
-							"product_id":   p.ID,
-							"product_name": p.ProductName,
-							"lead_id":      lead.ID,
-							"lead_name":    lead.ContactName,
-							"action_type":  "stage_stuck",
-							"message":      fmt.Sprintf("Stuck at %s for %d days", stageLabels[p.PipelineStage], daysStuck),
+							"product_id":        p.ID,
+							"product_public_id": p.PublicID,
+							"deal_number":       p.DealNumber,
+							"product_name":      p.ProductName,
+							"lead_id":           lead.ID,
+							"lead_public_id":    lead.PublicID,
+							"lead_name":         lead.ContactName,
+							"owner_user_id":     oid,
+							"owner_name":        oname,
+							"action_type":       "stage_stuck",
+							"message":           fmt.Sprintf("Stuck at %s for %d days", stageLabels[p.PipelineStage], daysStuck),
 						})
 					}
 				}
@@ -975,13 +1610,19 @@ func (h *LeadHandler) GetAnalytics(c *gin.Context) {
 
 					daysIdle := int(time.Since(lastActivity).Hours() / 24)
 					if time.Since(lastActivity).Hours() > idleDaysLimit*24 {
+						oid, oname := resolveActionOwner(lead, p)
 						pendingActions = append(pendingActions, map[string]interface{}{
-							"product_id":   p.ID,
-							"product_name": p.ProductName,
-							"lead_id":      lead.ID,
-							"lead_name":    lead.ContactName,
-							"action_type":  "no_activity",
-							"message":      fmt.Sprintf("No activity logged in %d days", daysIdle),
+							"product_id":        p.ID,
+							"product_public_id": p.PublicID,
+							"deal_number":       p.DealNumber,
+							"product_name":      p.ProductName,
+							"lead_id":           lead.ID,
+							"lead_public_id":    lead.PublicID,
+							"lead_name":         lead.ContactName,
+							"owner_user_id":     oid,
+							"owner_name":        oname,
+							"action_type":       "no_activity",
+							"message":           fmt.Sprintf("No activity logged in %d days", daysIdle),
 						})
 					}
 				}
@@ -1002,19 +1643,30 @@ func (h *LeadHandler) GetAnalytics(c *gin.Context) {
 							}
 						}
 						if !hasNewerActivity {
+							oid, oname := resolveActionOwner(lead, p)
+							nextAct := strings.TrimSpace(act.NextAction)
+							msg := "Follow-up due"
+							if nextAct != "" {
+								msg = "Follow-up due: " + nextAct
+							}
 							pendingActions = append(pendingActions, map[string]interface{}{
-								"product_id":   p.ID,
-								"product_name": p.ProductName,
-								"lead_id":      lead.ID,
-								"lead_name":    lead.ContactName,
-								"action_type":  "follow_up_due",
-								"message":      "Follow-up due: " + act.NextAction,
+								"product_id":        p.ID,
+								"product_public_id": p.PublicID,
+								"deal_number":       p.DealNumber,
+								"product_name":      p.ProductName,
+								"lead_id":           lead.ID,
+								"lead_public_id":    lead.PublicID,
+								"lead_name":         lead.ContactName,
+								"owner_user_id":     oid,
+								"owner_name":        oname,
+								"action_type":       "follow_up_due",
+								"message":           msg,
 							})
 						}
 					}
 				}
 			}
-			
+
 			if p.PipelineStage >= 1 && p.PipelineStage <= 7 && p.PaymentReceivedAt == nil {
 				if p.OverallComplianceStatus == "POSSIBLE" || p.OverallComplianceStatus == "MATCH" {
 					dealsUnderComplianceReview++
@@ -1103,6 +1755,25 @@ func (h *LeadHandler) GetAnalytics(c *gin.Context) {
 	}
 	grossProfit := totalRevenue - totalCostsAll
 
+	pendingActions = service.NewDealCommitmentsService(h.service.DB()).
+		AppendCommitmentPendingActionsScoped(scope, c.GetString("role"), pendingActions)
+
+	portfolioPL := map[string]interface{}{
+		"total_revenue":                 totalRevenue,
+		"total_costs":                   totalCostsAll,
+		"gross_profit":                  grossProfit,
+		"compliance_risk_exposure":      complianceRiskExposure,
+		"deals_under_compliance_review": dealsUnderComplianceReview,
+		"average_margin_percentage":     avgMargin,
+		"deals_with_costs_tracked":      dealsWithCostsTracked,
+	}
+	if hideCosts {
+		portfolioPL["total_costs"] = nil
+		portfolioPL["gross_profit"] = nil
+		portfolioPL["average_margin_percentage"] = nil
+		portfolioPL["costs_restricted"] = true
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"total_leads":             totalLeads,
 		"total_deals":             totalDeals,
@@ -1117,15 +1788,7 @@ func (h *LeadHandler) GetAnalytics(c *gin.Context) {
 		"total_pipeline_value":    totalPipelineValue,
 		"deals_with_revenue_data": dealsWithRevenueData,
 		"revenue_currency_note":   "Values converted to USD equivalent where possible. Multi-currency deals may show approximate totals.",
-		"portfolio_pl": map[string]interface{}{
-			"total_revenue":               totalRevenue,
-			"total_costs":                 totalCostsAll,
-			"gross_profit":                grossProfit,
-			"compliance_risk_exposure":    complianceRiskExposure,
-			"deals_under_compliance_review": dealsUnderComplianceReview,
-			"average_margin_percentage":   avgMargin,
-			"deals_with_costs_tracked":    dealsWithCostsTracked,
-		},
+		"portfolio_pl":            portfolioPL,
 	})
 }
 
@@ -1138,15 +1801,17 @@ func (h *LeadHandler) GetProductHealth(c *gin.Context) {
 		return
 	}
 
-	score, breakdown := h.service.CalculateDealHealth(uint(productID))
-	c.JSON(http.StatusOK, gin.H{
-		"score":     score,
-		"breakdown": breakdown,
-	})
+	analysis := h.service.AnalyzeDealHealth(uint(productID))
+	c.JSON(http.StatusOK, analysis)
 }
 
 // GetDealCosts handles GET /api/leads/products/:id/costs
 func (h *LeadHandler) GetDealCosts(c *gin.Context) {
+	scope := requestAccessScope(c, getTargetFirmID(c))
+	if !scope.CanViewCosts() {
+		c.JSON(http.StatusForbidden, gin.H{"error": "cost data is restricted by firm policy"})
+		return
+	}
 	productID, err := strconv.ParseUint(c.Param("id"), 10, 32)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid product id"})
@@ -1163,6 +1828,11 @@ func (h *LeadHandler) GetDealCosts(c *gin.Context) {
 
 // UpsertDealCosts handles PUT /api/leads/products/:id/costs
 func (h *LeadHandler) UpsertDealCosts(c *gin.Context) {
+	scope := requestAccessScope(c, getTargetFirmID(c))
+	if !scope.CanViewCosts() {
+		c.JSON(http.StatusForbidden, gin.H{"error": "cost data is restricted by firm policy"})
+		return
+	}
 	productID, err := strconv.ParseUint(c.Param("id"), 10, 32)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid product id"})
@@ -1200,10 +1870,24 @@ func (h *LeadHandler) DuplicateProduct(c *gin.Context) {
 		return
 	}
 
-	cloned, err := h.service.DuplicateProduct(getTargetFirmID(c), uint(productID), input.TargetLeadID)
+	firmID := getTargetFirmID(c)
+	scope := requestAccessScope(c, firmID)
+	if ok, err := authz.CanAccessLead(h.service.DB(), scope, input.TargetLeadID, false); err != nil || !ok {
+		c.JSON(http.StatusNotFound, gin.H{"error": "target lead not found"})
+		return
+	}
+
+	cloned, err := h.service.DuplicateProduct(firmID, uint(productID), input.TargetLeadID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
+	}
+	if uid := getTargetUserID(c); uid > 0 && cloned != nil {
+		_ = h.service.DB().Model(&models.LeadProduct{}).Where("id = ?", cloned.ID).Update("owner_user_id", uid).Error
+		cloned.OwnerUserID = &uid
+	}
+	if !scope.CanViewCosts() {
+		redactDealCosts(cloned)
 	}
 
 	c.JSON(http.StatusOK, cloned)
@@ -1212,24 +1896,35 @@ func (h *LeadHandler) DuplicateProduct(c *gin.Context) {
 // ExportCSV handles GET /api/analytics/export
 func (h *LeadHandler) ExportCSV(c *gin.Context) {
 	firmID := getTargetFirmID(c)
+	scope := requestAccessScope(c, firmID)
+	hideCosts := !scope.CanViewCosts()
 
 	// Fetch firm name for filename
 	var firmName string
-	h.service.DB().Table("firm_profiles").Where("id = ?", firmID).Select("company_name").Scan(&firmName)
+	h.service.DB().Table("firm_profiles").Where("user_id = ?", firmID).Select("company_name").Scan(&firmName)
 	if firmName == "" {
 		firmName = fmt.Sprintf("Firm_%d", firmID)
 	}
 	firmName = strings.ReplaceAll(firmName, " ", "_")
 	filename := fmt.Sprintf("Revoxim_Deals_%s_%s.csv", firmName, time.Now().Format("2006-01-02"))
 
-	// Fresh query for export
+	// Fresh scoped query for export
 	var leads []models.Lead
-	err := h.service.DB().
-		Preload("Products").
-		Preload("Products.Costs").
-		Preload("Products.Documents", "is_verified = ?", true).
-		Where("firm_id = ?", firmID).
-		Find(&leads).Error
+	q := authz.ApplySharedLeadScope(h.service.DB().Model(&models.Lead{}), scope, "leads").
+		Preload("Products", func(db *gorm.DB) *gorm.DB {
+			db = db.Where("lead_products.deleted_at IS NULL")
+			if !scope.Unrestricted && !scope.IsSuperAdmin {
+				db = db.Joins("JOIN leads _az_l ON _az_l.id = lead_products.lead_id").
+					Where("COALESCE(lead_products.owner_user_id, _az_l.user_id) IN ?", scope.AllowedUserIDs).
+					Select("lead_products.*")
+			}
+			return db
+		}).
+		Preload("Products.Documents", "is_verified = ?", true)
+	if !hideCosts {
+		q = q.Preload("Products.Costs")
+	}
+	err := q.Find(&leads).Error
 
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to retrieve export data"})
@@ -1308,6 +2003,20 @@ func (h *LeadHandler) ExportCSV(c *gin.Context) {
 				phaseName = "Closed"
 			}
 
+			costOfGoodsStr := fmt.Sprintf("%.2f", costs.CostOfGoods)
+			freightStr := fmt.Sprintf("%.2f", costs.FreightCost)
+			insuranceStr := fmt.Sprintf("%.2f", costs.InsuranceCost)
+			inspectionStr := fmt.Sprintf("%.2f", costs.InspectionFees)
+			customsStr := fmt.Sprintf("%.2f", costs.CustomsFees)
+			bankStr := fmt.Sprintf("%.2f", costs.BankCharges)
+			otherStr := fmt.Sprintf("%.2f", costs.OtherCosts)
+			totalCostsStr := fmt.Sprintf("%.2f", totalCosts)
+			grossProfitStr := fmt.Sprintf("%.2f", revenue-totalCosts)
+			if hideCosts {
+				costOfGoodsStr, freightStr, insuranceStr, inspectionStr = "Restricted", "Restricted", "Restricted", "Restricted"
+				customsStr, bankStr, otherStr, totalCostsStr, grossProfitStr, marginStr = "Restricted", "Restricted", "Restricted", "Restricted", "Restricted", "Restricted"
+			}
+
 			row := []string{
 				fmt.Sprintf("%d", p.DealNumber),
 				p.ProductName,
@@ -1331,15 +2040,15 @@ func (h *LeadHandler) ExportCSV(c *gin.Context) {
 				p.HsCode,
 				fmt.Sprintf("%d", p.HealthScore),
 				revenueStr,
-				fmt.Sprintf("%.2f", costs.CostOfGoods),
-				fmt.Sprintf("%.2f", costs.FreightCost),
-				fmt.Sprintf("%.2f", costs.InsuranceCost),
-				fmt.Sprintf("%.2f", costs.InspectionFees),
-				fmt.Sprintf("%.2f", costs.CustomsFees),
-				fmt.Sprintf("%.2f", costs.BankCharges),
-				fmt.Sprintf("%.2f", costs.OtherCosts),
-				fmt.Sprintf("%.2f", totalCosts),
-				fmt.Sprintf("%.2f", revenue-totalCosts),
+				costOfGoodsStr,
+				freightStr,
+				insuranceStr,
+				inspectionStr,
+				customsStr,
+				bankStr,
+				otherStr,
+				totalCostsStr,
+				grossProfitStr,
 				marginStr,
 				paymentRecStr,
 				exportDeclStr,
@@ -1508,161 +2217,7 @@ func (h *LeadHandler) UpdateProductNotes(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "product notes updated"})
 }
 
-// ExportDealDiary handles GET /api/leads/products/:id/diary
-// ExportDealDiary handles GET /api/leads/products/:id/diary
-func (h *LeadHandler) ExportDealDiary(c *gin.Context) {
-	// Step 1: Parse product ID
-	productID, err := strconv.ParseUint(c.Param("id"), 10, 32)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid product id"})
-		return
-	}
-
-	db := h.service.DB()
-
-	// Step 2: Load LeadProduct
-	var product models.LeadProduct
-	if err := db.Where("id = ?", productID).First(&product).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "product not found"})
-		return
-	}
-
-	// Step 3: Load Lead
-	var lead models.Lead
-	if err := db.Where("id = ?", product.LeadID).First(&lead).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "lead not found"})
-		return
-	}
-
-	// Step 4: Load FirmProfile
-	var firmProfile models.FirmProfile
-	if err := db.Where("id = ?", getTargetFirmID(c)).First(&firmProfile).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "firm profile not found"})
-		return
-	}
-
-	// Step 5: Load DealActivity records
-	var activities []models.DealActivity
-	if err := db.Where("product_id = ?", productID).Order("occurred_at asc").Find(&activities).Error; err != nil {
-		// Log the error but continue, it's fine if zero records are found
-		fmt.Printf("Error loading activities: %v\n", err)
-	}
-
-	// Step 6 & 7: Generate PDF using fpdf
-	pdf := fpdf.New("P", "mm", "A4", "")
-	pdf.SetMargins(20, 20, 20)
-	pdf.AliasNbPages("{nb}")
-
-	// Define footer function so it runs on every page
-	pdf.SetFooterFunc(func() {
-		pdf.SetY(282)
-		pdf.SetDrawColor(0, 0, 0)
-		pdf.Line(20, pdf.GetY(), 190, pdf.GetY())
-		pdf.SetFont("Arial", "", 7)
-		pdf.SetX(20)
-		footerLeft := "Deal Activity Record \u2014 " + product.ProductName + " \u2014 " + firmProfile.CompanyName
-		pdf.CellFormat(100, 4, footerLeft, "", 0, "L", false, 0, "")
-		footerRight := fmt.Sprintf("Page %d of {nb}", pdf.PageNo())
-		pdf.CellFormat(70, 4, footerRight, "", 0, "R", false, 0, "")
-	})
-
-	pdf.AddPage()
-
-	// HEADER SECTION
-	pdf.SetFont("Arial", "B", 16)
-	pdf.CellFormat(170, 10, "DEAL ACTIVITY RECORD", "", 1, "C", false, 0, "")
-	pdf.Ln(6)
-
-	pdf.SetFont("Arial", "", 10)
-	todayStr := time.Now().Format("02 Jan 2006")
-	pdf.CellFormat(170, 5, "Deal: "+product.ProductName, "", 1, "L", false, 0, "")
-	pdf.CellFormat(170, 5, "Buyer: "+lead.ContactName, "", 1, "L", false, 0, "")
-	pdf.CellFormat(170, 5, "Prepared by: "+firmProfile.CompanyName, "", 1, "L", false, 0, "")
-	pdf.CellFormat(170, 5, "Date generated: "+todayStr, "", 1, "L", false, 0, "")
-	pdf.Ln(4)
-
-	pdf.SetDrawColor(0, 0, 0)
-	pdf.Line(20, pdf.GetY(), 190, pdf.GetY())
-	pdf.Ln(6)
-
-	// EMPTY STATE
-	if len(activities) == 0 {
-		pdf.SetFont("Arial", "", 11)
-		pdf.CellFormat(170, 10, "No activities have been logged for this deal.", "", 1, "C", false, 0, "")
-	} else {
-		// ACTIVITY ENTRIES
-		for _, act := range activities {
-			// Check space
-			if pdf.GetY() > 252 {
-				pdf.AddPage()
-			}
-
-			// Date and Time
-			pdf.SetFont("Arial", "B", 10)
-			dateStr := "Date not recorded"
-			if act.OccurredAt != nil {
-				dateStr = act.OccurredAt.Format("02 Jan 2006 \u00B7 3:04 PM")
-			}
-			pdf.CellFormat(70, 5, dateStr, "", 0, "L", false, 0, "")
-
-			// Platform
-			pdf.SetFont("Arial", "", 9)
-			pdf.CellFormat(100, 5, "["+act.Platform+"]", "", 1, "L", false, 0, "")
-
-			// Summary
-			pdf.SetFont("Arial", "", 10)
-			summaryText := act.Summary
-			if summaryText == "" {
-				summaryText = "(no summary)"
-			}
-			pdf.MultiCell(170, 5, summaryText, "", "L", false)
-
-			// Remarks
-			if act.Remarks != "" {
-				pdf.SetFont("Arial", "I", 9)
-				pdf.Write(5, "Notes: ")
-				pdf.MultiCell(170, 5, act.Remarks, "", "L", false)
-			}
-
-			// Next Action
-			if act.NextAction != "" {
-				pdf.SetFont("Arial", "I", 9)
-				pdf.Write(5, "Next action: "+act.NextAction+"\n")
-			}
-
-			// Follow-up Date
-			if act.FollowUpDate != nil {
-				pdf.SetFont("Arial", "I", 9)
-				pdf.Write(5, "Follow-up date: "+act.FollowUpDate.Format("02 Jan 2006")+"\n")
-			}
-
-			// Divider
-			pdf.Ln(2)
-			pdf.SetDrawColor(200, 200, 200) // light line ~20% opacity
-			pdf.Line(20, pdf.GetY(), 190, pdf.GetY())
-			pdf.Ln(3)
-		}
-	}
-
-	// Step 8: Build PDF Output
-	var buf bytes.Buffer
-	if err := pdf.Output(&buf); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"error":  "PDF generation failed",
-			"detail": err.Error(),
-		})
-		return
-	}
-
-	// Step 9: Set Response Headers
-	fileName := fmt.Sprintf("Revoxim_DealDiary_%s_%s.pdf",
-		strings.ReplaceAll(product.ProductName, " ", "_"),
-		time.Now().Format("2006-01-02"))
-
-	c.Header("Content-Type", "application/pdf")
-	c.Header("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, fileName))
-	c.Data(http.StatusOK, "application/pdf", buf.Bytes())
-}
+// ExportDealDiary consolidated into DealActivityHandler (deal_activity_handler.go).
 
 // GetDealConfirmations fetches all manual confirmations for a deal
 func (h *LeadHandler) GetDealConfirmations(c *gin.Context) {
@@ -1726,39 +2281,8 @@ func (h *LeadHandler) DeleteDealConfirmation(c *gin.Context) {
 
 // GetDocumentReadiness handles GET /api/leads/products/:id/readiness/:docType
 func (h *LeadHandler) GetDocumentReadiness(c *gin.Context) {
-	productID, err := strconv.ParseUint(c.Param("id"), 10, 32)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid product id"})
-		return
-	}
-	docType := c.Param("docType")
-
-	var product models.LeadProduct
-	if err := h.service.DB().Preload("LcComplianceRecord").First(&product, productID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "product not found"})
-		return
-	}
-
-	var lead models.Lead
-	if err := h.service.DB().First(&lead, product.LeadID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "lead not found"})
-		return
-	}
-
-	var firm models.FirmProfile
-	firmID := lead.FirmID
-	if firmID == 0 {
-		firmID = getTargetFirmID(c)
-	}
-	if err := h.service.DB().Where("id = ?", firmID).First(&firm).Error; err != nil {
-		if userID, exists := c.Get("user_id"); exists {
-			h.service.DB().Where("user_id = ?", userID).First(&firm)
-		}
-	}
-
-	report := service.GetDocumentReadiness(docType, product, lead, firm)
-
-	c.JSON(http.StatusOK, report)
+	rh := NewReadinessHandler(h.service.DB())
+	rh.GetDocumentReadiness(c)
 }
 
 // CopyShipmentDetails handles POST /api/leads/products/:id/copy-shipment-to/:targetId
@@ -1768,15 +2292,16 @@ func (h *LeadHandler) CopyShipmentDetails(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid source product id"})
 		return
 	}
-	targetID, err := strconv.ParseUint(c.Param("targetId"), 10, 32)
+
+	firmID := getTargetFirmID(c)
+	scope := requestAccessScope(c, firmID)
+	targetRef, err := h.service.ResolveDealRefScoped(scope, c.Param("targetId"))
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid target product id"})
+		c.JSON(http.StatusNotFound, gin.H{"error": "target deal not found"})
 		return
 	}
 
-	firmID := getTargetFirmID(c)
-
-	if err := h.service.CopyShipmentDetails(firmID, uint(sourceID), uint(targetID)); err != nil {
+	if err := h.service.CopyShipmentDetails(firmID, uint(sourceID), targetRef.DealID); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}

@@ -1,110 +1,310 @@
-<div class="share-container">
-  
-  <!-- Logo Header -->
-  <header class="share-header">
-    <div class="logo">REVOXIM</div>
-    <div class="header-tag">PUBLIC TRACKING PORTAL</div>
-  </header>
+<div class="page-wrapper" [class.dark]="isDarkMode">
 
-  <main class="share-content" *ngIf="!loading && !error && deal">
-    <div class="deal-title-section">
-      <div class="status-badge" [class.closed]="deal.is_closed">
-        {{ deal.is_closed ? 'DEAL CLOSED' : 'ACTIVE SHIPMENT' }}
+  <!-- ====== NAVBAR ====== -->
+  <nav class="navbar">
+    <div class="navbar-brand">
+      <svg class="brand-icon" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect width="32" height="32" rx="8" fill="url(#brandGrad)"/>
+        <path d="M8 22L14 10L20 18L24 14" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <defs>
+          <linearGradient id="brandGrad" x1="0" y1="0" x2="32" y2="32">
+            <stop stop-color="#10b981"/>
+            <stop offset="1" stop-color="#3b82f6"/>
+          </linearGradient>
+        </defs>
+      </svg>
+      <span class="brand-name">REVOXIM</span>
+    </div>
+    <div class="navbar-center">
+      <span class="portal-pill">🌐 Public Tracking Portal</span>
+    </div>
+    <div class="navbar-actions">
+      <!-- Buyer User Info if logged in -->
+      <div class="user-chip" *ngIf="currentUser">
+        <span class="user-avatar">{{ (currentUser.name || currentUser.company_name || 'B')[0] | uppercase }}</span>
+        <span class="user-name">{{ currentUser.name || currentUser.company_name || currentUser.email }}</span>
       </div>
-      <h1>{{ deal.product_name }}</h1>
-      <div class="route-line">
-        <span class="country">{{ deal.origin_country }}</span>
-        <span class="route-arrow">➝</span>
-        <span class="country">{{ deal.destination_country }}</span>
+
+      <button class="theme-toggle" (click)="toggleTheme()" [title]="isDarkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'">
+        <span *ngIf="isDarkMode">☀️</span>
+        <span *ngIf="!isDarkMode">🌙</span>
+      </button>
+
+      <button class="logout-btn" (click)="logout()" title="Log out of buyer portal" *ngIf="isLoggedIn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+          <polyline points="16 17 21 12 16 7"></polyline>
+          <line x1="21" y1="12" x2="9" y2="12"></line>
+        </svg>
+        <span>Logout</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ====== LOADING STATE ====== -->
+  <div class="state-wrapper" *ngIf="loading">
+    <div class="loader-ring">
+      <div></div><div></div><div></div><div></div>
+    </div>
+    <p class="loader-text">Verifying deal identity…</p>
+  </div>
+
+  <!-- ====== ERROR STATE ====== -->
+  <div class="state-wrapper" *ngIf="!loading && error">
+    <div class="state-icon error-icon-bg">⚠️</div>
+    <h2 class="state-title">Link Not Found</h2>
+    <p class="state-sub">{{ error }}</p>
+    <p class="state-hint">Please contact the exporter for a new tracking link.</p>
+    <a routerLink="/" class="btn-primary">← Go to Home</a>
+  </div>
+
+  <!-- ====== MAIN CONTENT ====== -->
+  <main class="main-layout" *ngIf="!loading && !error && deal">
+
+    <!-- Acknowledgement Gate -->
+    <div class="ack-gate" *ngIf="!deal.buyer_acknowledged_at">
+      <div class="ack-card">
+        <div class="ack-icon-wrap">📋</div>
+        <h2 class="ack-title">Acknowledge Deal Terms</h2>
+        <p class="ack-desc">Before viewing this deal, you must acknowledge and accept its terms. This constitutes a legally binding acceptance of the conditions set by the exporter.</p>
+        <button class="btn-primary ack-btn" (click)="acknowledgeDeal()" [disabled]="acknowledging">
+          <span class="spinner-sm" *ngIf="acknowledging"></span>
+          <span *ngIf="!acknowledging">✔ Acknowledge & Accept Deal</span>
+          <span *ngIf="acknowledging">Processing…</span>
+        </button>
       </div>
     </div>
 
-    <!-- 7-Phase Stepper -->
-    <div class="stepper-card">
-      <h3>DEAL PROGRESS</h3>
-      
-      <div class="stepper-grid">
-        <div *ngFor="let stage of pipelineStages; let i = index" class="step-node" 
-             [class.completed]="isPhaseCompleted(stage.id)"
-             [class.current]="deal.current_phase_number === stage.id">
-          
-          <div class="step-indicator">
-            <div class="step-line" *ngIf="i > 0"></div>
-            <div class="step-circle">
-              <span *ngIf="isPhaseCompleted(stage.id)">✓</span>
-              <span *ngIf="!isPhaseCompleted(stage.id)">{{ stage.id }}</span>
+    <!-- Deal Content (blurred until ack) -->
+    <div class="deal-content" [class.blurred]="!deal.buyer_acknowledged_at">
+
+      <!-- ===== HERO SECTION ===== -->
+      <section class="hero-section">
+        <div class="hero-left">
+          <div class="hero-status-row">
+            <span class="status-chip" [class.chip-active]="!deal.is_closed" [class.chip-closed]="deal.is_closed">
+              <span class="chip-dot"></span>
+              {{ deal.is_closed ? 'Deal Closed' : 'Active Shipment' }}
+            </span>
+          </div>
+          <h1 class="hero-title">{{ deal.product_name }}</h1>
+          <div class="hero-route">
+            <span class="route-flag">🌍</span>
+            <span class="route-country">{{ deal.origin_country }}</span>
+            <div class="route-line-track">
+              <div class="route-dot"></div>
+              <div class="route-dashes"></div>
+              <div class="route-plane">✈️</div>
+              <div class="route-dashes"></div>
+              <div class="route-dot"></div>
+            </div>
+            <span class="route-country">{{ deal.destination_country }}</span>
+            <span class="route-flag">🏁</span>
+          </div>
+          <div class="hero-meta-pills">
+            <div class="meta-pill">
+              <span class="meta-pill-label">Payment</span>
+              <span class="meta-pill-value">{{ deal.payment_method || 'N/A' }}</span>
+            </div>
+            <div class="meta-pill">
+              <span class="meta-pill-label">Incoterm</span>
+              <span class="meta-pill-value">{{ deal.incoterm || 'N/A' }}</span>
+            </div>
+            <div class="meta-pill" *ngIf="deal.destination_port">
+              <span class="meta-pill-label">Port</span>
+              <span class="meta-pill-value">{{ deal.destination_port }}</span>
+            </div>
+            <div class="meta-pill" *ngIf="deal.transport_mode || deal.container_type">
+              <span class="meta-pill-label">Shipment</span>
+              <span class="meta-pill-value">{{ (deal.transport_mode ? deal.transport_mode : '') + (deal.transport_mode && deal.container_type ? ' - ' : '') + (deal.container_type ? deal.container_type : '') }}</span>
             </div>
           </div>
-          
-          <div class="step-info">
-            <div class="step-label">{{ stage.label }}</div>
-            <div class="step-date" *ngIf="getCompletedAt(stage.id)">
-              {{ getCompletedAt(stage.id) | date:'MMM d, y' }}
+        </div>
+
+        <!-- Exporter Card -->
+        <div class="exporter-hero-card">
+          <div class="exporter-badge">OFFERED BY</div>
+          <div class="exporter-avatar">
+            {{ (deal.firm_name || 'E').charAt(0).toUpperCase() }}
+          </div>
+          <div class="exporter-details">
+            <div class="exporter-name">{{ deal.firm_name || 'Exporter' }}</div>
+            <div class="exporter-contact" *ngIf="deal.firm_email">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+              {{ deal.firm_email }}
+            </div>
+            <div class="exporter-contact" *ngIf="deal.firm_address">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+              {{ deal.firm_address }}
+            </div>
+            <div class="exporter-reg" *ngIf="deal.firm_reg_number">
+              <span class="reg-label">REG</span> {{ deal.firm_reg_number }}
             </div>
           </div>
         </div>
-      </div>
+      </section>
 
-      <!-- Current Phase Details -->
-      <div class="current-phase-box" *ngIf="!deal.is_closed">
-        <div class="phase-meta">
-          <span class="phase-label">CURRENT PHASE:</span>
-          <span class="phase-name">{{ deal.current_phase_name }}</span>
-        </div>
-        <p class="phase-desc">{{ deal.current_phase_description }}</p>
-      </div>
-    </div>
-
-    <!-- Commercial Status & Documents -->
-    <div class="info-grid">
-      <div class="info-card">
-        <div class="card-label">PAYMENT METHOD</div>
-        <div class="card-value">{{ deal.payment_method || 'PENDING' }}</div>
-      </div>
-      <div class="info-card">
-        <div class="card-label">INCOTERM</div>
-        <div class="card-value">{{ deal.incoterm || 'FOB' }}</div>
-      </div>
-    </div>
-
-    <!-- Official Documents -->
-    <div class="docs-section">
-      <h3>ISSUED DOCUMENTS</h3>
-      <div class="docs-list" *ngIf="deal.finalized_documents?.length > 0; else noDocs">
-        <div *ngFor="let doc of deal.finalized_documents" class="doc-card">
-          <div class="doc-icon">📄</div>
-          <div class="doc-info">
-            <div class="doc-type">{{ doc.doc_type }}</div>
-            <div class="doc-num">REF: {{ doc.doc_number }}</div>
+      <!-- ===== DEAL FACTS ===== -->
+      <section class="facts-section">
+        <h2 class="section-heading">
+          <span class="section-icon">📦</span>
+          Deal Overview
+        </h2>
+        <div class="facts-grid">
+          <div class="fact-card accent-green" *ngIf="deal.total_value">
+            <div class="fact-icon">💵</div>
+            <div class="fact-label">Total Value</div>
+            <div class="fact-value">{{ deal.total_value }}</div>
           </div>
-          <div class="doc-status-badge">ISSUED</div>
+          <div class="fact-card" *ngIf="deal.quantity">
+            <div class="fact-icon">📐</div>
+            <div class="fact-label">Quantity</div>
+            <div class="fact-value">{{ deal.quantity }}</div>
+          </div>
+          <div class="fact-card" *ngIf="deal.category">
+            <div class="fact-icon">🏷️</div>
+            <div class="fact-label">Category</div>
+            <div class="fact-value">{{ deal.category }}</div>
+            <div class="fact-sub" *ngIf="deal.sub_category">{{ deal.sub_category }}</div>
+          </div>
+          <div class="fact-card" *ngIf="deal.hs_code">
+            <div class="fact-icon">🔢</div>
+            <div class="fact-label">HS Code</div>
+            <div class="fact-value mono">{{ deal.hs_code }}</div>
+          </div>
+          <div class="fact-card fact-wide" *ngIf="deal.specifications">
+            <div class="fact-icon">📋</div>
+            <div class="fact-label">Specifications</div>
+            <div class="fact-value spec-text">{{ deal.specifications }}</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== PROGRESS TRACKER ===== -->
+      <section class="progress-section">
+        <h2 class="section-heading">
+          <span class="section-icon">🚦</span>
+          Shipment Progress
+        </h2>
+
+        <!-- Progress Bar -->
+        <div class="progress-bar-wrap">
+          <div class="progress-bar-labels">
+            <span>Started</span>
+            <span class="progress-pct">{{ progressPercent }}% Complete</span>
+            <span>Delivered</span>
+          </div>
+          <div class="progress-bar-track">
+            <div class="progress-bar-fill" [style.width.%]="progressPercent"></div>
+          </div>
+        </div>
+
+        <!-- Phase Steps -->
+        <div class="phases-list">
+          <div
+            *ngFor="let stage of pipelineStages; let i = index"
+            class="phase-row"
+            [class.phase-done]="isPhaseCompleted(stage.id)"
+            [class.phase-current]="deal.current_phase_number === stage.id && !isPhaseCompleted(stage.id)"
+            [class.phase-upcoming]="deal.current_phase_number < stage.id && !isPhaseCompleted(stage.id)"
+          >
+            <div class="phase-connector" *ngIf="i > 0"></div>
+            <div class="phase-step">
+              <div class="phase-circle">
+                <svg *ngIf="isPhaseCompleted(stage.id)" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                <span *ngIf="!isPhaseCompleted(stage.id) && deal.current_phase_number !== stage.id">{{ stage.id }}</span>
+                <div *ngIf="deal.current_phase_number === stage.id && !isPhaseCompleted(stage.id)" class="pulse-ring"></div>
+              </div>
+              <div class="phase-info">
+                <div class="phase-name">{{ stage.label }}</div>
+                <div class="phase-date" *ngIf="getCompletedAt(stage.id)">
+                  Completed {{ getCompletedAt(stage.id) | date:'MMM d, yyyy' }}
+                </div>
+                <div class="phase-active-tag" *ngIf="deal.current_phase_number === stage.id && !isPhaseCompleted(stage.id)">
+                  ● In Progress
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Current Phase Description -->
+        <div class="current-phase-callout" *ngIf="!deal.is_closed && deal.current_phase_description">
+          <div class="callout-label">Current Stage Note</div>
+          <p>{{ deal.current_phase_description }}</p>
+        </div>
+      </section>
+
+      <!-- ===== DOCUMENTS ===== -->
+      <section class="docs-section">
+        <h2 class="section-heading">
+          <span class="section-icon">📄</span>
+          Issued Documents
+        </h2>
+        <ng-container *ngIf="groupedDocuments.length > 0; else noDocs">
+          <div class="phase-doc-group" *ngFor="let group of groupedDocuments">
+            <h3 class="phase-doc-heading">Phase {{ group.phase }} &mdash; {{ getPhaseName(group.phase) }}</h3>
+            <div class="docs-grid">
+              <div class="doc-card" *ngFor="let doc of group.docs" (click)="doc.status !== 'draft' ? openDocument(doc) : null" [class.is-draft]="doc.status === 'draft'">
+                <div class="doc-type-icon">
+                  <ng-container *ngIf="doc.status !== 'draft'">📜</ng-container>
+                  <svg *ngIf="doc.status === 'draft'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="draft-spin"><line x1="12" y1="2" x2="12" y2="6"></line><line x1="12" y1="18" x2="12" y2="22"></line><line x1="4.93" y1="4.93" x2="7.76" y2="7.76"></line><line x1="16.24" y1="16.24" x2="19.07" y2="19.07"></line><line x1="2" y1="12" x2="6" y2="12"></line><line x1="18" y1="12" x2="22" y2="12"></line><line x1="4.93" y1="19.07" x2="7.76" y2="16.24"></line><line x1="16.24" y1="7.76" x2="19.07" y2="4.93"></line></svg>
+                </div>
+                <div class="doc-body">
+                  <div class="doc-type">{{ doc.doc_type }}</div>
+                  <div class="doc-ref" *ngIf="doc.status !== 'draft'">REF: {{ doc.doc_number }}</div>
+                  <div class="doc-ref" *ngIf="doc.status === 'draft'">Draft in Progress - Pending Seller Finalization</div>
+                </div>
+                <div class="doc-issued-tag" *ngIf="doc.status !== 'draft'">Issued</div>
+                <div class="doc-draft-tag" *ngIf="doc.status === 'draft'">Working</div>
+              </div>
+            </div>
+          </div>
+        </ng-container>
+        <ng-template #noDocs>
+          <div class="no-docs-state">
+            <div class="no-docs-icon">🗂️</div>
+            <p>No documents have been issued yet.</p>
+            <span>Documents will appear here once the exporter issues them.</span>
+          </div>
+        </ng-template>
+      </section>
+
+      <!-- ===== ACK SUCCESS ===== -->
+      <div class="ack-success-bar" *ngIf="deal.buyer_acknowledged_at">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="16 8 10 14 7 11"/></svg>
+        <div>
+          <strong>Terms Acknowledged</strong>
+          <span>On {{ deal.buyer_acknowledged_at | date:'medium' }}</span>
         </div>
       </div>
-      <ng-template #noDocs>
-        <div class="empty-docs">No documents issued yet.</div>
-      </ng-template>
-    </div>
 
+    </div><!-- end deal-content -->
   </main>
 
-  <!-- Error State -->
-  <div class="error-state" *ngIf="!loading && error">
-    <div class="error-icon">⚠️</div>
-    <h2>{{ error }}</h2>
-    <p>Please contact the exporter for a new tracking link.</p>
-    <a routerLink="/" class="btn-primary">GO TO REVOXIM HOME</a>
-  </div>
-
-  <!-- Loading State -->
-  <div class="loading-state" *ngIf="loading">
-    <div class="loader"></div>
-    <p>Verifying deal identity...</p>
-  </div>
-
-  <footer class="share-footer">
-    <div class="firm-tag" *ngIf="deal">
-      Shared by <strong>{{ deal.firm_name }}</strong>
-    </div>
-    <div class="powered-tag">Powered by <strong>Revoxim</strong> — Global Trade Management</div>
+  <!-- ====== FOOTER ====== -->
+  <footer class="page-footer" *ngIf="deal">
+    <span>Shared by <strong>{{ deal.firm_name || 'the Exporter' }}</strong></span>
+    <span class="footer-divider">·</span>
+    <span>Powered by <strong>Revoxim</strong> — Global Trade Management</span>
   </footer>
+
+  <!-- ====== DOCUMENT PREVIEW MODAL ====== -->
+  <div class="preview-modal-overlay" *ngIf="viewingDoc">
+    <div class="preview-modal-container" style="background: transparent; border: none; box-shadow: none;">
+      <div class="preview-modal-content" style="background: transparent; padding: 0;">
+        <div class="preview-a4-wrapper" style="box-shadow: none; max-width: 100%;">
+          <app-a4-document-preview 
+            *ngIf="viewingDoc" 
+            [doc]="viewingDoc"
+            [leadId]="deal?.id"
+            [parsedData]="parsedDocData" 
+            (close)="closeDocumentPreview()"
+            (download)="downloadCurrentDoc()">
+          </app-a4-document-preview>
+        </div>
+      </div>
+    </div>
+  </div>
+
 </div>

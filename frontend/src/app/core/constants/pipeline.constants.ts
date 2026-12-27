@@ -23,11 +23,11 @@ export const PIPELINE_STAGES: PipelineStage[] = [
     id: 2,
     label: 'Payment Arrangement',
     icon: '🏛️',
-    sub: 'TT / LC Confirmation',
-    advanceLabel: 'Payment confirmed',
+    sub: 'Payment & Contract Terms',
+    advanceLabel: 'Payment terms confirmed',
     crucial: true,
-    description: 'The buyer is arranging payment. If paying by TT Advance they will wire transfer the funds. If paying by Letter of Credit their bank will issue an LC to your bank. Wait for confirmation before proceeding.',
-    tip: 'CRITICAL: Do not produce or ship any goods until payment is confirmed. For LC payments, your bank must verify the instrument is operative and irrevocable.'
+    description: 'Payment terms are established. For Letter of Credit (UCP 600) or TT Advance, verify bank instrument or wire receipt before production. For DP and DA collections (URC 522), confirm the signed contract and buyer\'s destination collecting bank.',
+    tip: 'CRITICAL: For LC and TT Advance, do not produce or ship goods until payment instrument/wire is verified. For DP/DA, confirm the buyer\'s nominated collecting bank before commencing production.'
   },
   {
     id: 3,

@@ -1,0 +1,221 @@
+.stage-strip {
+  margin-bottom: 4px;
+}
+
+.stage-card {
+  background: var(--tos-surface);
+  border: 1px solid var(--tos-border);
+  border-radius: 16px;
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.stage-track {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.stage-track::-webkit-scrollbar {
+  display: none;
+}
+
+.stage-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 11px;
+  border-radius: 12px;
+  background: transparent;
+  border: 1.5px solid transparent;
+  color: var(--tos-text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  text-align: left;
+  transition: background 0.15s, border-color 0.15s, opacity 0.15s;
+}
+
+.stage-pill:hover {
+  background: var(--tos-surface-elevated);
+  opacity: 1;
+}
+
+.stage-pill.viewing {
+  background: var(--tos-surface-elevated);
+  border-color: var(--tos-accent);
+  color: var(--tos-text);
+}
+
+.stage-pill.future:not(.viewing) {
+  opacity: 0.58;
+}
+
+.stage-circle {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-size: 11.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--tos-surface-elevated);
+  border: 1px solid var(--tos-border-strong);
+  color: var(--tos-text-muted);
+}
+
+.stage-pill.completed .stage-circle {
+  background: var(--tos-teal);
+  border-color: var(--tos-teal);
+  color: #ffffff;
+}
+
+.stage-pill.active .stage-circle {
+  background: var(--tos-accent);
+  border-color: var(--tos-accent);
+  color: #ffffff;
+}
+
+.stage-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.stage-name {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--tos-text);
+}
+
+.stage-pill.viewing .stage-name {
+  font-weight: 700;
+}
+
+.stage-sub {
+  font-size: 10px;
+  color: var(--tos-text-subtle);
+  white-space: nowrap;
+}
+
+.stage-sub.current {
+  color: var(--tos-accent);
+  font-weight: 600;
+}
+
+.stage-connector {
+  flex: 1 1 14px;
+  min-width: 10px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--tos-border);
+}
+
+.stage-connector.done {
+  background: var(--tos-teal);
+}
+
+.stage-connector.current {
+  background: var(--tos-accent);
+}
+
+.preview-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--tos-surface-elevated);
+  border: 1px solid var(--tos-border);
+  font-size: 12px;
+  color: var(--tos-text-muted);
+}
+
+.btn-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--tos-accent);
+  cursor: pointer;
+}
+
+.btn-link:hover {
+  text-decoration: underline;
+}
+
+/* Closed Deal Card */
+.closed-card {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.closed-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.closed-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--tos-teal-soft);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  color: var(--tos-teal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.closed-title {
+  margin: 0 0 2px;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--tos-text);
+}
+
+.closed-sub {
+  margin: 0;
+  font-size: 12px;
+  color: var(--tos-text-muted);
+}
+
+.closed-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tos-btn-primary,
+.tos-btn-secondary {
+  padding: 8px 14px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tos-btn-primary {
+  background: var(--tos-accent);
+  border: 1px solid var(--tos-accent);
+  color: #ffffff;
+}
+
+.tos-btn-secondary {
+  background: var(--tos-surface-elevated);
+  border: 1px solid var(--tos-border);
+  color: var(--tos-text);
+}

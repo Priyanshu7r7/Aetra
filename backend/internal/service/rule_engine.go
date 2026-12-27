@@ -1,24 +1,107 @@
 package service
 
 import (
-	"encoding/json"
 	"errors"
+	"regexp"
 
+	"exim-backend/internal/compliance"
 	"exim-backend/internal/models"
 
 	"gorm.io/gorm"
 )
 
 type RuleEngineService struct {
-	db *gorm.DB
+	db            *gorm.DB
+	schemaBuilder *compliance.SchemaBuilder
+	engine        *compliance.DeterministicEngine
 }
 
 func NewRuleEngineService(db *gorm.DB) *RuleEngineService {
-	return &RuleEngineService{db: db}
+	return &RuleEngineService{
+		db:            db,
+		schemaBuilder: compliance.SharedSchemaBuilder(),
+		engine:        compliance.NewDeterministicEngine(),
+	}
+}
+
+// ResolveFirmDefaults loads pre-fillable standing exporter sector licenses from FirmProfile in O(K) time.
+func (s *RuleEngineService) ResolveFirmDefaults(firmID uint, uiSchema map[string]interface{}) map[string]string {
+	if s.db == nil || firmID == 0 || uiSchema == nil {
+		return map[string]string{}
+	}
+	var firm models.FirmProfile
+	if err := s.db.Select("firm_country, sector_licenses").Where("user_id = ?", firmID).First(&firm).Error; err != nil {
+		return map[string]string{}
+	}
+	return ResolveSchemaFirmDefaults(&firm, uiSchema)
+}
+
+// ResolveFirmCountry returns the uppercase ISO-2 legal domicile country for a firm.
+func (s *RuleEngineService) ResolveFirmCountry(firmID uint) string {
+	if s.db == nil || firmID == 0 {
+		return ""
+	}
+	var firm models.FirmProfile
+	if err := s.db.Select("firm_country").Where("user_id = ?", firmID).First(&firm).Error; err != nil {
+		return ""
+	}
+	return s.schemaBuilder.NormalizeCountry(firm.FirmCountry)
+}
+
+// GetSectorLicenseCatalog returns all localized exporter sector license fields across all 97 HS chapters for a country.
+func (s *RuleEngineService) GetSectorLicenseCatalog(countryCode string) []compliance.SchemaFieldDef {
+	return s.schemaBuilder.GetSectorLicenseCatalog(countryCode)
+}
+
+// GetComplianceMatrixWithCorridor dynamically resolves 4 LEGO blocks (Commodity, Origin, Dispatch, Destination, Bilateral)
+// in O(1) + O(L) time without monolithic database scanning loops.
+func (s *RuleEngineService) GetComplianceMatrixWithCorridor(hsCode, origin, dispatch, destinationCountry string) ([]string, map[string]interface{}, error) {
+	cleanHs := compliance.CleanHsCode(hsCode)
+	if len(cleanHs) < 2 {
+		return nil, nil, errors.New("invalid HS code: must be at least 2 digits")
+	}
+
+	// 1. Build Dynamic UI Schema (including dispatch_<key> re-exporter permits when Dispatch != Origin)
+	uiSchema := s.schemaBuilder.BuildSchemaWithDispatch(cleanHs, origin, dispatch, destinationCountry)
+
+	// 2. Resolve Statutory Document Requirements via DeterministicEngine
+	evalCtx := &compliance.EvaluationContext{
+		HsCode:             cleanHs,
+		CleanHs:            cleanHs,
+		OriginCountry:      origin,
+		DispatchCountry:    dispatch,
+		DestinationCountry: destinationCountry,
+	}
+	matrix := s.engine.Evaluate(evalCtx)
+
+	var finalDocs []string
+	seenDocs := make(map[string]bool)
+	for _, req := range matrix.Checklist {
+		docIdentifier := req.Name
+		if !seenDocs[docIdentifier] {
+			seenDocs[docIdentifier] = true
+			finalDocs = append(finalDocs, docIdentifier)
+		}
+	}
+
+	return finalDocs, uiSchema, nil
+}
+
+// GetComplianceMatrixWithOrigin maintains backwards-compatibility for callers without explicit dispatch country.
+func (s *RuleEngineService) GetComplianceMatrixWithOrigin(hsCode, origin, destinationCountry string) ([]string, map[string]interface{}, error) {
+	return s.GetComplianceMatrixWithCorridor(hsCode, origin, "", destinationCountry)
+}
+
+// GetComplianceMatrix maintains backwards-compatibility with legacy 2-parameter callers.
+func (s *RuleEngineService) GetComplianceMatrix(hsCode, destinationCountry string) ([]string, map[string]interface{}, error) {
+	return s.GetComplianceMatrixWithOrigin(hsCode, "", destinationCountry)
 }
 
 // GetArchetypeForHSCode recursively walks up the HS Code tree (8->6->4->2 digits) to find the most specific governing archetype for a destination.
 func (s *RuleEngineService) GetArchetypeForHSCode(hsCode string, destinationCountry string) (*models.ProductArchetype, error) {
+	// Sanitize: strip dots, spaces, dashes — accept any global format (8471.50, 8471-50-00, etc.)
+	hsCode = regexp.MustCompile(`[^0-9]`).ReplaceAllString(hsCode, "")
+
 	if len(hsCode) < 2 {
 		return nil, errors.New("invalid HS code: must be at least 2 digits")
 	}
@@ -48,59 +131,4 @@ func (s *RuleEngineService) GetArchetypeForHSCode(hsCode string, destinationCoun
 	}
 
 	return nil, errors.New("no archetype found")
-}
-
-// GetComplianceMatrix dynamically resolves and merges Global and Country-Specific trade requirements.
-func (s *RuleEngineService) GetComplianceMatrix(hsCode, destinationCountry string) ([]string, map[string]interface{}, error) {
-	var finalDocs []string
-	finalSchema := map[string]interface{}{
-		"type":       "object",
-		"properties": map[string]interface{}{},
-	}
-	docSet := make(map[string]bool)
-
-	// Helper to merge an archetype's rules
-	mergeArchetype := func(arch *models.ProductArchetype) {
-		if arch == nil {
-			return
-		}
-
-		// Merge Docs
-		var docs []string
-		if err := json.Unmarshal(arch.RequiredDocuments, &docs); err == nil {
-			for _, d := range docs {
-				if !docSet[d] {
-					docSet[d] = true
-					finalDocs = append(finalDocs, d)
-				}
-			}
-		}
-
-		// Merge Schema Properties
-		var schema map[string]interface{}
-		if err := json.Unmarshal(arch.UISchema, &schema); err == nil {
-			if props, ok := schema["properties"].(map[string]interface{}); ok {
-				finalProps := finalSchema["properties"].(map[string]interface{})
-				for k, v := range props {
-					finalProps[k] = v // Override or add property
-				}
-			}
-		}
-	}
-
-	// 1. Fetch Global Rule
-	globalArch, _ := s.GetArchetypeForHSCode(hsCode, "")
-	mergeArchetype(globalArch)
-
-	// 2. Fetch Country-Specific Rule (if destination is provided)
-	if destinationCountry != "" {
-		countryArch, _ := s.GetArchetypeForHSCode(hsCode, destinationCountry)
-		mergeArchetype(countryArch)
-	}
-
-	if globalArch == nil && (destinationCountry == "" || docSet == nil || len(docSet) == 0) {
-		return nil, nil, errors.New("no compliance rules found for this HS code")
-	}
-
-	return finalDocs, finalSchema, nil
 }

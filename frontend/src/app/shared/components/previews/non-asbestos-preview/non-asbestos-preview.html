@@ -1,0 +1,342 @@
+<div class="non-asbestos-wrapper">
+  <div class="a4-sheet" [class.watermarked]="isDraft()">
+    <!-- Top Content Area -->
+    <div>
+      <!-- 1. Exporter Letterhead -->
+      <div class="letterhead-bar">
+        <div class="shipper-logo-wrapper">
+          <img *ngIf="parsedData?.firm_logo_path || parsedData?.seller_logo"
+            [src]="getImageUrl(parsedData?.firm_logo_path || parsedData?.seller_logo)" class="shipper-logo"
+            alt="Logo" />
+          <div *ngIf="!parsedData?.firm_logo_path && !parsedData?.seller_logo" class="shipper-text-logo">
+            {{ parsedData?.shipper_name || parsedData?.seller_name || 'REVOXIM' }}
+          </div>
+        </div>
+        <div class="shipper-details">
+          <div class="shipper-name">{{ getValue('shipper_name', getValue('seller_name')) }}</div>
+          <div>{{ getValue('shipper_address', getValue('seller_address')) }}</div>
+          <div>
+            Phone: {{ getValue('shipper_phone', getValue('seller_phone', '—')) }} | Email: {{ getValue('shipper_email', getValue('seller_email', '—')) }}
+          </div>
+          <div *ngIf="parsedData?.shipper_tax_id || parsedData?.seller_tax_id">
+            Tax / IEC / Registration No: <strong>{{ parsedData.shipper_tax_id || parsedData.seller_tax_id }}</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. Document Title Banner -->
+      <div class="doc-title-block">
+        <div class="doc-title-main">
+          <div class="doc-title">{{ getValue('doc_title', 'STATUTORY DECLARATION OF NIL ASBESTOS CONTENT') }}</div>
+          <div class="doc-subtitle">
+            <app-inline-doc-field
+              [value]="getValue('doc_subtitle', 'Pursuant to Regulation 4C of the Customs (Prohibited Imports) Regulations 1956 & ABF Standards')"
+              [rawValue]="parsedData?.doc_subtitle" placeholder="Applicable regulation / standard"
+              [editable]="inlineEditable" [editAll]="isFieldEditMode"
+              (commit)="commitField('doc_subtitle', $event)"></app-inline-doc-field>
+          </div>
+        </div>
+        <div class="doc-meta-badge">
+          <span class="abf-badge">
+            <app-inline-doc-field [value]="getValue('badge_label', 'ABF REG 4C COMPLIANT')"
+              [rawValue]="parsedData?.badge_label" placeholder="Regulation Badge"
+              [editable]="inlineEditable" [editAll]="isFieldEditMode" [bold]="true"
+              (commit)="commitField('badge_label', $event)"></app-inline-doc-field>
+          </span>
+          <div class="doc-meta-num">DOC NO: {{ getValue('doc_number') }}</div>
+          <div class="doc-meta-date">DATE: {{ getValue('date', getValue('doc_date', getValue('today_str', '—'))) }}</div>
+        </div>
+      </div>
+
+      <!-- 3. Declarant & Consignee Grid -->
+      <div class="party-grid">
+        <div class="party-card">
+          <div class="party-label">Declarant / Exporter / Manufacturer</div>
+          <div class="party-name">{{ getValue('shipper_name', getValue('seller_name')) }}</div>
+          <div class="party-address">{{ getValue('shipper_address', getValue('seller_address')) }}</div>
+          <div class="party-role">
+            Role:
+            <app-inline-doc-field [value]="getValue('declarant_role', 'Manufacturer & Direct Exporter')"
+              [rawValue]="parsedData?.declarant_role" placeholder="Manufacturer / Exporter Role"
+              [editable]="inlineEditable" [editAll]="isFieldEditMode" [bold]="true"
+              (commit)="commitField('declarant_role', $event)"></app-inline-doc-field>
+          </div>
+        </div>
+        <div class="party-card">
+          <div class="party-label">Consignee / Importer / Notify Party</div>
+          <div class="party-name">{{ getValue('consignee_name', getValue('buyer_name', '—')) }}</div>
+          <div class="party-address">{{ getValue('consignee_address', getValue('buyer_address', '—')) }}</div>
+          <div class="party-role">
+            Destination: <strong>{{ getValue('destination_country', getValue('consignee_country', 'Australia')) }}</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. Consignment Particulars Grid -->
+      <div class="info-grid">
+        <div class="info-cell">
+          <div class="info-label">Commercial Invoice Ref</div>
+          <div class="info-val">
+            <app-inline-doc-field [value]="getValue('invoice_number', '—')" [rawValue]="parsedData?.invoice_number"
+              placeholder="Invoice Ref" [editable]="inlineEditable" [editAll]="isFieldEditMode" [bold]="true"
+              (commit)="commitField('invoice_number', $event)"></app-inline-doc-field>
+          </div>
+        </div>
+        <div class="info-cell">
+          <div class="info-label">Bill of Lading / AWB No</div>
+          <div class="info-val">
+            <app-inline-doc-field [value]="getValue('bl_number', '—')" [rawValue]="parsedData?.bl_number"
+              placeholder="B/L or AWB No" [editable]="inlineEditable" [editAll]="isFieldEditMode" [bold]="true"
+              (commit)="commitField('bl_number', $event)"></app-inline-doc-field>
+          </div>
+        </div>
+        <div class="info-cell">
+          <div class="info-label">Vessel / Voyage</div>
+          <div class="info-val">
+            <app-inline-doc-field [value]="getValue('vessel_name', '—')" [rawValue]="parsedData?.vessel_name"
+              placeholder="Vessel Name" [editable]="inlineEditable" [editAll]="isFieldEditMode" [bold]="true"
+              (commit)="commitField('vessel_name', $event)"></app-inline-doc-field>
+            {{ getValue('voyage_number') !== '—' ? ' / ' + getValue('voyage_number') : '' }}
+          </div>
+        </div>
+        <div class="info-cell">
+          <div class="info-label">Port of Loading</div>
+          <div class="info-val">
+            <app-inline-doc-field [value]="getValue('port_of_loading', '—')" [rawValue]="parsedData?.port_of_loading"
+              placeholder="POL" [editable]="inlineEditable" [editAll]="isFieldEditMode" [bold]="true"
+              (commit)="commitField('port_of_loading', $event)"></app-inline-doc-field>
+          </div>
+        </div>
+        <div class="info-cell">
+          <div class="info-label">Port of Discharge</div>
+          <div class="info-val">
+            <app-inline-doc-field [value]="getValue('port_of_discharge', '—')" [rawValue]="parsedData?.port_of_discharge"
+              placeholder="POD" [editable]="inlineEditable" [editAll]="isFieldEditMode" [bold]="true"
+              (commit)="commitField('port_of_discharge', $event)"></app-inline-doc-field>
+          </div>
+        </div>
+        <div class="info-cell">
+          <div class="info-label">Commodity Description</div>
+          <div class="info-val">
+            <app-inline-doc-field [value]="getValue('product_name', '—')" [rawValue]="parsedData?.product_name"
+              placeholder="Commodity description" [editable]="inlineEditable" [editAll]="isFieldEditMode" [bold]="true"
+              (commit)="commitField('product_name', $event)"></app-inline-doc-field>
+          </div>
+        </div>
+        <div class="info-cell">
+          <div class="info-label">Harmonized Tariff (HS Code)</div>
+          <div class="info-val"><code>{{ getValue('hs_code', '—') }}</code></div>
+        </div>
+        <div class="info-cell">
+          <div class="info-label">Total Packages &amp; Gross Weight</div>
+          <div class="info-val">{{ getValue('total_packages', '—') }} Pkgs | {{ getValue('gross_weight', '—') }}</div>
+        </div>
+      </div>
+
+      <!-- 5. Statutory Declaration Clauses Box -->
+      <div class="statutory-box">
+        <div class="statutory-heading">
+          <span>Statutory Declaration of Nil Asbestos Content</span>
+          <span class="zero-badge">
+            <app-inline-doc-field [value]="getValue('zero_badge', 'ZERO TOLERANCE (0.00%) ENFORCED')"
+              [rawValue]="parsedData?.zero_badge" placeholder="Tolerance Badge"
+              [editable]="inlineEditable" [editAll]="isFieldEditMode" [bold]="true"
+              (commit)="commitField('zero_badge', $event)"></app-inline-doc-field>
+          </span>
+        </div>
+        <div class="statutory-clause">
+          <app-inline-doc-field [value]="getValue('clause_1_text', getDefaultClauseText(1))"
+            [rawValue]="parsedData?.clause_1_text" placeholder="Enter Clause 1 wording"
+            [editable]="inlineEditable" [editAll]="isFieldEditMode" [multiline]="true"
+            (commit)="commitField('clause_1_text', $event)"></app-inline-doc-field>
+        </div>
+        <div class="statutory-clause">
+          <app-inline-doc-field [value]="getValue('clause_2_text', getDefaultClauseText(2))"
+            [rawValue]="parsedData?.clause_2_text" placeholder="Enter Clause 2 wording"
+            [editable]="inlineEditable" [editAll]="isFieldEditMode" [multiline]="true"
+            (commit)="commitField('clause_2_text', $event)"></app-inline-doc-field>
+        </div>
+        <div class="statutory-clause">
+          <app-inline-doc-field [value]="getValue('clause_3_text', getDefaultClauseText(3))"
+            [rawValue]="parsedData?.clause_3_text" placeholder="Enter Clause 3 wording"
+            [editable]="inlineEditable" [editAll]="isFieldEditMode" [multiline]="true"
+            (commit)="commitField('clause_3_text', $event)"></app-inline-doc-field>
+        </div>
+        <div class="statutory-clause">
+          <app-inline-doc-field [value]="getValue('clause_4_text', getDefaultClauseText(4))"
+            [rawValue]="parsedData?.clause_4_text" placeholder="Enter Clause 4 wording"
+            [editable]="inlineEditable" [editAll]="isFieldEditMode" [multiline]="true"
+            (commit)="commitField('clause_4_text', $event)"></app-inline-doc-field>
+        </div>
+      </div>
+
+      <!-- 6. Prohibited Minerals Schedule Table -->
+      <div class="schedule-section">
+        <div class="section-header-row">
+          <div class="section-title">
+            <app-inline-doc-field [value]="getValue('schedule_title', 'Statutory Schedule of Prohibited Asbestos Minerals (ABF Reg 4C)')"
+              [rawValue]="parsedData?.schedule_title" placeholder="Schedule Heading"
+              [editable]="inlineEditable" [editAll]="isFieldEditMode" [bold]="true"
+              (commit)="commitField('schedule_title', $event)"></app-inline-doc-field>
+          </div>
+          <div class="table-actions" *ngIf="inlineEditable && isFieldEditMode">
+            <button type="button" class="mini-btn" (click)="addMineralRow()">+ Add Row</button>
+            <button type="button" class="mini-btn subtle" (click)="resetDefaultMinerals()">Reset Reg 4C</button>
+          </div>
+        </div>
+        <table class="schedule-table">
+          <thead>
+            <tr>
+              <th style="width: 26%;">Mineral Silicate Classification</th>
+              <th style="width: 27%;">Common Industrial Name</th>
+              <th style="width: 25%;">Chemical Abstracts Service (CAS)</th>
+              <th style="width: 22%; text-align: center;">Verified Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let m of prohibitedMinerals; let i = index">
+              <td>
+                <app-inline-doc-field [value]="m.name || m.Name || '—'" [rawValue]="m.name || m.Name"
+                  placeholder="Mineral Name" [editable]="inlineEditable" [editAll]="isFieldEditMode" [bold]="true"
+                  (commit)="commitMineralCell(i, 'name', $event)"></app-inline-doc-field>
+              </td>
+              <td>
+                <app-inline-doc-field [value]="m.common || m.Common || '—'" [rawValue]="m.common || m.Common"
+                  placeholder="Common Name" [editable]="inlineEditable" [editAll]="isFieldEditMode"
+                  (commit)="commitMineralCell(i, 'common', $event)"></app-inline-doc-field>
+              </td>
+              <td>
+                <code>
+                  <app-inline-doc-field [value]="m.cas_number || m.CasNumber || '—'" [rawValue]="m.cas_number || m.CasNumber"
+                    placeholder="CAS No." [editable]="inlineEditable" [editAll]="isFieldEditMode"
+                    (commit)="commitMineralCell(i, 'cas_number', $event)"></app-inline-doc-field>
+                </code>
+              </td>
+              <td style="text-align: center;">
+                <span class="nil-tag">
+                  <app-inline-doc-field [value]="getMineralStatus(m)" [rawValue]="getMineralStatus(m)"
+                    placeholder="e.g. NIL (0.00%)" [editable]="inlineEditable" [editAll]="isFieldEditMode" [bold]="true"
+                    (commit)="commitMineralCell(i, 'status', $event)"></app-inline-doc-field>
+                </span>
+                <button *ngIf="inlineEditable && isFieldEditMode && prohibitedMinerals.length > 1"
+                  type="button" class="row-del-btn" title="Remove row" (click)="removeMineralRow(i)">×</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 7. Container Identification -->
+      <div class="containers-section">
+        <div class="section-title">Container &amp; Cargo Securing Identification</div>
+        <table class="container-table">
+          <thead>
+            <tr>
+              <th style="width: 8%;">Item</th>
+              <th style="width: 28%;">Container Number</th>
+              <th style="width: 24%;">Seal Number</th>
+              <th style="width: 25%;">Container / Equipment Type</th>
+              <th style="width: 15%; text-align: right;">Packages</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let c of containers; let i = index">
+              <td>{{ c.index || c.Index || (i + 1) }}</td>
+              <td>
+                <app-inline-doc-field [value]="getContainerNo(c)" [rawValue]="getContainerNo(c)"
+                  placeholder="Container No." [editable]="inlineEditable" [editAll]="isFieldEditMode" [bold]="true"
+                  (commit)="commitContainerCell(i, 'container_number', $event)"></app-inline-doc-field>
+              </td>
+              <td>
+                <app-inline-doc-field [value]="getSealNo(c)" [rawValue]="getSealNo(c)"
+                  placeholder="Seal No." [editable]="inlineEditable" [editAll]="isFieldEditMode"
+                  (commit)="commitContainerCell(i, 'seal_number', $event)"></app-inline-doc-field>
+              </td>
+              <td>
+                <app-inline-doc-field [value]="getContainerType(c)" [rawValue]="getContainerType(c)"
+                  placeholder="Equipment Type" [editable]="inlineEditable" [editAll]="isFieldEditMode"
+                  (commit)="commitContainerCell(i, 'container_type', $event)"></app-inline-doc-field>
+              </td>
+              <td style="text-align: right;">{{ getPackageCount(c) }} {{ getPackageType(c) }}</td>
+            </tr>
+            <tr *ngIf="containers.length === 0">
+              <td>1</td>
+              <td>
+                <app-inline-doc-field [value]="getValue('container_number', 'MSCU-8829104')"
+                  [rawValue]="parsedData?.container_number" placeholder="Container No."
+                  [editable]="inlineEditable" [editAll]="isFieldEditMode" [bold]="true"
+                  (commit)="commitContainerCell(0, 'container_number', $event)"></app-inline-doc-field>
+              </td>
+              <td>
+                <app-inline-doc-field [value]="getValue('seal_no', 'SEAL-VERIFIED')"
+                  [rawValue]="parsedData?.seal_no" placeholder="Seal No."
+                  [editable]="inlineEditable" [editAll]="isFieldEditMode"
+                  (commit)="commitContainerCell(0, 'seal_number', $event)"></app-inline-doc-field>
+              </td>
+              <td>
+                <app-inline-doc-field value="40' High Cube Dry Standard"
+                  placeholder="Equipment Type" [editable]="inlineEditable" [editAll]="isFieldEditMode"
+                  (commit)="commitContainerCell(0, 'container_type', $event)"></app-inline-doc-field>
+              </td>
+              <td style="text-align: right;">{{ getValue('total_packages', '100') }} {{ getValue('package_type', 'Cartons') }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 8. Testing Verification Bar -->
+      <div class="testing-bar">
+        <strong>Testing / Lab Report Verification:</strong>
+        <app-inline-doc-field
+          [value]="getValue('test_report_number', 'N/A — Raw Materials Nil-Asbestos Declaration')"
+          [rawValue]="parsedData?.test_report_number" placeholder="Enter NATA / ILAC Lab Report No. or Justification"
+          [editable]="inlineEditable" [editAll]="isFieldEditMode"
+          (commit)="commitField('test_report_number', $event)"></app-inline-doc-field>
+        &nbsp;|&nbsp;
+        <strong>Testing Lab / Quality System:</strong>
+        <app-inline-doc-field
+          [value]="getValue('testing_laboratory', 'Manufacturer Direct Quality Assurance System')"
+          [rawValue]="parsedData?.testing_laboratory" placeholder="Accredited Lab or QA System"
+          [editable]="inlineEditable" [editAll]="isFieldEditMode" [bold]="true"
+          (commit)="commitField('testing_laboratory', $event)"></app-inline-doc-field>
+      </div>
+    </div>
+
+    <!-- 9. Signature & Execution Footer -->
+    <div class="footer-grid">
+      <div class="legal-disclaimer">
+        <strong>STATUTORY JURISDICTION &amp; GOVERNING LAW:</strong><br />
+        This document constitutes a binding statutory declaration for international customs clearance and banking negotiation under ICC UCP 600 Art. 14. Any false, misleading, or fraudulent declaration of asbestos content constitutes a federal offense under the Customs Act 1901 (Cth) Section 233 and international maritime commercial codes.
+        <div style="margin-top: 3px; font-size: 5.5pt; color: #94a3b8;">
+          Document Ref: {{ getValue('doc_number') }} • System Verification Hash: <code>{{ getValue('verification_hash', 'REV-SEC-VERIFIED') }}</code> • Revoxim Trade OS
+        </div>
+      </div>
+      <div class="signature-box">
+        <div class="gate-auth-media">
+          <div>
+            <img *ngIf="parsedData?.firm_signature_path || parsedData?.seller_signature"
+              [src]="getImageUrl(parsedData?.firm_signature_path || parsedData?.seller_signature)" class="sig-img" alt="Signature" />
+          </div>
+          <div>
+            <img *ngIf="parsedData?.firm_stamp_path || parsedData?.seller_stamp"
+              [src]="getImageUrl(parsedData?.firm_stamp_path || parsedData?.seller_stamp)" class="stamp-img" alt="Stamp" />
+          </div>
+        </div>
+        <div class="sig-title">
+          <app-inline-doc-field [value]="getValue('signatory_name', 'AUTHORIZED REPRESENTATIVE')"
+            [rawValue]="parsedData?.signatory_name" placeholder="Signatory Name"
+            [editable]="inlineEditable" [editAll]="isFieldEditMode" [bold]="true"
+            (commit)="commitField('signatory_name', $event)"></app-inline-doc-field>
+        </div>
+        <div class="sig-sub">
+          <app-inline-doc-field [value]="getValue('signatory_title', 'Head of Quality Assurance & Export Compliance')"
+            [rawValue]="parsedData?.signatory_title" placeholder="Role / Designation"
+            [editable]="inlineEditable" [editAll]="isFieldEditMode"
+            (commit)="commitField('signatory_title', $event)"></app-inline-doc-field>
+        </div>
+        <div class="sig-sub">For and on behalf of <strong>{{ getValue('firm_name', getValue('shipper_name', getValue('seller_name'))) }}</strong></div>
+        <div class="sig-sub">Date of Execution: {{ getValue('signature_date', getValue('date', getValue('today_str', '—'))) }}</div>
+      </div>
+    </div>
+  </div>
+</div>

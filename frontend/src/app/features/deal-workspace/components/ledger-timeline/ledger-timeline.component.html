@@ -1,0 +1,128 @@
+<div class="timeline-shell">
+  <div class="controls-bar">
+    <div class="tabs-row">
+      <button
+        *ngFor="let tab of filterTabs"
+        type="button"
+        class="tab-pill"
+        [class.active]="store.filterKey() === tab.key"
+        (click)="store.filterKey.set(tab.key)"
+      >
+        {{ tab.label }}
+      </button>
+    </div>
+
+    <input
+      type="text"
+      class="search-box"
+      [ngModel]="store.searchQuery()"
+      (ngModelChange)="store.searchQuery.set($event)"
+      placeholder="Search updates..."
+    />
+  </div>
+
+  <div class="empty-box" *ngIf="store.filteredEvents().length === 0">
+    No updates yet. Write a quick call or WhatsApp update above to keep track of everything cleanly.
+  </div>
+
+  <div class="stream-list">
+    <div
+      *ngFor="let ev of store.filteredEvents()"
+      class="update-card"
+      [class.system-card]="isImmutable(ev)"
+      [class.retracted]="ev.status === 'RETRACTED'"
+      [class.amended]="ev.status === 'AMENDED'"
+      (click)="toggleExpand(ev.id)"
+    >
+      <div class="card-top">
+        <div class="badges">
+          <span class="badge" [class.system]="isImmutable(ev)">{{ channelBadgeLabel(ev) }}</span>
+          <span class="tag dir" *ngIf="!isImmutable(ev) && ev.direction === 'INBOUND'">From buyer</span>
+          <span class="tag warn" *ngIf="ev.is_backdated">Logged late</span>
+          <span class="tag ret" *ngIf="ev.status === 'RETRACTED'">Removed</span>
+          <span class="tag amnd" *ngIf="ev.status === 'AMENDED'">Updated</span>
+          <span class="tag amnd" *ngIf="ev.amended_from_id">Correction</span>
+        </div>
+        <span class="time-stamp">{{ (ev.occurred_at || ev.created_at) | date:'d MMM y · h:mm a' }}</span>
+      </div>
+
+      <div class="summary-line" [class.strike]="ev.status === 'RETRACTED'">
+        {{ ev.summary }}
+      </div>
+
+      <div class="diff-chips" *ngIf="getDiffs(ev).length > 0">
+        <span class="diff-pill" *ngFor="let d of getDiffs(ev)">
+          <strong>{{ d.label }}:</strong> {{ d.old || 'None' }} &rarr; {{ d.new || 'None' }}
+        </span>
+      </div>
+
+      <div class="card-foot">
+        <span class="author-lbl">{{ friendlyActor(ev) }}</span>
+        <span *ngIf="ev.counterparty_contact">&middot; With {{ ev.counterparty_contact }}</span>
+        <span *ngIf="ev.evidence_file_name" class="attach-chip">📎 {{ ev.evidence_file_name }}</span>
+        <span class="expand-hint">{{ expandedIds.has(ev.id) ? 'Less ▴' : 'Details ▾' }}</span>
+      </div>
+
+      <!-- Expanded Details (Progressive Disclosure for Audit Seal & Edits) -->
+      <div class="expanded-body" *ngIf="expandedIds.has(ev.id)" (click)="$event.stopPropagation()">
+        <div class="detail-row" *ngIf="ev.remarks">
+          <span class="detail-lbl">Extra context:</span> {{ ev.remarks }}
+        </div>
+        <div class="detail-row quote" *ngIf="ev.buyer_response">
+          <span class="detail-lbl">Their reply:</span> {{ ev.buyer_response }}
+        </div>
+        <div class="detail-row" *ngIf="ev.next_action">
+          <span class="detail-lbl">Reminder set:</span> {{ ev.next_action }}
+          <span *ngIf="ev.follow_up_date">(Due {{ ev.follow_up_date | date:'d MMM y' }})</span>
+        </div>
+        <div class="detail-row" *ngIf="ev.retraction_reason">
+          <span class="detail-lbl">Removal reason:</span> {{ ev.retraction_reason }}
+        </div>
+
+        <div class="evidence-row" *ngIf="ev.evidence_file_name">
+          <button type="button" class="evidence-btn" (click)="downloadEvidence(ev, $event)">
+            Download {{ ev.evidence_file_name }}
+          </button>
+        </div>
+
+        <div class="audit-meta">
+          <span>Recorded {{ ev.recorded_at | date:'d MMM y · HH:mm':'UTC' }} UTC</span>
+          <span>Ref #{{ ev.seq_no }}</span>
+          <span *ngIf="isImmutable(ev)">🔒 Protected system record</span>
+          <span class="mono" *ngIf="ev.event_hash">Seal: {{ ev.event_hash | slice:0:12 }}</span>
+        </div>
+
+        <!-- Edit Correction (active user comms only) -->
+        <div class="inline-panel" *ngIf="amendingId === ev.id">
+          <input type="text" [(ngModel)]="amendSummary" placeholder="Corrected update summary">
+          <input type="text" [(ngModel)]="amendBuyerResponse" placeholder="Their reply (optional)">
+          <input type="text" [(ngModel)]="amendRemarks" placeholder="Note about this correction">
+          <div class="inline-actions">
+            <button type="button" class="btn-sm primary" (click)="submitAmend(ev, $event)">Save Correction</button>
+            <button type="button" class="btn-sm" (click)="amendingId = null">Cancel</button>
+          </div>
+        </div>
+
+        <!-- Soft Remove (active user comms only) -->
+        <div class="inline-panel" *ngIf="retractingId === ev.id">
+          <input type="text" [(ngModel)]="retractReason" placeholder="Optional reason for removing this update">
+          <div class="inline-actions">
+            <button type="button" class="btn-sm danger" (click)="confirmRetract(ev, $event)">Confirm Remove</button>
+            <button type="button" class="btn-sm" (click)="retractingId = null">Cancel</button>
+          </div>
+        </div>
+
+        <div class="card-footer-actions" *ngIf="!isImmutable(ev) && ev.status === 'ACTIVE'">
+          <button type="button" class="text-action" (click)="startAmend(ev, $event)">Edit correction</button>
+          <button type="button" class="text-action danger" (click)="startRetract(ev, $event)">Remove</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="load-more-wrap" *ngIf="store.hasMore()">
+    <button type="button" class="load-more-btn" [disabled]="store.loading()" (click)="loadMore.emit()">
+      {{ store.loading() ? 'Loading...' : 'Show older updates' }}
+    </button>
+  </div>
+</div>

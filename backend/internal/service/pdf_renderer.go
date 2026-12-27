@@ -78,7 +78,7 @@ func RenderDocumentPDF(doc *models.GeneratedDocument, _ *models.FirmProfile) ([]
 	setupUniversalFooter(pdf, doc.DocNumber, firm)
 
 	pdf.AddPage()
-	if doc.DocType == "ProformaInvoice" || doc.DocType == "CommercialInvoice" || doc.DocType == "PackingList" || doc.DocType == "ShippingInstructions" || doc.DocType == "CertificateOfOrigin" || doc.DocType == "BillOfExchange" || doc.DocType == "BankCoverLetter" || doc.DocType == "Quotation" || doc.DocType == "SalesContract" || doc.DocType == "NonDgDeclaration" || doc.DocType == "ShippingBillDataSheet" || doc.DocType == "RodtepClaimSheet" || doc.DocType == "LcComplianceReport" {
+	if doc.DocType == "CommercialInvoice" || doc.DocType == "PackingList" || doc.DocType == "CertificateOfOrigin" || doc.DocType == "BillOfExchange" || doc.DocType == "BankCoverLetter" || doc.DocType == "NonDgDeclaration" || doc.DocType == "DangerousGoodsDeclaration" || doc.DocType == "ShippingBillDataSheet" || doc.DocType == "RodtepClaimSheet" || doc.DocType == "LcComplianceReport" {
 		pdf.SetMargins(18, 15, 18)
 	} else {
 		pdf.SetMargins(20, 15, 20)
@@ -88,34 +88,26 @@ func RenderDocumentPDF(doc *models.GeneratedDocument, _ *models.FirmProfile) ([]
 
 	// Routing specific documents
 	switch doc.DocType {
-	case "ProformaInvoice":
-		renderProformaInvoicePDF(pdf, data, firm)
 	case "CommercialInvoice":
 		renderCommercialInvoicePDF(pdf, data, firm)
-	case "PackingList":
-		renderPackingListPDF(pdf, data, firm)
-	case "ShippingInstructions":
-		renderShippingInstructionsPDF(pdf, data, firm)
 	case "CertificateOfOrigin":
 		renderCertificateOfOriginPDF(pdf, data, firm)
 	case "BillOfExchange":
 		renderBillOfExchangePDF(pdf, data, firm)
 	case "NonDgDeclaration":
 		renderNonDgDeclarationPDF(pdf, data, firm)
+	case "DangerousGoodsDeclaration":
+		renderDangerousGoodsDeclarationPDF(pdf, data, firm)
 	case "ShippingBillDataSheet":
 		renderShippingBillDataSheetPDF(pdf, data, firm)
 	case "RodtepClaimSheet":
 		renderRodtepClaimSheetPDF(pdf, data, firm)
-	case "SalesContract":
-		renderSalesContractPDF(pdf, data, firm)
 	case "BankCoverLetter":
 		renderBankCoverLetterPDF(pdf, data, firm)
-	case "Quotation":
-		renderQuotationPDF(pdf, data, firm)
 	case "LcComplianceReport":
 		renderLcComplianceReportPDF(pdf, data, firm)
 	default:
-		// Standard flow (Quotation)
+		// Standard flow
 		renderUniversalBuyerSeller(pdf, data, firm)
 		renderUniversalProductTable(pdf, data, doc.DocType)
 		renderTermsBlock(doc.DocType, pdf, data)
@@ -236,7 +228,11 @@ func renderUniversalProductTable(pdf *RevoximPdf, data map[string]interface{}, d
 	pdf.CellFormat(wDesc, 7, "Description", "1", 0, "L", true, 0, "")
 	pdf.CellFormat(wHs, 7, "HS Code", "1", 0, "C", true, 0, "")
 	pdf.CellFormat(wQty, 7, "Quantity", "1", 0, "C", true, 0, "")
-	pdf.CellFormat(wPrc, 7, "Unit Price", "1", 0, "C", true, 0, "")
+	unitHeader := safeStr(data, "unit_header", "Unit Price")
+	if strings.HasPrefix(unitHeader, "RATE PER ") {
+		unitHeader = "Rate per " + unitHeader[9:]
+	}
+	pdf.CellFormat(wPrc, 7, unitHeader, "1", 0, "C", true, 0, "")
 	pdf.CellFormat(wTot, 7, "Total", "1", 1, "C", true, 0, "")
 
 	pdf.SetFillColor(250, 250, 250) // Very light grey shading for row 1
@@ -445,7 +441,7 @@ func renderSignatureBlockLastPage(pdf *RevoximPdf, firm *models.FirmProfile, doc
 }
 
 func renderDraftWatermark(pdf *RevoximPdf, status string) {
-	if status == "final" {
+	if status == "final" || status == "finalized" {
 		return
 	}
 
@@ -501,10 +497,14 @@ func docTypeTitle(docType string) string {
 		"CertificateOfOrigin":   "CERTIFICATE OF ORIGIN",
 		"BillOfExchange":        "BILL OF EXCHANGE",
 		"BankCoverLetter":       "BANK COVER LETTER",
-		"NonDgDeclaration":      "NON-DANGEROUS GOODS DECLARATION",
+		"NonDgDeclaration":          "NON-DANGEROUS GOODS DECLARATION",
+		"DangerousGoodsDeclaration": "DANGEROUS GOODS DECLARATION (IMO MDGF)",
 		"ShippingBillDataSheet": "SHIPPING BILL DATA SHEET",
 		"RodtepClaimSheet":      "RoDTEP CLAIM SHEET",
 		"LcComplianceReport":    "LC COMPLIANCE REPORT",
+		"WarehouseRelease":      "WAREHOUSE / FACTORY GATE RELEASE NOTE",
+		"ShippingAdvice":        "NOTICE OF SHIPMENT (SHIPPING ADVICE)",
+		"RexStatement":          "EU REX STATEMENT ON ORIGIN",
 	}
 	if t, ok := titles[docType]; ok {
 		return t

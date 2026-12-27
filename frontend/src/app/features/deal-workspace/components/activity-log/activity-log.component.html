@@ -1,203 +1,267 @@
-<div class="activity-section" id="activity-log-section" *ngIf="product">
-  
-  <!-- Section Header Row -->
-  <div class="section-header-row">
-    <div class="header-left">
-      <h2 class="section-title-main">Activity log</h2>
-      <span class="entry-count">{{ product.activities?.length || 0 }} activities</span>
+<div class="ledger-shell" id="activity-log-section" *ngIf="product">
+
+  <!-- TOP COMMAND BAR -->
+  <div class="ledger-header-row">
+    <div class="ledger-title-group">
+      <h2 class="ledger-title">Deal Compliance &amp; Comms Ledger</h2>
+      <span class="entry-count">{{ sourceEvents.length }} entries</span>
+      <span class="chain-pill" *ngIf="chainReport" [class.valid]="chainReport.valid"
+        [class.invalid]="!chainReport.valid"
+        [title]="chainReport.valid ? 'Latest chain hash: ' + (chainReport.head_hash || 'genesis') : (chainReport.reason || 'Integrity warning')">
+        {{ chainReport.valid ? '🔒 Chain Verified · ' + chainReport.total_events + ' sealed' : '⚠️ Chain Warning #' +
+        chainReport.broken_at_seq }}
+      </span>
       <span class="stale-pill" *ngIf="isActivityStale()">No update in {{ getDaysSinceLastActivity() }} days</span>
     </div>
-    <div class="header-right">
-      <a class="export-link" 
-         [class.disabled]="isDiaryExporting"
-         [style.pointer-events]="isDiaryExporting ? 'none' : 'auto'"
-         [style.opacity]="isDiaryExporting ? '0.5' : '1'"
-         (click)="exportDiaryPdf()">
-        {{ isDiaryExporting ? 'Exporting...' : 'Export diary PDF →' }}
-      </a>
+
+    <div class="export-dropdown-wrap">
+      <button class="btn-export-trigger" type="button" [disabled]="!!exportingMode"
+        (click)="showExportMenu = !showExportMenu">
+        {{ exportingMode ? 'Generating PDF...' : 'Export Audit Pack ▾' }}
+      </button>
+      <div class="export-menu" *ngIf="showExportMenu">
+        <button type="button" class="export-option" (click)="exportAuditPack('external')">
+          <span class="opt-title">🏦 External / Bank / Arbitration Pack</span>
+          <span class="opt-sub">Verified comms, diffs &amp; doc hashes — team notes strictly redacted</span>
+        </button>
+        <button type="button" class="export-option" (click)="exportAuditPack('internal')">
+          <span class="opt-title">🔒 Full Internal Compliance Audit Pack</span>
+          <span class="opt-sub">Includes internal notes, commitments, backdate flags &amp; SHA-256 chain</span>
+        </button>
+      </div>
     </div>
   </div>
 
-  <div class="activity-two-column-layout">
-    
-    <!-- LEFT COLUMN: Form -->
-    <div class="activity-form-column">
-      
-      <!-- Collapsed State: Pills Only -->
-      <div class="collapsed-form-state" *ngIf="!isFormExpanded">
-        <div class="quick-log-pills">
-          <button class="quick-pill" (click)="quickLog('Called buyer')">📞 Called buyer</button>
-          <button class="quick-pill" (click)="quickLog('Emailed buyer')">📧 Emailed buyer</button>
-          <button class="quick-pill" (click)="quickLog('WhatsApp')">💬 WhatsApp</button>
-          <button class="quick-pill" (click)="quickLog('Video call')">🎥 Video call</button>
-          <button class="quick-pill" (click)="quickLog('Internal note')">📦 Internal note</button>
-        </div>
-        <a class="full-form-link" (click)="isFormExpanded = true">Full form ↓</a>
+  <!-- QUICK LOGGER & STRUCTURED COMPOSER -->
+  <div class="composer-card">
+    <div class="quick-log-bar" *ngIf="!isFormExpanded">
+      <div class="quick-pills-row">
+        <button type="button" class="quick-pill" (click)="quickLog('Called buyer')">📞 Called buyer</button>
+        <button type="button" class="quick-pill" (click)="quickLog('Emailed buyer')">📧 Email</button>
+        <button type="button" class="quick-pill" (click)="quickLog('WhatsApp')">💬 WhatsApp</button>
+        <button type="button" class="quick-pill" (click)="quickLog('Video call')">🎥 Video call</button>
+        <button type="button" class="quick-pill" (click)="quickLog('Bank / LC')">🏦 Bank / LC</button>
+        <button type="button" class="quick-pill" (click)="quickLog('CHA / Forwarder')">🚢 CHA / Forwarder</button>
+      </div>
+      <button type="button" class="btn-open-composer" (click)="isFormExpanded = true">+ Detailed Entry</button>
+    </div>
+
+    <div class="full-composer" *ngIf="isFormExpanded">
+      <div class="composer-top-grid">
+        <select [(ngModel)]="activityPlatform" class="field-control">
+          <option value="WhatsApp">WhatsApp</option>
+          <option value="Email">Email</option>
+          <option value="Phone Call">Phone Call</option>
+          <option value="Video Call (Zoom / Teams / Meet)">Video Call (Zoom / Teams / Meet)</option>
+          <option value="Bank / LC Desk">Bank / LC Desk</option>
+          <option value="CHA / Freight Forwarder">CHA / Freight Forwarder</option>
+          <option value="In-Person Meeting">In-Person Meeting</option>
+          <option value="Trade Portal">Trade Portal</option>
+          <option value="Other">Other</option>
+        </select>
+
+        <select [(ngModel)]="activityDirection" class="field-control">
+          <option value="OUTBOUND">↗ Outbound</option>
+          <option value="INBOUND">↙ Inbound</option>
+        </select>
+
+        <select [(ngModel)]="activityOutcome" class="field-control">
+          <option value="CONFIRMED">Confirmed</option>
+          <option value="PENDING_BUYER">Pending Buyer</option>
+          <option value="ESCALATED">Escalated / Risk</option>
+          <option value="INFO">Informational</option>
+        </select>
       </div>
 
-      <!-- Expanded State: Full Form -->
-      <div class="full-log-form" [class.expanded]="isFormExpanded">
-        
-        <!-- Platform Select Dropdown -->
-        <div class="form-row">
-          <select [(ngModel)]="activityPlatform" class="platform-select">
-            <option value="WhatsApp">WhatsApp</option>
-            <option value="Email">Email</option>
-            <option value="Phone Call">Phone Call</option>
-            <option value="Video Call (Zoom / Teams / Meet)">Video Call (Zoom / Teams / Meet)</option>
-            <option value="In-Person Meeting">In-Person Meeting</option>
-            <option value="LinkedIn">LinkedIn</option>
-            <option value="Trade Portal">Trade Portal</option>
-            <option value="Other">Other</option>
-          </select>
+      <div class="composer-meta-row">
+        <input type="text" [(ngModel)]="counterpartyContact" class="field-control contact-input"
+          placeholder="Counterparty / Officer name (optional)">
+        <div class="time-group">
+          <span class="datetime-label">{{ activityOccurredAt | date:'d MMM · h:mm a' }}</span>
+          <button type="button" class="time-chip" (click)="setOccurredAtShortcut(0)">Now</button>
+          <button type="button" class="time-chip" (click)="setOccurredAtShortcut(60)">-1h</button>
+          <button type="button" class="time-chip" (click)="setOccurredAtShortcut(1440)">Yesterday</button>
         </div>
+      </div>
 
-        <!-- Date Time Row with Shortcuts -->
-        <div class="datetime-row">
-          <span class="datetime-display">{{ activityOccurredAt | date:'d MMM y · h:mm a' }}</span>
-          <div class="time-shortcuts">
-            <button class="time-chip" (click)="setOccurredAtShortcut(0)">Just now</button>
-            <button class="time-chip" (click)="setOccurredAtShortcut(60)">1 hr ago</button>
-            <button class="time-chip" (click)="setOccurredAtShortcut(1440)">Yesterday</button>
-          </div>
-        </div>
+      <textarea id="activitySummaryTextarea" [(ngModel)]="activitySummary" class="field-textarea" rows="2"
+        placeholder="What happened? e.g. Buyer confirmed MT700 LC opening by Friday via Emirates NBD"></textarea>
 
-        <!-- Summary Input -->
-        <div class="form-row">
-          <textarea id="activitySummaryTextarea" 
-                    [(ngModel)]="activitySummary" 
-                    class="log-textarea summary-textarea" 
-                    placeholder="What happened? e.g. Called buyer, confirmed LC opening by 20 May"></textarea>
-        </div>
+      <div class="composer-two-col">
+        <input type="text" [(ngModel)]="buyerResponse" class="field-control"
+          placeholder="Buyer / Bank response (optional)">
+        <input type="text" [(ngModel)]="activityRemarks" class="field-control"
+          placeholder="Additional context (optional)">
+      </div>
 
-        <!-- Remarks Input -->
-        <div class="form-row">
-          <textarea [(ngModel)]="activityRemarks" 
-                    class="log-textarea remarks-textarea" 
-                    placeholder="Additional notes (optional)"></textarea>
-        </div>
-
-        <!-- Collapsed Follow-up section -->
-        <div class="follow-up-section">
-          <a *ngIf="!showFollowUpFields" class="add-follow-up-link" (click)="showFollowUpFields = true">＋ Add follow-up reminder</a>
-          <div class="follow-up-fields" *ngIf="showFollowUpFields">
-            <input type="text" [(ngModel)]="activityNextAction" class="follow-up-input" placeholder="Next action">
-            <input type="date" [(ngModel)]="activityFollowUpDate" class="follow-up-input" placeholder="Follow-up date">
-          </div>
-        </div>
-
-        <!-- Error Panel -->
-        <div *ngIf="activityError" class="activity-error">{{ activityError }}</div>
-
-        <!-- Submit Button -->
-        <button class="btn-submit-log" [disabled]="!activitySummary.trim() || isAddingActivity" (click)="addActivity()">
-          <ng-container *ngIf="isSuccessState">
-            ✓ Logged
-          </ng-container>
-          <ng-container *ngIf="!isSuccessState && isAddingActivity">
-            <svg class="btn-spinner-sm" viewBox="0 0 24 24" fill="none">
-              <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2" stroke-dasharray="31.4 31.4" stroke-linecap="round"/>
-            </svg>
-            Logging...
-          </ng-container>
-          <ng-container *ngIf="!isSuccessState && !isAddingActivity">
-            Log activity
-          </ng-container>
+      <div class="composer-extras-row">
+        <button type="button" class="link-toggle" (click)="showFollowUpFields = !showFollowUpFields">
+          {{ showFollowUpFields ? '− Hide follow-up commitment' : '＋ Add follow-up commitment (tracked SLA)' }}
         </button>
 
-        <!-- Optional Manual Collapse Trigger -->
-        <a class="manual-collapse-link" (click)="isFormExpanded = false">Collapse ↑</a>
+        <label class="evidence-picker-btn">
+          📎 {{ selectedEvidenceFile ? selectedEvidenceFile.name : 'Attach evidence (PDF / image / email)' }}
+          <input type="file" hidden accept=".pdf,.png,.jpg,.jpeg,.webp,.eml,.msg,.txt,.csv"
+            (change)="onEvidenceSelected($event)">
+        </label>
+        <button *ngIf="selectedEvidenceFile" type="button" class="clear-file-btn"
+          (click)="clearSelectedEvidence()">✕</button>
+      </div>
+
+      <div class="follow-up-grid" *ngIf="showFollowUpFields">
+        <input type="text" [(ngModel)]="activityNextAction" class="field-control"
+          placeholder="Commitment title (e.g. Collect signed B/L draft)">
+        <input type="date" [(ngModel)]="activityFollowUpDate" class="field-control">
+      </div>
+
+      <div *ngIf="activityError" class="composer-error">{{ activityError }}</div>
+
+      <div class="composer-actions">
+        <button type="button" class="btn-cancel-composer" (click)="isFormExpanded = false">Collapse</button>
+        <button type="button" class="btn-seal-entry" [disabled]="!activitySummary.trim() || isAddingActivity"
+          (click)="addActivity()">
+          {{ isSuccessState ? '✓ Sealed' : (isAddingActivity ? 'Sealing...' : 'Seal Entry to Ledger') }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SEARCH & ACCURATE FILTER CHIPS -->
+  <div class="filter-toolbar">
+    <input type="text" [(ngModel)]="activitySearchQuery" class="search-input"
+      placeholder="Search ledger by summary, actor, response, contact...">
+    <div class="filter-chips">
+      <button type="button" class="filter-chip" [class.active]="activityFilter === 'All'"
+        (click)="activityFilter = 'All'">All</button>
+      <button type="button" class="filter-chip" [class.active]="activityFilter === 'System'"
+        (click)="activityFilter = 'System'">🔒 System &amp; Compliance</button>
+      <button type="button" class="filter-chip" [class.active]="activityFilter === 'WhatsApp'"
+        (click)="activityFilter = 'WhatsApp'">WhatsApp</button>
+      <button type="button" class="filter-chip" [class.active]="activityFilter === 'Email'"
+        (click)="activityFilter = 'Email'">Email</button>
+      <button type="button" class="filter-chip" [class.active]="activityFilter === 'Phone Call'"
+        (click)="activityFilter = 'Phone Call'">Phone Call</button>
+      <button type="button" class="filter-chip" [class.active]="activityFilter === 'Video Call'"
+        (click)="activityFilter = 'Video Call'">Video Call</button>
+      <button type="button" class="filter-chip" [class.active]="activityFilter === 'Bank / Logistics'"
+        (click)="activityFilter = 'Bank / Logistics'">Bank / CHA</button>
+    </div>
+  </div>
+
+  <!-- STREAM -->
+  <div class="ledger-stream">
+    <div *ngIf="isLoading" class="empty-state">
+      <p class="empty-desc">Loading sealed ledger...</p>
+    </div>
+
+    <div *ngIf="!isLoading && getFilteredActivities().length === 0" class="empty-state">
+      <h4 class="empty-title">No matching ledger records</h4>
+      <p class="empty-desc">Every counterparty call, SWIFT message, compliance decision, and field change seals
+        sequentially here.</p>
+    </div>
+
+    <div *ngFor="let act of getFilteredActivities()" class="ledger-card" [class.system-entry]="isSystemEntry(act)"
+      [class.expanded]="expandedActivities.has(act.id)" (click)="toggleActivityExpand(act.id)">
+
+      <div class="card-header-row">
+        <div class="badge-cluster">
+          <span class="seq-badge" *ngIf="act.seq_no">#{{ act.seq_no }}</span>
+          <span *ngIf="isSystemEntry(act)" class="channel-badge system-badge">
+            🔒 {{ act.event_class === 'MILESTONE' ? 'MILESTONE' : (act.event_class === 'COMPLIANCE_AUDIT' ? 'COMPLIANCE
+            AUDIT' : 'SYSTEM DIFF') }}
+          </span>
+          <span *ngIf="!isSystemEntry(act)" class="channel-badge">{{ act.platform }}</span>
+          <span *ngIf="act.direction && act.direction !== 'INTERNAL'" class="dir-badge">
+            {{ act.direction === 'INBOUND' ? '↙ IN' : '↗ OUT' }}
+          </span>
+          <span *ngIf="act.is_backdated" class="backdated-badge"
+            title="Occurred timestamp differs >24h from server UTC recorded timestamp">
+            ⏱ Backdated
+          </span>
+          <span *ngIf="act.amended_from_id" class="amend-badge">Amended</span>
+        </div>
+
+        <div class="meta-right">
+          <span class="actor-chip" *ngIf="act.actor_name">{{ act.actor_name }}</span>
+          <span class="timestamp-text">{{ (act.recorded_at || act.occurred_at || act.created_at) | date:'d MMM y · h:mm
+            a' }}</span>
+          <span class="chevron" [class.rotated]="expandedActivities.has(act.id)">▾</span>
+        </div>
+      </div>
+
+      <div class="card-summary-line">{{ act.summary }}</div>
+
+      <!-- Structured Field Diffs -->
+      <div class="diff-chips" *ngIf="getDiffs(act).length > 0">
+        <span class="diff-chip" *ngFor="let d of getDiffs(act)">
+          {{ d.field }}: <span class="old-val">{{ d.old || '—' }}</span> → <span class="new-val">{{ d.new }}</span>
+        </span>
+      </div>
+
+      <!-- Expanded Details -->
+      <div class="card-expanded-body" *ngIf="expandedActivities.has(act.id)" (click)="$event.stopPropagation()">
+        <div class="detail-line" *ngIf="act.is_backdated && act.occurred_at">
+          <span class="detail-lbl">Claimed Event Time:</span> {{ act.occurred_at | date:'d MMM y · h:mm a' }} (Server
+          recorded: {{ act.recorded_at | date:'d MMM y · h:mm a' }})
+        </div>
+        <div class="detail-line" *ngIf="act.counterparty_contact">
+          <span class="detail-lbl">Counterparty:</span> {{ act.counterparty_contact }}
+        </div>
+        <div class="detail-line buyer-resp" *ngIf="act.buyer_response">
+          <span class="detail-lbl">Counterparty Response:</span> {{ act.buyer_response }}
+        </div>
+        <div class="detail-line" *ngIf="act.remarks">
+          <span class="detail-lbl">Notes:</span> {{ act.remarks }}
+        </div>
+        <div class="detail-line" *ngIf="act.retraction_reason">
+          <span class="detail-lbl">Reason:</span> {{ act.retraction_reason }}
+        </div>
+        <div class="detail-line hash-line" *ngIf="act.event_hash">
+          <span class="detail-lbl">Entry SHA-256:</span> <code>{{ act.event_hash }}</code>
+        </div>
+
+        <div class="evidence-row" *ngIf="act.evidence_file_name">
+          <button type="button" class="btn-download-evidence" (click)="downloadEvidence(act, $event)">
+            📎 {{ act.evidence_file_name }} (SHA256: {{ act.evidence_sha256 | slice:0:10 }}…)
+          </button>
+        </div>
+
+        <!-- Inline Amendment Form -->
+        <div class="amend-form" *ngIf="amendingActivityId === act.id">
+          <input type="text" [(ngModel)]="amendSummary" class="field-control" placeholder="Corrected summary">
+          <input type="text" [(ngModel)]="amendRemarks" class="field-control"
+            placeholder="Corrected remarks (optional)">
+          <input type="text" [(ngModel)]="amendReason" class="field-control"
+            placeholder="Mandatory audit reason for amendment">
+          <div class="amend-actions">
+            <button type="button" class="btn-xs-cancel" (click)="cancelAmend($event)">Cancel</button>
+            <button type="button" class="btn-xs-save" [disabled]="isAmending" (click)="submitAmend(act, $event)">
+              {{ isAmending ? 'Saving...' : 'Seal Amendment' }}
+            </button>
+          </div>
+        </div>
+
+        <!-- Card Footer Actions (Strictly Hidden on Immutable Events) -->
+        <div class="card-footer-actions" *ngIf="!isSystemEntry(act)">
+          <label class="action-link" *ngIf="!act.evidence_file_name">
+            {{ uploadingEvidenceForId === act.id ? 'Uploading...' : '+ Attach Evidence' }}
+            <input type="file" hidden accept=".pdf,.png,.jpg,.jpeg,.webp,.eml,.msg,.txt,.csv"
+              (change)="attachCardEvidence(act.id, $event)">
+          </label>
+          <button type="button" class="action-link" (click)="startAmend(act, $event)">Amend</button>
+
+          <ng-container *ngIf="deletingActivityId !== act.id">
+            <button type="button" class="action-link danger" (click)="confirmDelete(act.id, $event)">Remove</button>
+          </ng-container>
+          <ng-container *ngIf="deletingActivityId === act.id">
+            <span class="confirm-prompt">Audit-log removal?</span>
+            <button type="button" class="action-link danger" (click)="executeDelete(act.id, $event)">Confirm</button>
+            <button type="button" class="action-link" (click)="cancelDelete($event)">Cancel</button>
+          </ng-container>
+        </div>
       </div>
 
     </div>
-
-    <!-- RIGHT COLUMN: Activity history -->
-    <div class="activity-history-column">
-      
-      <!-- History Search & Filters -->
-      <div class="history-controls">
-        <input type="text" [(ngModel)]="activitySearchQuery" class="search-input" placeholder="Search activities...">
-        <div class="filter-chips">
-          <button class="filter-chip" [class.active]="activityFilter === 'All'" (click)="activityFilter = 'All'">All</button>
-          <button class="filter-chip" [class.active]="activityFilter === 'WhatsApp'" (click)="activityFilter = 'WhatsApp'">WhatsApp</button>
-          <button class="filter-chip" [class.active]="activityFilter === 'Email'" (click)="activityFilter = 'Email'">Email</button>
-          <button class="filter-chip" [class.active]="activityFilter === 'Phone Call'" (click)="activityFilter = 'Phone Call'">Phone Call</button>
-          <button class="filter-chip" [class.active]="activityFilter === 'Video Call'" (click)="activityFilter = 'Video Call'">Video Call</button>
-          <button class="filter-chip" [class.active]="activityFilter === 'System'" (click)="activityFilter = 'System'">System</button>
-        </div>
-      </div>
-
-      <!-- Activity Entry List -->
-      <div class="activity-list">
-        
-        <!-- Empty State View -->
-        <div *ngIf="getFilteredActivities().length === 0" class="empty-state">
-          <svg class="empty-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-          </svg>
-          <h4 class="empty-title">No activity yet</h4>
-          <p class="empty-desc">Log your first call, email, or update. This becomes your legal record if a dispute arises.</p>
-        </div>
-
-        <!-- Rendered Activity Entry Cards -->
-        <div *ngFor="let activity of getFilteredActivities()" 
-             class="activity-card" 
-             [class.system-entry]="isSystemEntry(activity)"
-             [class.expanded]="expandedActivities.has(activity.id)"
-             (click)="toggleActivityExpand(activity.id)">
-          
-          <!-- Collapsed State Header Row -->
-          <div class="activity-card-header">
-            <!-- Badges -->
-            <span *ngIf="isSystemEntry(activity)" class="platform-badge system-badge">
-              {{ activity.summary.includes('Phase') ? '[MILESTONE]' : '[SYSTEM]' }}
-            </span>
-            <span *ngIf="!isSystemEntry(activity)" class="platform-badge">{{ activity.platform }}</span>
-            
-            <span class="activity-date">{{ (activity.occurred_at || activity.created_at) | date:'d MMM y · h:mm a' }}</span>
-            
-            <!-- Collapsed text preview (first 60 chars) -->
-            <p *ngIf="!expandedActivities.has(activity.id)" class="summary-collapsed">
-              {{ (activity.summary?.length > 60) ? (activity.summary | slice:0:60) + '...' : activity.summary }}
-            </p>
-
-            <span class="expand-chevron" [class.rotated]="expandedActivities.has(activity.id)">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="6 9 12 15 18 9"></polyline>
-              </svg>
-            </span>
-          </div>
-
-          <!-- Expanded Content Block -->
-          <div class="activity-content" *ngIf="expandedActivities.has(activity.id)">
-            <p class="summary-expanded">{{ activity.summary }}</p>
-            <p *ngIf="activity.remarks" class="activity-remarks">{{ activity.remarks }}</p>
-            
-            <!-- Follow-up parameters -->
-            <div class="follow-up-details" *ngIf="activity.next_action || activity.follow_up_date">
-              <span *ngIf="activity.next_action" class="next-action-text">Next: {{ activity.next_action }}</span>
-              <span *ngIf="activity.follow_up_date" class="follow-up-text">Follow up: {{ activity.follow_up_date | date:'d MMM y' }}</span>
-            </div>
-
-            <!-- Inline Delete Prompt controls -->
-            <div class="card-footer-actions">
-              <ng-container *ngIf="deletingActivityId !== activity.id">
-                <a class="delete-link" (click)="confirmDelete(activity.id, $event)">Delete</a>
-              </ng-container>
-              <ng-container *ngIf="deletingActivityId === activity.id">
-                <span class="delete-confirm-label">Delete?</span>
-                <a class="delete-yes-link" (click)="executeDelete(activity.id, $event)">Yes</a>
-                <span class="delete-sep">/</span>
-                <a class="delete-cancel-link" (click)="cancelDelete($event)">Cancel</a>
-              </ng-container>
-            </div>
-          </div>
-        </div>
-
-      </div>
-
-    </div>
-
   </div>
 
 </div>

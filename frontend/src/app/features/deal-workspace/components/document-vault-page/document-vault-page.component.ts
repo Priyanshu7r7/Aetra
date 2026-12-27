@@ -1,13 +1,19 @@
 import { Component, OnInit, ChangeDetectorRef, NgZone } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { CommonModule, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterModule, Router } from '@angular/router';
+import { buildDealRoute } from '../../../../core/utils/route.util';
 import { ApiService } from '../../../../core/services/api.service';
+import { DocumentWorkspaceStateService } from '../../../../core/services/document-workspace-state.service';
+import { WorkspaceDocumentState, WorkspacePhaseGroup } from '../../../../core/models/document-workspace.models';
+import { getCombinedPhasesForShipment, resolveActiveShipmentVault } from '../../../../core/utils/document-index.util';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ProductDocument } from '../../../../core/models/product-document.interface';
 import { Lead } from '../../../../core/models/lead.interface';
 import { LeadProduct } from '../../../../core/models/lead-product.interface';
 import { finalize } from 'rxjs/operators';
+import { forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { ShipLoaderComponent } from '../../../../shared/components/ship-loader/ship-loader.component';
 import { ComplianceVerificationModalComponent } from '../compliance-verification-modal/compliance-verification-modal.component';
 
@@ -15,9 +21,10 @@ export interface VaultSlot {
   key: string;
   name: string;
   phase: number;
-  required: boolean | ((ctx: DocumentVaultPageComponent) => boolean);
-  visible: boolean | ((ctx: DocumentVaultPageComponent) => boolean);
+  scope: string;
+  required: boolean;
   help: string;
+  shipmentId?: number | null;
 }
 
 export interface Phase {
@@ -41,6 +48,8 @@ export class DocumentVaultPageComponent implements OnInit {
   firmProfile: any = null;
 
   loading = true;
+  workspaceState: WorkspaceDocumentState | null = null;
+  selectedShipmentId: number | null = null;
   vaultDocs: { [key: string]: ProductDocument } = {};
   isUploading: { [key: string]: boolean } = {};
   isVerifying: { [key: string]: boolean } = {};
@@ -48,106 +57,64 @@ export class DocumentVaultPageComponent implements OnInit {
 
   isComplianceModalOpen = false;
   vaultDocsList: any[] = [];
+  phases: Phase[] = [];
 
-  phases: Phase[] = [
-    {
-      id: 1, name: "Buyer Qualification", slots: [
-        { key: "quotation", name: "Quotation", phase: 1, required: false, visible: true, help: "Your initial price offer to the buyer before the Proforma Invoice." },
-        { key: "proforma_invoice", name: "Proforma Invoice", phase: 1, required: true, visible: true, help: "The formal invoice the buyer needs to arrange payment or open an LC." },
-        { key: "sales_contract", name: "Sales Contract", phase: 1, required: true, visible: true, help: "The legally binding signed agreement between you and your buyer." }
-      ]
-    },
-    {
-      id: 2, name: "Payment Arrangement", slots: [
-        { key: "lc", name: "Letter of Credit", phase: 2, required: (c) => c.product?.payment_method === 'Letter of Credit', visible: true, help: "The bank-issued payment guarantee from the buyer's bank. Upload this as soon as you receive it." },
-        { key: "lc_compliance_report", name: "LC Compliance Checklist", phase: 2, required: false, visible: true, help: "Generated when you check your documents against the LC terms." }
-      ]
-    },
-    {
-      id: 3, name: "Pre-Shipment", slots: [
-        { key: "inspection_cert", name: "Pre-Shipment Inspection Certificate", phase: 3, required: false, visible: true, help: "Issued by SGS, Intertek, or Bureau Veritas after inspecting goods at your port." },
-        { key: "phytosanitary", name: "Phytosanitary Certificate", phase: 3, required: false, visible: true, help: "Required for all plants, food crops, and agricultural products." },
-        { key: "health_cert", name: "Health Certificate", phase: 3, required: false, visible: true, help: "Required for food and consumable products. Issued by food safety authority." },
-        { key: "fumigation_cert", name: "Fumigation Certificate", phase: 3, required: false, visible: true, help: "Required for grains, wood, wood packaging materials." },
-        { key: "coa", name: "Certificate of Analysis", phase: 3, required: false, visible: true, help: "Lab test results confirming product quality meets agreed specifications." },
-        { key: "packing_list", name: "Packing List", phase: 3, required: true, visible: true, help: "Lists every package with weight and dimensions. Freight forwarder needs this." },
-        { key: "shipping_instructions", name: "Shipping Instructions", phase: 3, required: true, visible: true, help: "Your formal instructions to the freight forwarder on how to handle the cargo." }
-      ]
-    },
-    {
-      id: 4, name: "Export Clearance", slots: [
-        { key: "shipping_bill", name: "Shipping Bill / Export Declaration", phase: 4, required: true, visible: true, help: "Filed with customs by your CHA. Upload the approved confirmation here." },
-        { key: "eway_bill", name: "e-Way Bill", phase: 4, required: false, visible: (c) => c.firmProfile?.firm_country === 'IN', help: "Required for domestic movement of goods within India." }
-      ]
-    },
-    {
-      id: 5, name: "Shipment", slots: [
-        { key: "bl_draft", name: "Bill of Lading Draft", phase: 5, required: true, visible: true, help: "Review carefully before approving. Any error causes LC rejection." },
-        { key: "bill_of_lading", name: "Final Bill of Lading", phase: 5, required: true, visible: true, help: "Title document for the goods. Issued by shipping line after vessel departs." }
-      ]
-    },
-    {
-      id: 6, name: "Post-Shipment Documents", slots: [
-        { key: "commercial_invoice", name: "Commercial Invoice (Final)", phase: 6, required: true, visible: true, help: "Final invoice with actual BL number. Required for customs clearance." },
-        { key: "gst_invoice", name: "GST Tax Invoice", phase: 6, required: false, visible: (c) => c.firmProfile?.firm_country === 'IN', help: "Required for Indian exporters for GST compliance." },
-        { key: "coo", name: "Certificate of Origin", phase: 6, required: true, visible: true, help: "Proves production origin. Required by most destination countries." },
-        { key: "non_dg_declaration", name: "Non-DG Declaration", phase: 6, required: false, visible: true, help: "Confirms cargo is not hazardous. Required by most carriers." },
-        { key: "insurance_cert", name: "Insurance Certificate", phase: 6, required: (c) => ['CIF', 'CIP'].includes(c.product?.incoterm || ''), visible: true, help: "Required for CIF or CIP incoterms." }
-      ]
-    },
-    {
-      id: 7, name: "Payment Collection", slots: [
-        { key: "bank_cover_letter", name: "Bank Cover Letter", phase: 7, required: (c) => c.product?.payment_method === 'Letter of Credit', visible: true, help: "Submitted with all LC documents to your bank for payment." },
-        { key: "bill_of_exchange", name: "Bill of Exchange", phase: 7, required: false, visible: true, help: "Required for DP/DA terms and some LC presentations." },
-        { key: "ebrc", name: "eBRC", phase: 7, required: false, visible: (c) => c.firmProfile?.firm_country === 'IN', help: "Bank Realisation Certificate. India DGFT requirement." }
-      ]
-    }
-  ];
+  leadPublicId = '';
+  dealPublicId = '';
 
   constructor(
     private route: ActivatedRoute,
     private router: Router,
+    private location: Location,
     private api: ApiService,
+    private workspaceStateSvc: DocumentWorkspaceStateService,
     private cdr: ChangeDetectorRef,
     private zone: NgZone,
     private toast: ToastService
-  ) {}
+  ) { }
 
   ngOnInit() {
     this.route.params.subscribe(params => {
-      this.leadId = +params['id'];
-      this.dealId = +params['dealId'];
-      this.loadData();
+      const leadRef = params['id'] || '';
+      const dealRef = params['dealId'] || '';
+      if (!dealRef) return;
+      this.loading = true;
+      this.api.resolveDealRef(dealRef).subscribe({
+        next: res => {
+          this.leadId = res.lead_id;
+          this.dealId = res.deal_id;
+          this.leadPublicId = res.lead_public_id || '';
+          this.dealPublicId = res.deal_public_id || '';
+          if (
+            this.leadPublicId &&
+            this.dealPublicId &&
+            (leadRef !== this.leadPublicId || dealRef !== this.dealPublicId)
+          ) {
+            const url = this.router.serializeUrl(
+              this.router.createUrlTree(
+                [...buildDealRoute(this.leadPublicId, this.dealPublicId, this.router.url), 'vault']
+              )
+            );
+            this.location.replaceState(url);
+          }
+          this.loadData();
+        },
+        error: () => {
+          this.loading = false;
+          this.toast.error('Deal vault could not be loaded.');
+          this.cdr.detectChanges();
+        }
+      });
     });
   }
 
   loadData() {
     this.loading = true;
-    this.api.getLead(this.leadId).subscribe({
-      next: (lead) => {
-        this.lead = lead;
-        this.product = lead.products.find((p: any) => p.id === this.dealId) || null;
-        this.loadVault();
-        this.loadFirmProfile();
-      },
-      error: (err) => {
-        console.error('Failed to load lead', err);
-        this.loading = false;
-      }
-    });
-  }
-
-  loadFirmProfile() {
-    this.api.getFirmProfile().subscribe({
-      next: (profile) => {
-        this.firmProfile = profile;
-      }
-    });
-  }
-
-  loadVault() {
-    if (!this.dealId) return;
-    this.api.getVaultDocuments(this.dealId).pipe(
+    forkJoin({
+      lead: this.api.getLead(this.leadId),
+      firmProfile: this.api.getFirmProfile().pipe(catchError(() => of(null))),
+      workspaceState: this.workspaceStateSvc.getWorkspaceDocumentState(this.dealId).pipe(catchError(() => of(null)))
+    }).pipe(
       finalize(() => {
         this.zone.run(() => {
           this.loading = false;
@@ -155,22 +122,77 @@ export class DocumentVaultPageComponent implements OnInit {
         });
       })
     ).subscribe({
-      next: (res) => {
-        this.vaultDocs = res || {};
-        this.vaultDocsList = Object.values(this.vaultDocs);
+      next: ({ lead, firmProfile, workspaceState }) => {
+        this.zone.run(() => {
+          this.lead = lead;
+          this.product = lead.products?.find((p: any) => p.id === this.dealId) || null;
+          this.firmProfile = firmProfile;
+          this.workspaceState = workspaceState;
+          if (workspaceState?.has_shipments && workspaceState.shipment_vaults?.length > 0) {
+            const remembered = this.workspaceStateSvc.getSelectedShipmentId(this.dealId);
+            const activeVault = resolveActiveShipmentVault(workspaceState, this.selectedShipmentId || remembered);
+            this.selectedShipmentId = activeVault?.shipment?.id ?? workspaceState.shipment_vaults[0].shipment.id;
+            if (this.selectedShipmentId) {
+              this.workspaceStateSvc.setSelectedShipmentId(this.dealId, this.selectedShipmentId);
+            }
+          } else {
+            this.selectedShipmentId = null;
+          }
+          this.projectVaultPhases();
+        });
       },
-      error: (err) => console.error('Failed to load vault', err)
+      error: (err) => console.error('Failed to load vault data', err)
     });
   }
 
-  isSlotRequired(slot: VaultSlot): boolean {
-    if (typeof slot.required === 'function') return slot.required(this);
-    return slot.required;
+  onSelectShipment(shipmentId: number) {
+    this.selectedShipmentId = shipmentId;
+    this.workspaceStateSvc.setSelectedShipmentId(this.dealId, shipmentId);
+    this.projectVaultPhases();
+    this.cdr.detectChanges();
   }
 
-  isSlotVisible(slot: VaultSlot): boolean {
-    if (typeof slot.visible === 'function') return slot.visible(this);
-    return slot.visible;
+  private projectVaultPhases() {
+    const groups: WorkspacePhaseGroup[] = getCombinedPhasesForShipment(this.workspaceState, this.selectedShipmentId);
+    const docsMap: { [key: string]: ProductDocument } = {};
+    const list: ProductDocument[] = [];
+
+    this.phases = groups
+      .map(pg => {
+        const uploadCards = (pg.docs || []).filter(d => d.source_type === 'upload');
+        const slots: VaultSlot[] = uploadCards.map(d => {
+          if (d.vault_doc) {
+            docsMap[d.key] = d.vault_doc;
+            list.push(d.vault_doc);
+          }
+          return {
+            key: d.key,
+            name: d.name,
+            phase: d.phase,
+            scope: d.scope,
+            required: d.required,
+            help: d.description,
+            shipmentId: d.shipment_id ?? null
+          };
+        });
+        return {
+          id: pg.phase,
+          name: pg.name,
+          slots
+        };
+      })
+      .filter(p => p.slots.length > 0);
+
+    this.vaultDocs = docsMap;
+    this.vaultDocsList = list;
+  }
+
+  isSlotRequired(slot: VaultSlot): boolean {
+    return !!slot.required;
+  }
+
+  isSlotVisible(_slot: VaultSlot): boolean {
+    return true;
   }
 
   getDocMode(slot: VaultSlot): 'Missing' | 'Uploaded' | 'Verified' {
@@ -193,12 +215,8 @@ export class DocumentVaultPageComponent implements OnInit {
     if (!file) return;
 
     this.isUploading[slot.key] = true;
-    const formData = new FormData();
-    formData.append('document', file);
-    formData.append('stage', slot.phase.toString());
-    formData.append('doc_slot', slot.key);
-
-    this.api.uploadProductDocument(this.dealId, formData).pipe(
+    const targetShipment = slot.scope === 'SHIPMENT' ? (slot.shipmentId ?? this.selectedShipmentId) : null;
+    this.workspaceStateSvc.uploadSlotDocument(this.dealId, slot.key, slot.phase, file, slot.scope, targetShipment).pipe(
       finalize(() => {
         this.zone.run(() => {
           this.isUploading[slot.key] = false;
@@ -207,11 +225,9 @@ export class DocumentVaultPageComponent implements OnInit {
         });
       })
     ).subscribe({
-      next: (doc) => {
-        this.zone.run(() => {
-          this.vaultDocs[slot.key] = doc;
-          this.toast.success(`${slot.name} uploaded — verify it when confirmed.`);
-        });
+      next: () => {
+        this.toast.success(`${slot.name} uploaded — verify it when confirmed.`);
+        this.loadData();
       },
       error: (err) => {
         console.error('Upload failed', err);
@@ -231,18 +247,16 @@ export class DocumentVaultPageComponent implements OnInit {
         });
       })
     ).subscribe({
-      next: (updatedDoc) => {
-        this.zone.run(() => {
-          this.vaultDocs[slotKey] = updatedDoc;
-          this.toast.success('Document verified and recorded.');
-        });
+      next: () => {
+        this.toast.success('Document verified and recorded.');
+        this.loadData();
       },
-      error: (err) => this.toast.error('Verification failed')
+      error: () => this.toast.error('Verification failed')
     });
   }
 
   openDoc(doc: ProductDocument) {
-    window.open(`http://localhost:8080/${doc.file_path}`, '_blank');
+    window.open(this.api.getDocumentUrl(doc.file_path), '_blank');
   }
 
   bulkDownload() {
@@ -265,7 +279,7 @@ export class DocumentVaultPageComponent implements OnInit {
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
       },
-      error: (err) => this.toast.error('Bulk download failed')
+      error: () => this.toast.error('Bulk download failed')
     });
   }
 
@@ -275,11 +289,9 @@ export class DocumentVaultPageComponent implements OnInit {
 
     this.phases.forEach(p => {
       p.slots.forEach(s => {
-        if (this.isSlotVisible(s)) {
-          if (this.isSlotRequired(s)) {
-            requiredTotal++;
-            if (this.getDocMode(s) === 'Verified') requiredVerified++;
-          }
+        if (this.isSlotRequired(s)) {
+          requiredTotal++;
+          if (this.getDocMode(s) === 'Verified') requiredVerified++;
         }
       });
     });
@@ -289,7 +301,7 @@ export class DocumentVaultPageComponent implements OnInit {
   }
 
   hasVisibleSlots(phase: Phase): boolean {
-    return phase.slots.some(s => this.isSlotVisible(s));
+    return phase.slots.length > 0;
   }
 
   openComplianceModal() {
@@ -301,11 +313,13 @@ export class DocumentVaultPageComponent implements OnInit {
   }
 
   onComplianceSaved() {
-    // Optionally refresh data if needed
+    this.loadData();
   }
 
   goBack() {
-    this.router.navigate(['/firm/lead', this.leadId, 'deal', this.dealId]);
+    this.router.navigate(
+      buildDealRoute(this.leadPublicId || this.leadId, this.dealPublicId || this.dealId, this.router.url)
+    );
   }
 
   getHealthColor(score: number): string {

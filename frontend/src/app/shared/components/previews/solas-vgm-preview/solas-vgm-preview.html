@@ -1,0 +1,281 @@
+<div class="vgm-wrapper">
+  <div class="a4-sheet" [class.watermarked]="isDraft()">
+    <!-- Top Content Area -->
+    <div>
+      <!-- Letterhead -->
+      <div class="letterhead-bar">
+        <div class="shipper-logo-wrapper">
+          <img *ngIf="parsedData?.firm_logo_path || parsedData?.seller_logo"
+            [src]="getImageUrl(parsedData?.firm_logo_path || parsedData?.seller_logo)" class="shipper-logo"
+            alt="Logo" />
+          <div *ngIf="!parsedData?.firm_logo_path && !parsedData?.seller_logo" class="shipper-text-logo">
+            {{ parsedData?.shipper_name || 'REVOXIM' }}
+          </div>
+        </div>
+        <div class="shipper-details">
+          <div class="shipper-name">{{ getValue('shipper_name') }}</div>
+          <div>{{ getValue('shipper_address') }}</div>
+          <div>
+            Phone: {{ getValue('shipper_phone', '—') }} | Email: {{ getValue('shipper_email', '—') }}
+          </div>
+          <div *ngIf="parsedData?.shipper_tax_id">
+            Tax / Identity Ref: <strong>{{ parsedData.shipper_tax_id }}</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Document Title & Meta Block -->
+      <div class="doc-title-block">
+        <div class="doc-title-main">
+          <div class="doc-title">SOLAS VERIFIED GROSS MASS (VGM) DECLARATION</div>
+          <div class="doc-subtitle">Statutory Container Weight Certification &bull; IMO SOLAS Chapter VI, Regulation 2
+            (MSC.1/Circ.1475)</div>
+        </div>
+        <div class="doc-meta-badge">
+          <div>DOC NO: <span class="doc-meta-num">{{ getValue('doc_number') }}</span></div>
+          <div>DATE: {{ getValue('date') }}</div>
+          <div *ngIf="parsedData?.partial_shipment_label" class="partial-badge">
+            {{ parsedData.partial_shipment_label }}
+          </div>
+        </div>
+      </div>
+
+      <!-- Ocean Transport & Booking Grid -->
+      <div class="info-grid">
+        <div class="info-cell">
+          <div class="info-label">Ocean Booking Ref</div>
+          <div class="info-val">{{ getValue('booking_number', '—') }}</div>
+        </div>
+        <div class="info-cell">
+          <div class="info-label">Bill of Lading (B/L) No.</div>
+          <div class="info-val">{{ getValue('bl_number', 'PENDING') }}</div>
+        </div>
+        <div class="info-cell">
+          <div class="info-label">Ocean Carrier / Line</div>
+          <div class="info-val">
+            {{ getValue('carrier_name', '—') }}
+            <span *ngIf="parsedData?.carrier_scac">({{ parsedData.carrier_scac }})</span>
+          </div>
+        </div>
+        <div class="info-cell">
+          <div class="info-label">Vessel & Voyage</div>
+          <div class="info-val">
+            {{ getValue('vessel_name', '—') }}
+            <span *ngIf="parsedData?.voyage_number">/ {{ parsedData.voyage_number }}</span>
+          </div>
+        </div>
+        <div class="info-cell">
+          <div class="info-label">Port of Loading (POL)</div>
+          <div class="info-val">{{ getValue('port_of_loading', '—') }}</div>
+        </div>
+        <div class="info-cell">
+          <div class="info-label">Port of Discharge (POD)</div>
+          <div class="info-val">{{ getValue('port_of_discharge', '—') }}</div>
+        </div>
+        <div class="info-cell">
+          <div class="info-label">Shipper Tax / IEC ID</div>
+          <div class="info-val">{{ getValue('shipper_tax_id', '—') }}</div>
+        </div>
+        <div class="info-cell">
+          <div class="info-label">Total Consignment Units</div>
+          <div class="info-val">{{ parsedData?.total_containers || 1 }} FCL Container(s)</div>
+        </div>
+      </div>
+
+      <!-- SOLAS Weighing Method Section -->
+      <div class="method-box">
+        <div class="method-header">
+          <span class="method-title">SOLAS Weight Determination Method</span>
+          <span class="method-badge">{{ getValue('vgm_method', 'Method 2 — Calculation') }}</span>
+        </div>
+        <div class="method-desc">
+          <ng-container *ngIf="isMethod1()">
+            {{ parsedData?.method_1_desc || 'Weighing the packed, sealed container in its entirety using certified,
+            calibrated weighbridge or scale equipment in compliance with national legal metrology standards.' }}
+          </ng-container>
+          <ng-container *ngIf="!isMethod1()">
+            {{ parsedData?.method_2_desc || 'Weighing all individual packages and cargo items, pallets, dunnage, and
+            securing material, and adding the certified tare mass of the container as stamped on the container door (CSC
+            plate).' }}
+          </ng-container>
+        </div>
+        <div class="method-specs">
+          <ng-container *ngIf="isMethod1()">
+            <span>Weighbridge Slip: <strong>{{ parsedData?.weighbridge_ticket || 'WB-PENDING' }}</strong></span>
+            <span>Station: <strong>{{ parsedData?.weighbridge_station || 'Certified Terminal Scale' }}</strong></span>
+            <span>Calibration Ref: <strong>{{ parsedData?.weighbridge_license || 'ISO/IEC 17025 Calibrated'
+                }}</strong></span>
+          </ng-container>
+          <ng-container *ngIf="!isMethod1()">
+            <span>Calculation Standard: <strong>{{ parsedData?.method2_formula_text || 'VGM = [Net Cargo] + [Packaging]
+                + [Pallets/Dunnage] + [Container Tare]' }}</strong></span>
+            <span>Tare Source: <strong>Door Stamped CSC Safety Plate</strong></span>
+            <span>Quality Standard: <strong>ISO 9001:2015 Verified</strong></span>
+          </ng-container>
+        </div>
+      </div>
+
+      <!-- Table 1: Container Verified Gross Mass Schedule -->
+      <div class="section-title">
+        <span>1. Container Verified Gross Mass (VGM) Schedule</span>
+        <span class="section-sub">ISO 668 &bull; CSC Safety Standard</span>
+      </div>
+      <table class="vgm-table">
+        <thead>
+          <tr>
+            <th style="width: 24px;">#</th>
+            <th>Container No.</th>
+            <th>Seal No.</th>
+            <th>Type / ISO Size</th>
+            <th class="num-col">Tare Wt (KG)</th>
+            <th class="num-col">Cargo Gross (KG)</th>
+            <th class="num-col highlight-head">Total VGM (KG)</th>
+            <th class="num-col">Total VGM (LBS)</th>
+            <th class="num-col">CSC Max (KG)</th>
+            <th style="text-align: center; width: 75px;">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let c of containers">
+            <td>{{ c.index }}</td>
+            <td><strong>{{ c.container_no }}</strong></td>
+            <td>{{ c.seal_no || '—' }}</td>
+            <td>{{ c.container_type }} <span *ngIf="c.iso_type">({{ c.iso_type }})</span></td>
+            <td class="num-col">{{ c.tare_weight_kg | number:'1.1-1' }}</td>
+            <td class="num-col">{{ c.cargo_gross_kg | number:'1.1-1' }}</td>
+            <td class="num-col vgm-highlight"><strong>{{ c.vgm_kg | number:'1.1-1' }}</strong></td>
+            <td class="num-col">{{ c.vgm_lbs | number:'1.0-0' }}</td>
+            <td class="num-col">{{ c.max_gross_kg | number:'1.0-0' }}</td>
+            <td style="text-align: center;">
+              <span *ngIf="!c.is_overweight" class="status-badge status-compliant">&check; COMPLIANT</span>
+              <span *ngIf="c.is_overweight" class="status-badge status-overweight">OVERWEIGHT</span>
+            </td>
+          </tr>
+          <tr *ngIf="containers.length === 0">
+            <td>1</td>
+            <td><strong>{{ getValue('container_number', 'PENDING') }}</strong></td>
+            <td>{{ getValue('seal_no', '—') }}</td>
+            <td>{{ getValue('container_type', "40' High Cube (40HC)") }} (45G1)</td>
+            <td class="num-col">{{ (parsedData?.total_tare_kg || 3900) | number:'1.1-1' }}</td>
+            <td class="num-col">{{ (parsedData?.total_cargo_gross_kg || 0) | number:'1.1-1' }}</td>
+            <td class="num-col vgm-highlight"><strong>{{ (parsedData?.total_vgm_kg || 3900) | number:'1.1-1' }}</strong>
+            </td>
+            <td class="num-col">{{ (parsedData?.total_vgm_lbs || 8598) | number:'1.0-0' }}</td>
+            <td class="num-col">32,500</td>
+            <td style="text-align: center;"><span class="status-badge status-compliant">&check; COMPLIANT</span></td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colspan="4" style="text-align: right; text-transform: uppercase;">Total Consignment Verified Gross Mass:
+            </td>
+            <td class="num-col">{{ parsedData?.total_tare_kg || '0.00' }}</td>
+            <td class="num-col">{{ parsedData?.total_cargo_gross_kg || '0.00' }}</td>
+            <td class="num-col" style="color: #0284c7; font-size: 8pt;"><strong>{{ parsedData?.total_vgm_kg || '0.00' }}
+                KG</strong></td>
+            <td class="num-col">{{ parsedData?.total_vgm_lbs || '0.00' }} LBS</td>
+            <td class="num-col">—</td>
+            <td style="text-align: center;"><span class="status-badge status-compliant">&check; VERIFIED</span></td>
+          </tr>
+        </tfoot>
+      </table>
+
+      <!-- Table 2: Cargo Manifest & Commodity Breakdown (Line Items) -->
+      <div class="section-title">
+        <span>2. Cargo Manifest & Commodity Breakdown (Packed Items)</span>
+        <span class="section-sub">
+          Total Packages: {{ parsedData?.total_packages_count || 0 }} &bull; Total Volume: {{ parsedData?.total_cbm ||
+          '0.000' }} CBM
+        </span>
+      </div>
+      <table class="vgm-table">
+        <thead>
+          <tr>
+            <th style="width: 24px;">#</th>
+            <th>Allocated Container</th>
+            <th>Commodity / Description of Goods</th>
+            <th>HS Code</th>
+            <th>Packaging & Pallets</th>
+            <th class="num-col">Declared Qty</th>
+            <th class="num-col">Cargo Net (KG)</th>
+            <th class="num-col">Cargo Gross (KG)</th>
+            <th class="num-col">Volume (CBM)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let item of cargoLineItems">
+            <td>{{ item.item_no }}</td>
+            <td><strong>{{ item.container_no }}</strong></td>
+            <td>{{ item.description }}</td>
+            <td>{{ item.hs_code || '—' }}</td>
+            <td>{{ item.package_details }}</td>
+            <td class="num-col">{{ item.quantity }}</td>
+            <td class="num-col">{{ item.net_weight_kg | number:'1.1-1' }}</td>
+            <td class="num-col">{{ item.gross_weight_kg | number:'1.1-1' }}</td>
+            <td class="num-col">{{ item.cbm > 0 ? (item.cbm | number:'1.2-2') : '—' }}</td>
+          </tr>
+          <tr *ngIf="cargoLineItems.length === 0">
+            <td>1</td>
+            <td><strong>All Containers</strong></td>
+            <td>{{ getValue('product_name', 'General Export Merchandise') }}</td>
+            <td>{{ getValue('hs_code', '—') }}</td>
+            <td>{{ getValue('package_type', getValue('packaging_type', 'Standard Export Packaging')) }}</td>
+            <td class="num-col">{{ getValue('quantity', '1.000 Unit') }}</td>
+            <td class="num-col">{{ parsedData?.total_cargo_net_kg || '0.0' }}</td>
+            <td class="num-col">{{ parsedData?.total_cargo_gross_kg || '0.0' }}</td>
+            <td class="num-col">{{ parsedData?.total_cbm || '—' }}</td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colspan="5" style="text-align: right; text-transform: uppercase;">Total Cargo Commodity Mass:</td>
+            <td class="num-col">—</td>
+            <td class="num-col">{{ parsedData?.total_cargo_net_kg || '0.00' }} KG</td>
+            <td class="num-col">{{ parsedData?.total_cargo_gross_kg || '0.00' }} KG</td>
+            <td class="num-col">{{ parsedData?.total_cbm || '0.000' }} CBM</td>
+          </tr>
+        </tfoot>
+      </table>
+
+      <!-- Statutory IMO Declaration -->
+      <div class="declaration-box">
+        <strong>STATUTORY SHIPPER DECLARATION:</strong><br>
+        {{ parsedData?.solas_declaration_text || 'I hereby declare that the Verified Gross Mass (VGM) of the packed
+        container(s) specified in this declaration has been determined in accordance with Regulation 2, Chapter VI of
+        the International Convention for the Safety of Life at Sea (SOLAS), 1974, as amended, and IMO MSC.1/Circ.1475. I
+        certify that the weighing equipment used meets the applicable national calibration and legal metrology
+        standards. I understand that this information will be relied upon by the ocean vessel master and port terminal
+        operator to calculate ship stability, safe stowage, and stack weight distribution, and that false, inaccurate,
+        or missing weight declarations may result in maritime penalties, carrier demurrage, and container refusal at
+        gate-in.' }}
+      </div>
+    </div>
+
+    <!-- Signatory Block -->
+    <div class="sign-bar">
+      <div class="sign-meta">
+        <div>Place of Declaration: <strong>{{ getValue('port_of_loading', 'Export Port') }}</strong></div>
+        <div>Date of Submission: <strong>{{ getValue('signature_date') }}</strong></div>
+        <div style="font-size: 6pt; color: #94a3b8; margin-top: 3px;">Governing Standard: IMO Resolution MSC.380(94)
+          &bull; MSC.1/Circ.1475 &bull; ISO 668:2020</div>
+      </div>
+      <div class="sign-box">
+        <div class="sign-stamp-area"
+          *ngIf="parsedData?.firm_signature_path || parsedData?.seller_signature || parsedData?.firm_stamp_path || parsedData?.seller_stamp">
+          <img *ngIf="parsedData?.firm_signature_path || parsedData?.seller_signature"
+            [src]="getImageUrl(parsedData?.firm_signature_path || parsedData?.seller_signature)" class="sign-img"
+            alt="Signature" />
+          <img *ngIf="parsedData?.firm_stamp_path || parsedData?.seller_stamp"
+            [src]="getImageUrl(parsedData?.firm_stamp_path || parsedData?.seller_stamp)" class="stamp-img"
+            alt="Stamp" />
+        </div>
+        <div class="sign-line" *ngIf="!parsedData?.firm_signature_path && !parsedData?.seller_signature"></div>
+        <div class="sign-name">{{ getValue('signatory_name') }}</div>
+        <div class="sign-title">{{ getValue('signatory_title', 'Authorized Signatory / Export Logistics Manager') }}
+        </div>
+        <div style="font-size: 5.8pt; color: #64748b; text-transform: uppercase; margin-top: 1px;">Authorized Signatory
+          for Shipper / Merchant</div>
+      </div>
+    </div>
+  </div>
+</div>

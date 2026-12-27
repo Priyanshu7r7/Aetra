@@ -54,6 +54,35 @@
   --sidebar-text: rgba(255,255,255,0.60);
   --sidebar-text-active: #FFFFFF;
   --sidebar-item-active-bg: rgba(255,255,255,0.06);
+
+  /* Legacy --revoxim-* semantic aliases (Dark) */
+  --revoxim-bg-main: #0D1119;
+  --revoxim-bg-card: #181C27;
+  --revoxim-bg-inset: rgba(255,255,255,0.04);
+  --revoxim-border: rgba(255,255,255,0.14);
+  --revoxim-text-primary: rgba(255,255,255,0.92);
+  --revoxim-text-secondary: rgba(255,255,255,0.62);
+  --revoxim-text-tertiary: rgba(255,255,255,0.40);
+  --revoxim-teal: #00C896;
+  --revoxim-blue: #6366f1;
+  --revoxim-red: #ef4444;
+  --revoxim-shadow-card: 0 2px 12px rgba(0,0,0,0.35);
+  --surface-light: rgba(255,255,255,0.03);
+  --border-color: rgba(255,255,255,0.09);
+
+  /* Semantic Contrast Tokens (Dark) */
+  --tone-ok-fg: #34d399;
+  --tone-ok-soft: #6ee7b7;
+  --tone-warn-fg: #fbbf24;
+  --tone-warn-soft: #fde68a;
+  --tone-bad-fg: #f87171;
+  --tone-bad-soft: #fecaca;
+  --tone-info-fg: #38bdf8;
+  --tone-link-fg: #60a5fa;
+  --tone-accent-fg: #c7d2fe;
+  --tone-accent-strong: #e0e7ff;
+  --tone-accent-bg: rgba(99, 102, 241, 0.14);
+  --tone-accent-border: rgba(129, 140, 248, 0.42);
 }
 
 a, button {
@@ -89,6 +118,35 @@ html.theme-light {
   --sidebar-text-active: #1A1D23;
   --sidebar-item-active-bg: rgba(0,200,150,0.10);
   --sidebar-border: rgba(0,0,0,0.08);
+
+  /* Legacy --revoxim-* semantic aliases (Light) */
+  --revoxim-bg-main: #FFFFFF;
+  --revoxim-bg-card: #FFFFFF;
+  --revoxim-bg-inset: #F8FAFC;
+  --revoxim-border: rgba(0,0,0,0.16);
+  --revoxim-text-primary: #1A1D23;
+  --revoxim-text-secondary: #5A6070;
+  --revoxim-text-tertiary: #9099A8;
+  --revoxim-teal: #059669;
+  --revoxim-blue: #4f46e5;
+  --revoxim-red: #dc2626;
+  --revoxim-shadow-card: 0 1px 4px rgba(0,0,0,0.08), 0 0 0 1px rgba(0,0,0,0.06);
+  --surface-light: rgba(0,0,0,0.025);
+  --border-color: rgba(0,0,0,0.10);
+
+  /* Semantic Contrast Tokens (Light) */
+  --tone-ok-fg: #047857;
+  --tone-ok-soft: #065f46;
+  --tone-warn-fg: #b45309;
+  --tone-warn-soft: #78350f;
+  --tone-bad-fg: #dc2626;
+  --tone-bad-soft: #991b1b;
+  --tone-info-fg: #0369a1;
+  --tone-link-fg: #1d4ed8;
+  --tone-accent-fg: #3730a3;
+  --tone-accent-strong: #1e1b4b;
+  --tone-accent-bg: rgba(79, 70, 229, 0.08);
+  --tone-accent-border: rgba(79, 70, 229, 0.34);
 }
 
 html.theme-light .workspace-header {
@@ -1674,8 +1732,8 @@ select:focus {
 }
 
 select option {
-  background: var(--input-bg);
-  color: var(--input-text);
+  background: var(--bg-card, #181C27);
+  color: var(--input-text, #ffffff);
   padding: 10px;
 }
 
@@ -1825,4 +1883,103 @@ input:-webkit-autofill:active {
   0%   { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.8); }
   70%  { box-shadow: 0 0 0 30px rgba(37, 99, 235, 0); }
   100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); }
+}
+
+/* Global Native Date Picker Styling for Dark Mode */
+input[type="date"] {
+  color-scheme: dark;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: opacity(0.6);
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator:hover {
+  filter: opacity(1);
+}
+
+/* ==========================================================================
+   TRADE OS 2.0 SEMANTIC TOKENS (CALM OBSIDIAN + CRISP LIGHT MODE)
+   ========================================================================== */
+:root {
+  --tos-bg: #090d16;
+  --tos-surface: #0f1623;
+  --tos-surface-elevated: #161f30;
+  --tos-surface-hover: #1b2538;
+  --tos-border: rgba(255, 255, 255, 0.08);
+  --tos-border-strong: rgba(255, 255, 255, 0.16);
+  --tos-text: rgba(248, 250, 252, 0.94);
+  --tos-text-muted: rgba(148, 163, 184, 0.85);
+  --tos-text-subtle: rgba(148, 163, 184, 0.55);
+  --tos-accent: #6366f1;
+  --tos-accent-soft: rgba(99, 102, 241, 0.14);
+  --tos-teal: #10b981;
+  --tos-teal-soft: rgba(16, 185, 129, 0.12);
+  --tos-amber: #f59e0b;
+  --tos-amber-soft: rgba(245, 158, 11, 0.12);
+  --tos-rose: #f43f5e;
+  --tos-rose-soft: rgba(244, 63, 94, 0.12);
+  --tos-sky: #38bdf8;
+  --tos-sky-soft: rgba(56, 189, 248, 0.12);
+}
+
+html.theme-light {
+  --tos-bg: #f3f5f9;
+  --tos-surface: #ffffff;
+  --tos-surface-elevated: #f8fafc;
+  --tos-surface-hover: #f1f5f9;
+  --tos-border: rgba(15, 23, 42, 0.09);
+  --tos-border-strong: rgba(15, 23, 42, 0.18);
+  --tos-text: #0f172a;
+  --tos-text-muted: #475569;
+  --tos-text-subtle: #94a3b8;
+  --tos-accent: #4f46e5;
+  --tos-accent-soft: rgba(79, 70, 229, 0.10);
+  --tos-teal: #059669;
+  --tos-teal-soft: rgba(5, 150, 105, 0.10);
+  --tos-amber: #d97706;
+  --tos-amber-soft: rgba(217, 119, 6, 0.10);
+  --tos-rose: #e11d48;
+  --tos-rose-soft: rgba(225, 29, 72, 0.10);
+  --tos-sky: #0284c7;
+  --tos-sky-soft: rgba(2, 132, 199, 0.10);
+}
+
+/* ==========================================================================
+   SMOOTH MODERN THEME SWITCHING (VIEW TRANSITIONS API + SYNC FALLBACK)
+   ========================================================================== */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
+}
+
+html.theme-vt-active *,
+html.theme-vt-active *::before,
+html.theme-vt-active *::after {
+  transition: none !important;
+}
+
+html.theme-switching,
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition:
+    background-color 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    background 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    fill 220ms ease,
+    stroke 220ms ease !important;
 }

@@ -37,6 +37,13 @@
 
     <!-- Step Content -->
     <div class="wizard-body">
+      <div class="wizard-playbook-banner" *ngIf="pinnedNotes.length > 0 && (currentStep === 1 || currentStep === 3)">
+        <div class="wpb-title">📌 Buyer Playbook Reminder</div>
+        <div class="wpb-item" *ngFor="let pn of pinnedNotes">
+          <span class="wpb-cat">{{ noteCategoryLabel(pn.category) }}:</span>
+          <span>{{ pn.body }}</span>
+        </div>
+      </div>
 
       <!-- ─── STEP 1: What are you exporting ──────────────────────────── -->
       <div *ngIf="currentStep === 1" class="step-panel animate-fadein">
@@ -49,6 +56,7 @@
             </label>
             <input
               [(ngModel)]="draft.product_name"
+              appNormalizeInput="title"
               placeholder="e.g. ICUMSA 45 Sugar, EN590 Diesel, Cotton Yarn"
               [class.input-error]="step1Error"
               (input)="step1Error = ''"
@@ -70,6 +78,7 @@
             </label>
             <app-premium-country-select
               [(ngModel)]="draft.origin_country"
+              (ngModelChange)="onOriginCountryChange($event)"
               label="Select origin country"
               placeholder="Search countries..."
             ></app-premium-country-select>
@@ -101,6 +110,7 @@
             </label>
             <textarea
               [(ngModel)]="draft.specifications"
+              appNormalizeInput="sentence"
               rows="3"
               placeholder="Quality standards and grade — e.g. ICUMSA 45 max, moisture 0.04% max"
             ></textarea>
@@ -111,8 +121,8 @@
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="21" x2="9" y2="9"></line></svg>
               HS Code <app-help-tooltip fieldKey="hs_code"></app-help-tooltip>
             </label>
-            <input [ngModel]="draft.hs_code" (ngModelChange)="onHsCodeChange($event)" name="hs_code" placeholder="e.g. 170199" style="font-family: monospace;">
-            <p class="field-hint" style="font-size: 0.75rem; color: var(--text-dim); margin-top: 0.4rem;">6-digit international product code — e.g. 170199 for sugar. Your freight forwarder can confirm this.</p>
+            <input [ngModel]="draft.hs_code" (ngModelChange)="onHsCodeChange($event)" name="hs_code" placeholder="e.g. 8471.50 or 170199" style="font-family: monospace;">
+            <p class="field-hint" style="font-size: 0.75rem; color: var(--text-dim); margin-top: 0.4rem;">International product classification code — e.g. 8471.50 for computers, 1701.99 for sugar. Accepts any format (dots are stripped automatically).</p>
           </div>
 
           <div class="f-field full animate-fadein" *ngIf="isLoadingSchema || productSchema" style="margin-top: 1rem; padding-top: 1.5rem; border-top: 1px solid rgba(255, 255, 255, 0.05);">
@@ -125,14 +135,23 @@
             </div>
             
             <p *ngIf="!isLoadingSchema" style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 1.25rem; line-height: 1.5;">
-              Based on HS Code {{ draft.hs_code }} <span *ngIf="draft.destination_country">and destination {{ draft.destination_country }}</span>, the following compliance attributes are required.
+              Based on HS Code {{ draft.hs_code }}
+              <span *ngIf="draft.origin_country">made in {{ draft.origin_country }} </span>
+              <span *ngIf="draft.dispatch_country && draft.dispatch_country !== draft.origin_country">(shipped from {{ draft.dispatch_country }}) </span>
+              <span *ngIf="draft.destination_country">entering {{ draft.destination_country }}</span>, the following compliance attributes are required.
             </p>
 
             <app-universal-form 
               *ngIf="productSchema && !isLoadingSchema"
               [schema]="productSchema"
               [initialData]="categoryData"
-              (formChange)="onCategoryDataChange($event)">
+              [firmDefaults]="firmDefaults"
+              [firmCountry]="effectiveFirmCountry"
+              [autoFilledKeys]="autoFilledSchemaKeys"
+              [userSyncToggles]="userSyncToggles"
+              (formChange)="onCategoryDataChange($event)"
+              (syncKeysChange)="onSyncKeysChange($event)"
+              (syncTogglesChange)="userSyncToggles = $event">
             </app-universal-form>
           </div>
         </div>
@@ -148,6 +167,7 @@
             </label>
             <textarea
               [(ngModel)]="draft.buyer_address"
+              appNormalizeInput="sentence"
               rows="2"
               placeholder="e.g. 15 Trade Centre Ave, Dubai, UAE — printed on all trade documents"
               style="resize: vertical;"
@@ -160,15 +180,70 @@
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15"></line></svg>
               Port of Loading <app-help-tooltip fieldKey="port_of_loading"></app-help-tooltip>
             </label>
-            <input [(ngModel)]="draft.loading_port" placeholder="e.g. Jebel Ali, JNPT Mumbai">
+            <input [(ngModel)]="draft.loading_port" appNormalizeInput="port" placeholder="e.g. INNSA, USLAX, AEJEA">
             <p *ngIf="isLoadingPortPrefilled" class="field-hint-auto" style="font-size: 0.75rem; color: #34d399; margin-top: 0.4rem;">✦ Pre-filled from your firm profile</p>
+            <div *ngIf="portCountryWarning as warn" class="wiz-port-alert">
+              <span class="wiz-port-alert-text">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                Port suggests <strong>{{ warn.portCountry }}</strong> (exit currently {{ warn.effectiveDispatch }}).
+              </span>
+              <button type="button" class="wiz-port-alert-btn" (click)="applyPortDispatchCountry(warn.portCountry)">
+                Use {{ warn.portCountry }}
+              </button>
+            </div>
           </div>
           <div class="f-field">
             <label style="display: flex; align-items: center; gap: 0.4rem;">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15"></line></svg>
               Port of Destination <app-help-tooltip fieldKey="port_of_destination" align="right"></app-help-tooltip>
             </label>
-            <input [(ngModel)]="draft.destination_port" placeholder="e.g. Port Klang, Colombo">
+            <input [(ngModel)]="draft.destination_port" appNormalizeInput="port" placeholder="e.g. Port Klang, Colombo">
+          </div>
+
+          <div class="f-field full">
+            <div class="wiz-dispatch-bar" [class.expanded]="showDispatchOverride || (draft.dispatch_country && draft.dispatch_country !== draft.origin_country)">
+              <div class="wiz-dispatch-bar-head">
+                <div class="wiz-dispatch-bar-copy">
+                  <span class="wiz-dispatch-title">Export Dispatch Mode</span>
+                  <span class="wiz-dispatch-sub">Keep Direct Export unless re-exporting from another country’s port or warehouse.</span>
+                </div>
+                <div class="wiz-dispatch-mode-toggle" role="group" aria-label="Shipment dispatch mode">
+                  <button type="button"
+                          class="wiz-mode-btn"
+                          [class.active]="!showDispatchOverride && (!draft.dispatch_country || draft.dispatch_country === draft.origin_country)"
+                          (click)="showDispatchOverride = false; clearDispatchCountry()">
+                    Direct Export
+                  </button>
+                  <button type="button"
+                          class="wiz-mode-btn"
+                          [class.active]="showDispatchOverride || (draft.dispatch_country && draft.dispatch_country !== draft.origin_country)"
+                          (click)="showDispatchOverride = true">
+                    Re-Export / Transit
+                  </button>
+                </div>
+              </div>
+
+              <div class="wiz-dispatch-body" *ngIf="showDispatchOverride || (draft.dispatch_country && draft.dispatch_country !== draft.origin_country)">
+                <div class="wiz-dispatch-grid">
+                  <div>
+                    <label style="font-size: 0.74rem; color: var(--text-muted); margin-bottom: 0.3rem; display: block;">Shipped From Country (Customs Exit)</label>
+                    <app-premium-country-select
+                      [(ngModel)]="draft.dispatch_country"
+                      (ngModelChange)="onDispatchCountryChange($event)"
+                      label="Select customs exit country"
+                      placeholder="Select country goods ship from..."
+                    ></app-premium-country-select>
+                  </div>
+                  <div class="wiz-dispatch-flow">
+                    <span class="wiz-flow-node">{{ draft.origin_country || '?' }} <small>Origin</small></span>
+                    <span class="wiz-flow-arrow">→</span>
+                    <span class="wiz-flow-node exit">{{ draft.dispatch_country || draft.origin_country || '?' }} <small>Exit</small></span>
+                    <span class="wiz-flow-arrow">→</span>
+                    <span class="wiz-flow-node">{{ draft.destination_country || '?' }} <small>Buyer</small></span>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
 
           <div class="f-field">
@@ -184,7 +259,104 @@
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
               Packaging Type <app-help-tooltip fieldKey="packaging_type" align="right"></app-help-tooltip>
             </label>
-            <input [(ngModel)]="draft.packaging_type" placeholder="e.g. 50kg jute bags, Flexitanks, Bulk">
+            <app-custom-select name="packaging_type" [(ngModel)]="draft.packaging_type" [options]="PACKAGING_OPTIONS" placeholder="Select standard packaging"></app-custom-select>
+          </div>
+
+          <!-- If Custom Packaging, ask for exact unit tare -->
+          <div class="f-field" *ngIf="draft.packaging_type === 'Custom'">
+            <label style="display: flex; align-items: center; gap: 0.4rem; color: #f59e0b;">
+              Unit Tare Weight (KG) <span style="font-size: 0.72rem; color: var(--text-dim);">(Tare weight of 1 empty package)</span>
+            </label>
+            <input type="number" [(ngModel)]="draft.custom_tare_kg" placeholder="e.g. 45 (kg per unit)">
+          </div>
+
+          <!-- Optional Commercial Packaging Notes for Trade Documents -->
+          <div class="f-field full" style="margin-top: 0.25rem;">
+            <label style="display: flex; align-items: center; gap: 0.4rem; font-size: 0.78rem; color: var(--text-dim);">
+              Commercial Packaging Notes <span style="font-size: 0.72rem; color: var(--text-dim);">(Optional trade description for Contract / Invoice)</span>
+            </label>
+            <input [(ngModel)]="draft.packaging_description" appNormalizeInput="sentence" placeholder="e.g. 8 heavy-duty galvanized multi-tier pens with automated water nipples">
+          </div>
+
+          <!-- Cargo Hazard Classification (IMDG / IATA DGR) -->
+          <div class="f-field full" style="margin-top: 0.5rem; padding: 1.25rem; background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px;">
+            <label style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.85rem;">
+              <span style="display: flex; align-items: center; gap: 0.5rem; font-weight: 700; font-size: 0.85rem; color: var(--text);">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color: #f59e0b;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                Cargo Hazard Classification (IMDG / IATA DGR)
+              </span>
+              <span style="font-size: 0.72rem; color: var(--text-dim);">IMO SOLAS Statutory Declaration</span>
+            </label>
+
+            <!-- 2-Way Segmented Selector -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 1rem;">
+              <button type="button" 
+                (click)="draft.is_hazardous = false"
+                [style.background]="!draft.is_hazardous ? 'rgba(16, 185, 129, 0.12)' : 'rgba(255, 255, 255, 0.03)'"
+                [style.border]="!draft.is_hazardous ? '1.5px solid #10b981' : '1px solid rgba(255, 255, 255, 0.1)'"
+                [style.color]="!draft.is_hazardous ? '#34d399' : 'var(--text-muted)'"
+                style="padding: 0.75rem 1rem; border-radius: 8px; font-weight: 600; font-size: 0.82rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 0.5rem; transition: all 0.2s;">
+                <svg *ngIf="!draft.is_hazardous" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                Non-Hazardous (Standard Cargo)
+              </button>
+              <button type="button" 
+                (click)="draft.is_hazardous = true"
+                [style.background]="draft.is_hazardous ? 'rgba(239, 68, 68, 0.15)' : 'rgba(255, 255, 255, 0.03)'"
+                [style.border]="draft.is_hazardous ? '1.5px solid #ef4444' : '1px solid rgba(255, 255, 255, 0.1)'"
+                [style.color]="draft.is_hazardous ? '#f87171' : 'var(--text-muted)'"
+                style="padding: 0.75rem 1rem; border-radius: 8px; font-weight: 600; font-size: 0.82rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 0.5rem; transition: all 0.2s;">
+                <svg *ngIf="draft.is_hazardous" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                Hazardous / Dangerous Goods (DG)
+              </button>
+            </div>
+
+            <!-- Expandable DG Specification Fields when Hazardous is selected -->
+            <div *ngIf="draft.is_hazardous" class="animate-fadein" style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem; padding-top: 0.75rem; border-top: 1px dashed rgba(239, 68, 68, 0.3);">
+              <div>
+                <label style="font-size: 0.75rem; color: #fca5a5; font-weight: 600; margin-bottom: 0.3rem; display: block;">
+                  UN Number <span style="color: #ef4444;">*</span>
+                </label>
+                <input [(ngModel)]="draft.un_number" appNormalizeInput="compact_code" placeholder="e.g. UN 3481, UN 1993" style="width: 100%; border-color: rgba(239, 68, 68, 0.4); font-family: monospace; text-transform: uppercase;">
+              </div>
+              <div>
+                <label style="font-size: 0.75rem; color: #fca5a5; font-weight: 600; margin-bottom: 0.3rem; display: block;">
+                  IMDG Class / Division <span style="color: #ef4444;">*</span>
+                </label>
+                <select [(ngModel)]="draft.imdg_class" class="form-input" style="width: 100%; height: 38px; border-color: rgba(239, 68, 68, 0.4); background: #1e293b; color: #fff; border-radius: 6px; padding: 0 0.5rem;">
+                  <option value="">Select IMDG Class</option>
+                  <option value="Class 1: Explosives">Class 1: Explosives</option>
+                  <option value="Class 2.1: Flammable Gas">Class 2.1: Flammable Gas</option>
+                  <option value="Class 2.2: Non-Flammable Gas">Class 2.2: Non-Flammable Gas</option>
+                  <option value="Class 2.3: Toxic Gas">Class 2.3: Toxic Gas</option>
+                  <option value="Class 3: Flammable Liquid">Class 3: Flammable Liquid</option>
+                  <option value="Class 4.1: Flammable Solid">Class 4.1: Flammable Solid</option>
+                  <option value="Class 4.2: Spontaneously Combustible">Class 4.2: Spontaneously Combustible</option>
+                  <option value="Class 4.3: Dangerous When Wet">Class 4.3: Dangerous When Wet</option>
+                  <option value="Class 5.1: Oxidizer">Class 5.1: Oxidizer</option>
+                  <option value="Class 5.2: Organic Peroxide">Class 5.2: Organic Peroxide</option>
+                  <option value="Class 6.1: Toxic">Class 6.1: Toxic</option>
+                  <option value="Class 8: Corrosive">Class 8: Corrosive</option>
+                  <option value="Class 9: Miscellaneous DG">Class 9: Miscellaneous DG (Batteries/Equipment)</option>
+                </select>
+              </div>
+              <div>
+                <label style="font-size: 0.75rem; color: #fca5a5; font-weight: 600; margin-bottom: 0.3rem; display: block;">
+                  Packing Group
+                </label>
+                <select [(ngModel)]="draft.packing_group" class="form-input" style="width: 100%; height: 38px; border-color: rgba(239, 68, 68, 0.4); background: #1e293b; color: #fff; border-radius: 6px; padding: 0 0.5rem;">
+                  <option value="">N/A (Not Applicable)</option>
+                  <option value="I">PG I — Great Danger</option>
+                  <option value="II">PG II — Medium Danger</option>
+                  <option value="III">PG III — Minor Danger</option>
+                </select>
+              </div>
+              <div>
+                <label style="font-size: 0.75rem; color: #fca5a5; font-weight: 600; margin-bottom: 0.3rem; display: block;">
+                  24/7 Emergency Response Phone
+                </label>
+                <input [(ngModel)]="draft.dg_emergency_contact" placeholder="e.g. +1-800-535-5053 (CHEMTREC)" style="width: 100%; border-color: rgba(239, 68, 68, 0.4);">
+              </div>
+            </div>
           </div>
         </div>
 
@@ -195,70 +367,129 @@
       </div>
 
       <!-- ─── STEP 3: Price and payment ──────────────────────────────── -->
-      <div *ngIf="currentStep === 3" class="step-panel animate-fadein">
-        <div class="f-grid" style="gap: 1.5rem;">
-          <div class="f-field">
-            <label style="display: flex; align-items: center; gap: 0.4rem;">
+      <div *ngIf="currentStep === 3" class="step-panel animate-fadein step-price-payment">
+        <div class="f-grid step-price-grid" style="gap: 1.5rem;">
+          
+          <!-- Trade Mode -->
+          <div class="f-field full trade-mode-container">
+            <label class="premium-label">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12h4l2-9 5 18 3-10h6"></path></svg>
-              Quantity
+              Trade Mode
             </label>
-            <div class="input-group-2060" style="width: 100%;">
-              <input [(ngModel)]="draft.estimated_qty" type="number" min="0" placeholder="e.g. 5000" style="flex: 1; font-family: monospace;">
-              <app-custom-select width="110px" name="estimated_qty_unit" [(ngModel)]="draft.estimated_qty_unit" [options]="QTY_UNITS" placeholder="Unit"></app-custom-select>
-            </div>
-          </div>
-          <div class="f-field">
-            <label style="display: flex; align-items: center; gap: 0.4rem;">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
-              Target Price <app-help-tooltip fieldKey="target_price" align="right"></app-help-tooltip>
-            </label>
-            <div class="input-group-2060" style="width: 100%;">
-              <app-custom-select width="140px" name="target_currency" [(ngModel)]="draft.target_currency" [options]="CURRENCIES" placeholder="Currency"></app-custom-select>
-              <input [(ngModel)]="draft.target_price" type="number" min="0" placeholder="e.g. 450.00" style="flex: 1; font-family: monospace;">
-            </div>
-          </div>
-          <div class="f-field">
-            <label style="display: flex; align-items: center; gap: 0.4rem;">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2" ry="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
-              Est. Unit Cost <app-help-tooltip fieldKey="estimated_unit_cost" align="right"></app-help-tooltip>
-            </label>
-            <div class="input-group-2060" style="width: 100%;">
-              <app-custom-select width="140px" name="unit_cost_currency" [(ngModel)]="draft.unit_cost_currency" [options]="CURRENCIES" placeholder="Currency"></app-custom-select>
-              <input [(ngModel)]="draft.estimated_unit_cost" type="number" min="0" placeholder="e.g. 400.00" style="flex: 1; font-family: monospace;">
+            <div class="trade-mode-toggle">
+              <button type="button" class="btn-toggle" [class.active]="draft.trade_mode === 'weight'" (click)="setTradeMode('weight')">
+                <div class="toggle-content">
+                  <div class="toggle-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg></div>
+                  <div class="toggle-text">
+                    <span class="toggle-title">By Weight</span>
+                    <span class="toggle-desc">MT, KG, LBS</span>
+                  </div>
+                </div>
+              </button>
+              <button type="button" class="btn-toggle" [class.active]="draft.trade_mode === 'unit'" (click)="setTradeMode('unit')">
+                <div class="toggle-content">
+                  <div class="toggle-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg></div>
+                  <div class="toggle-text">
+                    <span class="toggle-title">By Unit</span>
+                    <span class="toggle-desc">Pieces, Pallets, Units</span>
+                  </div>
+                </div>
+              </button>
             </div>
           </div>
 
-          <div class="f-field full">
-            <label style="display: flex; align-items: center; gap: 0.4rem;">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-              Quote Validity <app-help-tooltip fieldKey="quote_validity"></app-help-tooltip>
+          <!-- Quantity & Deal Weight -->
+          <div class="f-field full qty-weight-container">
+            <label class="premium-label">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="21" x2="9" y2="9"></line></svg>
+              Quantity & Deal Weight
             </label>
-            <input [(ngModel)]="draft.validity_period" placeholder="e.g. 30 Days">
-            <div class="validity-chips">
-              <button type="button" class="chip" [class.active]="draft.validity_period === '7 Days'" (click)="setValidity('7 Days')">7 Days</button>
-              <button type="button" class="chip" [class.active]="draft.validity_period === '15 Days'" (click)="setValidity('15 Days')">15 Days</button>
-              <button type="button" class="chip" [class.active]="draft.validity_period === '30 Days'" (click)="setValidity('30 Days')">30 Days</button>
+            <div class="qty-grid">
+              <div class="qty-field">
+                <span class="qty-label">Master Deal Qty</span>
+                <div class="qty-input-group">
+                  <input [(ngModel)]="draft.estimated_qty" type="number" min="0" placeholder="e.g. 5000" class="premium-input input-left">
+                  <app-custom-select width="130px" name="estimated_qty_unit" [(ngModel)]="draft.estimated_qty_unit" [options]="currentQtyUnits" placeholder="Unit" class="qty-select select-right"></app-custom-select>
+                </div>
+              </div>
+
+              <div *ngIf="draft.trade_mode === 'weight'" class="qty-field animate-fadein">
+                <span class="qty-label">Total Gross Weight</span>
+                <div class="qty-input-group">
+                  <input [(ngModel)]="draft.gross_weight" type="number" min="0" placeholder="Optional" class="premium-input input-left">
+                  <div class="qty-addon">{{ draft.estimated_qty_unit }}</div>
+                </div>
+              </div>
+
+              <div *ngIf="draft.trade_mode === 'weight'" class="qty-field animate-fadein">
+                <span class="qty-label">Total Net Weight</span>
+                <div class="qty-input-group">
+                  <input [(ngModel)]="draft.net_weight" type="number" min="0" placeholder="Optional" class="premium-input input-left">
+                  <div class="qty-addon">{{ draft.estimated_qty_unit }}</div>
+                </div>
+              </div>
             </div>
           </div>
 
-          <div class="f-field full">
-            <label style="display: flex; align-items: center; gap: 0.4rem;">
+          <!-- Pricing -->
+          <div class="pricing-container full">
+            <div class="f-field">
+              <label class="premium-label">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+                <ng-container *ngIf="draft.trade_mode === 'weight'">Target Selling Rate (per {{ draft.estimated_qty_unit }})</ng-container>
+                <ng-container *ngIf="draft.trade_mode !== 'weight'">Target Unit Price</ng-container>
+                <app-help-tooltip fieldKey="target_price" align="right"></app-help-tooltip>
+              </label>
+              <div class="price-input-group">
+                <app-custom-select width="140px" name="target_currency" [(ngModel)]="draft.target_currency" [options]="CURRENCIES" placeholder="Currency" class="select-left"></app-custom-select>
+                <input [(ngModel)]="draft.target_price" type="number" min="0" placeholder="e.g. 450.00" class="premium-input input-right">
+              </div>
+              <div class="realtime-calc animate-fadein" *ngIf="draft.target_price && draft.estimated_qty">
+                Total Selling Value: <strong>{{ (draft.target_price * +draft.estimated_qty) | number:'1.0-2' }} {{ draft.target_currency }}</strong>
+              </div>
+            </div>
+            
+            <div class="f-field">
+              <label class="premium-label">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2" ry="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
+                <ng-container *ngIf="draft.trade_mode === 'weight'">Est. Procurement Rate (per {{ draft.estimated_qty_unit }})</ng-container>
+                <ng-container *ngIf="draft.trade_mode !== 'weight'">Est. Unit Cost</ng-container>
+                <app-help-tooltip fieldKey="estimated_unit_cost" align="right"></app-help-tooltip>
+              </label>
+              <div class="price-input-group">
+                <app-custom-select width="140px" name="unit_cost_currency" [(ngModel)]="draft.unit_cost_currency" [options]="CURRENCIES" placeholder="Currency" class="select-left"></app-custom-select>
+                <input [(ngModel)]="draft.estimated_unit_cost" type="number" min="0" placeholder="e.g. 400.00" class="premium-input input-right">
+              </div>
+              <div class="realtime-calc animate-fadein" *ngIf="draft.estimated_unit_cost && draft.estimated_qty">
+                Total Procurement Cost: <strong>{{ (draft.estimated_unit_cost * +draft.estimated_qty) | number:'1.0-2' }} {{ draft.unit_cost_currency }}</strong>
+              </div>
+            </div>
+          </div>
+
+          <!-- Payment Method -->
+          <div class="f-field full payment-method-container">
+            <label class="premium-label">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
               Payment Method <span class="required-star" style="color:var(--danger)">*</span> <app-help-tooltip fieldKey="payment_method"></app-help-tooltip>
             </label>
-            <div class="payment-cards">
+            <div class="payment-cards-grid">
               <button
                 *ngFor="let pm of PAYMENT_METHODS"
                 type="button"
-                class="payment-card"
+                class="premium-payment-card"
                 [class.selected]="draft.payment_method === pm.key"
                 (click)="selectPayment(pm.key)"
               >
-                <span class="pm-key">{{ pm.label }}</span>
-                <span class="pm-desc">{{ pm.desc }}</span>
+                <div class="card-radio-indicator">
+                  <div class="radio-dot"></div>
+                </div>
+                <div class="card-content">
+                  <span class="pm-key">{{ pm.label }}</span>
+                  <span class="pm-desc">{{ pm.desc }}</span>
+                </div>
               </button>
             </div>
-            <p *ngIf="step3Error" class="field-error" style="font-size:0.75rem; color:var(--danger); margin-top:0.3rem; display:flex; align-items:center; gap:0.4rem;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg> {{ step3Error }}</p>
+            <p *ngIf="step3Error" class="field-error" style="font-size:0.75rem; color:var(--danger); margin-top:0.4rem; display:flex; align-items:center; gap:0.4rem;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg> {{ step3Error }}</p>
           </div>
         </div>
       </div>
@@ -288,11 +519,13 @@
           </div>
           <div class="review-grid">
             <div class="review-item"><span class="ri-label">Origin Country</span><span class="ri-value">{{ draft.origin_country || '—' }}</span></div>
+            <div class="review-item" *ngIf="draft.dispatch_country && draft.dispatch_country !== draft.origin_country"><span class="ri-label">Shipped From</span><span class="ri-value">{{ draft.dispatch_country }}</span></div>
             <div class="review-item"><span class="ri-label">Destination Country</span><span class="ri-value">{{ draft.destination_country || '—' }}</span></div>
             <div class="review-item"><span class="ri-label">Port of Loading</span><span class="ri-value">{{ draft.loading_port || '—' }}</span></div>
             <div class="review-item"><span class="ri-label">Port of Destination</span><span class="ri-value">{{ draft.destination_port || '—' }}</span></div>
             <div class="review-item"><span class="ri-label">Incoterm</span><span class="ri-value">{{ draft.incoterm || '—' }}</span></div>
-            <div class="review-item"><span class="ri-label">Packaging</span><span class="ri-value">{{ draft.packaging_type || '—' }}</span></div>
+            <div class="review-item"><span class="ri-label">Packaging</span><span class="ri-value">{{ draft.packaging_type || '—' }} {{ draft.custom_tare_kg ? '(' + draft.custom_tare_kg + ' kg tare)' : '' }}</span></div>
+            <div class="review-item full" *ngIf="draft.packaging_description"><span class="ri-label">Packaging Notes</span><span class="ri-value">{{ draft.packaging_description }}</span></div>
           </div>
         </div>
 
@@ -304,9 +537,15 @@
           </div>
           <div class="review-grid">
             <div class="review-item"><span class="ri-label">Quantity</span><span class="ri-value">{{ draft.estimated_qty ? (draft.estimated_qty + ' ' + draft.estimated_qty_unit) : '—' }}</span></div>
-            <div class="review-item"><span class="ri-label">Target Price</span><span class="ri-value">{{ draft.target_price ? (draft.target_currency + ' ' + draft.target_price) : '—' }}</span></div>
-            <div class="review-item"><span class="ri-label">Est. Unit Cost</span><span class="ri-value">{{ draft.estimated_unit_cost ? (draft.unit_cost_currency + ' ' + draft.estimated_unit_cost) : '—' }}</span></div>
-            <div class="review-item"><span class="ri-label">Validity</span><span class="ri-value">{{ draft.validity_period || '—' }}</span></div>
+            <div class="review-item">
+              <span class="ri-label">{{ draft.trade_mode === 'weight' ? 'Target Rate' : 'Target Unit Price' }}</span>
+              <span class="ri-value">{{ draft.target_price ? (draft.target_currency + ' ' + draft.target_price) : '—' }}</span>
+            </div>
+            <div class="review-item">
+              <span class="ri-label">{{ draft.trade_mode === 'weight' ? 'Est. Procure Rate' : 'Est. Unit Cost' }}</span>
+              <span class="ri-value">{{ draft.estimated_unit_cost ? (draft.unit_cost_currency + ' ' + draft.estimated_unit_cost) : '—' }}</span>
+            </div>
+
             <div class="review-item"><span class="ri-label">Payment Method</span><span class="ri-value">{{ draft.payment_method || '—' }}</span></div>
           </div>
         </div>

@@ -1,101 +1,252 @@
-<div class="vtrash-overlay" (click)="closeModal()">
-  <div class="vtrash-modal glass-frosted-obsidian" (click)="$event.stopPropagation()">
-    
-    <!-- Modal Header -->
-    <div class="vtrash-header">
-      <div class="vtrash-title-group">
-        <span class="vtrash-sublabel">Identity Portfolio Archive</span>
-        <h2 class="vtrash-title">Archived Asset Records</h2>
-      </div>
-      <button class="vtrash-close-btn" (click)="closeModal()">✕</button>
-    </div>
+<div class="ptm-overlay" (click)="closeModal()">
+  <div class="ptm-shell" role="dialog" aria-modal="true" aria-label="Archived Deals" (click)="$event.stopPropagation()">
 
-    <!-- Modal Content -->
-    <div class="vtrash-content">
-      
-      <!-- Action Bar (Bulk Ops) -->
-      <div *ngIf="!loading && !error && deletedProducts.length > 0" class="vtrash-action-bar">
-        <div class="action-info">
-          <span class="action-count">{{ deletedProducts.length }} archived fingerprint(s) available</span>
+    <!-- Unified Top Command Bar -->
+    <header class="ptm-topbar">
+      <div class="ptm-title-cluster">
+        <div class="ptm-vault-ico" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="4" width="20" height="5" rx="1.5"></rect>
+            <path d="M4 9v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9"></path>
+            <path d="M10 13h4"></path>
+          </svg>
         </div>
-        <div class="action-buttons">
-          <button class="btn-restore-all" [disabled]="loading" (click)="restoreAll()">
-            Restore All Assets
+        <h2 class="ptm-title">Archived Deals</h2>
+        <span class="ptm-count-pill">
+          {{ deletedProducts.length }} {{ deletedProducts.length === 1 ? 'item' : 'items' }}
+        </span>
+      </div>
+
+      <div class="ptm-top-actions">
+        <div class="ptm-search-box" *ngIf="!loading && !error && deletedProducts.length > 0">
+          <svg class="ptm-search-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input
+            type="text"
+            class="ptm-search-input"
+            [(ngModel)]="searchQuery"
+            (ngModelChange)="onSearchChange()"
+            placeholder="Search deals, ports, or HS codes…"
+            aria-label="Filter archived deals"
+          />
+          <button
+            *ngIf="searchQuery"
+            type="button"
+            class="ptm-search-clear"
+            (click)="searchQuery = ''; onSearchChange()"
+            aria-label="Clear search"
+          >×</button>
+        </div>
+
+        <button type="button" class="ptm-close-btn" (click)="closeModal()" aria-label="Close modal" title="Close (Esc)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Loading State -->
+    <div *ngIf="loading" class="ptm-state">
+      <div class="ptm-spinner"></div>
+      <div class="ptm-state-title">Loading Archived Deals…</div>
+      <p class="ptm-state-sub">Fetching deleted shipments and compliance snapshots.</p>
+    </div>
+
+    <!-- Error State -->
+    <div *ngIf="!loading && error" class="ptm-state">
+      <div class="ptm-state-title err">Archive Sync Failed</div>
+      <p class="ptm-state-sub">{{ error }}</p>
+      <button type="button" class="ptm-btn pri" (click)="fetchDeletedProducts()">Retry</button>
+    </div>
+
+    <!-- Empty Archive State -->
+    <div *ngIf="!loading && !error && deletedProducts.length === 0" class="ptm-state">
+      <div class="ptm-empty-ico" aria-hidden="true">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="4" width="20" height="5" rx="1.5"></rect>
+          <path d="M4 9v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9"></path>
+          <path d="M9 14l2 2 4-4"></path>
+        </svg>
+      </div>
+      <div class="ptm-state-title">No Archived Deals</div>
+      <p class="ptm-state-sub">Deleted deals for this counterparty will appear here safely for recovery or permanent erasure.</p>
+      <button type="button" class="ptm-btn sec" (click)="closeModal()">Back to Workspace</button>
+    </div>
+
+    <!-- Split Master-Detail Body -->
+    <div *ngIf="!loading && !error && deletedProducts.length > 0" class="ptm-split">
+
+      <!-- Left Index (42%) -->
+      <div class="ptm-index-pane">
+        <div class="ptm-index-list" *ngIf="filteredProducts.length > 0; else noFilterMatches">
+          <div
+            *ngFor="let p of filteredProducts"
+            class="ptm-index-row"
+            [class.active]="activeDeal?.id === p.id"
+            (click)="selectDeal(p)"
+          >
+            <input
+              type="checkbox"
+              class="ptm-cb"
+              [checked]="isSelected(p.id)"
+              (click)="toggleCheck(p.id, $event)"
+              [attr.aria-label]="'Select ' + formatDealCode(p)"
+            />
+            <span class="ptm-code-pill">{{ formatDealCode(p) }}</span>
+            <div class="ptm-row-text">
+              <div class="ptm-row-title">{{ p.product_name }}</div>
+              <div class="ptm-row-meta">
+                {{ p.destination_port || p.destination_country || 'Global Port' }} · {{ formatShortDate(p.updated_at || p.created_at) }}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <ng-template #noFilterMatches>
+          <div class="ptm-no-match">
+            No archived deals match "{{ searchQuery }}".
+          </div>
+        </ng-template>
+
+        <div class="ptm-index-hint" *ngIf="filteredProducts.length > 0">
+          ↑↓ Select · Space Check
+        </div>
+      </div>
+
+      <!-- Right Snapshot Inspector (58%) -->
+      <div class="ptm-detail-pane" *ngIf="activeDeal as deal">
+        <div class="ptm-snap-eyebrow">ARCHIVED SNAPSHOT</div>
+        <h3 class="ptm-snap-title">{{ deal.product_name }}</h3>
+        <div class="ptm-snap-sub">
+          <span>{{ formatDealCode(deal) }}</span>
+          <span *ngIf="deal.category"> · {{ deal.category }}</span>
+          <span *ngIf="deal.sub_category"> · {{ deal.sub_category }}</span>
+          <span *ngIf="deal.hs_code"> · HS {{ deal.hs_code }}</span>
+        </div>
+
+        <!-- Route Pill -->
+        <div class="ptm-route-bar">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="2" y1="12" x2="22" y2="12"></line>
+            <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+          </svg>
+          <span>{{ formatRouteText(deal) }}</span>
+        </div>
+
+        <!-- 2x2 Hairline Spec Grid -->
+        <div class="ptm-spec-grid">
+          <div class="ptm-spec-cell">
+            <span class="ptm-spec-lbl">QUANTITY</span>
+            <strong class="ptm-spec-val">{{ formatQuantity(deal) }}</strong>
+          </div>
+          <div class="ptm-spec-cell">
+            <span class="ptm-spec-lbl">INCOTERM</span>
+            <strong class="ptm-spec-val">{{ deal.incoterm || '—' }}</strong>
+          </div>
+          <div class="ptm-spec-cell">
+            <span class="ptm-spec-lbl">LAST STAGE</span>
+            <strong class="ptm-spec-val">{{ getStageLabel(deal.pipeline_stage) }}</strong>
+          </div>
+          <div class="ptm-spec-cell">
+            <span class="ptm-spec-lbl">ARCHIVED</span>
+            <strong class="ptm-spec-val">{{ formatFullDate(deal.updated_at || deal.created_at) }}</strong>
+          </div>
+        </div>
+
+        <!-- Restores Intact Row -->
+        <div class="ptm-intact-row">
+          <span class="ptm-intact-lbl">Restores Intact</span>
+          <span class="ptm-intact-chip">✓ Linked Docs</span>
+          <span class="ptm-intact-chip">✓ Sanctions Logs</span>
+          <span class="ptm-intact-chip">✓ Notes</span>
+        </div>
+
+        <!-- Inspector Actions -->
+        <div class="ptm-detail-actions">
+          <button
+            type="button"
+            class="ptm-btn pri"
+            [disabled]="restoringId === deal.id || bulkBusy"
+            (click)="restoreProduct(deal.id)"
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="1 4 1 10 7 10"></polyline>
+              <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+            </svg>
+            <span>{{ restoringId === deal.id ? 'Restoring…' : 'Restore Deal' }}</span>
+            <kbd class="ptm-kbd">Enter</kbd>
           </button>
-          <button class="btn-erase-all" [disabled]="loading" (click)="deleteAll()">
-            Empty Archive
+
+          <button
+            *ngIf="canPermanentDelete"
+            type="button"
+            class="ptm-btn danger-outline"
+            [disabled]="restoringId === deal.id || bulkBusy"
+            (click)="permanentDeleteProduct(deal.id)"
+          >
+            Erase Permanently
           </button>
         </div>
       </div>
-      
-      <!-- Loading State -->
-      <div *ngIf="loading" class="vtrash-state-container">
-        <div class="spinner-small" style="width: 32px; height: 32px; color: #60a5fa; margin-bottom: 1.5rem;"></div>
-        <p class="action-count">Synchronizing Secure Archive...</p>
-      </div>
-
-      <!-- Error State -->
-      <div *ngIf="!loading && error" class="vtrash-state-container">
-        <h3 class="vtrash-title" style="color: #ef4444; margin-bottom: 0.5rem;">Archive Sync Interrupted</h3>
-        <p class="action-count" style="max-width: 300px; margin-bottom: 1.5rem;">{{ error }}</p>
-        <button class="btn-restore-all" (click)="fetchDeletedProducts()">Retry Handshake</button>
-      </div>
-
-      <!-- Empty State -->
-      <div *ngIf="!loading && !error && deletedProducts.length === 0" class="vtrash-state-container">
-        <div style="font-size: 3rem; margin-bottom: 1.5rem; opacity: 0.1;">📁</div>
-        <h3 class="vtrash-title" style="opacity: 0.5; margin-bottom: 0.5rem;">Archive Vault Null</h3>
-        <p class="action-count" style="max-width: 250px; margin-bottom: 2rem;">No soft-deleted asset fingerprints found for this identity.</p>
-        <button class="btn-restore-all" (click)="closeModal()">Return to Workspace</button>
-      </div>
-
-      <!-- Main Table -->
-      <div *ngIf="!loading && !error && deletedProducts.length > 0" class="vtrash-table-container">
-        <table class="vtrash-table">
-          <thead>
-            <tr>
-              <th>Protocol ID</th>
-              <th>Specification</th>
-              <th>Entry Point</th>
-              <th style="text-align: right; padding-right: 2rem;">Integrity Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr *ngFor="let p of deletedProducts" class="vtrash-row">
-              <td class="col-deal-id">ID#{{ p.deal_number || (p.id | number:'4.0-0' | slice:-4) }}</td>
-              <td class="col-product-name">
-                <div class="prod-name-main">{{ p.product_name }}</div>
-                <div class="prod-name-sub">{{ p.category }} • {{ p.sub_category }}</div>
-              </td>
-              <td class="col-port">{{ p.destination_port || 'Global Distribution' }}</td>
-              <td style="text-align: right; display: flex; gap: 0.5rem; justify-content: flex-end;">
-                <button 
-                  class="btn-restore-premium" 
-                  [disabled]="restoringId === p.id"
-                  (click)="restoreProduct(p.id)">
-                  <span *ngIf="restoringId !== p.id">Restore</span>
-                  <span *ngIf="restoringId === p.id" class="spinner-small"></span>
-                </button>
-                <button 
-                  class="btn-row-erase" 
-                  [disabled]="restoringId === p.id"
-                  (click)="permanentDeleteProduct(p.id)">
-                  <span *ngIf="restoringId !== p.id">Erase</span>
-                  <span *ngIf="restoringId === p.id" class="spinner-small"></span>
-                </button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
     </div>
 
-    <!-- Modal Footer -->
-    <div class="vtrash-footer">
-      <p class="footer-note">Note: Asset restoration will reintegrate all linked verification status, compliance flags, and intelligence dossier items into the active lead workspace.</p>
-    </div>
+    <!-- Bottom Footer Dock -->
+    <footer class="ptm-footer" *ngIf="!loading && !error && deletedProducts.length > 0">
+      <div class="ptm-footer-left">
+        <ng-container *ngIf="selectedIds.size > 0; else allBulkActions">
+          <button type="button" class="ptm-foot-btn restore" [disabled]="bulkBusy" (click)="restoreSelected()">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="1 4 1 10 7 10"></polyline>
+              <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+            </svg>
+            <span>Restore Selected ({{ selectedIds.size }})</span>
+          </button>
+          <button *ngIf="canPermanentDelete" type="button" class="ptm-foot-btn danger" [disabled]="bulkBusy" (click)="deleteSelected()">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="3 6 5 6 21 6"></polyline>
+              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+              <path d="M10 11v6"></path>
+              <path d="M14 11v6"></path>
+            </svg>
+            <span>Erase Selected ({{ selectedIds.size }})</span>
+          </button>
+          <button type="button" class="ptm-foot-link muted" [disabled]="bulkBusy" (click)="selectedIds.clear()">
+            Clear
+          </button>
+        </ng-container>
+        <ng-template #allBulkActions>
+          <button type="button" class="ptm-foot-btn restore" [disabled]="bulkBusy" (click)="restoreAll()">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="1 4 1 10 7 10"></polyline>
+              <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+            </svg>
+            <span>Restore All ({{ deletedProducts.length }})</span>
+          </button>
+          <button *ngIf="canPermanentDelete" type="button" class="ptm-foot-btn danger" [disabled]="bulkBusy" (click)="deleteAll()">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="3 6 5 6 21 6"></polyline>
+              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+              <path d="M10 11v6"></path>
+              <path d="M14 11v6"></path>
+            </svg>
+            <span>Empty Bin</span>
+          </button>
+        </ng-template>
+      </div>
+
+      <div class="ptm-footer-hints">
+        <span>↑↓ Navigate</span>
+        <span>·</span>
+        <span>Enter Restore</span>
+        <span>·</span>
+        <span>Esc Close</span>
+      </div>
+    </footer>
 
   </div>
 </div>
-

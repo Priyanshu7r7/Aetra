@@ -16,6 +16,11 @@ func NewGeneratedDocRepository(db *gorm.DB) *GeneratedDocRepository {
 	return &GeneratedDocRepository{db: db}
 }
 
+// DB returns the underlying gorm.DB instance
+func (r *GeneratedDocRepository) DB() *gorm.DB {
+	return r.db
+}
+
 // Create inserts a new generated document record.
 func (r *GeneratedDocRepository) Create(doc *models.GeneratedDocument) error {
 	return r.db.Create(doc).Error
@@ -36,20 +41,29 @@ type DocumentVersionDTO struct {
 	Version      int        `json:"version"`
 	Status       string     `json:"status"`
 	DocNumber    string     `json:"doc_number"`
+	ShipmentID   *uint      `json:"shipment_id,omitempty"`
 	CreatedAt    time.Time  `json:"created_at"`
 	FinalizedAt  *time.Time `json:"finalized_at"`
 	SupersededAt *time.Time `json:"superseded_at"`
 	SupersededBy *uint      `json:"superseded_by"`
 }
 
-// FindVersionsByDealAndType returns lightweight version history for a deal and doctype.
-func (r *GeneratedDocRepository) FindVersionsByDealAndType(productID uint, docType string) ([]DocumentVersionDTO, error) {
+// FindVersionsByDealAndType returns lightweight version history for a deal, doctype, and specific shipment.
+// Handles SQL three-valued logic null safety: when shipmentID == nil, filters shipment_id IS NULL for master docs.
+func (r *GeneratedDocRepository) FindVersionsByDealAndType(productID uint, docType string, shipmentID *uint) ([]DocumentVersionDTO, error) {
 	var versions []DocumentVersionDTO
-	err := r.db.Model(&models.GeneratedDocument{}).
-		Select("id, version, status, doc_number, created_at, finalized_at, superseded_at, superseded_by").
-		Where("product_id = ? AND doc_type = ?", productID, docType).
-		Order("version DESC").
-		Find(&versions).Error
+	query := r.db.Model(&models.GeneratedDocument{}).
+		Select("id, version, status, doc_number, shipment_id, created_at, finalized_at, superseded_at, superseded_by").
+		Where("product_id = ? AND doc_type = ? AND status IN (?, ?, ?, ?, ?)",
+			productID, docType, "draft", "final", "finalized", "superseded", "superseded_draft")
+
+	if shipmentID != nil {
+		query = query.Where("shipment_id = ?", *shipmentID)
+	} else {
+		query = query.Where("shipment_id IS NULL")
+	}
+
+	err := query.Order("version DESC").Find(&versions).Error
 	return versions, err
 }
 
@@ -72,22 +86,33 @@ func (r *GeneratedDocRepository) FindLatestByType(productID uint, docType string
 	return &doc, nil
 }
 
-// FindMostRecentActive returns the latest active (draft or finalized) doc of a given type.
-func (r *GeneratedDocRepository) FindMostRecentActive(productID uint, docType string) (*models.GeneratedDocument, error) {
+// FindMostRecentActive returns the latest active (draft or finalized) doc of a given type,
+// scoped to a specific shipment. If shipmentID is nil, only master-level docs (shipment_id IS NULL) are matched.
+func (r *GeneratedDocRepository) FindMostRecentActive(productID uint, docType string, shipmentID *uint) (*models.GeneratedDocument, error) {
 	var doc models.GeneratedDocument
-	if err := r.db.Where("product_id = ? AND doc_type = ? AND status IN (?, ?)", productID, docType, "draft", "finalized").
-		Order("version desc").First(&doc).Error; err != nil {
+	query := r.db.Where("product_id = ? AND doc_type = ? AND status IN (?, ?)", productID, docType, "draft", "finalized")
+	if shipmentID != nil {
+		query = query.Where("shipment_id = ?", *shipmentID)
+	} else {
+		query = query.Where("shipment_id IS NULL")
+	}
+	if err := query.Order("version desc").First(&doc).Error; err != nil {
 		return nil, err
 	}
 	return &doc, nil
 }
 
-// GetNextVersion returns the next version number for a doc type.
-func (r *GeneratedDocRepository) GetNextVersion(productID uint, docType string) int {
+// GetNextVersion returns the next version number for a doc type, scoped to a specific shipment.
+func (r *GeneratedDocRepository) GetNextVersion(productID uint, docType string, shipmentID *uint) int {
 	var maxVersion int
-	r.db.Model(&models.GeneratedDocument{}).
-		Where("product_id = ? AND doc_type = ?", productID, docType).
-		Select("COALESCE(MAX(version), 0)").Scan(&maxVersion)
+	query := r.db.Model(&models.GeneratedDocument{}).
+		Where("product_id = ? AND doc_type = ?", productID, docType)
+	if shipmentID != nil {
+		query = query.Where("shipment_id = ?", *shipmentID)
+	} else {
+		query = query.Where("shipment_id IS NULL")
+	}
+	query.Select("COALESCE(MAX(version), 0)").Scan(&maxVersion)
 	return maxVersion + 1
 }
 

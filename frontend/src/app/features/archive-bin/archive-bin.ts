@@ -2,12 +2,15 @@ import { Component, OnInit, ChangeDetectorRef, NgZone } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
+import { AuthService } from '../../core/services/auth.service';
 
 interface ArchiveItem {
   id: number;
   type: string;
   name: string;
   parent_id?: number;
+  deleted_by_name?: string;
+  delete_reason?: string;
   deleted_at: string;
 }
 
@@ -23,7 +26,17 @@ export class ArchiveBinComponent implements OnInit {
   isLoading = true;
   error: string | null = null;
 
-  constructor(private apiService: ApiService, private cdr: ChangeDetectorRef, private zone: NgZone) {}
+  constructor(
+    private apiService: ApiService,
+    private authService: AuthService,
+    private cdr: ChangeDetectorRef,
+    private zone: NgZone
+  ) {}
+
+  get canPermanentDelete(): boolean {
+    const role = (this.authService.getUserRole() || '').toLowerCase();
+    return role === 'firm_owner' || role === 'individual' || role === 'super_admin';
+  }
 
   ngOnInit(): void {
     this.loadArchivedItems();
@@ -42,7 +55,7 @@ export class ArchiveBinComponent implements OnInit {
       },
       error: (err) => {
         this.zone.run(() => {
-          this.error = 'Failed to load archive bin';
+          this.error = err?.error?.error || 'Failed to load archive bin';
           this.isLoading = false;
           this.cdr.detectChanges();
           console.error(err);
@@ -59,7 +72,6 @@ export class ArchiveBinComponent implements OnInit {
     obs$.subscribe({
       next: () => {
         this.zone.run(() => {
-          // Remove from list immediately
           this.items = this.items.filter(i => i.id !== item.id || i.type !== item.type);
           this.cdr.detectChanges();
         });
@@ -67,7 +79,34 @@ export class ArchiveBinComponent implements OnInit {
       error: (err) => {
         this.zone.run(() => {
           console.error('Failed to restore item:', err);
-          alert('Failed to restore item. Please try again.');
+          alert(err?.error?.error || 'Failed to restore item. Please try again.');
+          this.cdr.detectChanges();
+        });
+      }
+    });
+  }
+
+  deleteItem(item: ArchiveItem): void {
+    if (!this.canPermanentDelete) return;
+    if (!confirm(`Are you sure you want to permanently delete this ${item.type.toLowerCase()}? This action cannot be undone.`)) {
+      return;
+    }
+
+    const obs$ = item.type === 'Lead'
+      ? this.apiService.permanentDeleteLead(item.id)
+      : this.apiService.permanentDeleteLeadProduct(item.id);
+
+    obs$.subscribe({
+      next: () => {
+        this.zone.run(() => {
+          this.items = this.items.filter(i => i.id !== item.id || i.type !== item.type);
+          this.cdr.detectChanges();
+        });
+      },
+      error: (err) => {
+        this.zone.run(() => {
+          console.error('Failed to permanently delete item:', err);
+          alert(err?.error?.error || 'Failed to delete item permanently. Please try again.');
           this.cdr.detectChanges();
         });
       }

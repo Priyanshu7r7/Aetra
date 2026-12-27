@@ -44,7 +44,7 @@ func (s *SCOService) UploadAndCreateSCORecord(firmID uint, leadID uint, price fl
 	// 2. Stream to R2
 	ext := filepath.Ext(filename)
 	r2Key := fmt.Sprintf("sco/firm_%d/lead_%d_%d%s", firmID, leadID, time.Now().Unix(), ext)
-	
+
 	// Assuming SCOs might be PDFs mostly, we set content type generically
 	contentType := "application/pdf"
 	if ext == ".jpg" || ext == ".jpeg" {
@@ -52,7 +52,7 @@ func (s *SCOService) UploadAndCreateSCORecord(firmID uint, leadID uint, price fl
 	} else if ext == ".png" {
 		contentType = "image/png"
 	}
-	
+
 	publicURL, err := s.r2Service.UploadFile(r2Key, file, contentType)
 	if err != nil {
 		return nil, fmt.Errorf("failed to upload SCO file to R2: %w", err)

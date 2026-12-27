@@ -5,11 +5,14 @@ import { ApiService } from '../../../../core/services/api.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { catchError, of } from 'rxjs';
 import { ShipLoaderComponent } from '../../../../shared/components/ship-loader/ship-loader.component';
+import { TRADE_COUNTRIES } from '../../../../features/contacts/contacts.component';
+import { NormalizeInputDirective } from '../../../../shared/directives/normalize-input.directive';
+import { getTradeFieldNormalizeMode, NormalizeInputMode, normalizeByMode } from '../../../../core/utils/text-normalize.util';
 
 @Component({
   selector: 'app-document-readiness-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule, ShipLoaderComponent],
+  imports: [CommonModule, FormsModule, ShipLoaderComponent, NormalizeInputDirective],
   templateUrl: './document-readiness-modal.component.html',
   styleUrls: ['./document-readiness-modal.component.scss']
 })
@@ -21,13 +24,23 @@ export class DocumentReadinessModalComponent implements OnInit, OnChanges {
   @Input() leadId!: number;
   @Input() lead: any;
   @Input() firmProfile: any;
+  @Input() shipmentId: number | null = null;
   
   @Output() close = new EventEmitter<void>();
   @Output() proceed = new EventEmitter<void>();
   @Output() jumpToSection = new EventEmitter<string>();
+  @Output() fieldSaved = new EventEmitter<void>();
 
   loading = true;
   report: any = null;
+  readonly COUNTRY_OPTIONS = TRADE_COUNTRIES.map(c => ({ label: `${c.flag} ${c.name}`, value: c.code }));
+
+  readonly PAYMENT_METHODS = [
+    { key: 'TT Advance',         label: 'TT Advance' },
+    { key: 'Letter of Credit',   label: 'Letter of Credit' },
+    { key: 'DP',                 label: 'DP' },
+    { key: 'DA',                 label: 'DA' },
+  ];
 
   constructor(
     private api: ApiService, 
@@ -40,7 +53,8 @@ export class DocumentReadinessModalComponent implements OnInit, OnChanges {
   }
 
   ngOnChanges(changes: SimpleChanges) {
-    if (changes['docType'] && !changes['docType'].isFirstChange()) {
+    if ((changes['docType'] && !changes['docType'].isFirstChange()) ||
+        (changes['shipmentId'] && !changes['shipmentId'].isFirstChange())) {
       this.checkReadiness();
     }
   }
@@ -50,7 +64,7 @@ export class DocumentReadinessModalComponent implements OnInit, OnChanges {
     this.report = null;
     this.cdr.detectChanges();
     
-    this.api.getDocumentReadiness(this.productId, this.docType).pipe(
+    this.api.getDocumentReadiness(this.productId, this.docType, this.shipmentId).pipe(
       catchError(err => {
         console.error('[DocumentReadiness] API error:', err);
         this.loading = false;
@@ -75,6 +89,14 @@ export class DocumentReadinessModalComponent implements OnInit, OnChanges {
         field.saved = false;
       });
 
+      // Initialize inline editing state for missing recommended fields
+      recommended.forEach((field: any) => {
+        field.isEditing = false;
+        field.inlineValue = '';
+        field.saving = false;
+        field.saved = false;
+      });
+
       // Combine target_price and currency if both are present
       const tpIndex = critical.findIndex(f => f.field_key === 'target_price');
       const currIndex = critical.findIndex(f => f.field_key === 'currency');
@@ -89,13 +111,24 @@ export class DocumentReadinessModalComponent implements OnInit, OnChanges {
 
       this.report.missing_critical = critical;
 
+      const filled: any[] = this.report?.filled_fields ?? [];
+      filled.forEach((field: any) => {
+        field.isEditing = false;
+        field.inlineValue = field.value || '';
+        field.saving = false;
+        field.saved = false;
+      });
+      this.report.filled_fields = filled;
+
       // Always unset loading
       this.loading = false;
 
-      // Skip modal UI if perfectly ready — proceed directly
+      // Show modal UI even if perfectly ready (as requested by user)
+      /*
       if (critical.length === 0 && recommended.length === 0) {
         this.proceed.emit();
       }
+      */
 
       this.cdr.detectChanges();
     });
@@ -114,13 +147,27 @@ export class DocumentReadinessModalComponent implements OnInit, OnChanges {
     return 'text';
   }
 
+  getFieldNormalizeMode(key: string): NormalizeInputMode {
+    return getTradeFieldNormalizeMode(key);
+  }
+
   openInlineEditor(field: any) {
     field.isEditing = true;
+    if (!field.inlineValue && field.value) {
+       field.inlineValue = field.value;
+    }
+    if ((field.field_key === 'destination_country' || field.field_key === 'origin_country') && field.inlineValue) {
+      const valLower = String(field.inlineValue).trim().toLowerCase();
+      const matched = TRADE_COUNTRIES.find(c => c.code.toLowerCase() === valLower || c.name.toLowerCase() === valLower);
+      if (matched) {
+        field.inlineValue = matched.code;
+      }
+    }
   }
 
   cancelInlineEditor(field: any) {
     field.isEditing = false;
-    field.inlineValue = '';
+    field.inlineValue = field.value || '';
     if (field.is_combined_price) field.currencyValue = '';
   }
 
@@ -136,6 +183,12 @@ export class DocumentReadinessModalComponent implements OnInit, OnChanges {
 
       // Cast numeric fields to numbers to avoid Go's "cannot unmarshal string into float64" error
       const isNumeric = this.getFieldType(field.field_key) === 'number';
+      if (!isNumeric && typeof field.inlineValue === 'string') {
+        const mode = this.getFieldNormalizeMode(field.field_key);
+        if (mode !== 'none') {
+          field.inlineValue = normalizeByMode(field.inlineValue, mode);
+        }
+      }
       payload[field.field_key] = isNumeric ? Number(field.inlineValue) : field.inlineValue;
       
       // Some field keys might need mapping, e.g. buyer_name -> contact_name, buyer_address -> buyer_address
@@ -143,12 +196,46 @@ export class DocumentReadinessModalComponent implements OnInit, OnChanges {
       if (field.field_key === 'seller_name') payload = { company_name: field.inlineValue };
       if (field.field_key === 'seller_address') payload = { company_address: field.inlineValue };
       if (field.field_key === 'currency') payload = { target_currency: field.inlineValue };
+      if (field.field_key === 'quote_validity') payload = { validity_period: field.inlineValue };
+      if (field.field_key === 'quantity') {
+        if (this.shipmentId) {
+          payload = { shipment_qty: Number(field.inlineValue) };
+        } else {
+          payload = { estimated_qty: Number(field.inlineValue) };
+        }
+      }
+      if (field.field_key === 'port_of_loading') payload = { loading_port: field.inlineValue };
+      if (field.field_key === 'port_of_destination') payload = { destination_port: field.inlineValue };
+      if (field.field_key === 'port_of_discharge' && !this.shipmentId) {
+        payload = { destination_port: field.inlineValue };
+      }
+      
+      // Special handling for LC Compliance Record
+      if (field.field_key === 'lc_compliance_record') {
+        payload = { status: field.inlineValue };
+      }
+      if (field.field_key === 'is_hazardous') {
+        const upper = String(field.inlineValue).trim().toUpperCase();
+        payload = { is_hazardous: upper === 'YES' || upper === 'TRUE' || upper === '1' };
+      }
     }
 
     field.saving = true;
     let updateObs;
 
-    if (field.source === 'deal') {
+    if (field.field_key === 'lc_compliance_record') {
+      updateObs = this.api.updateLcCompliance(this.productId, payload);
+    } else if (field.source === 'shipment' || (field.field_key === 'quantity' && this.shipmentId)) {
+      if (this.shipmentId) {
+        updateObs = this.api.updateProductShipment(this.leadId, this.productId, this.shipmentId, payload);
+      } else {
+        const updatedProduct = { ...this.product, ...payload };
+        if (!updatedProduct.product_name || updatedProduct.product_name.trim() === '') {
+          updatedProduct.product_name = 'Export Deal';
+        }
+        updateObs = this.api.updateLeadProduct(this.productId, updatedProduct);
+      }
+    } else if (field.source === 'deal' || field.source === 'system') {
       const updatedProduct = { ...this.product, ...payload };
       if (!updatedProduct.product_name || updatedProduct.product_name.trim() === '') {
         updatedProduct.product_name = 'Export Deal'; // Safety fallback for corrupted data or missing @Input
@@ -161,8 +248,11 @@ export class DocumentReadinessModalComponent implements OnInit, OnChanges {
       const updatedFirm = { ...this.firmProfile, ...payload };
       updateObs = this.api.saveFirmProfile(updatedFirm);
     } else {
-      field.saving = false;
-      return;
+      const updatedProduct = { ...this.product, ...payload };
+      if (!updatedProduct.product_name || updatedProduct.product_name.trim() === '') {
+        updatedProduct.product_name = 'Export Deal';
+      }
+      updateObs = this.api.updateLeadProduct(this.productId, updatedProduct);
     }
 
     updateObs.subscribe({
@@ -171,15 +261,29 @@ export class DocumentReadinessModalComponent implements OnInit, OnChanges {
         field.saved = true;
         field.isEditing = false;
         
-        if (field.source === 'deal' && this.product) {
+        if (field.is_combined_price) {
+          field.value = `${field.inlineValue} ${field.currencyValue}`;
+        } else {
+          field.value = field.inlineValue;
+        }
+        
+        if (field.field_key === 'lc_compliance_record' && this.product) {
+           if (!this.product.lc_compliance_record) this.product.lc_compliance_record = {} as any;
+           this.product.lc_compliance_record.status = payload['status'];
+        } else if ((field.source === 'deal' || field.source === 'system') && this.product) {
            Object.assign(this.product, payload);
+        } else if (field.source === 'shipment' && this.product) {
+           if (payload['port_of_discharge']) this.product.destination_port = payload['port_of_discharge'];
+           if (payload['port_of_loading']) this.product.loading_port = payload['port_of_loading'];
         } else if (field.source === 'lead' && this.lead) {
            Object.assign(this.lead, payload);
         } else if (field.source === 'firm_profile' && this.firmProfile) {
            Object.assign(this.firmProfile, payload);
         }
 
-        this.checkAllCriticalFilled();
+        this.fieldSaved.emit();
+        this.toast.success(`${field.field_label} saved successfully.`);
+        this.checkReadiness();
         this.cdr.detectChanges();
       },
       error: (err) => {
@@ -197,7 +301,8 @@ export class DocumentReadinessModalComponent implements OnInit, OnChanges {
     if (allSaved) {
       // Unlock generate button immediately without closing
       this.report.missing_critical = [];
-      // If there are no recommended, we could just proceed, but we'll let the user click the unlocked button.
+      this.report.readiness_score = 100;
+      this.toast.success('All critical fields saved! Document is ready to generate.');
     }
   }
 

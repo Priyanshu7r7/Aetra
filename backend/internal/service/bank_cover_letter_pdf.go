@@ -2,6 +2,7 @@ package service
 
 import (
 	"fmt"
+	"strings"
 
 	"exim-backend/internal/models"
 
@@ -213,14 +214,32 @@ func renderBankCoverLetterPDF(pdf *RevoximPdf, data map[string]interface{}, firm
 	if grade != "" {
 		prod += " " + grade
 	}
-	qty := safeStr(data, "estimated_qty", "")
-	unit := safeStr(data, "estimated_qty_unit", "")
+	qty := safeStr(data, "quantity", "")
+	if qty == "" {
+		qty = safeStr(data, "estimated_qty", "")
+	}
+	unit := safeStr(data, "quantity_unit", "")
+	if unit == "" {
+		unit = safeStr(data, "estimated_qty_unit", "")
+	}
 	pol := safeStr(data, "port_of_loading", "")
+	if pol == "" || pol == "—" {
+		pol = safeStr(data, "port_loading", "")
+	}
 	pod := safeStr(data, "port_of_destination", "")
+	if pod == "" || pod == "—" {
+		pod = safeStr(data, "port_of_discharge", "")
+	}
 	vessel := safeStr(data, "vessel_name", "")
 	blDate := safeStr(data, "bl_date", "")
 	curr := safeStr(data, "currency", "USD")
-	val := safeStr(data, "total_value", "")
+	val := safeStr(data, "total_value_amount", "")
+	if val == "" {
+		val = safeStr(data, "total_value", "")
+	}
+	if strings.HasPrefix(val, curr) {
+		val = strings.TrimSpace(strings.TrimPrefix(val, curr))
+	}
 
 	shipText := fmt.Sprintf("The above documents relate to the shipment of %s totalling %s %s shipped from %s to %s", prod, qty, unit, pol, pod)
 	if vessel != "" {

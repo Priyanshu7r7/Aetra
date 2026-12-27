@@ -15,18 +15,32 @@ import (
 	"time"
 )
 
-// GeminiService provides round-robin API key rotation for Gemini calls.
-// It cycles through multiple free-tier keys to bypass per-key rate limits.
+const (
+	defaultGeminiBaseURL = "https://generativelanguage.googleapis.com/v1beta/models"
+	primaryGeminiModel   = "gemini-3.6-flash"
+	fallbackGeminiModel  = "gemini-3.5-flash-lite"
+	geminiCooldownTTL    = 30 * time.Second
+)
+
+type geminiModelSpec struct {
+	name             string
+	disableThinking  bool
+}
+
+// GeminiService provides round-robin API key rotation, per-(key,model) rate-limit cooldowns,
+// and automatic multi-model failover (gemini-3.6-flash -> gemini-3.5-flash-lite).
 type GeminiService struct {
-	keys    []string
-	counter uint64
-	mu      sync.Mutex
+	keys          []string
+	counter       uint64
+	baseURL       string
+	httpClient    *http.Client
+	mu            sync.Mutex
+	cooldownUntil map[string]time.Time
 }
 
 func NewGeminiService() *GeminiService {
 	raw := os.Getenv("GEMINI_API_KEYS")
 	if raw == "" {
-		// Fallback to old single-key env var for backwards compatibility
 		raw = os.Getenv("GEMINI_API_KEY")
 	}
 
@@ -39,20 +53,68 @@ func NewGeminiService() *GeminiService {
 	}
 
 	log.Printf("GeminiService initialized with %d API key(s)", len(keys))
-	return &GeminiService{keys: keys}
+	return &GeminiService{
+		keys:          keys,
+		baseURL:       defaultGeminiBaseURL,
+		httpClient:    &http.Client{Timeout: 20 * time.Second},
+		cooldownUntil: make(map[string]time.Time),
+	}
 }
 
-// nextKey returns the next API key in round-robin order.
-func (s *GeminiService) nextKey() (string, error) {
-	if len(s.keys) == 0 {
-		return "", errors.New("no Gemini API keys configured")
+func NewGeminiServiceWithConfig(keys []string, baseURL string, httpClient *http.Client) *GeminiService {
+	if baseURL == "" {
+		baseURL = defaultGeminiBaseURL
 	}
-	idx := atomic.AddUint64(&s.counter, 1)
-	return s.keys[idx%uint64(len(s.keys))], nil
+	if httpClient == nil {
+		httpClient = &http.Client{Timeout: 20 * time.Second}
+	}
+	return &GeminiService{
+		keys:          keys,
+		baseURL:       strings.TrimRight(baseURL, "/"),
+		httpClient:    httpClient,
+		cooldownUntil: make(map[string]time.Time),
+	}
+}
+
+func (s *GeminiService) isOnCooldown(apiKey, model string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.cooldownUntil == nil {
+		return false
+	}
+	until, ok := s.cooldownUntil[apiKey+"|"+model]
+	if !ok {
+		return false
+	}
+	if time.Now().After(until) {
+		delete(s.cooldownUntil, apiKey+"|"+model)
+		return false
+	}
+	return true
+}
+
+func (s *GeminiService) markCooldown(apiKey, model string, d time.Duration) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.cooldownUntil == nil {
+		s.cooldownUntil = make(map[string]time.Time)
+	}
+	s.cooldownUntil[apiKey+"|"+model] = time.Now().Add(d)
 }
 
 type geminiRequest struct {
-	Contents []geminiContent `json:"contents"`
+	Contents         []geminiContent        `json:"contents"`
+	GenerationConfig geminiGenerationConfig `json:"generationConfig"`
+}
+
+type geminiThinkingConfig struct {
+	ThinkingBudget int `json:"thinkingBudget"`
+}
+
+type geminiGenerationConfig struct {
+	Temperature      float64               `json:"temperature"`
+	ResponseMimeType string                `json:"responseMimeType,omitempty"`
+	ThinkingConfig   *geminiThinkingConfig `json:"thinkingConfig,omitempty"`
 }
 
 type geminiContent struct {
@@ -73,41 +135,99 @@ type geminiResponse struct {
 	} `json:"candidates"`
 }
 
-// GenerateContent calls Gemini with automatic retry on 429 (rate limit).
-// It tries up to len(keys)+1 times, rotating to the next key on each 429.
-// The useGrounding parameter is kept for API compatibility but is a no-op
-// on the free tier (grounding requires paid billing).
+func isTransientGeminiErr(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := err.Error()
+	return strings.Contains(msg, "429") ||
+		strings.Contains(msg, "RESOURCE_EXHAUSTED") ||
+		strings.Contains(msg, "503") ||
+		strings.Contains(msg, "UNAVAILABLE") ||
+		strings.Contains(msg, "timeout")
+}
+
+// GenerateContent calls Gemini with per-key cooldown tracking and automatic multi-model fallback.
 func (s *GeminiService) GenerateContent(prompt string, useGrounding bool) (string, error) {
-	maxRetries := len(s.keys) + 1
-	if maxRetries < 3 {
-		maxRetries = 3
+	return s.generateWithFallback(prompt, false)
+}
+
+// GenerateJSONContent calls Gemini in strict JSON response mode for structured classifiers (e.g. OSINT),
+// disabling unnecessary thinking overhead on gemini-3.6-flash and failing over to gemini-3.5-flash-lite.
+func (s *GeminiService) GenerateJSONContent(prompt string) (string, error) {
+	return s.generateWithFallback(prompt, true)
+}
+
+func (s *GeminiService) generateWithFallback(prompt string, jsonMode bool) (string, error) {
+	if len(s.keys) == 0 {
+		return "", errors.New("no Gemini API keys configured")
 	}
 
-	for attempt := 0; attempt < maxRetries; attempt++ {
-		apiKey, err := s.nextKey()
-		if err != nil {
-			return "", err
-		}
+	models := []geminiModelSpec{
+		{name: primaryGeminiModel, disableThinking: jsonMode},
+		{name: fallbackGeminiModel, disableThinking: false},
+	}
 
-		result, err := s.callGemini(apiKey, prompt)
-		if err != nil {
-			// If rate limited, wait briefly and try next key
-			if strings.Contains(err.Error(), "429") || strings.Contains(err.Error(), "RESOURCE_EXHAUSTED") || strings.Contains(err.Error(), "503") || strings.Contains(err.Error(), "UNAVAILABLE") {
-				log.Printf("Gemini API overloaded (503/429) (attempt %d/%d), rotating to next key",
-					attempt+1, maxRetries)
-				time.Sleep(time.Duration(2+attempt) * time.Second)
+	startIdx := int(atomic.AddUint64(&s.counter, 1)) % len(s.keys)
+	var lastErr error
+
+	// Pass 1: try healthy (non-cooled) key/model pairs across the fallback chain immediately.
+	for _, spec := range models {
+		for offset := 0; offset < len(s.keys); offset++ {
+			key := s.keys[(startIdx+offset)%len(s.keys)]
+			if s.isOnCooldown(key, spec.name) {
 				continue
 			}
-			return "", err
+			res, err := s.callGeminiModel(key, spec, prompt, jsonMode)
+			if err == nil {
+				return res, nil
+			}
+			lastErr = err
+			if isTransientGeminiErr(err) {
+				log.Printf("Gemini %s busy/rate-limited, cooling key and failing over: %v", spec.name, err)
+				s.markCooldown(key, spec.name, geminiCooldownTTL)
+				continue
+			}
+			// On non-transient error for this model (e.g., 400 on a specific model), try next model instead of aborting.
+			break
 		}
-		return result, nil
 	}
 
+	// Pass 2: if every healthy slot was cooled down, try the fallback model once with a fresh key after brief backoff.
+	if lastErr == nil || isTransientGeminiErr(lastErr) {
+		for _, spec := range models {
+			key := s.keys[startIdx%len(s.keys)]
+			res, err := s.callGeminiModel(key, spec, prompt, jsonMode)
+			if err == nil {
+				return res, nil
+			}
+			lastErr = err
+		}
+	}
+
+	if lastErr != nil {
+		return "", fmt.Errorf("all %d Gemini API keys exhausted across models: %w", len(s.keys), lastErr)
+	}
 	return "", fmt.Errorf("all %d Gemini API keys exhausted after retries", len(s.keys))
 }
 
-func (s *GeminiService) callGemini(apiKey, prompt string) (string, error) {
-	url := fmt.Sprintf("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key=%s", apiKey)
+func (s *GeminiService) callGeminiModel(apiKey string, spec geminiModelSpec, prompt string, jsonMode bool) (string, error) {
+	base := s.baseURL
+	if base == "" {
+		base = defaultGeminiBaseURL
+	}
+	url := fmt.Sprintf("%s/%s:generateContent?key=%s", base, spec.name, apiKey)
+
+	genCfg := geminiGenerationConfig{
+		Temperature: 0.0,
+	}
+	if jsonMode {
+		genCfg.ResponseMimeType = "application/json"
+	}
+	if spec.disableThinking {
+		// Verified live: gemini-3.6-flash accepts thinkingBudget:0 (gemini-3.5-flash-lite must omit it).
+		genCfg.ThinkingConfig = &geminiThinkingConfig{ThinkingBudget: 0}
+	}
 
 	reqBody := geminiRequest{
 		Contents: []geminiContent{
@@ -117,6 +237,7 @@ func (s *GeminiService) callGemini(apiKey, prompt string) (string, error) {
 				},
 			},
 		},
+		GenerationConfig: genCfg,
 	}
 
 	jsonData, err := json.Marshal(reqBody)
@@ -124,7 +245,11 @@ func (s *GeminiService) callGemini(apiKey, prompt string) (string, error) {
 		return "", err
 	}
 
-	resp, err := http.Post(url, "application/json", bytes.NewBuffer(jsonData))
+	client := s.httpClient
+	if client == nil {
+		client = &http.Client{Timeout: 20 * time.Second}
+	}
+	resp, err := client.Post(url, "application/json", bytes.NewBuffer(jsonData))
 	if err != nil {
 		return "", err
 	}
@@ -136,7 +261,7 @@ func (s *GeminiService) callGemini(apiKey, prompt string) (string, error) {
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("gemini API error (status %d): %s", resp.StatusCode, string(bodyBytes))
+		return "", fmt.Errorf("gemini API error (%s status %d): %s", spec.name, resp.StatusCode, strings.TrimSpace(string(bodyBytes)))
 	}
 
 	var result geminiResponse

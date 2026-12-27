@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>EXW Warehouse / Factory Gate Release Note</title>
+<style>
+  @page { size: A4 portrait; margin: 0; }
+  @media print {
+    html, body { width: 210mm; height: 297mm; margin: 0; padding: 0; }
+    .a4-container { page-break-inside: avoid; }
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: #0f172a;
+    font-size: 7.5pt;
+    line-height: 1.35;
+    background: #ffffff;
+    -webkit-font-smoothing: antialiased;
+  }
+  .a4-container {
+    width: 210mm;
+    min-height: 297mm;
+    max-height: 297mm;
+    margin: 0 auto;
+    background: #ffffff;
+    position: relative;
+    padding: 9mm 12mm 8mm 12mm;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .watermarked::after {
+    content: "DRAFT";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) rotate(-45deg);
+    font-size: 13rem;
+    font-weight: 900;
+    color: rgba(0, 0, 0, 0.035);
+    pointer-events: none;
+    letter-spacing: 0.1em;
+    z-index: 100;
+  }
+  .letterhead-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 2px solid #0f172a;
+    padding-bottom: 6px;
+    margin-bottom: 6px;
+  }
+  .firm-logo { max-height: 40px; max-width: 140px; object-fit: contain; }
+  .firm-name { font-size: 11pt; font-weight: 800; text-transform: uppercase; color: #0f172a; }
+  .firm-sub { font-size: 6.8pt; color: #475569; text-align: right; }
+  .doc-title-box {
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-left: 4px solid #1d4ed8;
+    padding: 7px 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 7px;
+  }
+  .doc-heading-title { font-size: 10pt; font-weight: 900; color: #1e3a8a; letter-spacing: 0.03em; text-transform: uppercase; }
+  .doc-heading-sub { font-size: 6.6pt; color: #334155; margin-top: 2px; }
+  .doc-meta-right { text-align: right; }
+  .doc-meta-badge {
+    display: inline-block;
+    padding: 2px 7px;
+    background: #1d4ed8;
+    color: #ffffff;
+    font-weight: 800;
+    font-size: 6.2pt;
+    border-radius: 3px;
+    letter-spacing: 0.05em;
+  }
+  .doc-meta-num { font-size: 7.4pt; font-weight: 700; margin-top: 2px; }
+  .doc-meta-date { font-size: 6.6pt; color: #475569; }
+  .party-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 7px; }
+  .party-card { border: 1px solid #cbd5e1; padding: 6px 8px; border-radius: 2px; background: #ffffff; }
+  .party-label { font-size: 6pt; font-weight: 800; color: #475569; text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 1px solid #e2e8f0; padding-bottom: 2px; margin-bottom: 3px; }
+  .party-name { font-size: 8.2pt; font-weight: 800; color: #0f172a; }
+  .party-address { font-size: 6.8pt; color: #334155; margin-top: 2px; line-height: 1.3; }
+  .details-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    padding: 6px 8px;
+    margin-bottom: 7px;
+    border-radius: 2px;
+  }
+  .detail-label { color: #64748b; font-size: 5.8pt; font-weight: 700; text-transform: uppercase; }
+  .detail-val { color: #0f172a; font-weight: 700; font-size: 7.2pt; margin-top: 1px; }
+  .section-title { font-size: 6.6pt; font-weight: 800; color: #1e293b; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 3px; }
+  .cargo-table { width: 100%; border-collapse: collapse; margin-bottom: 7px; font-size: 7pt; }
+  .cargo-table th { background: #f1f5f9; color: #334155; font-weight: 800; text-align: left; padding: 4px 6px; border: 1px solid #cbd5e1; font-size: 6pt; text-transform: uppercase; }
+  .cargo-table td { padding: 5px 6px; border: 1px solid #cbd5e1; vertical-align: top; }
+  .clause-box {
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-left: 3px solid #1d4ed8;
+    padding: 6px 9px;
+    margin-bottom: 7px;
+    font-size: 6.8pt;
+    color: #1e293b;
+  }
+  .gate-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
+  .gate-box { border: 1px solid #cbd5e1; padding: 7px 9px; background: #ffffff; border-radius: 2px; position: relative; min-height: 102px; }
+  .gate-box-title { font-size: 6.5pt; font-weight: 800; text-transform: uppercase; color: #1e293b; border-bottom: 1px solid #e2e8f0; padding-bottom: 3px; margin-bottom: 5px; }
+  .gate-auth-media { display: flex; align-items: flex-end; justify-content: space-between; min-height: 36px; margin-bottom: 5px; }
+  .gate-field { font-size: 6.6pt; color: #334155; margin-bottom: 4px; display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px dotted #cbd5e1; padding-bottom: 2px; }
+  .stamp-img { max-height: 36px; max-width: 72px; opacity: 0.88; object-fit: contain; }
+  .sig-img { max-height: 30px; max-width: 110px; object-fit: contain; display: block; }
+  .footer-meta { font-size: 5.8pt; color: #64748b; border-top: 1px solid #e2e8f0; padding-top: 4px; display: flex; justify-content: space-between; }
+</style>
+</head>
+<body>
+<div class="a4-container {{if eq .Status "draft"}}watermarked{{end}}">
+  <div>
+    <div class="letterhead-bar">
+      <div>
+        {{if .D.firm_logo_path}}
+          <img src="{{.D.firm_logo_path}}" class="firm-logo" alt="Logo" />
+        {{else}}
+          <div class="firm-name">{{.D.seller_name}}</div>
+        {{end}}
+      </div>
+      <div class="firm-sub">
+        <div class="firm-name">{{.D.seller_name}}</div>
+        <div>{{.D.seller_address}}</div>
+        <div>Tel: {{.D.seller_phone}} | Email: {{.D.seller_email}}{{if .D.shipper_tax_id}} | Tax/Reg: <strong>{{.D.shipper_tax_id}}</strong>{{end}}</div>
+      </div>
+    </div>
+
+    <div class="doc-title-box">
+      <div>
+        <div class="doc-heading-title">{{.D.doc_title}}</div>
+        <div class="doc-heading-sub">{{.D.doc_subtitle}}</div>
+      </div>
+      <div class="doc-meta-right">
+        <span class="doc-meta-badge">{{.D.release_status}}</span>
+        <div class="doc-meta-num">Release Ref: {{.DocNumber}}</div>
+        <div class="doc-meta-date">Issued: {{.D.date}}</div>
+      </div>
+    </div>
+
+    <div class="party-grid">
+      <div class="party-card">
+        <div class="party-label">Seller / Warehouse Custodian (Issuing Premises)</div>
+        <div class="party-name">{{.D.seller_name}}</div>
+        <div class="party-address">Dispatch Facility: <strong>{{.D.handover_location}}</strong></div>
+        <div class="party-address">Gate / Bay: {{.D.collection_bay}}</div>
+      </div>
+      <div class="party-card">
+        <div class="party-label">Buyer / Consignee &amp; Collecting Carrier</div>
+        <div class="party-name">{{.D.buyer_name}}</div>
+        <div class="party-address">{{.D.buyer_address}}</div>
+        <div class="party-address">Collecting Agent / Carrier: <strong>{{.D.collecting_carrier}}</strong></div>
+      </div>
+    </div>
+
+    <div class="details-grid">
+      <div><div class="detail-label">Order / PO Reference</div><div class="detail-val">{{if .D.po_reference}}{{.D.po_reference}}{{else}}—{{end}}</div></div>
+      <div><div class="detail-label">Commercial Invoice Ref</div><div class="detail-val">{{if .D.commercial_invoice_ref}}{{.D.commercial_invoice_ref}}{{else}}—{{end}}</div></div>
+      <div><div class="detail-label">Incoterm® Rule</div><div class="detail-val">EXW (Ex Works Named Place)</div></div>
+      <div><div class="detail-label">Pickup Validity Window</div><div class="detail-val">{{if .D.pickup_window}}{{.D.pickup_window}}{{else}}—{{end}}</div></div>
+    </div>
+
+    <div class="section-title">Cargo Released for Collection at Named Place</div>
+    <table class="cargo-table">
+      <thead>
+        <tr>
+          <th style="width: 18%;">Marks &amp; Numbers</th>
+          <th style="width: 34%;">Description of Goods &amp; HS Code</th>
+          <th style="width: 16%;">Packages / Type</th>
+          <th style="width: 16%;">Quantity</th>
+          <th style="width: 16%;">Gross / Net Wt &amp; Vol</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>{{.D.shipping_marks}}</td>
+          <td><strong>{{.D.product_name}}</strong><br><span style="color:#475569;">HS Code: <code>{{.D.hs_code}}</code></span></td>
+          <td>{{.D.total_packages}} {{.D.package_type}}</td>
+          <td><strong>{{.D.quantity}}</strong></td>
+          <td>Gross: {{.D.gross_weight}}<br>Net: {{.D.net_weight}}<br>Vol: {{.D.cbm}} CBM</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="clause-box">
+      <strong>ICC INCOTERMS® 2020 — EXW TRANSFER OF RISK &amp; LIABILITY CLAUSE:</strong><br>
+      {{.D.notes}}
+    </div>
+
+    <div class="section-title">Physical Handover &amp; Gate-Out Verification</div>
+    <div class="gate-grid">
+      <div class="gate-box">
+        <div class="gate-box-title">1. Seller / Warehouse Custodian Authorization</div>
+        <div class="gate-auth-media">
+          <div>{{if .D.firm_signature_path}}<img src="{{.D.firm_signature_path}}" class="sig-img" alt="Signature" />{{end}}</div>
+          <div>{{if .D.firm_stamp_path}}<img src="{{.D.firm_stamp_path}}" class="stamp-img" alt="Stamp" />{{end}}</div>
+        </div>
+        <div class="gate-field"><span>Authorized Issuer</span><strong>{{.D.signatory_name}}</strong></div>
+        <div class="gate-field"><span>Role</span><span>{{.D.signatory_title}}</span></div>
+        <div class="gate-field"><span>Goods Ready Timestamp</span><span>{{.D.date}}</span></div>
+      </div>
+      <div class="gate-box">
+        <div class="gate-box-title">2. Collecting Carrier / Driver Receipt &amp; Gate-Out</div>
+        <div class="gate-field"><span>Driver Full Name</span><span>{{.D.driver_name}}</span></div>
+        <div class="gate-field"><span>Driver ID / License No.</span><span>{{.D.driver_id}}</span></div>
+        <div class="gate-field"><span>Vehicle / Truck Reg. No.</span><span>{{.D.vehicle_reg}}</span></div>
+        <div class="gate-field"><span>Driver Signature &amp; Time Out</span><span>{{if .D.driver_timeout}}{{.D.driver_timeout}}{{else}}________________________{{end}}</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer-meta">
+    <span>Governing Law: {{.D.statute}}</span>
+    <span>Doc Ref: {{.DocNumber}} • Integrity Hash: {{.D.verification_hash}}</span>
+  </div>
+</div>
+</body>
+</html>

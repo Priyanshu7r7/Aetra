@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+  @page { size: A4; margin: 20mm; }
+  @media print {
+    html, body { width: auto; margin: 0; padding: 0; }
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: white; }
+  .draft-watermark { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-45deg); font-size: 15rem; font-weight: 900; color: rgba(220, 53, 69, 0.08); pointer-events: none; white-space: nowrap; letter-spacing: 0.1em; z-index: 100; }
+  
+.spa-pdf-doc {
+  width: 100%;
+  background: #fff;
+  color: #1e293b;
+  font-family: 'Times New Roman', Times, serif;
+  font-size: 10.5pt;
+  line-height: 1.65;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+/* Letterhead */
+.spa-letterhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  border-bottom: 2.5px solid #0f172a;
+  padding-bottom: 1rem;
+  margin-bottom: 1.5rem;
+  gap: 1rem;
+}
+.spa-lh-left  { flex: 1; }
+.spa-lh-center { flex: 1.4; text-align: center; }
+.spa-lh-right  { flex: 1; text-align: right; font-family: Arial, sans-serif; font-size: 8.5pt; }
+.spa-logo { max-height: 50px; max-width: 160px; display: block; margin-bottom: 4px; }
+.spa-seller-name { font-size: 13pt; font-weight: 800; color: #0f172a; font-family: Arial, sans-serif; }
+.spa-main-title { margin: 0; font-size: 15pt; font-weight: 800; color: #0f172a; font-family: Arial, sans-serif; text-transform: uppercase; letter-spacing: 0.5px; }
+.spa-subtitle { font-size: 8pt; color: #475569; font-family: Arial, sans-serif; margin-top: 4px; }
+
+/* Preamble */
+.spa-preamble { text-align: justify; margin-bottom: 1.5rem; font-size: 11pt; }
+
+/* Parties */
+.spa-parties-grid { display: flex; flex-direction: column; gap: 1rem; margin-bottom: 2rem; }
+.spa-party-box { padding: 1rem 1.25rem; border: 1px solid #94a3b8; background: #f8fafc; }
+.spa-party-title { margin: 0 0 0.75rem 0; font-size: 10.5pt; color: #0f172a; text-transform: uppercase; border-bottom: 1px solid #cbd5e1; padding-bottom: 0.4rem; font-family: Arial, sans-serif; }
+.spa-party-table { width: 100%; font-size: 10pt; border-collapse: collapse; }
+.spa-pt-label { width: 150px; font-weight: bold; padding-bottom: 5px; padding-right: 1rem; }
+.spa-and-divider { text-align: center; font-weight: bold; font-size: 12pt; padding: 0.25rem 0; }
+
+/* Section break */
+.spa-section-break { border-top: 1px solid #cbd5e1; margin: 1.5rem 0; }
+.spa-section-heading { font-size: 11pt; font-weight: bold; text-align: center; border-bottom: 1px solid #94a3b8; padding-bottom: 4px; margin: 1.5rem 0; color: #0f172a; text-transform: uppercase; font-family: Arial, sans-serif; }
+
+/* Body text */
+.spa-body-text { text-align: justify; margin-bottom: 0.85rem; }
+.spa-indent { text-indent: 2rem; }
+
+/* Lists */
+.spa-list { margin: 0 0 1.25rem 0; padding-left: 2rem; text-align: justify; }
+.spa-list li { margin-bottom: 0.6rem; }
+
+/* Data tables */
+.spa-data-table { width: 100%; border-collapse: collapse; margin-bottom: 1.25rem; border: 1px solid #cbd5e1; font-size: 10pt; }
+.spa-data-table td { padding: 9px 10px; border: 1px solid #cbd5e1; }
+.spa-dt-label { width: 30%; font-weight: bold; background-color: #f8fafc; }
+
+/* Bank box */
+.spa-bank-box { padding: 1.25rem; border: 1px solid #94a3b8; background: #f8fafc; margin-bottom: 1.25rem; }
+.spa-bank-title { margin: 0 0 0.75rem 0; font-size: 10.5pt; font-weight: bold; text-transform: uppercase; font-family: Arial, sans-serif; }
+
+/* Note box */
+.spa-note-box { padding: 0.85rem 1rem; border-left: 4px solid #0f172a; background: #f8fafc; margin-bottom: 1.25rem; font-size: 9.5pt; color: #475569; }
+
+/* Add clause button */
+.spa-add-clause-btn-wrap { text-align: center; margin: 1.5rem 0; }
+.spa-add-clause-btn { background: none; border: 2px dashed #94a3b8; border-radius: 8px; padding: 0.85rem 1.75rem; color: #475569; font-size: 10.5pt; font-weight: bold; cursor: pointer; display: inline-flex; align-items: center; gap: 0.5rem; transition: all 0.2s; }
+.spa-add-clause-btn:hover { border-color: #475569; color: #1e293b; }
+
+/* Signature block */
+.spa-signature-block { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 4rem; font-family: Arial, sans-serif; page-break-inside: avoid; }
+.spa-sig-party { width: 46%; }
+.spa-sig-heading { font-size: 9pt; font-weight: bold; color: #64748b; text-transform: uppercase; margin-bottom: 0.75rem; }
+.spa-sig-image-area { min-height: 80px; display: flex; align-items: flex-end; margin-bottom: 0.5rem; }
+.spa-sig-line { border-top: 1.5px solid #0f172a; margin-bottom: 0.4rem; }
+.spa-sig-name { font-size: 10.5pt; color: #0f172a; display: block; }
+.spa-sig-company { font-size: 9pt; color: #475569; display: block; }
+.spa-sig-date { font-size: 8.5pt; color: #475569; display: block; margin-top: 2px; }
+
+/* Screen: wrap in styled card with dark bg */
+@media screen {
+  .spa-pdf-doc {
+    margin: 0 auto;
+  }
+}
+
+.field-empty {
+
+  background: rgba(255, 200, 0, 0.15);
+  border-radius: 2px;
+  padding: 0 2px;
+}
+
+/* Fix for html2pdf.js spacing and flexbox pagebreak bugs */
+.spa-pdf-doc.pdf-generating {
+  display: block !important;
+  gap: 0 !important;
+}
+
+.spa-pdf-doc.pdf-generating .a4-container {
+  box-shadow: none !important;
+  margin: 0 !important;
+  border: none !important;
+  min-height: auto !important;
+  padding: 0 !important;
+  width: 100% !important;
+}
+
+/* Convert flex columns to block so page-break-inside works */
+.spa-pdf-doc.pdf-generating div[style*="display: flex; flex-direction: column"] {
+  display: block !important;
+}
+
+.spa-pdf-doc.pdf-generating app-spa-clause-block {
+  display: block !important;
+  margin-bottom: 2rem !important;
+  page-break-inside: avoid !important;
+}
+
+
+</style>
+</head>
+<body>
+    {{if .IsDraft}}<div class="draft-watermark">DRAFT</div>{{end}}
+    <div id="printable-multi-page" class="spa-pdf-doc">
+
+    <!-- ── LETTERHEAD ── -->
+    <div class="spa-letterhead">
+      <div class="spa-lh-left">
+        {{if .LogoDataURI}}<img src="{{.LogoDataURI}}" class="spa-logo">{{end}}
+        <div class="spa-seller-name">{{if .HasValue "seller_full_name"}}{{.GetValue "seller_full_name" ""}}{{else}}{{.GetValue "seller_name" "[Firm Name]"}}{{end}}</div>
+      </div>
+      <div class="spa-lh-center">
+        <h1 class="spa-main-title">SALES AND PURCHASE AGREEMENT</h1>
+        <div class="spa-subtitle">International Commercial Contract · Strictly Private and Confidential</div>
+      </div>
+      <div class="spa-lh-right">
+        <div><strong>Contract Ref:</strong> {{.DocNumber}}</div>
+        <div><strong>Date:</strong> <span >{{.GetValue "date" "—"}}</span></div>
+      </div>
+    </div>
+
+    <!-- ── PREAMBLE ── -->
+    <p class="spa-preamble">
+      This International Sales and Purchase Agreement (hereinafter referred to as the <strong>"Agreement"</strong> or <strong>"Contract"</strong>) is made and entered into on <strong><span >{{.GetValue "contract_date" "—"}}</span></strong> by and between:
+    </p>
+
+    <!-- ── PARTIES ── -->
+    <div class="spa-parties-grid">
+      <div class="spa-party-box">
+        <h3 class="spa-party-title">THE SELLER</h3>
+        <table class="spa-party-table">
+          <tr><td class="spa-pt-label">Company Name:</td><td><strong><span >{{if .HasValue "seller_full_name"}}{{.GetValue "seller_full_name" ""}}{{else}}{{.GetValue "seller_name" "[Firm Name]"}}{{end}}</span></strong></td></tr>
+          <tr><td class="spa-pt-label" style="vertical-align:top">Address:</td><td style="white-space:pre-line"><span >{{.GetValue "seller_address" "[Firm Address]"}}</span></td></tr>
+          <tr><td class="spa-pt-label">Country:</td><td><span >{{.GetValue "seller_country" "[Country]"}}</span></td></tr>
+          <tr><td class="spa-pt-label">{{.GetValue "seller_tax_id_label" "Tax ID"}}:</td><td><span >{{.GetValue "seller_tax_id_value" "[Tax ID]"}}</span></td></tr>
+          <tr><td class="spa-pt-label">Email:</td><td><span >{{.GetValue "seller_email" "[Email]"}}</span></td></tr>
+          <tr><td class="spa-pt-label">Phone:</td><td><span >{{.GetValue "seller_phone" "[Phone Number]"}}</span></td></tr>
+          <tr><td class="spa-pt-label">Represented By:</td><td><span >{{.GetValue "signatory_name" "Authorized Signatory"}}</span></td></tr>
+        </table>
+      </div>
+
+      <div class="spa-and-divider">AND</div>
+
+      <div class="spa-party-box">
+        <h3 class="spa-party-title">THE BUYER</h3>
+        <table class="spa-party-table">
+          <tr><td class="spa-pt-label">Company Name:</td><td><strong><span >{{.GetValue "buyer_name" "[Buyer Name]"}}</span></strong></td></tr>
+          <tr><td class="spa-pt-label" style="vertical-align:top">Address:</td><td style="white-space:pre-line"><span >{{.GetValue "buyer_address" "[Buyer Address]"}}</span></td></tr>
+          <tr><td class="spa-pt-label">Country:</td><td><span >{{.GetValue "buyer_country" "[Country]"}}</span></td></tr>
+          <tr><td class="spa-pt-label">Tax ID / Corporate No:</td><td><span >{{.GetValue "buyer_tax_id" "[Tax ID]"}}</span></td></tr>
+          <tr><td class="spa-pt-label">Email:</td><td><span >{{.GetValue "buyer_email" "[Email]"}}</span></td></tr>
+          <tr><td class="spa-pt-label">Phone:</td><td><span >{{.GetValue "buyer_phone" "[Phone Number]"}}</span></td></tr>
+          <tr><td class="spa-pt-label">Represented By:</td><td><span >{{.GetValue "buyer_contact_name" "[Contact Name]"}}</span></td></tr>
+        </table>
+      </div>
+    </div>
+
+    <!-- ── RECITALS ── -->
+    <div style="page-break-inside: avoid;">
+      <div class="spa-section-break"></div>
+      <h3 class="spa-section-heading">Recitals</h3>
+      <p class="spa-body-text spa-indent"><strong>WHEREAS</strong>, the Seller with full corporate and legal responsibility, declares that it is willing and able to sell and deliver the commodity described herein.</p>
+      <p class="spa-body-text spa-indent"><strong>WHEREAS</strong>, the Buyer with full corporate and legal responsibility, declares that it is willing and financially able to purchase the commodity described herein, subject to the terms and conditions set forth in this Agreement.</p>
+      <p class="spa-body-text spa-indent"><strong>NOW THEREFORE</strong>, in consideration of the mutual promises, covenants, and agreements contained herein, the Parties hereto agree as follows:</p>
+    </div>
+
+    <div style="page-break-inside: avoid;">
+    <!-- ── ARTICLE 1 ── -->
+    <h3 class="spa-section-heading">{{.GetValue "article_1_title" "ARTICLE 1 — DEFINITIONS"}}</h3>
+    {{if .HasValue "article_1"}}{{.GetHTML "article_1"}}{{else}}
+      <p class="spa-body-text">In this Agreement, the following terms shall have the meanings respectively assigned to them below, unless the context otherwise requires:</p>
+      <ul class="spa-list">
+        <li><strong>"Agreement" or "Contract"</strong> means this Sales and Purchase Agreement, including all its annexes and appendices.</li>
+        <li><strong>"Commodity" or "Product"</strong> means the goods specified in Article 2 to be sold and purchased under this Agreement.</li>
+        <li><strong>"Metric Ton" (MT)</strong> means a measure of weight equivalent to 1,000 kilograms.</li>
+        <li><strong>"Banking Day"</strong> means any day on which commercial banks are open for international transactions in the jurisdictions of the Seller and the Buyer.</li>
+        <li><strong>"Incoterms"</strong> means the International Rules for the Interpretation of Trade Terms published by the International Chamber of Commerce (ICC), 2020 edition.</li>
+        <li><strong>"SGS"</strong> means Société Générale de Surveillance, or an equivalent mutually agreed independent international inspection company.</li>
+        <li><strong>"LC"</strong> means Letter of Credit, governed by the Uniform Customs and Practice for Documentary Credits (UCP 600).</li>
+        <li><strong>"Force Majeure"</strong> has the meaning set forth in Article 15 of this Agreement.</li>
+      </ul>
+    {{end}}
+    </div>
+
+    <!-- ── ARTICLE 2 ── -->
+    <div style="page-break-inside: avoid;">
+
+      <h3 class="spa-section-heading">{{.GetValue "article_2_intro_title" "ARTICLE 2 — COMMODITY AND SPECIFICATIONS"}}</h3>
+    {{if .HasValue "article_2_intro"}}{{.GetHTML "article_2_intro"}}{{else}}
+        <p class="spa-body-text">The Seller agrees to sell and the Buyer agrees to buy the following Commodity in accordance with the specifications detailed below. The quality of the Commodity at the time of loading shall strictly conform to these specifications.</p>
+      {{end}}
+      <table class="spa-data-table">
+        <tbody>
+          <tr><td class="spa-dt-label">Commodity Name</td><td><strong><span >{{if .HasValue "product_name"}}{{.GetValue "product_name" ""}}{{else}}{{.GetValue "product_description" "—"}}{{end}}</span></strong></td></tr>
+          <tr><td class="spa-dt-label">Country of Origin</td><td><strong><span >{{.GetValue "origin_country" "—"}}</span></strong></td></tr>
+          <tr><td class="spa-dt-label">HS Code</td><td><span >{{.GetValue "hs_code" "—"}}</span></td></tr>
+          <tr><td class="spa-dt-label" style="vertical-align:top">Technical Specifications</td><td style="white-space:pre-wrap"><span >{{if .HasValue "technical_specifications"}}{{.GetValue "technical_specifications" ""}}{{else if .HasValue "specifications"}}{{.GetValue "specifications" ""}}{{else}}{{.GetValue "product_specifications" "As per standard export quality."}}{{end}}</span></td></tr>
+        </tbody>
+      </table>
+      {{if .HasValue "article_2_outro"}}{{.GetHTML "article_2_outro"}}{{else}}<h3 class="spa-section-heading"></h3>
+        <p class="spa-body-text">The specifications mentioned above are final and binding. Any independent inspection carried out at the port of loading (as per Article 7) shall test against these exact parameters.</p>
+      {{end}}
+    </div>
+
+    <!-- ── ARTICLE 3 ── -->
+    <div style="page-break-inside: avoid;">
+
+      <h3 class="spa-section-heading">{{.GetValue "article_3_intro_title" "ARTICLE 3 — QUANTITY AND TOLERANCE"}}</h3>
+    {{if .HasValue "article_3_intro"}}{{.GetHTML "article_3_intro"}}{{else}}
+        <p class="spa-body-text">The total quantity of the Commodity to be delivered under this Agreement is set forth below:</p>
+      {{end}}
+      <ul class="spa-list">
+        <li><strong>Total Estimated Quantity:</strong> <span >{{if .HasValue "quantity_with_unit"}}{{.GetValue "quantity_with_unit" ""}}{{else}}{{.GetValue "quantity" "—"}}{{end}}</span></li>
+        <li><strong>Operational Tolerance:</strong> A tolerance of plus or minus Five Percent (+/- 5%) of the total quantity and amount is acceptable at the Seller's option during loading. Payment shall be strictly adjusted based on the actual loaded quantity as certified by the independent inspector.</li>
+      </ul>
+    </div>
+
+    <!-- ── ARTICLE 4 ── -->
+    <div style="page-break-inside: avoid;">
+      <h3 class="spa-section-heading">{{.GetValue "article_4_intro_title" "ARTICLE 4 — PRICE AND CONTRACT VALUE"}}</h3>
+    {{if .HasValue "article_4_intro"}}{{.GetHTML "article_4_intro"}}{{else}}
+        <p class="spa-body-text">The unit price and the total estimated value of the Contract are mutually agreed as follows:</p>
+      {{end}}
+      <table class="spa-data-table">
+        <tbody>
+          <tr><td class="spa-dt-label">Unit Price</td><td><strong><span >{{.GetValue "currency" "USD"}}</span> <span >{{.GetValue "unit_price" "—"}}</span></strong> per {{.GetValue "estimated_qty_unit" "MT"}}</td></tr>
+          <tr><td class="spa-dt-label">Incoterm Basis</td><td><strong><span >{{.GetValue "incoterm" "—"}}</span> <span >{{.GetValue "port_of_loading" "—"}}</span></strong></td></tr>
+          <tr><td class="spa-dt-label">Total Estimated Value</td><td><strong><span >{{.GetValue "currency" "USD"}}</span> <span >{{if .HasValue "total_value"}}{{.GetValue "total_value" ""}}{{else}}{{.GetValue "total_contract_value" "—"}}{{end}}</span></strong></td></tr>
+        </tbody>
+      </table>
+      {{if .HasValue "article_4_outro"}}{{.GetHTML "article_4_outro"}}{{else}}<h3 class="spa-section-heading"></h3>
+        <p class="spa-body-text">The price is fixed and not subject to any escalation or revision. The final payment amount will be calculated by multiplying the unit price by the final net weight determined at the loading port by the independent surveyor.</p>
+      {{end}}
+    </div>
+
+    <div style="page-break-inside: avoid;">
+    <!-- ── ARTICLE 5 (LC path) ── -->
+    {{if .IsLC}}
+      <h3 class="spa-section-heading">{{.GetValue "article_5_lc_title" "ARTICLE 5 — PAYMENT TERMS AND BANKING"}}</h3>
+    {{if .HasValue "article_5_lc"}}{{.GetHTML "article_5_lc"}}{{else}}
+        <p class="spa-body-text">5.1. The Buyer agrees to pay the Seller for the Commodity by means of an <strong>Irrevocable, Confirmed, and Transferable Letter of Credit (LC)</strong> governed by and subject to the <strong>Uniform Customs and Practice for Documentary Credits, ICC Publication No. 600 (UCP 600)</strong>, as amended from time to time.</p>
+        <p class="spa-body-text">5.2. The LC shall be issued by a first-class international bank acceptable to the Seller, in favour of the Seller, within <strong>Seven (7) International Banking Days</strong> of the signing of this Agreement by both Parties.</p>
+        <p class="spa-body-text">5.3. The LC shall be valid for a minimum of <strong>Ninety (90) Days</strong> from the date of issuance, denominated in <strong><span >{{.GetValue "currency" "USD"}}</span></strong>, and shall be payable at sight against the presentation of compliant shipping documents as specified in Article 11 of this Agreement.</p>
+        <p class="spa-body-text">5.4. Documents shall be presented to the nominated bank within <strong>Twenty-One (21) Calendar Days</strong> of the Bill of Lading date, but within the LC validity period.</p>
+        <p class="spa-body-text">5.5. All banking charges, LC issuance fees, and confirmation charges incurred outside the Seller's country shall be borne solely by the <strong>Buyer</strong>. All charges incurred within the Seller's country shall be borne by the <strong>Seller</strong>.</p>
+        <div class="spa-note-box"><em>Note: Because payment is by Letter of Credit, no direct bank wire coordinates are required in this contract. The LC instrument constitutes the Buyer's irrevocable payment undertaking. Seller's banking details will be communicated directly to the issuing bank upon LC issuance.</em></div>
+      {{end}}
+    {{end}}
+    </div>
+
+    <!-- ── ARTICLE 5 (TT path) ── -->
+    {{if not .IsLC}}
+      <div style="page-break-inside: avoid;">
+        <h3 class="spa-section-heading">{{.GetValue "article_5_tt_intro_title" "ARTICLE 5 — PAYMENT TERMS AND BANKING"}}</h3>
+    {{if .HasValue "article_5_tt_intro"}}{{.GetHTML "article_5_tt_intro"}}{{else}}
+          <p class="spa-body-text">5.1. The Buyer agrees to pay the Seller for the Commodity via <strong><span >{{if .HasValue "payment_terms"}}{{.GetValue "payment_terms" ""}}{{else}}{{.GetValue "payment_method" "—"}}{{end}}</span></strong> by Telegraphic Transfer (T/T) wire transfer to the Seller's designated bank account detailed below.</p>
+          <p class="spa-body-text">5.2. Payment shall be executed in the currency of <span >{{.GetValue "currency" "USD"}}</span>. All banking charges incurred at the Buyer's bank shall be borne by the Buyer. Any shortfall in the amount received by the Seller due to intermediary bank deductions shall be topped up by the Buyer without delay.</p>
+          <p class="spa-body-text">5.3. All banking charges incurred at the Seller's bank shall be borne by the Seller.</p>
+        {{end}}
+        <div class="spa-bank-box">
+          <h4 class="spa-bank-title">Seller's Designated Banking Coordinates</h4>
+          <table class="spa-party-table">
+            <tr><td class="spa-pt-label">Bank Name:</td><td><strong><span >{{if .HasValue "seller_bank_name"}}{{.GetValue "seller_bank_name" ""}}{{else}}{{.GetValue "bank_name" "—"}}{{end}}</span></strong></td></tr>
+            {{if .HasValue "bank_branch"}}<tr><td class="spa-pt-label">Branch:</td><td><span >{{.GetValue "bank_branch" "—"}}</span></td></tr>{{end}}
+            <tr><td class="spa-pt-label">Account Name:</td><td><strong><span >{{if .HasValue "seller_full_name"}}{{.GetValue "seller_full_name" ""}}{{else}}{{.GetValue "seller_name" ""}}{{end}}</span></strong></td></tr>
+            <tr><td class="spa-pt-label">Account Number:</td><td><strong><span >{{.GetValue "bank_account_no" "—"}}</span></strong></td></tr>
+            <tr><td class="spa-pt-label">SWIFT / BIC Code:</td><td><strong><span >{{if .HasValue "bank_swift"}}{{.GetValue "bank_swift" ""}}{{else}}{{.GetValue "seller_bank_swift" "—"}}{{end}}</span></strong></td></tr>
+            {{if .HasValue "bank_iban"}}<tr><td class="spa-pt-label">IBAN:</td><td><strong><span >{{.GetValue "bank_iban" "—"}}</span></strong></td></tr>{{end}}
+          </table>
+        </div>
+      </div>
+    {{end}}
+
+    <!-- ── ARTICLE 6 ── -->
+    <div style="page-break-inside: avoid;">
+
+      <h3 class="spa-section-heading">{{.GetValue "article_6_intro_title" "ARTICLE 6 — DELIVERY AND SHIPMENT"}}</h3>
+    {{if .HasValue "article_6_intro"}}{{.GetHTML "article_6_intro"}}{{else}}
+        <p class="spa-body-text">6.1. <strong>Incoterm:</strong> Delivery of the Commodity shall be executed on a strictly <strong>{{.GetValue "incoterm" "—"}}</strong> basis (Incoterms 2020), at the designated Port of Loading.</p>
+      {{end}}
+      <table class="spa-data-table">
+        <tbody>
+          <tr><td class="spa-dt-label">Port of Loading</td><td><strong><span >{{.GetValue "port_of_loading" "—"}}</span></strong></td></tr>
+          <tr><td class="spa-dt-label">Port of Discharge</td><td><strong><span >{{if .HasValue "port_of_destination"}}{{.GetValue "port_of_destination" ""}}{{else}}{{.GetValue "port_of_discharge" "—"}}{{end}}</span></strong></td></tr>
+          <tr><td class="spa-dt-label">Estimated Shipment Time</td><td><span >{{if .HasValue "latest_shipment_date"}}{{.GetValue "latest_shipment_date" ""}}{{else}}{{.GetValue "vessel_etd" "As per mutually agreed schedule"}}{{end}}</span></td></tr>
+        </tbody>
+      </table>
+      {{if .HasValue "article_6_outro"}}{{.GetHTML "article_6_outro"}}{{else}}<h3 class="spa-section-heading"></h3>
+        <p class="spa-body-text">6.2. <strong>Partial Shipments:</strong> Not Allowed unless agreed in writing between both parties.</p>
+        <p class="spa-body-text">6.3. <strong>Transhipment:</strong> Not Allowed unless agreed in writing.</p>
+        <p class="spa-body-text">6.4. <strong>Vessel Requirements:</strong> The performing vessel must be seaworthy, class 100 A1 or equivalent, and not older than 25 years. The vessel must be certified under the International Safety Management (ISM) Code.</p>
+        <p class="spa-body-text">6.5. <strong>Notice of Readiness (NOR):</strong> The Master of the Vessel shall tender NOR during standard working hours upon arrival at the loading port, whether in berth or not (WIBON), whether in port or not (WIPON), whether in customs clearance or not (WICCON), provided the vessel is ready in all respects to load the cargo.</p>
+      {{end}}
+    </div>
+
+    <div style="page-break-inside: avoid;">
+    <!-- ── ARTICLE 7 ── -->
+    <h3 class="spa-section-heading">{{.GetValue "article_7_title" "ARTICLE 7 — TRANSACTION PROCEDURES"}}</h3>
+    {{if .HasValue "article_7"}}{{.GetHTML "article_7"}}{{else}}
+      <p class="spa-body-text">The execution of this Agreement shall strictly follow the operational procedures outlined below:</p>
+      <div style="padding-left: 1rem;">
+        <p class="spa-body-text"><strong>Step 1:</strong> The Seller issues this Sales and Purchase Agreement (SPA) as a legally binding draft to the Buyer.</p>
+        <p class="spa-body-text"><strong>Step 2:</strong> The Buyer reviews, signs, seals, and returns the SPA to the Seller within five (5) international banking days. The returned document constitutes the legally binding, active contract.</p>
+        <p class="spa-body-text"><strong>Step 3:</strong> The Buyer's bank issues the agreed payment instrument (as defined in Article 5) to the Seller's designated bank account within seven (7) banking days of signing this Agreement.</p>
+        <p class="spa-body-text"><strong>Step 4:</strong> Upon confirmation and authentication of the payment instrument by the Seller's bank, the Seller prepares the shipment, books the vessel, and commences loading procedures.</p>
+        <p class="spa-body-text"><strong>Step 5:</strong> The independent inspection agency executes the physical inspection of the cargo at the loading port to confirm quantity and quality specifications.</p>
+        <p class="spa-body-text"><strong>Step 6:</strong> Upon completion of loading, the Seller issues the full set of shipping documents to the Buyer (or the Buyer's negotiating bank) for payment realization or presentation against the Letter of Credit.</p>
+        <p class="spa-body-text"><strong>Step 7:</strong> Payment is executed to the Seller. Title transfers to the Buyer, and the vessel departs to the designated Port of Discharge.</p>
+      </div>
+    {{end}}
+    </div>
+
+    <div style="page-break-inside: avoid;">
+    <!-- ── ARTICLE 8 ── -->
+    <h3 class="spa-section-heading">{{.GetValue "article_8_title" "ARTICLE 8 — INSPECTION AND CERTIFICATION"}}</h3>
+    {{if .HasValue "article_8"}}{{.GetHTML "article_8"}}{{else}}
+      <p class="spa-body-text">8.1. Pre-shipment inspection of the Commodity regarding quality, quantity, and weight shall be carried out by an independent, internationally recognized inspection agency (such as SGS, Bureau Veritas, or Cotecna) at the port of loading or the Seller's premises prior to and during shipment.</p>
+      <p class="spa-body-text">8.2. The inspection certificate issued by the designated agency shall be considered final, binding, and conclusive upon both parties concerning the quality and quantity of the goods at the time of shipment. Any claims regarding deviations post-shipment shall not be entertained if they contradict the final SGS (or equivalent) certificate.</p>
+      <p class="spa-body-text">8.3. The costs of such inspection at the loading port shall be borne by the Seller, unless otherwise explicitly agreed in writing. If the Buyer requires a second inspection at the Port of Discharge, the costs of such inspection shall be borne entirely by the Buyer.</p>
+    {{end}}
+    </div>
+
+    <div style="page-break-inside: avoid;">
+    <!-- ── ARTICLE 9 ── -->
+    <h3 class="spa-section-heading">{{.GetValue "article_9_title" "ARTICLE 9 — PACKING AND MARKING"}}</h3>
+    {{if .HasValue "article_9"}}{{.GetHTML "article_9"}}{{else}}
+      <p class="spa-body-text">9.1. <strong>Packing:</strong> The Commodity shall be packed securely and adequately for long-distance ocean transport, rough handling, and varying weather conditions. The packing type is agreed as: <strong><span >{{if .HasValue "packaging_details"}}{{.GetValue "packaging_details" ""}}{{else}}{{.GetValue "packaging_type" "Standard Export Packaging"}}{{end}}</span></strong>.</p>
+      <p class="spa-body-text">9.2. <strong>Fumigation:</strong> All wooden packaging materials (if used) must comply with ISPM 15 standards and be appropriately stamped and certified by a recognized fumigation authority.</p>
+      <p class="spa-body-text">9.3. <strong>Markings:</strong> Shipping marks shall be clearly printed on the packaging to indicate the Commodity name, net weight, gross weight, origin, and destination. The Buyer shall bear the cost of any special packing or marking requested beyond standard export protocol.</p>
+    {{end}}
+    </div>
+
+    <div style="page-break-inside: avoid;">
+    <!-- ── ARTICLE 10 ── -->
+    <h3 class="spa-section-heading">{{.GetValue "article_10_title" "ARTICLE 10 — INSURANCE"}}</h3>
+    {{if .HasValue "article_10"}}{{.GetHTML "article_10"}}{{else}}
+      <p class="spa-body-text">10.1. Where the agreed Incoterm (e.g., CIF, CIP) places the obligation upon the Seller to obtain insurance, the Seller shall provide marine insurance covering 110% of the invoice value against all risks (Institute Cargo Clauses A).</p>
+      <p class="spa-body-text">10.2. Where the Incoterm places the obligation of insurance upon the Buyer (e.g., FOB, CFR, EXW), the Buyer shall effect and maintain adequate insurance for the goods from the point risk passes, and the Seller shall bear no liability for any loss or damage thereafter.</p>
+    {{end}}
+    </div>
+
+    <div style="page-break-inside: avoid;">
+    <!-- ── ARTICLE 11 ── -->
+    <h3 class="spa-section-heading">{{.GetValue "article_11_title" "ARTICLE 11 — DOCUMENTS REQUIRED"}}</h3>
+    {{if .HasValue "article_11"}}{{.GetHTML "article_11"}}{{else}}
+      <p class="spa-body-text">The Seller shall present the following documents to the Buyer (or the Buyer's bank) for payment realization and customs clearance:</p>
+      <ol class="spa-list">
+        <li><strong>Commercial Invoice:</strong> Three (3) originals and three (3) copies, signed and stamped by the Seller, indicating contract number, description of goods, unit price, and total value.</li>
+        <li><strong>Bill of Lading:</strong> Full set of 3/3 original Clean On Board Ocean Bills of Lading, made out "To Order", blank endorsed, marked "Freight Prepaid" or "Freight Collect" as per Incoterms.</li>
+        <li><strong>Packing List:</strong> Three (3) originals and three (3) copies detailing gross weight, net weight, and packaging particulars.</li>
+        <li><strong>Certificate of Origin:</strong> One (1) original and two (2) copies issued by the Chamber of Commerce of the country of origin.</li>
+        <li><strong>Inspection Certificate:</strong> One (1) original Certificate of Quality and Quantity issued by the independent surveyor at the port of loading.</li>
+        <li><strong>Insurance Policy/Certificate:</strong> (If CIF/CIP) One (1) original covering 110% of invoice value.</li>
+      </ol>
+    {{end}}
+    </div>
+
+    <div style="page-break-inside: avoid;">
+    <!-- ── ARTICLE 12 ── -->
+    <h3 class="spa-section-heading">{{.GetValue "article_12_title" "ARTICLE 12 — TITLE AND RISK"}}</h3>
+    {{if .HasValue "article_12"}}{{.GetHTML "article_12"}}{{else}}
+      <p class="spa-body-text">12.1. <strong>Transfer of Title:</strong> Title to the Commodity shall remain with the Seller and shall not pass to the Buyer until the Seller has received payment in full for the goods in accordance with Article 5.</p>
+      <p class="spa-body-text">12.2. <strong>Transfer of Risk:</strong> The risk of loss or damage to the goods shall pass from the Seller to the Buyer in exact accordance with the specified Incoterm (Incoterms 2020) stated in Article 6.</p>
+      <p class="spa-body-text">12.3. Notwithstanding the passing of risk, the Seller strictly reserves the right of disposal of the goods until the agreed payment instrument is realized in full.</p>
+    {{end}}
+    </div>
+
+    <div style="page-break-inside: avoid;">
+    <!-- ── ARTICLE 13 ── -->
+    <h3 class="spa-section-heading">{{.GetValue "article_13_title" "ARTICLE 13 — TAXES, DUTIES, AND LEVIES"}}</h3>
+    {{if .HasValue "article_13"}}{{.GetHTML "article_13"}}{{else}}
+      <p class="spa-body-text">13.1. All taxes, duties, levies, and charges incurred in the country of origin or export shall be borne entirely by the Seller.</p>
+      <p class="spa-body-text">13.2. All taxes, duties, levies, and customs clearance charges incurred in the country of destination, transit countries, or import shall be borne solely by the Buyer.</p>
+      <p class="spa-body-text">13.3. Neither party shall be liable for the other party's corporate income taxes, corporate levies, or similar internal domestic taxation.</p>
+    {{end}}
+    </div>
+
+    <div style="page-break-inside: avoid;">
+    <!-- ── ARTICLE 14 ── -->
+    <h3 class="spa-section-heading">{{.GetValue "article_14_title" "ARTICLE 14 — NON-CIRCUMVENTION AND CONFIDENTIALITY"}}</h3>
+    {{if .HasValue "article_14"}}{{.GetHTML "article_14"}}{{else}}
+      <p class="spa-body-text">Both parties agree to treat all information exchanged in connection with this Contract, including pricing, technical specifications, and banking coordinates, as strictly confidential. The Parties agree to adhere strictly to the International Chamber of Commerce (ICC) rules on Non-Circumvention and Non-Disclosure (NCNDA). This obligation shall survive the termination or expiration of this Contract for a period of five (5) years.</p>
+    {{end}}
+    </div>
+
+    <div style="page-break-inside: avoid;">
+    <!-- ── ARTICLE 15 ── -->
+    <h3 class="spa-section-heading">{{.GetValue "article_15_title" "ARTICLE 15 — FORCE MAJEURE"}}</h3>
+    {{if .HasValue "article_15"}}{{.GetHTML "article_15"}}{{else}}
+      <p class="spa-body-text">15.1. A party shall not be liable for any failure of or delay in the performance of this Contract for the period that such failure or delay is due to causes beyond its reasonable control, including but not limited to acts of God, war, strikes or labor disputes, embargoes, government orders, port congestion, vessel unavailability, pandemic, or any other force majeure event (a "Force Majeure Event").</p>
+      <p class="spa-body-text">15.2. The affected party must notify the other party promptly in writing within forty-eight (48) hours of the occurrence and nature of the Force Majeure Event, providing an official certificate from the Chamber of Commerce or a competent government authority in the affected jurisdiction.</p>
+      <p class="spa-body-text">15.3. If the Force Majeure Event extends for more than sixty (60) consecutive days, either party may terminate this Contract by written notice without liability, except for the refund of any advance payments or deposits for which no goods were delivered.</p>
+    {{end}}
+    </div>
+
+    <div style="page-break-inside: avoid;">
+    <!-- ── ARTICLE 16 ── -->
+    <h3 class="spa-section-heading">{{.GetValue "article_16_title" "ARTICLE 16 — DEFAULT AND TERMINATION"}}</h3>
+    {{if .HasValue "article_16"}}{{.GetHTML "article_16"}}{{else}}
+      <p class="spa-body-text">16.1. If either party fundamentally breaches any of its obligations under this Contract, the non-breaching party may provide written notice of default. If the breaching party fails to cure the default within fourteen (14) Banking Days of receipt of such notice, the non-breaching party may terminate this Contract immediately.</p>
+      <p class="spa-body-text">16.2. <strong>Buyer's Default:</strong> Upon termination due to the Buyer's default (including failure to issue the agreed payment instrument), the Seller shall be entitled to retain any deposits paid and seek compensation for actual losses, demurrage, and dead freight.</p>
+      <p class="spa-body-text">16.3. <strong>Seller's Default:</strong> Upon termination due to the Seller's default (including failure to ship the goods), the Buyer shall be entitled to a full and immediate refund of any deposits and seek compensation for actual losses.</p>
+    {{end}}
+    </div>
+
+    {{ range .AdditionalClauses }}
+<div style="page-break-inside: avoid;">
+  <div class="spa-section-break"></div>
+  <h3 class="spa-section-heading">{{ .Title }}</h3>
+  {{ .Content }}
+</div>
+{{ end }}
+
+<!-- Add Clause button (edit mode only, not printed) -->
+    
+
+    <div style="page-break-inside: avoid;">
+    <!-- ── ARTICLE 17 ── -->
+    <h3 class="spa-section-heading">{{.GetValue "article_17_title" "ARTICLE 17 — WARRANTY AND CLAIMS"}}</h3>
+    {{if .HasValue "article_17"}}{{.GetHTML "article_17"}}{{else}}
+      <p class="spa-body-text">{{.GetValue "warranty_clause" "The Seller warrants that the goods delivered under this Contract shall conform to the specifications set out in this Contract."}}</p>
+    {{end}}
+    </div>
+
+    <div style="page-break-inside: avoid;">
+    <!-- ── ARTICLE 18 ── -->
+    <h3 class="spa-section-heading">{{.GetValue "article_18_title" "ARTICLE 18 — SANCTIONS AND COMPLIANCE"}}</h3>
+    {{if .HasValue "article_18"}}{{.GetHTML "article_18"}}{{else}}
+      <p class="spa-body-text">{{.GetValue "sanctions_clause" "Neither party shall be required to perform any obligation under this Contract if such performance would violate any applicable economic or trade sanctions laws."}}</p>
+    {{end}}
+    </div>
+
+    <div style="page-break-inside: avoid;">
+    <!-- ── ARTICLE 19 ── -->
+    <h3 class="spa-section-heading">{{.GetValue "article_19_title" "ARTICLE 19 — ANTI-CORRUPTION"}}</h3>
+    {{if .HasValue "article_19"}}{{.GetHTML "article_19"}}{{else}}
+      <p class="spa-body-text">{{.GetValue "anti_corruption_clause" "Each party represents and warrants that it will comply with all applicable anti-corruption laws."}}</p>
+    {{end}}
+    </div>
+
+    <div style="page-break-inside: avoid;">
+    <!-- ── ARTICLE 20 ── -->
+    <h3 class="spa-section-heading">{{.GetValue "article_20_title" "ARTICLE 20 — LIMITATION OF LIABILITY"}}</h3>
+    {{if .HasValue "article_20"}}{{.GetHTML "article_20"}}{{else}}
+      <p class="spa-body-text">{{.GetValue "limitation_of_liability_clause" "In no event shall either party be liable to the other for any indirect, incidental, consequential, special, or punitive damages."}}</p>
+    {{end}}
+    </div>
+
+    <div style="page-break-inside: avoid;">
+    <!-- ── ARTICLE 21 ── -->
+    <h3 class="spa-section-heading">{{.GetValue "article_21_title" "ARTICLE 21 — ENTIRE AGREEMENT"}}</h3>
+    {{if .HasValue "article_21"}}{{.GetHTML "article_21"}}{{else}}
+      <p class="spa-body-text">{{.GetValue "entire_agreement_clause" "This Agreement constitutes the entire agreement between the Parties."}}</p>
+    {{end}}
+    </div>
+
+    <div style="page-break-inside: avoid;">
+    <!-- ── ARTICLE 22 ── -->
+    <h3 class="spa-section-heading">{{.GetValue "article_22_title" "ARTICLE 22 — NOTICES"}}</h3>
+    {{if .HasValue "article_22"}}{{.GetHTML "article_22"}}{{else}}
+      <p class="spa-body-text">{{.GetValue "notices_clause" "Any notice required or permitted to be given under this Agreement shall be in writing."}}</p>
+    {{end}}
+    </div>
+
+    <div style="page-break-inside: avoid;">
+    <!-- ── ARTICLE 23 ── -->
+    <h3 class="spa-section-heading">{{.GetValue "article_23_title" "ARTICLE 23 — ASSIGNMENT"}}</h3>
+    {{if .HasValue "article_23"}}{{.GetHTML "article_23"}}{{else}}
+      <p class="spa-body-text">{{.GetValue "assignment_clause" "Neither Party may assign this Agreement without the prior written consent of the other Party."}}</p>
+    {{end}}
+    </div>
+
+    <div style="page-break-inside: avoid;">
+    <!-- ── ARTICLE 24 ── -->
+    <h3 class="spa-section-heading">{{.GetValue "article_24_title" "ARTICLE 24 — GOVERNING LAW AND ARBITRATION"}}</h3>
+    {{if .HasValue "article_24"}}{{.GetHTML "article_24"}}{{else}}
+      <p class="spa-body-text">24.1. This Contract shall be governed by, and construed in accordance with, <strong><span >{{.GetValue "governing_law" "English Law and the United Nations Convention on Contracts for the International Sale of Goods (CISG)"}}</span></strong>.</p>
+      <p class="spa-body-text">24.2. Any dispute, controversy, or claim arising out of or relating to this Contract, or the breach, termination, or invalidity thereof, shall be finally settled by arbitration administered by the <strong><span >{{.GetValue "arbitration_institution" "International Chamber of Commerce (ICC)"}}</span></strong> in accordance with its Arbitration Rules in force at the time. The seat of the arbitration shall be <strong><span >{{if .HasValue "arbitration_city"}}{{.GetValue "arbitration_city" ""}}{{else}}{{.GetValue "governing_law_place" "London, UK"}}{{end}}</span></strong>. The language of the arbitration shall be English. The arbitral award shall be final and binding on both Parties.</p>
+      <p class="spa-body-text" style="font-style:italic; margin-top:2rem;">IN WITNESS WHEREOF, the Parties hereto have caused this Agreement to be executed by their duly authorized representatives as of the date first above written. This Contract may be executed in counterparts and via electronic signature, each of which shall be deemed an original, but all of which together shall constitute one and the same instrument.</p>
+    {{end}}
+    </div>
+
+    <!-- ── SIGNATURE BLOCK ── -->
+    <div class="spa-signature-block">
+      <div class="spa-sig-party">
+        <div class="spa-sig-heading">For and on behalf of SELLER</div>
+        <div class="spa-sig-image-area">
+          {{if .StampDataURI}}<img src="{{.StampDataURI}}" style="max-height:80px;max-width:120px;object-fit:contain;opacity:0.85;mix-blend-mode:multiply;">{{end}}
+          {{if .SignatureDataURI}}<img src="{{.SignatureDataURI}}" style="max-height:70px;max-width:160px;object-fit:contain;margin-left:8px;">{{end}}
+        </div>
+        <div class="spa-sig-line"></div>
+        <strong class="spa-sig-name"><span >{{.GetValue "signatory_name" "Authorized Signatory"}}</span></strong>
+        <span class="spa-sig-company"><span >{{if .HasValue "seller_full_name"}}{{.GetValue "seller_full_name" ""}}{{else}}{{.GetValue "seller_name" ""}}{{end}}</span></span>
+        <span class="spa-sig-date">Date: <span >{{.GetValue "contract_date" "—"}}</span></span>
+      </div>
+
+      <div class="spa-sig-party">
+        <div class="spa-sig-heading">For and on behalf of BUYER</div>
+        <div class="spa-sig-image-area" style="color:#cbd5e1;font-style:italic;font-size:9pt;display:flex;align-items:flex-end;padding-bottom:8px;">[ Buyer's Stamp &amp; Signature ]</div>
+        <div class="spa-sig-line"></div>
+        <strong class="spa-sig-name">Authorized Signatory</strong>
+        <span class="spa-sig-company"><span >{{.GetValue "buyer_name" "—"}}</span></span>
+        <span class="spa-sig-date">Date: ________________________</span>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

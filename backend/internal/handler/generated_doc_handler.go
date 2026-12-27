@@ -1,9 +1,11 @@
 package handler
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 
 	"exim-backend/internal/models"
@@ -42,9 +44,34 @@ func (h *GeneratedDocHandler) Generate(c *gin.Context) {
 		return
 	}
 
-	// Parse optional extra data from request body
-	var extraData map[string]string
-	c.ShouldBindJSON(&extraData) // Ignore error — body may be empty
+	// Parse optional extra data from request body (gracefully handle strings, booleans, numbers, and arrays)
+	extraData := make(map[string]string)
+	var rawData map[string]interface{}
+	if err := c.ShouldBindJSON(&rawData); err == nil && rawData != nil {
+		for k, v := range rawData {
+			if v == nil {
+				continue
+			}
+			switch val := v.(type) {
+			case string:
+				extraData[k] = val
+			case bool:
+				extraData[k] = strconv.FormatBool(val)
+			case float64:
+				if val == float64(int64(val)) {
+					extraData[k] = strconv.FormatInt(int64(val), 10)
+				} else {
+					extraData[k] = fmt.Sprintf("%g", val)
+				}
+			default:
+				if b, err := json.Marshal(val); err == nil {
+					extraData[k] = string(b)
+				} else {
+					extraData[k] = fmt.Sprintf("%v", val)
+				}
+			}
+		}
+	}
 
 	doc, err := h.docService.GenerateDocument(userID.(uint), productID, docType, extraData)
 	if err != nil {
@@ -69,6 +96,13 @@ func (h *GeneratedDocHandler) Generate(c *gin.Context) {
 		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
+	}
+
+	if creatorID := userID.(uint); creatorID > 0 && doc != nil && doc.ID > 0 {
+		_ = h.docService.DB().Model(&models.GeneratedDocument{}).
+			Where("id = ?", doc.ID).
+			Update("created_by_user_id", creatorID).Error
+		doc.CreatedByUserID = &creatorID
 	}
 
 	c.JSON(http.StatusCreated, doc)
@@ -101,8 +135,16 @@ func (h *GeneratedDocHandler) GetOne(c *gin.Context) {
 		return
 	}
 
-	doc, err := h.docService.GetDocument(docID)
+	userID := c.GetUint("user_id")
+	firmID := getTargetFirmID(c)
+	roleStr := c.GetString("role")
+
+	doc, err := h.docService.GetDocumentScoped(docID, userID, firmID, roleStr)
 	if err != nil {
+		if strings.Contains(err.Error(), "access denied") {
+			c.JSON(http.StatusForbidden, gin.H{"error": "access denied"})
+			return
+		}
 		c.JSON(http.StatusNotFound, gin.H{"error": "document not found"})
 		return
 	}
@@ -119,8 +161,16 @@ func (h *GeneratedDocHandler) GetVersions(c *gin.Context) {
 		return
 	}
 
-	versions, err := h.docService.GetDocumentVersions(docID)
+	userID := c.GetUint("user_id")
+	firmID := getTargetFirmID(c)
+	roleStr := c.GetString("role")
+
+	versions, err := h.docService.GetDocumentVersionsScoped(docID, userID, firmID, roleStr)
 	if err != nil {
+		if strings.Contains(err.Error(), "access denied") {
+			c.JSON(http.StatusForbidden, gin.H{"error": "access denied"})
+			return
+		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
@@ -128,38 +178,121 @@ func (h *GeneratedDocHandler) GetVersions(c *gin.Context) {
 	c.JSON(http.StatusOK, versions)
 }
 
-// Delete removes a generated document.
+// Delete removes a draft generated document.
 // DELETE /api/leads/products/generated/:docId
 func (h *GeneratedDocHandler) Delete(c *gin.Context) {
-	var docID uint
-	if _, err := fmt.Sscanf(c.Param("docId"), "%d", &docID); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid document id"})
+	role := strings.ToLower(strings.TrimSpace(c.GetString("role")))
+	switch role {
+	case "firm_owner", "individual", "manager":
+	default:
+		c.JSON(http.StatusForbidden, gin.H{"error": "only managers or firm owners can delete documents"})
 		return
 	}
 
+	parsedDocID, err := strconv.ParseUint(c.Param("docId"), 10, 32)
+	if err != nil || parsedDocID == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid document id"})
+		return
+	}
+	docID := uint(parsedDocID)
+
 	if err := h.docService.DeleteDocument(docID); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		msg := err.Error()
+		switch {
+		case msg == "document not found":
+			c.JSON(http.StatusNotFound, gin.H{"error": msg})
+		case strings.Contains(msg, "only draft documents"):
+			c.JSON(http.StatusConflict, gin.H{"error": msg})
+		default:
+			c.JSON(http.StatusInternalServerError, gin.H{"error": msg})
+		}
 		return
 	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "document deleted"})
 }
 
-// Finalize marks a document as final.
-// PATCH /api/leads/products/generated/:docId/finalize
-func (h *GeneratedDocHandler) Finalize(c *gin.Context) {
-	var docID uint
-	if _, err := fmt.Sscanf(c.Param("docId"), "%d", &docID); err != nil {
+// UpdateData merges inline Studio field edits into a draft document's DocData.
+// PATCH /api/leads/products/generated/:docId/data
+func (h *GeneratedDocHandler) UpdateData(c *gin.Context) {
+	parsedDocID, err := strconv.ParseUint(c.Param("docId"), 10, 32)
+	if err != nil || parsedDocID == 0 {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid document id"})
 		return
 	}
+	docID := uint(parsedDocID)
 
-	if err := h.docService.FinalizeDocument(docID); err != nil {
-		if err.Error() == "document data is missing" {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "Document data is missing. Please re-generate the document before finalising."})
+	var req struct {
+		Fields map[string]interface{} `json:"fields"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil || len(req.Fields) == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "fields payload is required"})
+		return
+	}
+
+	userID := c.GetUint("user_id")
+	firmID := getTargetFirmID(c)
+	roleStr := c.GetString("role")
+
+	updated, err := h.docService.UpdateDocumentDataScoped(docID, userID, firmID, roleStr, req.Fields)
+	if err != nil {
+		msg := err.Error()
+		switch {
+		case strings.Contains(msg, "access denied"):
+			c.JSON(http.StatusForbidden, gin.H{"error": msg})
+		case strings.Contains(msg, "only draft documents"), strings.Contains(msg, "no fields provided"):
+			c.JSON(http.StatusBadRequest, gin.H{"error": msg})
+		default:
+			c.JSON(http.StatusInternalServerError, gin.H{"error": msg})
+		}
+		return
+	}
+
+	c.JSON(http.StatusOK, updated)
+}
+
+// Finalize marks a draft document as final.
+// PATCH /api/leads/products/generated/:docId/finalize
+func (h *GeneratedDocHandler) Finalize(c *gin.Context) {
+	role := strings.ToLower(strings.TrimSpace(c.GetString("role")))
+	switch role {
+	case "firm_owner", "individual", "manager":
+	default:
+		c.JSON(http.StatusForbidden, gin.H{"error": "only managers or firm owners can finalize documents"})
+		return
+	}
+
+	parsedDocID, err := strconv.ParseUint(c.Param("docId"), 10, 32)
+	if err != nil || parsedDocID == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid document id"})
+		return
+	}
+	docID := uint(parsedDocID)
+
+	if firmID := getTargetFirmID(c); firmID > 0 {
+		var mode string
+		_ = h.docService.DB().Table("firm_profiles").Select("governance_mode").Where("user_id = ?", firmID).Limit(1).Scan(&mode).Error
+		if strings.EqualFold(strings.TrimSpace(mode), "strict_four_eyes") {
+			c.JSON(http.StatusConflict, gin.H{
+				"error": "Strict Four-Eyes governance is active. Submit this draft to the Approval Inbox for independent approval.",
+				"code":  "APPROVAL_REQUIRED",
+			})
 			return
 		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+	}
+
+	if err := h.docService.FinalizeDocument(docID); err != nil {
+		msg := err.Error()
+		switch {
+		case msg == "document not found":
+			c.JSON(http.StatusNotFound, gin.H{"error": msg})
+		case msg == "document data is missing":
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Document data is missing. Please re-generate the document before finalising."})
+		case strings.Contains(msg, "only draft documents"):
+			c.JSON(http.StatusConflict, gin.H{"error": msg})
+		default:
+			c.JSON(http.StatusInternalServerError, gin.H{"error": msg})
+		}
 		return
 	}
 
@@ -169,16 +302,21 @@ func (h *GeneratedDocHandler) Finalize(c *gin.Context) {
 // DownloadPDF generates and returns the PDF for a document.
 // GET /api/leads/products/generated/:docId/pdf
 func (h *GeneratedDocHandler) DownloadPDF(c *gin.Context) {
-	userID, _ := c.Get("user_id")
-
-	var docID uint
-	if _, err := fmt.Sscanf(c.Param("docId"), "%d", &docID); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid document id"})
+	userID, ok := extractAuthenticatedUserID(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
 		return
 	}
 
+	parsedDocID, err := strconv.ParseUint(c.Param("docId"), 10, 32)
+	if err != nil || parsedDocID == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid document id"})
+		return
+	}
+	docID := uint(parsedDocID)
+
 	if h.taskClient.IsEnabled() {
-		info, err := h.taskClient.EnqueueGeneratePDF(userID.(uint), docID)
+		info, err := h.taskClient.EnqueueGeneratePDF(userID, docID)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to queue job: " + err.Error()})
 			return
@@ -191,8 +329,9 @@ func (h *GeneratedDocHandler) DownloadPDF(c *gin.Context) {
 		return
 	}
 
-	pdfBytes, docNumber, err := h.docService.GeneratePDF(userID.(uint), docID)
+	pdfBytes, docNumber, err := h.docService.GeneratePDF(userID, docID)
 	if err != nil {
+		os.WriteFile("/tmp/backend_pdf_error.log", []byte(err.Error()), 0644)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
@@ -218,12 +357,30 @@ func isSmtpReady() bool {
 
 // SendEmail accepts the email form and relays to service
 func (h *GeneratedDocHandler) SendEmail(c *gin.Context) {
-	userID, _ := c.Get("user_id")
+	userID, ok := extractAuthenticatedUserID(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
 
-	var docID uint
-	if _, err := fmt.Sscanf(c.Param("docId"), "%d", &docID); err != nil {
+	parsedDocID, err := strconv.ParseUint(c.Param("docId"), 10, 32)
+	if err != nil || parsedDocID == 0 {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid document id"})
 		return
+	}
+	docID := uint(parsedDocID)
+
+	// Pause outbound document emailing while a bank-detail change awaits Owner acknowledge or revert.
+	if firmID := getTargetFirmID(c); firmID > 0 {
+		var bankUnacked bool
+		_ = h.docService.DB().Table("firm_profiles").Select("bank_changed_unacked").Where("user_id = ?", firmID).Limit(1).Scan(&bankUnacked).Error
+		if bankUnacked {
+			c.JSON(http.StatusConflict, gin.H{
+				"error": "Outbound document emails are paused while recent bank-detail changes remain unacknowledged. Acknowledge or revert the bank change in Firm Profile first.",
+				"code":  "BANK_CHANGE_UNACKED",
+			})
+			return
+		}
 	}
 
 	if !isSmtpReady() {
@@ -248,7 +405,7 @@ func (h *GeneratedDocHandler) SendEmail(c *gin.Context) {
 		return
 	}
 
-	if err := h.docService.SendEmailDocument(userID.(uint), docID, req.To, req.CC, req.Subject, req.Message); err != nil {
+	if err := h.docService.SendEmailDocument(userID, docID, req.To, req.CC, req.Subject, req.Message); err != nil {
 		c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
 		return
 	}

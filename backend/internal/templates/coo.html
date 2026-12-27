@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+  @page { size: A4 portrait; margin: 0; }
+  @media print {
+    html, body { width: 210mm; height: 297mm; margin: 0; padding: 0; }
+    .a4-container { page-break-inside: avoid; }
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: #000000;
+    font-size: 7.5pt;
+    line-height: 1.3;
+    background: #ffffff;
+    -webkit-font-smoothing: antialiased;
+  }
+  
+  .a4-container {
+    width: 210mm;
+    height: 297mm;
+    margin: 0 auto;
+    background: #ffffff; 
+    position: relative; 
+    box-sizing: border-box; 
+    padding: 10mm 12mm 8mm 12mm;
+    display: flex;
+    flex-direction: column;
+  }
+  
+  .watermarked::after {
+    content: "DRAFT";
+    position: absolute; 
+    top: 50%; 
+    left: 50%; 
+    transform: translate(-50%, -50%) rotate(-45deg); 
+    font-size: 14rem; 
+    font-weight: 950; 
+    color: rgba(0, 0, 0, 0.04); 
+    pointer-events: none; 
+    white-space: nowrap; 
+    letter-spacing: 0.1em; 
+    z-index: 100;
+  }
+
+  /* Document Header */
+  .unece-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-bottom: 6px;
+    padding-bottom: 2px;
+  }
+
+  .header-left { flex: 1; }
+  .header-center { flex: 2; text-align: center; }
+  .header-right { flex: 1; text-align: right; }
+
+  .doc-main-title {
+    font-size: 13pt;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: #000000;
+    margin: 0;
+    text-transform: uppercase;
+  }
+
+  .page-indicator {
+    font-size: 7.5pt;
+    font-weight: 600;
+    color: #1e293b;
+  }
+
+  /* UN/ECE Outer Frame */
+  .unece-grid {
+    border: 1.5px solid #000000;
+    width: 100%;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+  }
+
+  .grid-row {
+    display: flex;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .sub-grid-row {
+    display: flex;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .grid-col {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+  }
+
+  .col-50 {
+    width: 50%;
+    flex: 0 0 50%;
+  }
+
+  .col-border-right {
+    border-right: 1px solid #000000;
+  }
+
+  .cell-border-top {
+    border-top: 1px solid #000000;
+  }
+
+  .box-cell {
+    padding: 4px 6px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .cell-exporter { min-height: 85px; }
+  .cell-consignee { min-height: 80px; }
+  .cell-buyer { min-height: 80px; }
+
+  .cell-label {
+    font-size: 6.8pt;
+    font-weight: 700;
+    color: #000000;
+    margin-bottom: 2px;
+    text-transform: capitalize;
+  }
+
+  .cell-body {
+    font-size: 7.2pt;
+    color: #000000;
+    line-height: 1.25;
+  }
+
+  .entity-name {
+    font-weight: 700;
+    font-size: 7.8pt;
+    color: #000000;
+    margin-bottom: 1px;
+  }
+
+  .entity-address {
+    font-size: 7pt;
+    color: #1e293b;
+    white-space: pre-line;
+  }
+
+  .entity-meta {
+    font-size: 6.8pt;
+    color: #334155;
+    margin-top: 2px;
+  }
+
+  .ref-value {
+    font-weight: 700;
+    font-size: 7.6pt;
+    color: #000000;
+  }
+
+  .ref-sub {
+    font-size: 6.8pt;
+    color: #334155;
+  }
+
+  .same-as-consignee {
+    font-size: 7pt;
+    font-weight: 600;
+    color: #64748b;
+    letter-spacing: 0.05em;
+    padding-top: 6px;
+  }
+
+  /* Transport 8-Box Precision Grid */
+  .tier-transport {
+    display: flex;
+    align-items: stretch;
+  }
+
+  .transport-cell {
+    padding: 3px 6px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 6px;
+    min-height: 20px;
+  }
+
+  .transport-cell .cell-label {
+    min-width: 105px;
+    margin-bottom: 0;
+    color: #334155;
+    font-size: 6.6pt;
+  }
+
+  .transport-val {
+    font-size: 7.2pt;
+    font-weight: 700;
+    color: #000000;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Tier 3: Cargo Table */
+  .tier-cargo {
+    width: 100%;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .unece-cargo-table {
+    width: 100%;
+    border-collapse: collapse;
+    flex: 1;
+  }
+
+  .unece-cargo-table th {
+    border-bottom: 1px solid #000000;
+    border-right: 1px solid #000000;
+    padding: 4px 6px;
+    font-size: 6.8pt;
+    font-weight: 700;
+    color: #000000;
+    text-align: left;
+    background: #ffffff;
+  }
+
+  .unece-cargo-table th:last-child {
+    border-right: none;
+  }
+
+  .unece-cargo-table td {
+    border-right: 1px solid #000000;
+    padding: 4px 6px;
+    font-size: 7.2pt;
+    color: #000000;
+    vertical-align: top;
+  }
+
+  .unece-cargo-table td:last-child {
+    border-right: none;
+  }
+
+  .bold-mark {
+    font-weight: 700;
+    font-size: 7.2pt;
+  }
+
+  .sub-mark {
+    font-size: 6.2pt;
+    color: #475569;
+    margin-top: 1px;
+  }
+
+  .goods-name {
+    font-weight: 700;
+    font-size: 7.5pt;
+  }
+
+  .goods-specs {
+    font-size: 6.6pt;
+    color: #334155;
+    margin-top: 1px;
+  }
+
+  .spacer-row td {
+    height: 110px;
+  }
+
+  /* Tier 4: Symmetrical 50/50 Dual Declarations */
+  .tier-declarations {
+    display: flex;
+  }
+
+  .declaration-col {
+    padding: 6px 8px;
+    box-sizing: border-box;
+  }
+
+  .decl-heading {
+    font-size: 8pt;
+    font-weight: 800;
+    color: #000000;
+    margin-bottom: 3px;
+  }
+
+  .decl-text {
+    font-size: 6pt;
+    color: #334155;
+    line-height: 1.25;
+    margin: 0 0 6px 0;
+    text-align: justify;
+  }
+
+  .statutory-produced-line {
+    font-size: 6.6pt;
+    color: #000000;
+    margin: 4px 0 6px 0;
+    padding: 2px 4px;
+    background: #f8fafc;
+    border: 0.5px solid #cbd5e1;
+  }
+
+  .decl-sub-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    border-top: 0.5px solid #94a3b8;
+    padding-top: 4px;
+  }
+
+  .decl-field-row {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .decl-label {
+    font-size: 5.8pt;
+    font-weight: 700;
+    color: #64748b;
+    text-transform: capitalize;
+  }
+
+  .decl-value {
+    font-size: 6.8pt;
+    font-weight: 700;
+    color: #000000;
+  }
+
+  .decl-sig-row {
+    margin-top: 2px;
+  }
+
+  .chamber-stamp-box {
+    border: 1px dashed #94a3b8;
+    background: #fbfbfe;
+    height: 48px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2px;
+    margin-top: 2px;
+  }
+
+  .stamp-box-text {
+    font-size: 6pt;
+    font-weight: 700;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .cert-ref-sub {
+    font-size: 5.4pt;
+    color: #94a3b8;
+    margin-top: 2px;
+  }
+
+  .exporter-sig-box {
+    height: 48px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 2px;
+  }
+
+  .exporter-sign-img {
+    max-height: 42px;
+    max-width: 100px;
+    object-fit: contain;
+  }
+
+  .exporter-stamp-img {
+    max-height: 46px;
+    max-width: 46px;
+    object-fit: contain;
+  }
+</style>
+</head>
+<body>
+
+<div class="a4-container {{if .IsDraft}}watermarked{{end}}">
+
+  <!-- Document Header -->
+  <div class="unece-header">
+    <div class="header-left"></div>
+    <div class="header-center">
+      <h1 class="doc-main-title">CERTIFICATE OF ORIGIN</h1>
+    </div>
+    <div class="header-right">
+      <span class="page-indicator">Page: 1 of 1</span>
+    </div>
+  </div>
+
+  <!-- Main UN/ECE Form Grid -->
+  <div class="unece-grid">
+
+    <!-- Tier 1: Parties & References -->
+    <div class="grid-row tier-parties">
+      <!-- Left Column: Exporter & Consignee -->
+      <div class="grid-col col-50 col-border-right">
+        
+        <!-- Exporter Box -->
+        <div class="box-cell cell-exporter">
+          <div class="cell-label">Exporter</div>
+          <div class="cell-body">
+            <div class="entity-name">{{.D.seller_name}}</div>
+            <div class="entity-address">{{.D.seller_address}}</div>
+            <div class="entity-meta">
+              <span><strong>Country:</strong> {{.D.origin_country}}</span>
+              {{if .D.seller_tax_id}} • <strong>TAX ID/IEC:</strong> {{.D.seller_tax_id}}{{end}}
+            </div>
+          </div>
+        </div>
+
+        <!-- Consignee Box -->
+        <div class="box-cell cell-consignee cell-border-top">
+          <div class="cell-label">Consignee</div>
+          <div class="cell-body">
+            <div class="entity-name">{{if .D.consignee_name}}{{.D.consignee_name}}{{else}}{{.D.buyer_name}}{{end}}</div>
+            <div class="entity-address">{{if .D.consignee_address}}{{.D.consignee_address}}{{else}}{{.D.buyer_address}}{{end}}</div>
+            <div class="entity-meta">
+              <strong>Country of Destination:</strong> {{.D.destination_country}}
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Right Column: Invoices, LC & Buyer -->
+      <div class="grid-col col-50">
+        
+        <!-- Invoice & LC Row -->
+        <div class="sub-grid-row">
+          <div class="box-cell col-50 col-border-right">
+            <div class="cell-label">Export Invoice Number &amp; Date</div>
+            <div class="cell-body">
+              <div class="ref-value">{{if .D.invoice_reference}}{{.D.invoice_reference}}{{else}}{{.D.invoice_no}}{{end}}</div>
+              <div class="ref-sub">{{if .D.invoice_date}}{{.D.invoice_date}}{{else}}{{.D.date}}{{end}}</div>
+            </div>
+          </div>
+          <div class="box-cell col-50">
+            <div class="cell-label">Letter of Credit No</div>
+            <div class="cell-body">
+              <div class="ref-value">{{.D.lc_number}}</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Buyer (if not Consignee) Box -->
+        <div class="box-cell cell-buyer cell-border-top">
+          <div class="cell-label">Buyer (if not Consignee)</div>
+          <div class="cell-body">
+            {{if and .D.buyer_not_consignee (ne .D.buyer_not_consignee "SAME AS CONSIGNEE")}}
+              <div class="entity-name">{{.D.buyer_name}}</div>
+              <div class="entity-address">{{.D.buyer_address}}</div>
+              <div class="entity-meta">{{.D.destination_country}}</div>
+            {{else}}
+              <div class="same-as-consignee">SAME AS CONSIGNEE</div>
+            {{end}}
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Tier 2: 8-Box Precision Transport Grid -->
+    <div class="grid-row tier-transport cell-border-top">
+      <div class="transport-cell col-50 col-border-right">
+        <span class="cell-label">Method of Dispatch</span>
+        <span class="transport-val">{{.D.method_of_dispatch}}</span>
+      </div>
+      <div class="transport-cell col-50">
+        <span class="cell-label">Type of Shipment</span>
+        <span class="transport-val">{{.D.type_of_shipment}}</span>
+      </div>
+    </div>
+
+    <div class="grid-row tier-transport cell-border-top">
+      <div class="transport-cell col-50 col-border-right">
+        <span class="cell-label">Vessel / Aircraft</span>
+        <span class="transport-val">{{if .D.vessel_name}}{{.D.vessel_name}}{{else}}To Be Nominated{{end}}</span>
+      </div>
+      <div class="transport-cell col-50">
+        <span class="cell-label">Voyage No</span>
+        <span class="transport-val">{{if .D.voyage_number}}{{.D.voyage_number}}{{else}}—{{end}}</span>
+      </div>
+    </div>
+
+    <div class="grid-row tier-transport cell-border-top">
+      <div class="transport-cell col-50 col-border-right">
+        <span class="cell-label">Port of Loading</span>
+        <span class="transport-val">{{if .D.port_of_loading}}{{.D.port_of_loading}}{{else}}Origin Port (TBA){{end}}</span>
+      </div>
+      <div class="transport-cell col-50">
+        <span class="cell-label">Date of Departure</span>
+        <span class="transport-val">{{.D.date_of_departure}}</span>
+      </div>
+    </div>
+
+    <div class="grid-row tier-transport cell-border-top">
+      <div class="transport-cell col-50 col-border-right">
+        <span class="cell-label">Port of Discharge</span>
+        <span class="transport-val">{{if .D.port_of_discharge}}{{.D.port_of_discharge}}{{else}}Destination Port (TBA){{end}}</span>
+      </div>
+      <div class="transport-cell col-50">
+        <span class="cell-label">Final Destination</span>
+        <span class="transport-val">{{.D.final_destination}}</span>
+      </div>
+    </div>
+
+    <!-- Tier 3: Cargo Specification Table -->
+    <div class="grid-row tier-cargo cell-border-top">
+      <table class="unece-cargo-table">
+        <thead>
+          <tr>
+            <th style="width: 20%;">Marks &amp; Numbers</th>
+            <th style="width: 17%;">Kind &amp; No of Packages</th>
+            <th style="width: 37%;">Description of Goods</th>
+            <th style="width: 13%; text-align: center;">Tariff Code</th>
+            <th style="width: 13%; text-align: right;">Gross Weight (kg)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{if .Containers}}
+            {{range .Containers}}
+            <tr>
+              <td>
+                <div class="bold-mark">{{index . "container_no"}}</div>
+                {{if index . "seal_no"}}<div class="sub-mark">Seal: {{index . "seal_no"}}</div>{{end}}
+              </td>
+              <td>{{index . "packages"}}</td>
+              <td>
+                <div class="goods-name">{{$.D.product_name}}</div>
+                {{if $.D.technical_specifications}}<div class="goods-specs">{{$.D.technical_specifications}}</div>{{end}}
+              </td>
+              <td style="text-align: center; font-weight: 700;">{{$.D.hs_code}}</td>
+              <td style="text-align: right; font-weight: 700;">{{$.D.gross_weight}}</td>
+            </tr>
+            {{end}}
+          {{else}}
+            <tr>
+              <td>
+                <div class="bold-mark">{{if .D.container_number}}{{.D.container_number}}{{else if .D.shipping_marks}}{{.D.shipping_marks}}{{else}}AS ADDRESSED{{end}}</div>
+                {{if and .D.seal_no (ne .D.seal_no "—")}}<div class="sub-mark">Seal: {{.D.seal_no}}</div>{{end}}
+              </td>
+              <td>{{if .D.number_of_packages}}{{.D.number_of_packages}}{{else if .D.total_packages}}{{.D.total_packages}} {{.D.package_type}}{{else}}Packages{{end}}</td>
+              <td>
+                <div class="goods-name">{{.D.product_name}}</div>
+                {{if .D.technical_specifications}}<div class="goods-specs">{{.D.technical_specifications}}</div>{{end}}
+              </td>
+              <td style="text-align: center; font-weight: 700;">{{.D.hs_code}}</td>
+              <td style="text-align: right; font-weight: 700;">{{.D.gross_weight}}</td>
+            </tr>
+          {{end}}
+
+          <!-- Spacer Row for authentic spacious trade canvas -->
+          <tr class="spacer-row">
+            <td>&nbsp;</td>
+            <td>&nbsp;</td>
+            <td>&nbsp;</td>
+            <td>&nbsp;</td>
+            <td>&nbsp;</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Tier 4: Symmetrical 50/50 Dual Declarations -->
+    <div class="grid-row tier-declarations cell-border-top">
+      
+      <!-- Left Column: Declaration by the Chamber -->
+      <div class="grid-col col-50 col-border-right declaration-col">
+        <div class="decl-heading">Declaration By The Chamber</div>
+        <p class="decl-text">
+          The undersigned certifies on the basis of information provided by the exporter that to the best of its knowledge and belief, the goods are of designated origin, production or manufacture.
+        </p>
+
+        <div class="decl-sub-fields">
+          <div class="decl-field-row">
+            <span class="decl-label">Place and Date of Issue:</span>
+            <span class="decl-value">{{if .D.seller_country}}{{.D.seller_country}}{{else}}Origin{{end}}, {{.D.date}}</span>
+          </div>
+          <div class="decl-field-row">
+            <span class="decl-label">Signatory Company:</span>
+            <span class="decl-value">{{.D.chamber_name}}</span>
+          </div>
+          <div class="decl-field-row">
+            <span class="decl-label">Name of Authorized Signatory:</span>
+            <span class="decl-value">Authorized Certification Officer</span>
+          </div>
+          <div class="decl-field-row decl-sig-row">
+            <span class="decl-label">Signature:</span>
+            <div class="chamber-stamp-box">
+              <div class="stamp-box-text">[ Official Chamber Seal &amp; Attestation Stamp ]</div>
+              <div class="cert-ref-sub">Cert Ref: {{.DocNumber}}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Declaration by the Exporter -->
+      <div class="grid-col col-50 declaration-col">
+        <div class="decl-heading">Declaration By The Exporter</div>
+        <p class="decl-text">
+          I, the undersigned, being duly authorized by the Consignor, and having made the necessary enquiries hereby certify that based on the rules of origin of the country of destination, all the goods listed originate in the country and place of designated. I further declare that I will furnish to the Customs authorities of the importing country or their nominee, for inspection at any time, such evidence as may be required for the purpose of verifying this certificate.
+        </p>
+
+        <div class="statutory-produced-line">
+          The goods were produced/manufactured at: <strong>{{.D.produced_at}}</strong>
+        </div>
+        {{if or .D.preferential_coo_ref .D.seller_regulatory_permits}}
+        <div style="font-size: 8px; color: #1e293b; margin-top: 4px; line-height: 1.35;">
+          {{if .D.preferential_coo_ref}}<div>Preferential Origin / FTA Ref: <strong>{{.D.preferential_coo_ref}}</strong></div>{{end}}
+          {{if .D.seller_regulatory_permits}}<div>Exporter Authority Registration: <strong>{{.D.seller_regulatory_permits}}</strong></div>{{end}}
+        </div>
+        {{end}}
+
+        <div class="decl-sub-fields">
+          <div class="decl-field-row">
+            <span class="decl-label">Place and Date of Issue:</span>
+            <span class="decl-value">{{if .D.seller_country}}{{.D.seller_country}}{{else}}Origin{{end}}, {{.D.date}}</span>
+          </div>
+          <div class="decl-field-row">
+            <span class="decl-label">Signatory Company:</span>
+            <span class="decl-value">{{.D.seller_name}}</span>
+          </div>
+          <div class="decl-field-row">
+            <span class="decl-label">Name of Authorized Signatory:</span>
+            <span class="decl-value">{{if .D.signatory_name}}{{.D.signatory_name}}{{else}}{{.D.seller_name}}{{end}} (Authorized Officer)</span>
+          </div>
+          <div class="decl-field-row decl-sig-row">
+            <span class="decl-label">Signature:</span>
+            <div class="exporter-sig-box">
+              {{if .SignatureDataURI}}
+                <img src="{{.SignatureDataURI}}" class="exporter-sign-img" alt="Signature" />
+              {{end}}
+              {{if .StampDataURI}}
+                <img src="{{.StampDataURI}}" class="exporter-stamp-img" alt="Stamp" />
+              {{end}}
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+</div>
+
+</body>
+</html>

@@ -1,0 +1,41 @@
+<div class="doc-style-1">
+    <div class="doc-style-2">
+      <strong>DATE:</strong> <span [class.field-empty]="isDraft() && (getValue('date')) === '—'">{{ getValue('date') }}</span><br><br>
+      <strong>TO:</strong><br>
+      <span class="doc-style-3"><span [class.field-empty]="isDraft() && (getValue('bank_name')) === '—'">{{ getValue('bank_name') }}</span></span><br>
+      <span [class.waiting-field]="isFieldWaiting('bank_address')"><span [class.field-empty]="isDraft() && (getValue('bank_address')) === '—'">{{ getValue('bank_address') }}</span></span>
+    </div>
+
+    <div class="doc-style-4">
+      SUBJECT: DOCUMENTS PRESENTATION FOR LC NEGOTIATION / LC NO: <span [class.field-empty]="isDraft() && (getValue('lc_number')) === '—'">{{ getValue('lc_number') }}</span>
+    </div>
+
+    <p class="doc-style-5">
+      Dear Sir / Madam,<br><br>
+      We hereby present the following shipping documents under the subject Letter of Credit for negotiation / collection. Please process payment to our bank account according to the LC requirements.
+    </p>
+
+    <h4 class="doc-style-6">Shipment Summary</h4>
+    <div class="doc-style-7">
+      <div class="doc-style-8">
+        <strong>Product:</strong> <span>{{ parsedData?.shipment_summary?.product || parsedData?.product_name }}</span>
+        <strong>Quantity:</strong> <span>{{ parsedData?.shipment_summary?.quantity || parsedData?.quantity_with_unit }}</span>
+        <strong>Invoice No:</strong> <span>{{ parsedData?.shipment_summary?.invoice_no }}</span>
+        <strong>Port of Loading:</strong> <span>{{ parsedData?.shipment_summary?.port_loading || parsedData?.port_of_loading }}</span>
+        <strong>Port of Discharge:</strong> <span>{{ parsedData?.shipment_summary?.port_discharge || parsedData?.port_of_destination }}</span>
+      </div>
+    </div>
+
+    <h4 class="doc-style-6">Enclosed Documents List</h4>
+    <ul class="doc-style-9">
+      <li *ngFor="let doc of parsedData?.documents_enclosed" class="doc-style-10">
+        {{ doc }}
+      </li>
+    </ul>
+
+    <p class="doc-style-11">
+      Kindly credit the proceeds to our account with <strong>{{ parsedData?.bank_details?.name }}</strong>, 
+      Account No: <strong>{{ parsedData?.bank_details?.account_no }}</strong>, 
+      SWIFT Code: <strong>{{ parsedData?.bank_details?.swift }}</strong>.
+    </p>
+  </div>

@@ -1,0 +1,2 @@
+ALTER TABLE lead_products
+ADD COLUMN IF NOT EXISTS dispatch_country VARCHAR(8) NOT NULL DEFAULT '';

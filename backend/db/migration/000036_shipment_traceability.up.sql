@@ -1,0 +1,4 @@
+ALTER TABLE shipments
+    ADD COLUMN IF NOT EXISTS traceability_mode VARCHAR(24) NOT NULL DEFAULT 'NONE',
+    ADD COLUMN IF NOT EXISTS traceability_ref  VARCHAR(500) NOT NULL DEFAULT '',
+    ADD COLUMN IF NOT EXISTS traceability_meta JSONB;

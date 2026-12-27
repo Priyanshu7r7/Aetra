@@ -91,8 +91,18 @@ func renderBillOfExchangePDF(pdf *RevoximPdf, data map[string]interface{}, firm 
 	pdf.CellFormat(cellW, 6, " "+safeStr(data, "date", ""), "1", 0, "L", false, 0, "")
 
 	curr := safeStr(data, "currency", "USD")
+	amtStr := safeStr(data, "amount", "")
+	if amtStr == "" {
+		amtStr = safeStr(data, "total_value_amount", "")
+	}
+	if amtStr == "" {
+		amtStr = safeStr(data, "total_value", "")
+		if strings.HasPrefix(amtStr, curr) {
+			amtStr = strings.TrimSpace(strings.TrimPrefix(amtStr, curr))
+		}
+	}
 	pdf.SetFont("Arial", "B", 11)
-	pdf.CellFormat(cellW, 6, " "+curr+" "+safeStr(data, "total_value", ""), "1", 1, "L", false, 0, "")
+	pdf.CellFormat(cellW, 6, " "+curr+" "+amtStr, "1", 1, "L", false, 0, "")
 
 	pdf.Ln(10)
 
@@ -131,13 +141,14 @@ func renderBillOfExchangePDF(pdf *RevoximPdf, data map[string]interface{}, firm 
 
 	pdf.SetXY(36, boxY+2)
 	pdf.SetFont("Arial", "B", 11)
-	pdf.CellFormat(138, 6, "THE SUM OF "+curr+" "+safeStr(data, "total_value", ""), "", 2, "C", false, 0, "")
+	pdf.CellFormat(138, 6, "THE SUM OF "+curr+" "+amtStr, "", 2, "C", false, 0, "")
 
-	words := safeStr(data, "total_amount_words", "")
+	words := safeStr(data, "amount_words", "")
 	if words == "" {
-		// Simple conversion
-		valStr := safeStr(data, "total_value", "")
-		valStr = strings.ReplaceAll(valStr, ",", "")
+		words = safeStr(data, "total_amount_words", "")
+	}
+	if words == "" {
+		valStr := strings.ReplaceAll(amtStr, ",", "")
 		f, err := strconv.ParseFloat(valStr, 64)
 		if err == nil {
 			words = numberToWords(int64(math.Round(f)))
@@ -165,7 +176,11 @@ func renderBillOfExchangePDF(pdf *RevoximPdf, data map[string]interface{}, firm 
 	pdf.MultiCell(70, 4.5, safeStr(data, "buyer_name", ""), "", "L", false)
 	pdf.SetFont("Arial", "", 9)
 	pdf.MultiCell(70, 4.5, safeStr(data, "buyer_address", ""), "", "L", false)
-	pdf.MultiCell(70, 4.5, safeStr(data, "buyer_country", ""), "", "L", false)
+	boeCountry := safeStr(data, "buyer_country", "")
+	if boeCountry == "" || boeCountry == "—" {
+		boeCountry = safeStr(data, "destination_country", "")
+	}
+	pdf.MultiCell(70, 4.5, boeCountry, "", "L", false)
 
 	leftEnd := pdf.GetY()
 

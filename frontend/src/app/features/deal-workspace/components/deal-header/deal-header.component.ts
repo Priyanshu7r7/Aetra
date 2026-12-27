@@ -1,7 +1,11 @@
-import { Component, Input, Output, EventEmitter } from '@angular/core';
+import { Component, EventEmitter, Input, Output, HostListener, ElementRef, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterModule } from '@angular/router';
+import { Router, RouterModule } from '@angular/router';
 import { ComplianceDotComponent } from '../../../../shared/components/compliance-dot/compliance-dot.component';
+import { WorkspaceTab } from '../../state/deal-workspace-gate.util';
+import { buildLeadRoute } from '../../../../core/utils/route.util';
+import { formatDealCode } from '../../../../core/utils/deal-format.util';
+import { ToastService } from '../../../../core/services/toast.service';
 
 @Component({
   selector: 'app-deal-header',
@@ -16,9 +20,17 @@ export class DealHeaderComponent {
   @Input() lead: any;
   @Input() pipelineStages: any[] = [];
   @Input() complianceStatus: any;
-  @Input() activeTab: 'OVERVIEW' | 'COMPLIANCE' = 'OVERVIEW';
-  
-  @Output() activeTabChange = new EventEmitter<'OVERVIEW' | 'COMPLIANCE'>();
+  @Input() activeTab: WorkspaceTab = 'workflow';
+  @Input() shipmentCount = 0;
+  @Input() blockerCount = 0;
+  @Input() activityCount = 0;
+  @Input() urgentReminderCount = 0;
+  @Input() hasOverdueReminder = false;
+  @Input() netMarginPct: number | null = null;
+  @Input() totalDealValue = 0;
+  @Input() canReassign = false;
+
+  @Output() activeTabChange = new EventEmitter<WorkspaceTab>();
   @Output() shareDeal = new EventEmitter<void>();
   @Output() shareDataPack = new EventEmitter<void>();
   @Output() openNotes = new EventEmitter<void>();
@@ -26,9 +38,45 @@ export class DealHeaderComponent {
   @Output() openHealthPanel = new EventEmitter<void>();
   @Output() openProductIntelligence = new EventEmitter<void>();
   @Output() openStudio = new EventEmitter<void>();
+  @Output() openEditDeal = new EventEmitter<void>();
+  @Output() openReassign = new EventEmitter<void>();
+
+  isShareMenuOpen = false;
+  private router = inject(Router);
+  private toast = inject(ToastService);
+
+  constructor(private hostEl: ElementRef) {}
+
+  get backToLeadRoute(): (string | number)[] {
+    return buildLeadRoute(this.lead?.public_id || this.leadId, this.router.url);
+  }
+
+  get dealCodeLabel(): string {
+    return formatDealCode(this.product);
+  }
+
+  copyDealCode(): void {
+    const code = this.dealCodeLabel;
+    if (!code) return;
+    if (navigator?.clipboard?.writeText) {
+      navigator.clipboard.writeText(code).then(
+        () => this.toast.success(`Copied ${code}`),
+        () => this.toast.success(`Reference: ${code}`)
+      );
+    } else {
+      this.toast.success(`Reference: ${code}`);
+    }
+  }
+
+  @HostListener('document:click', ['$event'])
+  onDocClick(event: Event): void {
+    if (this.isShareMenuOpen && !this.hostEl.nativeElement.contains(event.target)) {
+      this.isShareMenuOpen = false;
+    }
+  }
 
   get currentStageLabel(): string {
-    if (!this.product || !this.pipelineStages) return '';
+    if (!this.product || !this.pipelineStages?.length) return '';
     const stageId = this.product.pipeline_stage || 1;
     const stage = this.pipelineStages.find(s => s.id === stageId);
     return stage ? stage.label : '';
@@ -40,18 +88,22 @@ export class DealHeaderComponent {
     return 'health-critical';
   }
 
-  getComplianceClass(status: string, redFlags: number): string {
-    if (status === 'MATCH') return 'comp-critical';
-    if (status === 'POSSIBLE' || (status === 'CLEAR' && redFlags > 0)) return 'comp-warning';
-    if (status === 'CLEAR') return 'comp-clear';
-    return 'comp-unscreened';
+  selectTab(tab: WorkspaceTab): void {
+    this.activeTabChange.emit(tab);
   }
 
-  getComplianceLabel(status: string, redFlags: number): string {
-    if (status === 'MATCH') return '🔴 Blocked - Sanctions';
-    if (status === 'POSSIBLE') return '⚠️ Possible Match';
-    if (status === 'CLEAR' && redFlags > 0) return `⚠️ ${redFlags} Red Flags`;
-    if (status === 'CLEAR') return '✅ Compliant';
-    return '🛡️ Unscreened';
+  toggleShareMenu(event: Event): void {
+    event.stopPropagation();
+    this.isShareMenuOpen = !this.isShareMenuOpen;
+  }
+
+  onShareBuyer(): void {
+    this.isShareMenuOpen = false;
+    this.shareDeal.emit();
+  }
+
+  onShareDataPack(): void {
+    this.isShareMenuOpen = false;
+    this.shareDataPack.emit();
   }
 }

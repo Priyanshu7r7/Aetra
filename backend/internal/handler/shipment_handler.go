@@ -8,9 +8,13 @@ import (
 	"strconv"
 	"strings"
 
+	"exim-backend/internal/authz"
 	"exim-backend/internal/dto"
+	"exim-backend/internal/middleware"
 	"exim-backend/internal/service"
+
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 // isAuthError checks if the error message indicates an unauthorized access attempt
@@ -25,15 +29,21 @@ func isNotFoundError(err error) bool {
 
 type ShipmentHandler struct {
 	shipmentService service.ShipmentService
+	db              *gorm.DB
 }
 
 func NewShipmentHandler(shipmentService service.ShipmentService) *ShipmentHandler {
 	return &ShipmentHandler{shipmentService: shipmentService}
 }
 
+// SetDB attaches the database handle used for AccessScope validation on body IDs and global lists.
+func (h *ShipmentHandler) SetDB(db *gorm.DB) {
+	h.db = db
+}
+
 func (h *ShipmentHandler) TrackNewShipment(c *gin.Context) {
-	firmID := c.GetUint("firm_id")
-	
+	firmID := getTargetFirmID(c)
+
 	var req struct {
 		BlNumber  string `json:"bl_number" binding:"required"`
 		ProductID *uint  `json:"product_id"`
@@ -41,6 +51,17 @@ func (h *ShipmentHandler) TrackNewShipment(c *gin.Context) {
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid payload: bl_number is required"})
 		return
+	}
+	if req.ProductID != nil && *req.ProductID > 0 && h.db != nil {
+		scope, hasScope := middleware.GetAccessScope(c)
+		if !hasScope {
+			scope = authz.SystemScope(firmID)
+		}
+		allowed, err := authz.CanAccessDeal(h.db, scope, *req.ProductID, false)
+		if err != nil || !allowed {
+			c.JSON(http.StatusNotFound, gin.H{"error": "deal not found"})
+			return
+		}
 	}
 
 	shipment, err := h.shipmentService.TrackShipment(firmID, req.ProductID, req.BlNumber)
@@ -59,7 +80,7 @@ func (h *ShipmentHandler) GetShipmentByID(c *gin.Context) {
 		return
 	}
 
-	firmID := c.GetUint("firm_id")
+	firmID := getTargetFirmID(c)
 	shipment, err := h.shipmentService.GetShipmentByPublicID(publicID, firmID)
 	if err != nil {
 		if isAuthError(err) || isNotFoundError(err) {
@@ -74,14 +95,13 @@ func (h *ShipmentHandler) GetShipmentByID(c *gin.Context) {
 }
 
 func (h *ShipmentHandler) GetDealShipment(c *gin.Context) {
-	// Not enforcing firm check strictly here since it's an internal demo, but normally would check permissions.
 	productID, err := strconv.ParseUint(c.Param("product_id"), 10, 32)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid product ID"})
 		return
 	}
 
-	firmID := c.GetUint("firm_id")
+	firmID := getTargetFirmID(c)
 	shipment, err := h.shipmentService.GetDealShipment(uint(productID), firmID)
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "No shipment linked to this deal"})
@@ -92,11 +112,43 @@ func (h *ShipmentHandler) GetDealShipment(c *gin.Context) {
 }
 
 func (h *ShipmentHandler) GetGlobalShipments(c *gin.Context) {
-	firmID := c.GetUint("firm_id")
+	firmID := getTargetFirmID(c)
+	scope, hasScope := middleware.GetAccessScope(c)
+	if !hasScope {
+		scope = authz.SystemScope(firmID)
+	}
+	if scope.IsDenied() {
+		c.JSON(http.StatusOK, []dto.ShipmentDTO{})
+		return
+	}
 	shipments, err := h.shipmentService.GetGlobalShipments(firmID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
+	}
+	if !scope.Unrestricted && !scope.IsSuperAdmin && h.db != nil && len(shipments) > 0 {
+		var allowedIDs []uint
+		q := h.db.Table("shipments s").
+			Select("s.id").
+			Joins("JOIN lead_products lp ON lp.id = s.product_id AND lp.deleted_at IS NULL").
+			Joins("JOIN leads l ON l.id = lp.lead_id AND l.deleted_at IS NULL").
+			Where("s.firm_id = ?", scope.FirmID)
+		q = authz.ApplyDealScope(q, scope, "l", "lp")
+		if err := q.Pluck("s.id", &allowedIDs).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		allowedSet := make(map[uint]struct{}, len(allowedIDs))
+		for _, id := range allowedIDs {
+			allowedSet[id] = struct{}{}
+		}
+		filtered := shipments[:0]
+		for _, sh := range shipments {
+			if _, ok := allowedSet[sh.ID]; ok {
+				filtered = append(filtered, sh)
+			}
+		}
+		shipments = filtered
 	}
 	c.JSON(http.StatusOK, dto.ToShipmentDTOs(shipments))
 }
@@ -121,7 +173,7 @@ func (h *ShipmentHandler) UpdateMMSI(c *gin.Context) {
 		return
 	}
 
-	firmID := c.GetUint("firm_id")
+	firmID := getTargetFirmID(c)
 	err := h.shipmentService.UpdateShipmentMMSI(publicID, firmID, req.MMSI)
 	if err != nil {
 		if isAuthError(err) {
@@ -157,7 +209,7 @@ func (h *ShipmentHandler) UpdateTransportMode(c *gin.Context) {
 		return
 	}
 
-	firmID := c.GetUint("firm_id")
+	firmID := getTargetFirmID(c)
 	err := h.shipmentService.UpdateTransportMode(publicID, firmID, req.Mode)
 	if err != nil {
 		if isAuthError(err) {
@@ -180,7 +232,7 @@ func (h *ShipmentHandler) GetTrackHistory(c *gin.Context) {
 		return
 	}
 
-	firmID := c.GetUint("firm_id")
+	firmID := getTargetFirmID(c)
 	points, r2Key, err := h.shipmentService.GetTrackHistory(publicID, firmID)
 	if err != nil {
 		if isAuthError(err) || isNotFoundError(err) {

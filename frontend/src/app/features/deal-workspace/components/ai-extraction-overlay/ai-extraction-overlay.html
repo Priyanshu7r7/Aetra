@@ -1,0 +1,56 @@
+<div class="ai-overlay" *ngIf="isOpen">
+  <div class="ai-modal" [class.success-state]="isFinished">
+    
+    <!-- Header -->
+    <div class="ai-header">
+      <div class="ai-brand">
+        <span class="ai-sparkle">✨</span>
+        <span class="ai-title">Gemini Extraction</span>
+      </div>
+      <div class="ai-doc-name">{{ documentName }}</div>
+    </div>
+
+    <!-- Animation Centerpiece -->
+    <div class="ai-centerpiece">
+      <ng-container *ngIf="!isFinished; else finishedTemplate">
+        <div class="scanner-container">
+          <svg class="doc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="16" y1="13" x2="8" y2="13"></line>
+            <line x1="16" y1="17" x2="8" y2="17"></line>
+            <polyline points="10 9 9 9 8 9"></polyline>
+          </svg>
+          <div class="scan-line"></div>
+        </div>
+      </ng-container>
+      
+      <ng-template #finishedTemplate>
+        <div class="success-container">
+          <svg class="success-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+            <polyline points="22 4 12 14.01 9 11.01"></polyline>
+          </svg>
+        </div>
+      </ng-template>
+    </div>
+
+    <!-- Steps -->
+    <div class="ai-steps">
+      <div class="step" *ngFor="let step of steps; let i = index" 
+           [class.active]="i === currentStepIndex && !isFinished"
+           [class.completed]="i < currentStepIndex || isFinished"
+           [class.pending]="i > currentStepIndex && !isFinished">
+        
+        <div class="step-indicator">
+          <svg *ngIf="i < currentStepIndex || isFinished" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
+          <div class="spinner" *ngIf="i === currentStepIndex && !isFinished"></div>
+          <div class="dot" *ngIf="i > currentStepIndex && !isFinished"></div>
+        </div>
+        
+        <div class="step-text">{{ step.text }}</div>
+      </div>
+    </div>
+    
+  </div>
+</div>

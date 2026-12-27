@@ -1,14 +1,17 @@
 package handler
 
 import (
-	"encoding/json"
 	"net/http"
+	"regexp"
+	"strings"
 
 	"exim-backend/internal/models"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
+
+var certPublicIDPattern = regexp.MustCompile(`^cert_[0-9a-f]{24}$`)
 
 type VerifyHandler struct {
 	db *gorm.DB
@@ -18,12 +21,16 @@ func NewVerifyHandler(db *gorm.DB) *VerifyHandler {
 	return &VerifyHandler{db: db}
 }
 
-// 8.8 — GET /api/public/verify/:certId
+// VerifyCertificate handles public GET /api/public/verify/cert/:certId.
+// Strictly privacy-safe (matches VerifyAuditPack): exposes cryptographic proof metadata
+// and honest screening-scope disclosures — never buyer names, product names, or deal prices.
 func (h *VerifyHandler) VerifyCertificate(c *gin.Context) {
-	certID := c.Param("certId")
-	
-	if certID == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Missing certificate ID"})
+	c.Header("Cache-Control", "no-store")
+	c.Header("X-Content-Type-Options", "nosniff")
+
+	certID := strings.TrimSpace(c.Param("certId"))
+	if !certPublicIDPattern.MatchString(certID) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid certificate ID format"})
 		return
 	}
 
@@ -33,42 +40,28 @@ func (h *VerifyHandler) VerifyCertificate(c *gin.Context) {
 		return
 	}
 
-	// Parse snapshot data for basic display info without exposing everything
-	var snapshot struct {
-		FirmName                string  `json:"firm_name"`
-		ProductName             string  `json:"product_name"`
-		TargetPrice             float64 `json:"target_price"`
-		TargetCurrency          string  `json:"target_currency"`
-		DestinationCountry      string  `json:"destination_country"`
-		ContactName             string  `json:"contact_name"`
-		OverallComplianceStatus string  `json:"overall_compliance_status"`
-	}
-	
-	if cert.SnapshotData != nil {
-		json.Unmarshal(cert.SnapshotData, &snapshot)
+	tsaStatus := "HASH_ONLY"
+	if cert.TsaStatus == "SECURED" && len(cert.TsaToken) > 0 {
+		tsaStatus = "SECURED"
 	}
 
-	c.JSON(http.StatusOK, gin.H{
-		"certificate_id":   cert.PublicID,
-		"sha256_hash":      cert.Sha256Hash,
-		"tsa_status":       cert.TsaStatus,
-		"tsa_provider":     cert.TsaProvider,
-		"tsa_secured_at":   cert.TsaSecuredAt,
-		"generated_at":     cert.GeneratedAt,
-		"snapshot_hash":    cert.SnapshotHash,
-		"deal_details": gin.H{
-			"firm_name":                 snapshot.FirmName,
-			"product_name":              snapshot.ProductName,
-			"buyer_name":                snapshot.ContactName,
-			"destination":               snapshot.DestinationCountry,
-			"value":                     snapshot.TargetPrice,
-			"currency":                  snapshot.TargetCurrency,
-			"overall_compliance_status": snapshot.OverallComplianceStatus,
-		},
-		"verification_instructions": "To cryptographically verify this record, compare the SHA-256 hash of the PDF file against the sha256_hash provided here. If they match, the file is authentic. If tsa_status is SECURED, the timestamp is cryptographically bound to the hash.",
+	resp := gin.H{
+		"verification_status": "VALID",
+		"certificate_id":      cert.PublicID,
+		"sha256_hash":         cert.Sha256Hash,
+		"snapshot_hash":       cert.SnapshotHash,
+		"generated_at_utc":    cert.GeneratedAt.UTC(),
+		"tsa_status":          tsaStatus,
+		"verification_instructions": "Compute the SHA-256 hash of your PDF file and compare it against sha256_hash above. An exact match confirms the PDF was issued by Revoxim and has not been altered.",
 		"limitations_and_disclosures": []string{
-			"For United Nations (UN) designated entities, OpenSanctions (Source 3) acts as the sole automated trigger. Revoxim's 3-source fallback verification does not natively parse UN resolutions.",
-			"Sanctions screening relies on public governmental datasets and AI adverse media scraping. Revoxim does not guarantee absolute coverage of shadow fleets or proxy companies.",
+			"Direct screening checks 8 official government lists natively: US OFAC SDN, US Trade CSL (BIS/Entity List), UK FCDO, EU FSF, UN Security Council Consolidated List, Canada SEMA, Switzerland SECO, and Australia DFAT.",
+			"Deep multi-layer corporate ownership traversal (OFAC/EU 50% Rule) runs only when enabled via live OpenSanctions API; direct local list checks do not traverse shareholding trees.",
+			"Unless tsa_status is SECURED, verification is SHA-256 hash-based only (no external RFC 3161 timestamp authority token is attached).",
 		},
-	})
+	}
+	if tsaStatus == "SECURED" {
+		resp["tsa_provider"] = cert.TsaProvider
+		resp["tsa_secured_at"] = cert.TsaSecuredAt
+	}
+	c.JSON(http.StatusOK, resp)
 }

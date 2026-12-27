@@ -1,0 +1,238 @@
+<div class="sli-preview-container">
+
+  <!-- 1. Header -->
+  <div class="doc-header">
+    <div class="logo-box">
+      <img *ngIf="parsedData?.firm_logo_path || parsedData?.seller_logo" [src]="getImageUrl(parsedData?.firm_logo_path || parsedData?.seller_logo)" alt="Logo" />
+      <div *ngIf="!parsedData?.firm_logo_path && !parsedData?.seller_logo" class="firm-title-plain">{{ getValue('seller_name', getValue('shipper_name')) }}</div>
+    </div>
+    <div class="title-box">
+      <div class="main-title">Shipper's Letter of Instruction</div>
+      <div class="subtitle">({{ getValue('standard_subtitle', 'SLI / Export Dispatch Mandate &amp; Agency Authority') }})</div>
+    </div>
+    <div class="meta-box">
+      <div>SLI REF: <strong>{{ doc?.doc_number || parsedData?.doc_number || 'SLI-DRAFT' }}</strong></div>
+      <div>DATE: <strong>{{ getValue('date') }}</strong></div>
+      <div>REF: <strong>{{ getValue('invoice_reference', 'Pending CI') }}</strong></div>
+    </div>
+  </div>
+
+  <!-- 2. Parties Grid (2x2 Matrix) -->
+  <table class="grid-table">
+    <tr>
+      <td style="width: 50%;">
+        <span class="box-label">1. Exporter / USPPI (Principal Party in Interest)</span>
+        <div class="box-content-bold">{{ getValue('seller_name', getValue('shipper_name')) }}</div>
+        <div class="box-content">{{ getValue('seller_address', getValue('shipper_address', getValue('firm_company_address'))) }}</div>
+        <div class="box-content" style="margin-top: 2px;">
+          <strong>{{ getValue('tax_id_label', getValue('seller_tax_label', 'TAX ID / EIN')) }}:</strong> {{ getValue('tax_id_value', getValue('seller_tax_id')) }}
+        </div>
+        <div class="box-content" style="font-size: 6.8pt; color: #475569;">
+          Contact: {{ getValue('seller_contact', getValue('seller_phone', getValue('shipper_phone', '—'))) }} | Email: {{ getValue('seller_email', getValue('shipper_email')) }}
+        </div>
+      </td>
+      <td style="width: 50%;">
+        <span class="box-label">2. Forwarding Agent / Freight Forwarder</span>
+        <div class="box-content-bold">{{ getValue('forwarder_name', 'Global Freight Forwarding Ltd') }}</div>
+        <div class="box-content">{{ getValue('forwarder_address', 'Port / Airport Office') }}</div>
+        <div class="box-content" style="margin-top: 2px; font-size: 6.8pt; color: #334155;">
+          Notice: Duly appointed forwarding agent authorized to execute customs declarations and organize international transit.
+        </div>
+      </td>
+    </tr>
+    <tr>
+      <td style="width: 50%;">
+        <span class="box-label">3. Ultimate Consignee (Foreign Buyer / Importer)</span>
+        <div class="box-content-bold">{{ getValue('buyer_name', getValue('consignee_name')) }}</div>
+        <div class="box-content">{{ getValue('buyer_address', getValue('consignee_address')) }}</div>
+        <div class="box-content" style="margin-top: 2px; font-size: 6.8pt;">
+          <strong>Destination Country:</strong> {{ getValue('destination_country', getValue('buyer_country')) }}
+          &nbsp;|&nbsp;
+          <strong>Consignee Type:</strong> {{ getValue('consignee_type', 'Direct Consumer') }}
+        </div>
+      </td>
+      <td style="width: 50%;">
+        <span class="box-label">4. Intermediate Consignee / Notify Party</span>
+        <div class="box-content-bold">{{ getValue('notify_party_name', getValue('buyer_name')) }}</div>
+        <div class="box-content">{{ getValue('notify_party_address', getValue('buyer_address')) }}</div>
+        <div class="box-content" style="margin-top: 2px; font-size: 6.8pt; color: #475569;">
+          Phone: {{ getValue('notify_party_phone', getValue('buyer_phone', '—')) }} | Same as Ultimate Consignee if unstated.
+        </div>
+      </td>
+    </tr>
+  </table>
+
+  <!-- 3. Transport & Routing (4-Col Row) -->
+  <table class="grid-table">
+    <tr>
+      <td style="width: 25%;">
+        <span class="box-label">5. Mode of Transport</span>
+        <div class="box-content-bold">{{ getValue('transport_mode', 'OCEAN') | uppercase }}</div>
+        <div class="box-content" style="font-size: 6.8pt; color: #475569;">Carrier: {{ getValue('carrier_name', getValue('vessel_name', 'To Be Nominated')) }}</div>
+      </td>
+      <td style="width: 25%;">
+        <span class="box-label">6. Point / Port of Loading</span>
+        <div class="box-content-bold">{{ getValue('port_of_loading', getValue('port_loading')) }}</div>
+        <div class="box-content" style="font-size: 6.8pt; color: #475569;">Origin: {{ getValue('country_of_origin', getValue('origin_country', getValue('firm_country'))) }}</div>
+      </td>
+      <td style="width: 25%;">
+        <span class="box-label">7. Port of Discharge / Dest.</span>
+        <div class="box-content-bold">{{ getValue('port_of_discharge', getValue('port_discharge')) }}</div>
+        <div class="box-content" style="font-size: 6.8pt; color: #475569;">Final: {{ getValue('final_destination', getValue('port_of_discharge', getValue('port_discharge'))) }}</div>
+      </td>
+      <td style="width: 25%;">
+        <span class="box-label">8. Incoterms &amp; Declared Value</span>
+        <div class="box-content-bold">{{ getValue('incoterms', getValue('incoterm')) }}</div>
+        <div class="box-content" style="font-size: 6.8pt;">Total: <strong>{{ getValue('commercial_value', getValue('total_amount_usd', getValue('total_value'))) }}</strong></div>
+      </td>
+    </tr>
+  </table>
+
+  <!-- 4. Cargo Specifications Matrix -->
+  <table class="cargo-table">
+    <thead>
+      <tr>
+        <th style="width: 20%;">Marks &amp; Nos / Container No</th>
+        <th style="width: 14%;">No. &amp; Kind of Pkgs</th>
+        <th style="width: 36%;">Description of Commodities / HS Code</th>
+        <th style="width: 10%; text-align: right;">Gross Wt ({{ getWeightUnit() }})</th>
+        <th style="width: 10%; text-align: right;">Net Wt ({{ getWeightUnit() }})</th>
+        <th style="width: 10%; text-align: right;">Volume (CBM)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <ng-container *ngIf="parsedData?.containers && parsedData.containers.length > 0">
+        <tr *ngFor="let c of parsedData.containers">
+          <td>
+            <strong>{{ c.container_no || 'TBA' }}</strong>
+            <span *ngIf="c.seal_no && c.seal_no !== 'TBA'" style="display: block; font-size: 6pt; color: #64748b;">Seal: {{ c.seal_no }}</span>
+            <span *ngIf="c.type" style="display: block; font-size: 6pt; color: #64748b;">Type: {{ c.type }}</span>
+          </td>
+          <td>{{ c.packages || c.pkgs || getValue('package_type', getValue('packaging', 'Packages')) }}</td>
+          <td>
+            <strong>{{ getValue('commodity_description', getValue('product_name')) }}</strong>
+            <span style="display: block; font-size: 6pt; color: #475569;">HS Code: {{ getValue('hs_code') }}</span>
+          </td>
+          <td style="text-align: right;">{{ formatWeight(c.gross_weight || getValue('gross_weight')) }}</td>
+          <td style="text-align: right;">{{ formatWeight(c.net_weight || getValue('net_weight')) }}</td>
+          <td style="text-align: right;">{{ c.cbm || getValue('cbm', '—') }}</td>
+        </tr>
+      </ng-container>
+      <ng-container *ngIf="!parsedData?.containers || parsedData.containers.length === 0">
+        <tr>
+          <td>
+            <strong>{{ getValue('container_number', getValue('container_no', getValue('shipping_marks', 'AS ADDRESSED'))) }}</strong>
+            <span *ngIf="getValue('seal_no') !== '—'" style="display: block; font-size: 6pt; color: #64748b;">Seal: {{ getValue('seal_no') }}</span>
+          </td>
+          <td>{{ getValue('package_type', getValue('packaging', 'Packages')) }}</td>
+          <td>
+            <strong>{{ getValue('commodity_description', getValue('product_name')) }}</strong>
+            <span style="display: block; font-size: 6pt; color: #475569;">HS Code: {{ getValue('hs_code') }}</span>
+          </td>
+          <td style="text-align: right;">{{ formatWeight(getValue('gross_weight')) }}</td>
+          <td style="text-align: right;">{{ formatWeight(getValue('net_weight')) }}</td>
+          <td style="text-align: right;">{{ getValue('cbm', '—') }}</td>
+        </tr>
+      </ng-container>
+      <tr style="background: #f8fafc; font-weight: 700;">
+        <td colspan="3" style="text-align: right;">TOTALS:</td>
+        <td style="text-align: right;">{{ formatWeight(getValue('gross_weight')) }}</td>
+        <td style="text-align: right;">{{ formatWeight(getValue('net_weight')) }}</td>
+        <td style="text-align: right;">{{ getValue('cbm', '—') }}</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <!-- 5. Special Handling & Cargo Insurance (3-Col Row) -->
+  <table class="grid-table">
+    <tr>
+      <td style="width: 30%;">
+        <span class="box-label">9. Dangerous Goods / Hazardous</span>
+        <div class="box-content-bold" [style.color]="isHazardous() ? '#b91c1c' : '#0f172a'">
+          {{ isHazardous() ? '⚠️ REGULATED HAZARDOUS CARGO' : 'NON-HAZARDOUS / GENERAL CARGO' }}
+        </div>
+        <div class="box-content" style="font-size: 6.8pt; color: #475569;">
+          {{ isHazardous() ? 'MSDS attached. Comply with IMDG/IATA regs.' : 'Not restricted under transport safety regulations.' }}
+        </div>
+      </td>
+      <td style="width: 35%;">
+        <span class="box-label">10. Cargo Insurance Instructions</span>
+        <div class="box-content-bold" [style.color]="hasInsurance() ? '#15803d' : '#0f172a'">
+          {{ hasInsurance() ? 'INSURANCE REQUIRED (COVER TO BE ARRANGED)' : 'NO INSURANCE REQUIRED (SHIPPER / BUYER RISK)' }}
+        </div>
+        <div class="box-content" style="font-size: 6.8pt; color: #475569;" *ngIf="hasInsurance()">
+          Insured Value: <strong>{{ getValue('insured_value', getValue('insured_value_usd', 'CIF + 10%')) }}</strong>
+        </div>
+      </td>
+      <td style="width: 35%;">
+        <span class="box-label">11. Handling &amp; Temperature Control</span>
+        <div class="box-content" style="font-size: 6.8pt;">
+          {{ getValue('special_instructions', 'Standard stowage and handling. Protect from moisture.') }}
+        </div>
+      </td>
+    </tr>
+  </table>
+
+  <!-- 6. Statutory Customs Declaration & Controls -->
+  <table class="grid-table">
+    <tr>
+      <td style="width: 20%;">
+        <span class="box-label">12. Routed Export?</span>
+        <span class="highlight-badge">{{ getValue('routed_export', 'No') }}</span>
+      </td>
+      <td style="width: 20%;">
+        <span class="box-label">13. Parties Related?</span>
+        <span class="highlight-badge">{{ getValue('related_parties', 'No') }}</span>
+      </td>
+      <td style="width: 20%;">
+        <span class="box-label">14. Origin Indicator</span>
+        <span class="highlight-badge">{{ getValue('origin_indicator', 'D - Domestic') }}</span>
+      </td>
+      <td style="width: 20%;">
+        <span class="box-label">15. Export Control (ECCN)</span>
+        <span class="highlight-badge">{{ getValue('eccn', 'EAR99') }}</span>
+      </td>
+      <td style="width: 20%;">
+        <span class="box-label">16. License Exemption</span>
+        <span class="highlight-badge">{{ getValue('license_type', 'NLR') }}</span>
+      </td>
+    </tr>
+  </table>
+
+  <!-- 7. Legal Agency Mandate & Power of Attorney Box -->
+  <div class="legal-box">
+    <div class="legal-title">{{ getValue('legal_clause_title', '17. Statutory Agency Authorization & Certification (Power of Attorney)') }}</div>
+    <div class="legal-text">
+      {{ getValue('legal_clause_text', getValue('power_of_attorney_text', 'The exporter hereby authorizes the forwarder to act as forwarding agent for export control and customs purposes. The exporter certifies that all statements and information contained in this SLI and commercial invoices are true and correct.')) }}
+    </div>
+  </div>
+
+  <!-- 8. Signatures & Acceptance Block -->
+  <table class="signature-table">
+    <tr>
+      <td style="width: 60%;">
+        <span class="box-label">18. Exporter / USPPI Authorized Signature &amp; Stamp</span>
+        <div class="sign-img-box">
+          <img *ngIf="parsedData?.firm_signature_path" [src]="getImageUrl(parsedData?.firm_signature_path)" alt="Signature" class="sign-img" />
+          <img *ngIf="parsedData?.firm_seal_path" [src]="getImageUrl(parsedData?.firm_seal_path)" alt="Stamp" class="stamp-img" />
+          <div *ngIf="!parsedData?.firm_signature_path && !parsedData?.firm_seal_path" style="color: #64748b; font-size: 7pt; font-style: italic; padding-top: 15px;">
+            [Authorized Officer Signature &amp; Company Stamp]
+          </div>
+        </div>
+        <div style="font-size: 7.2pt; color: #0f172a; margin-top: 4px;">
+          Name: <strong>{{ getValue('signatory_name', getValue('seller_name', getValue('shipper_name'))) }}</strong> &nbsp;|&nbsp;
+          Title: <strong>{{ getValue('signatory_title', 'Authorized Signatory') }}</strong> &nbsp;|&nbsp;
+          Date: <strong>{{ getValue('date') }}</strong>
+        </div>
+      </td>
+      <td style="width: 40%; background: #fafafa;">
+        <span class="box-label">19. Forwarder Receipt Acknowledgment</span>
+        <div style="height: 38px; border-bottom: 1px dashed #cbd5e1; margin-bottom: 4px;"></div>
+        <div style="font-size: 6.5pt; color: #64748b; line-height: 1.3;">
+          Received instructions for execution subject to standard trading conditions. Forwarder Ref / Booking: <strong>{{ getValue('booking_number', getValue('booking_ref', 'Pending Booking')) }}</strong>
+        </div>
+      </td>
+    </tr>
+  </table>
+
+</div>

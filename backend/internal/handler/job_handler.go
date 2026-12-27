@@ -43,7 +43,7 @@ func (h *JobHandler) GetJobStatus(c *gin.Context) {
 	switch info.State {
 	case asynq.TaskStateCompleted:
 		status = "completed"
-		// If it's a PDF job, the client will need to poll the generated document endpoint 
+		// If it's a PDF job, the client will need to poll the generated document endpoint
 		// to get the final PDF since we don't store the URL in the job result here.
 		// However, a robust implementation might write the final URL to the Task Result.
 	case asynq.TaskStateRetry:

@@ -72,8 +72,8 @@ export class DocumentVaultComponent implements OnInit {
     },
     {
       id: 2, name: "Payment Arrangement", slots: [
-        { key: "lc", name: "Letter of Credit", phase: 2, required: (c) => c.paymentMethod === 'Letter of Credit', visible: true, help: "The bank-issued payment guarantee from the buyer's bank. Upload this as soon as you receive it." },
-        { key: "lc_compliance_report", name: "LC Compliance Checklist", phase: 2, required: false, visible: true, help: "Generated when you check your documents against the LC terms." }
+        { key: "lc", name: "Letter of Credit (MT700)", phase: 2, required: (c) => c.paymentMethod === 'Letter of Credit', visible: (c) => !c.paymentMethod || c.paymentMethod === 'Letter of Credit', help: "The bank-issued payment guarantee (SWIFT MT700) from the buyer's bank. Upload this as soon as you receive it." },
+        { key: "tt_receipt", name: "Wire Transfer Receipt / MT103", phase: 2, required: (c) => c.paymentMethod === 'TT Advance', visible: (c) => c.paymentMethod === 'TT Advance', help: "Buyer's bank wire confirmation or SWIFT MT103. Upload to verify payment and UTR with AI." }
       ]
     },
     {
@@ -81,6 +81,7 @@ export class DocumentVaultComponent implements OnInit {
         { key: "inspection_cert", name: "Pre-Shipment Inspection Certificate", phase: 3, required: false, visible: true, help: "Issued by SGS, Intertek, or Bureau Veritas after inspecting goods at your port." },
         { key: "phytosanitary", name: "Phytosanitary Certificate", phase: 3, required: false, visible: true, help: "Required for all plants, food crops, and agricultural products." },
         { key: "health_cert", name: "Health Certificate", phase: 3, required: false, visible: true, help: "Required for food and consumable products. Issued by food safety authority." },
+        { key: "halal_cert", name: "Halal Certificate", phase: 3, required: false, visible: true, help: "Required for meat, food, and consumable products destined for Muslim markets (GCC/ASEAN)." },
         { key: "fumigation_cert", name: "Fumigation Certificate", phase: 3, required: false, visible: true, help: "Required for grains, wood, wood packaging materials." },
         { key: "coa", name: "Certificate of Analysis", phase: 3, required: false, visible: true, help: "Lab test results confirming product quality meets agreed specifications." },
         { key: "packing_list", name: "Packing List", phase: 3, required: true, visible: true, help: "Lists every package with weight and dimensions. Freight forwarder needs this." },
@@ -96,7 +97,8 @@ export class DocumentVaultComponent implements OnInit {
     {
       id: 5, name: "Shipment", slots: [
         { key: "bl_draft", name: "Bill of Lading Draft", phase: 5, required: true, visible: true, help: "Review this very carefully before approving. Any error causes LC rejection." },
-        { key: "bill_of_lading", name: "Final Bill of Lading", phase: 5, required: true, visible: true, help: "Title document for the goods. Issued by shipping line after vessel departs." }
+        { key: "bill_of_lading", name: "Final Bill of Lading", phase: 5, required: true, visible: true, help: "Title document for the goods. Issued by shipping line after vessel departs." },
+        { key: "vessel_certificate", name: "Vessel Eligibility / Carrier Certificate", phase: 5, required: false, visible: (c) => !['air', 'road', 'rail', 'truck'].includes((c.product?.transport_mode || 'sea').toLowerCase()), help: "Certificate issued and stamped by the ocean carrier certifying vessel seaworthiness, age, and port eligibility (demanded by Middle Eastern customs and LC clauses)." }
       ]
     },
     {
@@ -104,15 +106,17 @@ export class DocumentVaultComponent implements OnInit {
         { key: "commercial_invoice", name: "Commercial Invoice (Final)", phase: 6, required: true, visible: true, help: "Final invoice with the actual BL number and ship date. Required for customs clearance." },
         { key: "gst_invoice", name: "GST Tax Invoice", phase: 6, required: false, visible: (c) => c.firmCountry === 'IN', help: "Required for Indian exporters for GST compliance and e-Invoice IRN." },
         { key: "coo", name: "Certificate of Origin", phase: 6, required: true, visible: true, help: "Proves where goods were produced. Required by most destination countries." },
-        { key: "non_dg_declaration", name: "Non-DG Declaration", phase: 6, required: false, visible: true, help: "Confirms cargo is not hazardous. Most shipping lines require this." },
+        { key: "non_dg_declaration", name: "Non-DG Declaration", phase: 6, required: false, visible: (c) => !c.product?.is_hazardous, help: "Confirms cargo is not hazardous. Most shipping lines require this." },
+        { key: "iata_dangerous_goods_dec", name: "IATA Dangerous Goods Declaration (Air DGR)", phase: 6, required: (c) => !!c.product?.is_hazardous && (c.product?.transport_mode || '').toLowerCase().includes('air'), visible: (c) => !!c.product?.is_hazardous && (c.product?.transport_mode || '').toLowerCase().includes('air'), help: "For air cargo, IATA regulations require the Dangerous Goods Declaration to be prepared and signed by an IATA-certified dangerous goods packaging specialist or authorized air cargo agent. Upload the certified red-bordered PDF here." },
         { key: "msds", name: "MSDS / Safety Data Sheet", phase: 6, required: false, visible: true, help: "Required for chemicals and hazardous materials only." },
         { key: "insurance_cert", name: "Insurance Certificate", phase: 6, required: (c) => ['CIF', 'CIP'].includes(c.incoterm), visible: true, help: "Required when you are responsible for cargo insurance under CIF or CIP incoterms." }
       ]
     },
     {
       id: 7, name: "Payment Collection", slots: [
-        { key: "bank_cover_letter", name: "Bank Cover Letter", phase: 7, required: (c) => c.paymentMethod === 'Letter of Credit', visible: true, help: "Cover letter submitted with all LC documents to your bank for payment." },
-        { key: "bill_of_exchange", name: "Bill of Exchange", phase: 7, required: false, visible: true, help: "Required for DP and DA payment terms. Also used in some LC presentations." },
+        { key: "lc_compliance_report", name: "LC Compliance Checklist", phase: 7, required: false, visible: (c) => c.paymentMethod === 'Letter of Credit', help: "Generated when you check your documents against the LC terms." },
+        { key: "bank_cover_letter", name: "Bank Cover Letter / Collection Order", phase: 7, required: (c) => ['Letter of Credit', 'DP', 'DA'].includes(c.paymentMethod), visible: (c) => c.paymentMethod !== 'TT Advance', help: "Cover letter submitted with documents to your bank for payment (LC) or collection (DP/DA under URC 522)." },
+        { key: "bill_of_exchange", name: "Bill of Exchange", phase: 7, required: (c) => ['DP', 'DA'].includes(c.paymentMethod), visible: true, help: "Required for DP and DA payment terms under ICC URC 522 and some LC presentations." },
         { key: "ebrc", name: "eBRC — Bank Realisation Certificate", phase: 7, required: false, visible: (c) => c.firmCountry === 'IN', help: "Must be filed within 9 months of payment receipt. India DGFT requirement." },
         { key: "rodtep_claim", name: "RoDTEP Claim Document", phase: 7, required: false, visible: (c) => c.firmCountry === 'IN', help: "Government incentive claim for Indian exporters." },
         { key: "other", name: "Other Document", phase: 7, required: false, visible: true, help: "Any additional document required specifically for this deal." }
@@ -231,7 +235,7 @@ export class DocumentVaultComponent implements OnInit {
   }
 
   openDoc(doc: ProductDocument) {
-    window.open(`http://localhost:8080/${doc.file_path}`, '_blank');
+    window.open(this.api.getDocumentUrl(doc.file_path), '_blank');
   }
 
   bulkDownload() {

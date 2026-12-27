@@ -1,0 +1,210 @@
+<div class="nondg-doc-root" [class.watermarked]="isDraft()">
+  
+  <!-- TOP SECTION -->
+  <div class="doc-top-block">
+    <!-- Letterhead -->
+    <div class="letterhead-bar">
+      <div class="shipper-logo-wrapper">
+        <img *ngIf="parsedData?.firm_logo_path || parsedData?.seller_logo" 
+             [src]="getImageUrl(parsedData?.firm_logo_path || parsedData?.seller_logo)" 
+             class="shipper-logo" alt="Corporate Logo" />
+      </div>
+      <div class="shipper-details">
+        <div class="shipper-name" [class.field-empty]="isDraft() && (getValue('shipper_name', getValue('exporter_name', 'EXPORT FIRM'))) === '—'">
+          {{ getValue('shipper_name', getValue('exporter_name', 'EXPORT FIRM')) }}
+        </div>
+        <div class="shipper-addr" [class.field-empty]="isDraft() && (getValue('shipper_address', getValue('exporter_address', ''))) === '—'">
+          {{ getValue('shipper_address', getValue('exporter_address', '')) }}
+        </div>
+        <div class="shipper-contact" *ngIf="parsedData?.exporter_phone || parsedData?.firm_phone || parsedData?.seller_phone">
+          Tel: {{ getValue('exporter_phone', getValue('firm_phone', getValue('seller_phone', ''))) }}
+          <span *ngIf="parsedData?.exporter_email || parsedData?.firm_email || parsedData?.seller_email">
+            | Email: {{ getValue('exporter_email', getValue('firm_email', getValue('seller_email', ''))) }}
+          </span>
+        </div>
+        <div class="shipper-tax" *ngIf="parsedData?.exporter_tax_id || parsedData?.iec_code || parsedData?.gstin">
+          Tax ID / IEC: <strong>{{ getValue('exporter_tax_id', getValue('iec_code', getValue('gstin', '—'))) }}</strong>
+        </div>
+      </div>
+    </div>
+
+    <!-- Addressee & Reference Grid -->
+    <div class="meta-routing-row">
+      <div class="addressee-box">
+        <div class="addressee-label">To Carrier / Forwarding Authority:</div>
+        <div class="addressee-main">
+          {{ getValue('carrier_addressee', 'The Master, Owners, and Authorized Agents of ' + getValue('carrier_name', 'Mediterranean Shipping Company (MSC)')) }}
+        </div>
+        <div class="addressee-sub">c/o {{ getValue('forwarder_name', 'Local Port Documentation Desk') }}</div>
+        <div class="addressee-sub">Port of Loading Documentation & Hazardous Cargo Clearance Desk</div>
+      </div>
+
+      <div class="meta-table-box">
+        <table class="meta-table">
+          <tr>
+            <td class="meta-label">Date of Issue</td>
+            <td class="meta-val">{{ parsedData?.date || getValue('date', '—') }}</td>
+          </tr>
+          <tr>
+            <td class="meta-label">Declaration Ref</td>
+            <td class="meta-val">{{ doc?.doc_number || parsedData?.doc_number || 'PENDING' }}</td>
+          </tr>
+          <tr>
+            <td class="meta-label">Booking / S/O No</td>
+            <td class="meta-val">{{ getValue('booking_number', getValue('bl_number', '—')) }}</td>
+          </tr>
+          <tr>
+            <td class="meta-label">B/L or AWB No</td>
+            <td class="meta-val">{{ getValue('bl_number', getValue('bl_awb_number', '—')) }}</td>
+          </tr>
+        </table>
+      </div>
+    </div>
+
+    <!-- Subject Banner -->
+    <div class="subject-banner">
+      <div class="subject-title">Shipper's Declaration for Non-Dangerous Goods & Letter of Indemnity (LOI)</div>
+      <div class="subject-sub">Statutory Certification under IMO IMDG Code Special Provisions &bull; IATA Dangerous Goods Regulations &bull; ICAO Technical Instructions</div>
+    </div>
+
+    <!-- Introductory Declaration -->
+    <p class="intro-text">
+      This is to certify and officially warrant that the consignment detailed below has been thoroughly inspected and evaluated in accordance with the international regulations governing the carriage of dangerous and hazardous goods. We hereby certify under our sole corporate responsibility that the described articles/substances are <strong>NOT RESTRICTED</strong> and are <strong>NOT CLASSIFIED</strong> as dangerous, hazardous, or marine pollutants under the current edition of the International Maritime Dangerous Goods (IMDG) Code, the IATA Dangerous Goods Regulations (DGR), or the ICAO Technical Instructions for Safe Transport.
+    </p>
+
+    <!-- Cargo Specification Matrix -->
+    <table class="matrix-table">
+      <tr>
+        <td class="m-label">Commodity Description</td>
+        <td class="m-val" style="width: 32%;">
+          <span [class.field-empty]="isDraft() && (getValue('commodity', getValue('product_name'))) === '—'">
+            {{ getValue('commodity', getValue('product_name')) }}
+          </span>
+        </td>
+        <td class="m-label" style="width: 18%;">Tariff / HS Code</td>
+        <td class="m-val code-font" style="width: 28%;">
+          <span [class.field-empty]="isDraft() && (getValue('hs_code')) === '—'">
+            {{ getValue('hs_code') }}
+          </span>
+        </td>
+      </tr>
+      <tr>
+        <td class="m-label">Container & Seal No</td>
+        <td class="m-val">
+          <span *ngIf="!isLcl()">
+            {{ getValue('container_seal', getValue('container_no', 'TBC') + ' / Seal: ' + getValue('seal_no', 'TBC')) }}
+          </span>
+          <span *ngIf="isLcl()" class="lcl-badge">LCL Consolidation Cargo</span>
+        </td>
+        <td class="m-label">Container Equipment</td>
+        <td class="m-val">{{ getValue('container_type', '40\' High Cube (FCL)') }}</td>
+      </tr>
+      <tr>
+        <td class="m-label">Vessel / Flight & Voy</td>
+        <td class="m-val" [class.extra-field-highlight]="isExtraField('vessel_flight_no')">
+          <span [class.field-empty]="isDraft() && (getValue('vessel_flight_no', 'TBC')) === '—'">
+            {{ getValue('vessel_flight_no', 'MSC GÜLSÜN / Voyage V.112W') }}
+          </span>
+        </td>
+        <td class="m-label">Ocean / Air Carrier</td>
+        <td class="m-val">{{ getValue('carrier_name', 'Mediterranean Shipping Company (MSC)') }}</td>
+      </tr>
+      <tr>
+        <td class="m-label">Port of Loading (POL)</td>
+        <td class="m-val">
+          <span [class.field-empty]="isDraft() && (getValue('port_of_loading')) === '—'">
+            {{ getValue('port_of_loading') }}
+          </span>
+        </td>
+        <td class="m-label">Port of Discharge (POD)</td>
+        <td class="m-val">
+          <span [class.field-empty]="isDraft() && (getValue('port_of_discharge', getValue('port_of_destination'))) === '—'">
+            {{ getValue('port_of_discharge', getValue('port_of_destination')) }}
+          </span>
+        </td>
+      </tr>
+      <tr>
+        <td class="m-label">Total Cargo Packages</td>
+        <td class="m-val">
+          <span [class.field-empty]="isDraft() && (getValue('packages_summary', getValue('number_of_packages', '—'))) === '—'">
+            {{ getValue('packages_summary', getValue('number_of_packages', '1,000') + ' ' + getValue('package_type', 'Packages')) }}
+          </span>
+        </td>
+        <td class="m-label">Gross & Net Weight</td>
+        <td class="m-val">
+          <span [class.field-empty]="isDraft() && (getValue('weights_summary', '—')) === '—'">
+            {{ getValue('weights_summary', 'Gross: ' + getValue('gross_weight', getValue('gross_weight_kg', '50,100.00 KG')) + ' | Net: ' + getValue('net_weight', getValue('net_weight_kg', '50,000.00 KG'))) }}
+          </span>
+        </td>
+      </tr>
+    </table>
+
+    <!-- Four Numbered Statutory Clauses -->
+    <div class="clauses-container">
+      <div class="clause-item">
+        <span class="clause-title">1. Non-Hazardous & Non-Pollutant Warranty:</span>
+        We warrant that the consignment does not contain any explosive materials (Class 1), compressed/liquefied gases (Class 2), flammable liquids (Class 3), flammable solids/spontaneous combustion hazards (Class 4), oxidizers/peroxides (Class 5), toxic/infectious substances (Class 6), radioactive material (Class 7), corrosive agents (Class 8), or miscellaneous dangerous substances (Class 9). The goods present zero risk of spontaneous heating, emit no toxic gases, and do not constitute a marine pollutant.
+      </div>
+      <div class="clause-item">
+        <span class="clause-title">2. Packing & CTU Code Compliance:</span>
+        The goods are properly packed, secured, blocked, and braced inside the transport unit in accordance with the IMO/ILO/UNECE Code of Practice for Packing of Cargo Transport Units (CTU Code) to prevent shifting and withstand all normal transit stresses.
+      </div>
+      <div class="clause-item">
+        <span class="clause-title">3. Carrier Right of Inspection:</span>
+        We acknowledge and agree that the Carrier, Vessel Master, Terminal Operator, and Port Authorities maintain the absolute right to inspect, sample, or test the cargo at our expense to verify its compliance with this declaration.
+      </div>
+      <div class="clause-item">
+        <span class="clause-title">4. Unconditional Indemnity & Hold Harmless:</span>
+        We hereby unconditionally agree to indemnify, defend, and hold harmless the Carrier, the Vessel, its Owners, Operators, and Agents against all liabilities, claims, fines, penalties, environmental clean-up costs, terminal surcharges, decontamination expenses, and legal fees arising out of any incorrect description, misstatement, or undeclared hazard in this consignment.
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM SECTION -->
+  <div class="doc-bottom-block">
+    <!-- Execution Block -->
+    <div class="execution-section">
+      <div class="for-behalf">Duly authorized for and on behalf of Shipper / Manufacturer:</div>
+      <div class="exec-firm-name">
+        {{ getValue('shipper_name', getValue('exporter_name', 'EXPORT FIRM')) }}
+      </div>
+
+      <div class="signature-boxes-row">
+        <!-- Signatory Column -->
+        <div class="sig-col">
+          <div class="sig-image-wrapper">
+            <img *ngIf="parsedData?.firm_signature_path || parsedData?.seller_signature" 
+                 [src]="getImageUrl(parsedData?.firm_signature_path || parsedData?.seller_signature)" 
+                 class="sig-img" alt="Authorized Signature" />
+          </div>
+          <div class="sig-line"></div>
+          <div class="sig-meta-name">{{ getValue('signatory_name', getValue('shipper_name', 'Authorized Representative')) }}</div>
+          <div class="sig-meta-title">{{ getValue('signatory_title', 'Authorized Signatory / Export Compliance Officer') }}</div>
+          <div class="sig-meta-contact">
+            Phone: {{ getValue('exporter_phone', getValue('firm_phone', getValue('seller_phone', '—'))) }} 
+            | Email: {{ getValue('exporter_email', getValue('firm_email', getValue('seller_email', '—'))) }}
+          </div>
+        </div>
+
+        <!-- Stamp Column -->
+        <div class="stamp-col">
+          <div class="stamp-box">
+            <img *ngIf="parsedData?.firm_stamp_path || parsedData?.seller_stamp" 
+                 [src]="getImageUrl(parsedData?.firm_stamp_path || parsedData?.seller_stamp)" 
+                 class="stamp-img" alt="Official Seal" />
+            <div *ngIf="!parsedData?.firm_stamp_path && !parsedData?.seller_stamp" class="stamp-placeholder">
+              Official Corporate<br>Stamp / Seal
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Security & Validity Footer -->
+    <div class="footer-row">
+      <div>Security Hash: {{ doc?.doc_number || parsedData?.doc_number || 'PENDING' }} &bull; Standard IMO / IMDG Exemption Form</div>
+      <div>Page 1 of 1 &bull; Electronically Registered Trade Instrument</div>
+    </div>
+  </div>
+
+</div>

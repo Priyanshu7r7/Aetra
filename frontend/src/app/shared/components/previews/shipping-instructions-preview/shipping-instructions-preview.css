@@ -1,0 +1,240 @@
+/* UN/SITPRO Maritime Grid Standard for Shipping Instructions */
+
+:host {
+  display: block;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  color: #1e293b;
+  font-size: 8pt;
+  line-height: 1.35;
+  background: #fff;
+}
+
+.grid-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 0;
+  border: 1.5px solid #0f172a;
+}
+
+.grid-table td, .grid-table th {
+  border: 1px solid #334155;
+  padding: 4px 6px;
+  vertical-align: top;
+}
+
+.grid-label {
+  font-size: 6.5pt;
+  font-weight: 700;
+  color: #475569;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  margin-bottom: 1px;
+  display: block;
+}
+
+.grid-val-bold {
+  font-size: 8.5pt;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.grid-val {
+  font-size: 8pt;
+  color: #1e293b;
+  white-space: pre-line;
+}
+
+.grid-val-sm {
+  font-size: 7.5pt;
+  color: #334155;
+}
+
+/* Header & BL Type Selection */
+.header-block {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  border: 1.5px solid #0f172a;
+  border-bottom: none;
+  padding: 6px 8px;
+  background: #fff;
+}
+
+.logo-img { max-height: 42px; max-width: 140px; object-fit: contain; margin-bottom: 2px; }
+.firm-title { font-size: 11pt; font-weight: 800; color: #0f172a; }
+
+.doc-title-box {
+  text-align: center;
+  padding: 0 10px;
+}
+.doc-title {
+  font-size: 13pt;
+  font-weight: 900;
+  color: #0f172a;
+  letter-spacing: 0.5px;
+}
+.doc-subtitle {
+  font-size: 7pt;
+  font-weight: 700;
+  color: #64748b;
+  text-transform: uppercase;
+}
+
+.bl-type-box {
+  text-align: right;
+  font-size: 7.5pt;
+  line-height: 1.4;
+}
+.bl-checkbox {
+  font-weight: 700;
+  font-size: 7.5pt;
+  display: inline-block;
+  padding: 1px 4px;
+  border: 1px solid #cbd5e1;
+  margin-left: 2px;
+  background: #f8fafc;
+}
+.bl-checkbox.active {
+  background: #0f172a;
+  color: #fff;
+  border-color: #0f172a;
+}
+
+/* Cargo Manifest Table */
+.cargo-table {
+  width: 100%;
+  border-collapse: collapse;
+  border: 1.5px solid #0f172a;
+  border-top: none;
+  font-size: 7.5pt;
+}
+.cargo-table th {
+  background: #f1f5f9;
+  font-size: 6.5pt;
+  font-weight: 700;
+  color: #0f172a;
+  text-transform: uppercase;
+  border: 1px solid #334155;
+  padding: 4px 5px;
+  text-align: left;
+}
+.cargo-table td {
+  border: 1px solid #334155;
+  padding: 4px 5px;
+  vertical-align: top;
+}
+.container-header-row {
+  background: #e2e8f0;
+  font-weight: 700;
+  font-size: 7.5pt;
+  color: #0f172a;
+}
+.totals-row {
+  background: #f8fafc;
+  font-weight: 800;
+  font-size: 8pt;
+  border-top: 1.5px solid #0f172a;
+}
+
+/* Special Instructions */
+.instructions-box {
+  border: 1.5px solid #0f172a;
+  border-top: none;
+  padding: 5px 8px;
+  font-size: 7.5pt;
+  background: #fff;
+}
+
+/* Bottom Compliance Table */
+.compliance-table {
+  width: 100%;
+  border-collapse: collapse;
+  border: 1.5px solid #0f172a;
+  border-top: none;
+  font-size: 7.5pt;
+}
+.compliance-table td {
+  border: 1px solid #334155;
+  padding: 4px 8px;
+  vertical-align: middle;
+}
+
+.compliance-prompt {
+  font-size: 7.2pt;
+  color: #334155;
+  margin-bottom: 3px;
+  line-height: 1.25;
+}
+
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 2px;
+  white-space: nowrap;
+}
+
+.pro-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 7.5pt;
+  font-weight: 700;
+  color: #0f172a;
+  user-select: none;
+}
+
+.check-square {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  height: 12px;
+  border: 1.3px solid #0f172a;
+  border-radius: 2px;
+  background-color: #ffffff;
+  font-size: 9pt;
+  font-weight: 900;
+  line-height: 1;
+  color: #0f172a;
+  box-sizing: border-box;
+}
+
+.check-square.checked {
+  background-color: #f1f5f9;
+}
+
+.compliance-subtext {
+  font-size: 6.5pt;
+  color: #64748b;
+  line-height: 1.25;
+}
+
+/* Footer Signature Block */
+.sign-area {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  border: 1.5px solid #0f172a;
+  border-top: none;
+  padding: 6px 12px;
+  background: #fff;
+}
+.sign-img { max-height: 38px; max-width: 100px; object-fit: contain; }
+.stamp-img { max-height: 38px; max-width: 70px; object-fit: contain; margin-left: 6px; }
+.sign-line { border-top: 1px solid #0f172a; padding-top: 2px; min-width: 160px; font-size: 7pt; }
+
+/* Interactive Angular State Indicators */
+.waiting-field {
+  background-color: #fef08a !important;
+  color: #854d0e !important;
+  border-radius: 2px;
+  padding: 1px 3px;
+}
+.field-empty {
+  color: #ef4444;
+  font-style: italic;
+}
+.extra-field-highlight {
+  outline: 1.5px dashed #3b82f6;
+}

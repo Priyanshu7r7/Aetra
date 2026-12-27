@@ -1,0 +1,505 @@
+<div id="printable-multi-page" class="pi-wrapper">
+  <div class="a4-container" [class.watermarked]="isDraft()">
+
+    <!-- TOP HEADER BLOCK: EXPORTER & LOGO & DOC INFO -->
+    <table class="unlk-grid">
+      <colgroup>
+        <col style="width: 32%;">
+        <col style="width: 34%;">
+        <col style="width: 34%;">
+      </colgroup>
+      <tr>
+        <!-- BOX 1: EXPORTER -->
+        <td class="unlk-cell" style="vertical-align: top;">
+          <span class="cell-lbl">1. Exporter / Shipper</span>
+          <div class="cell-val-bold">{{ getValue('seller_name') }}</div>
+          <div class="cell-val-sub" style="margin-top: 2px;">{{ getValue('seller_address') }}</div>
+          <div *ngIf="hasValue('seller_phone')" class="cell-val-sub">Tel: {{ getValue('seller_phone') }}</div>
+          <div *ngIf="hasValue('seller_email')" class="cell-val-sub">Email: {{ getValue('seller_email') }}</div>
+          <div *ngIf="getValue('seller_tax_slot1_value', '') !== '—'" class="cell-val-sub"
+            style="font-weight: 700; color: #0f172a; margin-top: 2px;">
+            {{ getValue('seller_tax_slot1_label') }}: {{ getValue('seller_tax_slot1_value') }}
+            <span *ngIf="getValue('seller_tax_slot2_value', '') !== '—'"> | {{ getValue('seller_tax_slot2_label') }}: {{
+              getValue('seller_tax_slot2_value') }}</span>
+          </div>
+        </td>
+
+        <!-- CENTER: LOGO & TITLE -->
+        <td class="unlk-cell" style="text-align: center; vertical-align: middle; padding: 6px;">
+          <img *ngIf="parsedData?.firm_logo_path || parsedData?.seller_logo"
+            [src]="getImageUrl(parsedData?.firm_logo_path || parsedData?.seller_logo)"
+            style="max-height: 50px; max-width: 160px; object-fit: contain; margin-bottom: 3px;">
+          <div class="doc-title-main">PACKING LIST</div>
+          <div class="doc-title-sub">Export Cargo Manifest</div>
+          <div *ngIf="parsedData?.partial_shipment_label">
+            <span class="partial-badge">{{ parsedData?.partial_shipment_label }}</span>
+          </div>
+        </td>
+
+        <!-- BOX 4: DOCUMENT AUDIT & REFERENCES -->
+        <td class="unlk-cell" style="padding: 0;">
+          <table style="width: 100%; border-collapse: collapse; height: 100%;">
+            <tr>
+              <td
+                style="width: 60%; padding: 4px 6px; border-bottom: 1px solid #0f172a; border-right: 1px solid #0f172a;">
+                <span class="cell-lbl">Export Invoice No. &amp; Date</span>
+                <div class="cell-val" style="font-weight: 800; color: #0f172a;">
+                  {{ getValue('invoice_reference', 'Pending CI') }}
+                </div>
+                <div class="cell-val-sub">{{ getValue('invoice_date', getValue('date', '—')) }}</div>
+              </td>
+              <td style="width: 40%; padding: 4px 6px; border-bottom: 1px solid #0f172a; text-align: right;">
+                <span class="cell-lbl">Pages</span>
+                <div class="cell-val" style="font-weight: 800;">1 of 1</div>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding: 4px 6px; border-bottom: 1px solid #0f172a; border-right: 1px solid #0f172a;">
+                <span class="cell-lbl">Packing List Number</span>
+                <div class="cell-val" style="font-weight: 800; color: #1e3a8a;">{{ doc?.doc_number ||
+                  parsedData?.doc_number }}</div>
+                <div class="cell-val-sub">Date: {{ getValue('date') }}</div>
+              </td>
+              <td style="padding: 4px 6px; border-bottom: 1px solid #0f172a;">
+                <span class="cell-lbl">{{ getValue('transport_doc_label', 'Bill of Lading No.') }}</span>
+                <div class="cell-val" style="font-weight: 700;">
+                  <span [class.field-waiting]="isFieldWaiting('bl_awb_number') && isFieldWaiting('bl_number')">
+                    {{ getValue('bl_awb_number', getValue('bl_number', 'To be updated')) }}
+                  </span>
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding: 4px 6px; border-right: 1px solid #0f172a;">
+                <span class="cell-lbl">LC / Contract Ref</span>
+                <div class="cell-val">
+                  <span *ngIf="isLC() && hasValue('lc_number')">LC: {{ getValue('lc_number') }}</span>
+                  <span *ngIf="!isLC() || !hasValue('lc_number')">—</span>
+                </div>
+              </td>
+              <td style="padding: 4px 6px;">
+                <span class="cell-lbl">Buyer Reference / PO</span>
+                <div class="cell-val">{{ getValue('purchase_order_ref', getValue('buyer_reference', '—')) }}</div>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+
+    <!-- MIDDLE BLOCK: CONSIGNEE & BUYER (IF NOT CONSIGNEE) -->
+    <table class="unlk-grid" style="border-top: none;">
+      <colgroup>
+        <col style="width: 50%;">
+        <col style="width: 50%;">
+      </colgroup>
+      <tr>
+        <!-- BOX 2: CONSIGNEE -->
+        <td class="unlk-cell">
+          <span class="cell-lbl">2. Consignee</span>
+          <div class="cell-val-bold">{{ getValue('consignee_name', getValue('buyer_name')) }}</div>
+          <div class="cell-val-sub">{{ getValue('consignee_address', getValue('buyer_address')) }}</div>
+          <div *ngIf="getValue('destination_country', getValue('buyer_country', '')) !== '—'" class="cell-val-sub">{{ getValue('destination_country', getValue('buyer_country')) }}</div>
+          <div *ngIf="getValue('buyer_contact_name', '') !== '—'" class="cell-val-sub">
+            Contact: {{ getValue('buyer_contact_name') }}<span *ngIf="getValue('buyer_phone', '') !== '—'"> • Tel: {{
+              getValue('buyer_phone') }}</span>
+          </div>
+        </td>
+
+        <!-- BUYER (IF NOT CONSIGNEE) -->
+        <td class="unlk-cell">
+          <span class="cell-lbl">Buyer (if not Consignee)</span>
+          <div *ngIf="hasValue('buyer_if_not_consignee')" class="cell-val-bold">
+            {{ getValue('buyer_if_not_consignee') }}
+          </div>
+          <div
+            *ngIf="!hasValue('buyer_if_not_consignee') && hasValue('consignee_name') && getValue('consignee_name') !== getValue('buyer_name')">
+            <div class="cell-val-bold">{{ getValue('buyer_name') }}</div>
+            <div class="cell-val-sub">{{ getValue('buyer_address') }}</div>
+          </div>
+          <div
+            *ngIf="!hasValue('buyer_if_not_consignee') && (!hasValue('consignee_name') || getValue('consignee_name') === getValue('buyer_name'))"
+            class="cell-val-sub" style="color: #64748b; font-style: italic;">
+            SAME AS CONSIGNEE
+          </div>
+        </td>
+      </tr>
+      <!-- NOTIFY PARTY & BROKER SUB-ROW -->
+      <tr>
+        <td class="unlk-cell" colspan="2" style="background: #fafafa;">
+          <span class="cell-lbl">Notify Party / Destination Customs Broker</span>
+          <div class="cell-val" style="font-size: 9px;">
+            <strong style="color: #0f172a;">{{ getValue('notify_party', 'SAME AS CONSIGNEE') }}</strong>
+            <span *ngIf="getValue('notify_party_address', '') !== '—'" class="cell-val-sub"> — {{
+              getValue('notify_party_address') }}</span>
+            <span
+              *ngIf="getValue('also_notify_name', '') !== '—' && getValue('also_notify_name') !== 'SAME AS NOTIFY PARTY'"
+              style="display: block; margin-top: 2px;">
+              <span class="cell-lbl" style="display: inline; color: #475569;">Also Notify (Broker):</span>
+              <strong>{{ getValue('also_notify_name') }}</strong><span
+                *ngIf="getValue('also_notify_address', '') !== '—'"> — {{ getValue('also_notify_address') }}</span>
+            </span>
+          </div>
+        </td>
+      </tr>
+    </table>
+
+    <!-- TRANSPORT & ROUTING MATRIX (BOX 3) -->
+    <table class="unlk-grid" style="border-top: none;">
+      <colgroup>
+        <col style="width: 25%;">
+        <col style="width: 25%;">
+        <col style="width: 25%;">
+        <col style="width: 25%;">
+      </colgroup>
+      <tr>
+        <td class="unlk-cell">
+          <span class="cell-lbl">Method of Dispatch</span>
+          <div class="cell-val">{{ getValue('method_of_dispatch', getValue('transport_mode', 'Sea')) }}</div>
+        </td>
+        <td class="unlk-cell">
+          <span class="cell-lbl">Type of Shipment</span>
+          <div class="cell-val">{{ getValue('type_of_shipment', 'FCL') }}</div>
+        </td>
+        <td class="unlk-cell">
+          <span class="cell-lbl">Country of Origin of Goods</span>
+          <div class="cell-val">{{ getValue('origin_country', '—') }}</div>
+          <div *ngIf="parsedData?.is_reexport_dispatch && parsedData?.dispatch_country_name" style="font-size: 6.5pt; color: #475569; margin-top: 1px;">
+            Shipped From: {{ parsedData?.dispatch_country_name }}
+          </div>
+        </td>
+        <td class="unlk-cell">
+          <span class="cell-lbl">Country of Final Destination</span>
+          <div class="cell-val">{{ getValue('destination_country', getValue('buyer_country', '—')) }}</div>
+        </td>
+      </tr>
+      <tr>
+        <td class="unlk-cell">
+          <span class="cell-lbl">{{ getValue('vessel_label', 'Vessel / Aircraft') }}</span>
+          <div class="cell-val">
+            <span [class.field-waiting]="isFieldWaiting('vessel_name')">
+              {{ getValue('vessel_name', 'TBC / As per B/L') }}
+            </span>
+          </div>
+        </td>
+        <td class="unlk-cell">
+          <span class="cell-lbl">Voyage No. / Flight</span>
+          <div class="cell-val">{{ getValue('voyage_number', '—') }}</div>
+        </td>
+        <td class="unlk-cell" colspan="2" style="background: #f8fafc;">
+          <span class="cell-lbl">Packing Information</span>
+          <div class="cell-val" style="font-weight: 700; color: #1e3a8a;">
+            {{ getValue('packing_summary', 'CARGO PACKED IN EXPORT PACKAGING') }}
+          </div>
+        </td>
+      </tr>
+      <tr>
+        <td class="unlk-cell">
+          <span class="cell-lbl">Port of Loading (POL)</span>
+          <div class="cell-val">{{ getValue('port_of_loading', '—') }}</div>
+        </td>
+        <td class="unlk-cell">
+          <span class="cell-lbl">Date of Departure (ETD)</span>
+          <div class="cell-val">{{ getValue('date_of_departure', getValue('date', '—')) }}</div>
+        </td>
+        <td class="unlk-cell">
+          <span class="cell-lbl">Port of Discharge (POD)</span>
+          <div class="cell-val">{{ getValue('port_of_destination', '—') }}</div>
+        </td>
+        <td class="unlk-cell">
+          <span class="cell-lbl">Final Destination</span>
+          <div class="cell-val">{{ getValue('final_destination', getValue('port_of_destination', '—')) }}</div>
+        </td>
+      </tr>
+    </table>
+
+    <!-- CARGO SPECIFICATION TABLE (BOX 5) -->
+    <table class="cargo-table" style="border-top: none;">
+      <colgroup>
+        <col style="width: 10%;"> <!-- Product Code -->
+        <col style="width: 29%;"> <!-- Description of Goods -->
+        <col style="width: 10%;"> <!-- Unit Qty -->
+        <col style="width: 14%;"> <!-- Kind & No of Packages -->
+        <col style="width: 12%;"> <!-- Net Weight -->
+        <col style="width: 12%;"> <!-- Gross Weight -->
+        <col style="width: 13%;"> <!-- Measurements CBM -->
+      </colgroup>
+      <thead>
+        <tr>
+          <th>Product Code</th>
+          <th>Description of Goods</th>
+          <th>Unit Quantity</th>
+          <th>Kind &amp; No.<br>of Packages</th>
+          <th>Net Weight<br>({{ getValue('weight_unit', 'kg') }})</th>
+          <th>Gross Weight<br>({{ getValue('weight_unit', 'kg') }})</th>
+          <th>Measurements<br>(m³)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <ng-container *ngIf="getContainers().length > 0; else unassignedOrLegacyBlock">
+          <ng-container *ngFor="let c of getContainers()">
+            <tr class="container-hdr-row">
+              <td colspan="7">
+                📦 <strong>Container:</strong> {{ c.container_no || 'Unassigned' }}
+                &nbsp;|&nbsp; <strong>Seal:</strong> {{ c.seal_no || '—' }}
+                &nbsp;|&nbsp; <strong>Type:</strong> {{ c.type || "20' Dry" }}
+                <span *ngIf="c.tare_weight">&nbsp;|&nbsp; <strong>Tare:</strong> {{ c.tare_weight }} kg</span>
+                <span *ngIf="getValue('vgm', '') !== '—'">&nbsp;|&nbsp; <strong>SOLAS VGM:</strong> {{ getValue('vgm')
+                  }} kg ({{ getValue('vgm_method', 'Method 2') }})</span>
+              </td>
+            </tr>
+            <tr *ngFor="let item of getItemsForContainer(c.container_no)">
+              <td style="font-family: monospace; font-size: 8.5px; font-weight: 700; color: #1e3a8a;">
+                {{ item.product_code || item.hs_code || '—' }}
+              </td>
+              <td>
+                <div style="font-weight: 700; color: #0f172a;">{{ item.description || '—' }}</div>
+                <div style="font-size: 8px; color: #64748b; margin-top: 2px;">
+                  <span *ngIf="item.hs_code">HS: {{ item.hs_code }}</span>
+                  <span *ngIf="item.hs_code && item.origin_country"> | </span>
+                  <span *ngIf="item.origin_country">Origin: {{ item.origin_country }}</span>
+                  <span *ngIf="item.dimensions"> | Dim: {{ item.dimensions }} cm</span>
+                </div>
+              </td>
+              <td style="text-align: right; font-weight: 600;">
+                {{ getItemQuantity(item) }}
+              </td>
+              <td style="text-align: center; font-weight: 600;">
+                {{ getItemPackageDescription(item) }}
+              </td>
+              <td style="text-align: right; font-weight: 600;">
+                {{ item.net_weight || '—' }}
+              </td>
+              <td style="text-align: right; font-weight: 600;">
+                {{ item.gross_weight || '—' }}
+              </td>
+              <td style="text-align: right; font-weight: 600;">
+                {{ item.cbm || '—' }}
+              </td>
+            </tr>
+          </ng-container>
+
+          <!-- UNASSIGNED ITEMS IF ANY -->
+          <ng-container *ngIf="hasUnassignedItems()">
+            <tr class="container-hdr-row">
+              <td colspan="7">📦 <strong>Unassigned / Breakbulk Cargo</strong></td>
+            </tr>
+            <tr *ngFor="let item of getUnassignedItems()">
+              <td style="font-family: monospace; font-size: 8.5px; font-weight: 700; color: #1e3a8a;">
+                {{ item.product_code || item.hs_code || '—' }}
+              </td>
+              <td>
+                <div style="font-weight: 700; color: #0f172a;">{{ item.description || '—' }}</div>
+                <div style="font-size: 8px; color: #64748b; margin-top: 2px;">
+                  <span *ngIf="item.hs_code">HS: {{ item.hs_code }}</span>
+                  <span *ngIf="item.hs_code && item.origin_country"> | </span>
+                  <span *ngIf="item.origin_country">Origin: {{ item.origin_country }}</span>
+                  <span *ngIf="item.dimensions"> | Dim: {{ item.dimensions }} cm</span>
+                </div>
+              </td>
+              <td style="text-align: right; font-weight: 600;">
+                {{ getItemQuantity(item) }}
+              </td>
+              <td style="text-align: center; font-weight: 600;">
+                {{ getItemPackageDescription(item) }}
+              </td>
+              <td style="text-align: right; font-weight: 600;">
+                {{ item.net_weight || '—' }}
+              </td>
+              <td style="text-align: right; font-weight: 600;">
+                {{ item.gross_weight || '—' }}
+              </td>
+              <td style="text-align: right; font-weight: 600;">
+                {{ item.cbm || '—' }}
+              </td>
+            </tr>
+          </ng-container>
+        </ng-container>
+
+        <!-- FALLBACK / LEGACY SINGLE ITEM DISPLAY -->
+        <ng-template #unassignedOrLegacyBlock>
+          <ng-container *ngIf="getLineItems().length > 0; else singleItemFallback">
+            <tr *ngFor="let item of getLineItems()">
+              <td style="font-family: monospace; font-size: 8.5px; font-weight: 700; color: #1e3a8a;">
+                {{ item.product_code || item.hs_code || '—' }}
+              </td>
+              <td>
+                <div style="font-weight: 700; color: #0f172a;">{{ item.description || getValue('product_name') }}</div>
+                <div style="font-size: 8px; color: #64748b; margin-top: 2px;">
+                  <span *ngIf="item.hs_code || getValue('hs_code', '') !== '—'">HS: {{ item.hs_code ||
+                    getValue('hs_code') }}</span>
+                  <span *ngIf="item.origin_country || getValue('origin_country', '') !== '—'"> | Origin: {{
+                    item.origin_country || getValue('origin_country') }}</span>
+                  <span *ngIf="item.dimensions"> | Dim: {{ item.dimensions }} cm</span>
+                </div>
+              </td>
+              <td style="text-align: right; font-weight: 600;">
+                {{ item.quantity || getValue('total_quantity', '—') }}
+              </td>
+              <td style="text-align: center; font-weight: 600;">
+                {{ item.pkgs || getValue('total_packages', '—') }} {{ item.pkg_type || getValue('package_type', 'Pkgs')
+                }}
+              </td>
+              <td style="text-align: right; font-weight: 600;">
+                {{ item.net_weight || getValue('net_weight', '—') }}
+              </td>
+              <td style="text-align: right; font-weight: 600;">
+                {{ item.gross_weight || getValue('gross_weight', '—') }}
+              </td>
+              <td style="text-align: right; font-weight: 600;">
+                {{ item.cbm || getValue('cbm', '—') }}
+              </td>
+            </tr>
+          </ng-container>
+          <ng-template #singleItemFallback>
+            <tr>
+              <td style="font-family: monospace; font-size: 8.5px; font-weight: 700; color: #1e3a8a;">
+                {{ getValue('hs_code', '—') }}
+              </td>
+              <td>
+                <div style="font-weight: 700; color: #0f172a;">{{ getValue('product_name') }}</div>
+                <div style="font-size: 8px; color: #64748b; margin-top: 2px;">
+                  <span *ngIf="getValue('hs_code', '') !== '—'">HS: {{ getValue('hs_code') }}</span>
+                  <span *ngIf="getValue('hs_code', '') !== '—' && getValue('origin_country', '') !== '—'"> | </span>
+                  <span *ngIf="getValue('origin_country', '') !== '—'">Origin: {{ getValue('origin_country') }}</span>
+                  <span *ngIf="getValue('dimensions_cm', '') !== '—'"> | Dim: {{ getValue('dimensions_cm') }} cm</span>
+                </div>
+              </td>
+              <td style="text-align: right; font-weight: 600;">
+                {{ getTotalQuantity() }}
+              </td>
+              <td style="text-align: center; font-weight: 600;">
+                {{ getValue('total_packages', getValue('number_of_packages', '—')) }} {{ getValue('package_type',
+                'Pkgs') }}
+              </td>
+              <td style="text-align: right; font-weight: 600;">
+                {{ getValue('net_weight', getValue('net_weight_kg', '—')) }}
+              </td>
+              <td style="text-align: right; font-weight: 600;">
+                {{ getValue('gross_weight', getValue('gross_weight_kg', '—')) }}
+              </td>
+              <td style="text-align: right; font-weight: 600;">
+                {{ getValue('cbm', '—') }}
+              </td>
+            </tr>
+          </ng-template>
+        </ng-template>
+      </tbody>
+      <tfoot>
+        <!-- TWO-TIER TOTALS (INCODOCS STANDARD) -->
+        <tr class="totals-row">
+          <td colspan="2" style="text-align: right; font-weight: 800; text-transform: uppercase;">Total This Page</td>
+          <td style="text-align: right; font-weight: 800;">{{ getTotalQuantity() }}</td>
+          <td style="text-align: center; font-weight: 800;">{{ getValue('total_packages', getValue('number_of_packages',
+            '—')) }}</td>
+          <td style="text-align: right; font-weight: 800;">{{ getValue('net_weight', getValue('net_weight_kg', '—')) }}
+          </td>
+          <td style="text-align: right; font-weight: 800;">{{ getValue('gross_weight', getValue('gross_weight_kg', '—'))
+            }}</td>
+          <td style="text-align: right; font-weight: 800;">{{ getValue('cbm', '—') }}</td>
+        </tr>
+        <tr class="grand-totals-row">
+          <td colspan="2"
+            style="text-align: right; font-weight: 900; text-transform: uppercase; letter-spacing: 0.04em;">Consignment
+            Total</td>
+          <td style="text-align: right; font-weight: 900;">{{ getTotalQuantity() }}</td>
+          <td style="text-align: center; font-weight: 900;">{{ getValue('total_packages', getValue('number_of_packages',
+            '—')) }}</td>
+          <td style="text-align: right; font-weight: 900;">{{ getValue('net_weight', getValue('net_weight_kg', '—')) }}
+          </td>
+          <td style="text-align: right; font-weight: 900;">{{ getValue('gross_weight', getValue('gross_weight_kg', '—'))
+            }}</td>
+          <td style="text-align: right; font-weight: 900;">{{ getValue('cbm', '—') }}</td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <!-- FOOTER BLOCK: MARKS & SIGN-OFF (BOX 6) -->
+    <table class="unlk-grid" style="border-top: none;">
+      <colgroup>
+        <col style="width: 50%;">
+        <col style="width: 50%;">
+      </colgroup>
+      <tr>
+        <!-- LEFT 50%: ADDITIONAL INFO & SHIPPING MARKS -->
+        <td class="unlk-cell" style="vertical-align: top; height: 110px;">
+          <span class="cell-lbl">Additional Information / Shipping Marks</span>
+          <div style="font-size: 8.5px; color: #475569; margin-bottom: 4px;">
+            <strong style="color: #0f172a;">Shipping Marks &amp; Numbers:</strong><br>
+            <span style="font-family: monospace; font-size: 9px; color: #0f172a; white-space: pre-wrap;">{{
+              getValue('shipping_marks', 'As per cartons / containers') }}</span>
+          </div>
+          <div *ngIf="parsedData?.traceability_clause" style="font-size: 8.5px; color: #0f172a; margin-top: 4px; background: #f8fafc; border-left: 2px solid #334155; padding: 3px 6px;">
+            <strong>Identification Schedule:</strong> {{ getValue('traceability_clause') }}
+          </div>
+          <div *ngIf="getValue('seller_regulatory_permits') || getValue('importer_regulatory_permits') || getValue('deal_regulatory_permits')" style="font-size: 8px; color: #1e293b; margin-top: 4px; background: #f8fafc; border-left: 2px solid #64748b; padding: 3px 6px; line-height: 1.35;">
+            <div *ngIf="getValue('seller_regulatory_permits')"><strong>Exporter Permits:</strong> {{ getValue('seller_regulatory_permits') }}</div>
+            <div *ngIf="getValue('importer_regulatory_permits')"><strong>Importer Permits:</strong> {{ getValue('importer_regulatory_permits') }}</div>
+            <div *ngIf="getValue('deal_regulatory_permits')"><strong>Certificates / Refs:</strong> {{ getValue('deal_regulatory_permits') }}</div>
+          </div>
+          <div style="font-size: 8px; color: #64748b; line-height: 1.35; margin-top: 6px;">
+            All packaging materials comply with international phytosanitary measures (ISPM 15). Cargo stowed and lashed
+            under standard maritime safety regulations.
+          </div>
+        </td>
+
+        <!-- RIGHT 50%: STATUTORY CERTIFICATION & SIGNATURE -->
+        <td class="unlk-cell" style="vertical-align: top; height: 110px;">
+          <span class="cell-lbl">Signatory &amp; Authentication</span>
+          <div
+            style="font-size: 8px; color: #166534; background: #f0fdf4; border: 1px solid #bbf7d0; padding: 3px 5px; border-radius: 2px; margin-bottom: 4px; text-align: justify; line-height: 1.3;">
+            {{ getValue('certification_text', 'We hereby certify that the above particulars are true and correct, and
+            that all goods are packed in accordance with international shipping standards and applicable Letter of
+            Credit terms.') }}
+          </div>
+
+          <table style="width: 100%; border-collapse: collapse; margin-top: 2px;">
+            <tr>
+              <td style="width: 55%; border: none; padding: 0; vertical-align: top;">
+                <span class="cell-lbl" style="margin-bottom: 1px;">Signatory Company</span>
+                <div style="font-weight: 800; font-size: 9.5px; color: #0f172a;">{{ getValue('seller_name') }}</div>
+                <div style="font-size: 8.5px; color: #64748b; margin-top: 2px;">
+                  Name: <strong>{{ getValue('signatory_name', 'Authorized Signatory') }}</strong>
+                </div>
+                <div style="font-size: 8px; color: #64748b;">
+                  Title: {{ getValue('signatory_designation', 'Export Manager') }}
+                </div>
+              </td>
+              <td style="width: 45%; border: none; padding: 0; text-align: right; vertical-align: bottom;">
+                <div class="signatory-box">
+                  <img *ngIf="parsedData?.firm_stamp_path || parsedData?.seller_stamp"
+                    [src]="getImageUrl(parsedData?.firm_stamp_path || parsedData?.seller_stamp)" class="stamp-img">
+                  <img *ngIf="parsedData?.firm_signature_path || parsedData?.seller_signature"
+                    [src]="getImageUrl(parsedData?.firm_signature_path || parsedData?.seller_signature)"
+                    class="sig-img">
+                </div>
+                <div
+                  style="border-top: 1px solid #0f172a; font-size: 8px; font-weight: 700; color: #0f172a; padding-top: 2px; text-align: center;">
+                  Authorized Signature &amp; Stamp
+                </div>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+
+    <!-- BOTTOM WATERMARK / FOOTER NOTE -->
+    <div
+      style="display: flex; justify-content: space-between; align-items: center; margin-top: 6px; font-size: 7.5px; color: #94a3b8;">
+      <div>Generated by Revoxim Trade Management System &bull; UN/CEFACT ISO 6422 Compliant</div>
+      <div>Date of Issue: {{ getValue('date') }}</div>
+    </div>
+
+  </div>
+
+  <app-continuation-sheets-preview
+    [parsedData]="parsedData"
+    parentDocLabel="Packing List"
+    [docNumber]="doc?.doc_number || getValue('doc_number', '')"
+    [isDraft]="isDraft()"
+    [sellerName]="getValue('seller_name', '')"
+    [stampUrl]="(parsedData?.firm_stamp_path || parsedData?.seller_stamp) ? (getImageUrl(parsedData?.firm_stamp_path || parsedData?.seller_stamp) || '') : ''"
+    [signatureUrl]="(parsedData?.firm_signature_path || parsedData?.seller_signature) ? (getImageUrl(parsedData?.firm_signature_path || parsedData?.seller_signature) || '') : ''">
+  </app-continuation-sheets-preview>
+</div>

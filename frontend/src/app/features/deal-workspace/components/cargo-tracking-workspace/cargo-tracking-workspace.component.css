@@ -1,0 +1,159 @@
+.cargo-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.cargo-card {
+  background: var(--tos-surface);
+  border: 1px solid var(--tos-border);
+  border-radius: 14px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cargo-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cargo-eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--tos-text-muted);
+}
+
+.cargo-title {
+  margin: 3px 0 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--tos-text);
+}
+
+.bl-link-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.bl-input {
+  min-width: 240px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  background: var(--tos-surface-elevated);
+  border: 1px solid var(--tos-border-strong);
+  color: var(--tos-text);
+  font-size: 12.5px;
+  outline: none;
+}
+
+.bl-input:focus {
+  border-color: var(--tos-accent);
+}
+
+.tos-btn-primary {
+  padding: 8px 14px;
+  border-radius: 9px;
+  border: none;
+  background: var(--tos-accent);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tos-btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.route-strip {
+  display: grid;
+  grid-template-columns: 1fr 2fr 1fr;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--tos-surface-elevated);
+  border: 1px solid var(--tos-border);
+}
+
+.port-node {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.port-node.right {
+  text-align: right;
+}
+
+.port-label {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--tos-text-subtle);
+}
+
+.port-node strong {
+  font-size: 13px;
+  color: var(--tos-text);
+}
+
+.route-arc {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.route-mode {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--tos-accent);
+}
+
+.arc-svg {
+  width: 100%;
+  height: 24px;
+  color: var(--tos-accent);
+}
+
+.route-hint {
+  font-size: 11px;
+  color: var(--tos-text-muted);
+  text-align: center;
+}
+
+.timeline-box {
+  padding-top: 6px;
+}
+
+.cargo-specs-wrap ::ng-deep .accordion-chevron {
+  display: none;
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+@media (max-width: 760px) {
+  .route-strip {
+    grid-template-columns: 1fr;
+  }
+  .port-node.right {
+    text-align: left;
+  }
+  .bl-input {
+    min-width: 0;
+    width: 100%;
+  }
+}

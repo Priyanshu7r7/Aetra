@@ -1,0 +1,325 @@
+<div id="printable-multi-page" class="pi-wrapper">
+
+  <!-- PAGE 1 -->
+  <div class="a4-container pi-page" [class.watermarked]="isDraft()">
+    
+    <!-- Header Section -->
+    <div class="pi-header">
+      <div class="pi-header-left">
+        <img *ngIf="parsedData?.firm_logo_path || parsedData?.seller_logo; else textLogo" [src]="getImageUrl(parsedData?.firm_logo_path || parsedData?.seller_logo)" class="pi-logo">
+        <ng-template #textLogo>
+           <!-- No logo block -->
+        </ng-template>
+        <div class="pi-firm-name-blue"><span [class.field-empty]="isDraft() && (getValue('seller_name', '[Firm Name]')) === '—'">{{ getValue('seller_name', '[Firm Name]') | uppercase }}</span></div>
+        <div class="pi-firm-address"><span [class.field-empty]="isDraft() && (getValue('seller_address', '[Firm Address]')) === '—'">{{ getValue('seller_address', '[Firm Address]') }}</span></div>
+      </div>
+      
+      <div class="pi-title-block">
+        <h1>PROFORMA INVOICE</h1>
+        <table class="pi-meta-table">
+          <tr>
+            <td>PI No:</td>
+            <td><strong>{{ doc?.doc_number || parsedData?.doc_number || 'PENDING' }}</strong></td>
+          </tr>
+          <tr>
+            <td>Date:</td>
+            <td><strong>{{ parsedData?.date || '[Date]' }}</strong></td>
+          </tr>
+          <tr>
+            <td>Validity:</td>
+            <td class="pi-red-text"><strong><span [class.field-empty]="isDraft() && (getValue('validity', '30 Days')) === '—'">{{ getValue('validity', '30 Days') }}</span></strong></td>
+          </tr>
+          <tr *ngIf="parsedData?.estimated_shipment_date">
+            <td>Est. Shipment:</td>
+            <td><strong>{{ parsedData?.estimated_shipment_date }}</strong></td>
+          </tr>
+        </table>
+      </div>
+    </div>
+
+    <div class="pi-separator"></div>
+
+    <!-- Parties Section -->
+    <div class="pi-parties-grid">
+      <!-- Seller -->
+      <div class="pi-party-col">
+        <h3>EXPORTER / SELLER</h3>
+        <div class="pi-party-body">
+          <strong><span [class.field-empty]="isDraft() && (getValue('seller_name', '[Firm Name]')) === '—'">{{ getValue('seller_name', '[Firm Name]') }}</span></strong>
+          <div><span [class.field-empty]="isDraft() && (getValue('seller_address', '[Firm Address]')) === '—'">{{ getValue('seller_address', '[Firm Address]') }}</span></div>
+          <div *ngIf="parsedData?.seller_phone">Phone: {{ getValue('seller_phone') }}</div>
+          <div *ngIf="parsedData?.seller_email">Email: {{ getValue('seller_email') }}</div>
+          <div *ngIf="parsedData?.seller_tax_slot1_label && parsedData?.seller_tax_slot1_value">
+            {{ getValue('seller_tax_slot1_label') }}: {{ getValue('seller_tax_slot1_value') }}
+          </div>
+          <div *ngIf="parsedData?.seller_tax_slot2_label && parsedData?.seller_tax_slot2_value">
+            {{ getValue('seller_tax_slot2_label') }}: {{ getValue('seller_tax_slot2_value') }}
+          </div>
+        </div>
+      </div>
+
+      <!-- Buyer -->
+      <div class="pi-party-col">
+        <h3>IMPORTER / BUYER</h3>
+        <div class="pi-party-body">
+          <strong><span [class.field-empty]="isDraft() && (getValue('buyer_name', '[Buyer Name]')) === '—'">{{ getValue('buyer_name', '[Buyer Name]') }}</span></strong>
+          <div><span [class.field-empty]="isDraft() && (getValue('buyer_address', '[Buyer Address]')) === '—'">{{ getValue('buyer_address', '[Buyer Address]') }}</span></div>
+          
+          <div *ngIf="parsedData?.buyer_contact_name" class="pi-mt-half">Attn: {{ getValue('buyer_contact_name') }}</div>
+          <div *ngIf="parsedData?.buyer_phone">Phone: {{ getValue('buyer_phone') }}</div>
+          <div *ngIf="parsedData?.buyer_email">Email: {{ getValue('buyer_email') }}</div>
+          <div *ngIf="parsedData?.buyer_tax_id" class="pi-mt-half">
+            <span style="font-weight:700">{{ getValue('buyer_tax_label', 'Tax ID') }}:</span> {{ getValue('buyer_tax_id') }}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Products Table -->
+    <table class="pi-product-table">
+      <thead>
+        <tr>
+          <th class="pi-left">PRODUCT DESCRIPTION</th>
+          <th class="pi-center">HS CODE</th>
+          <th class="pi-center">QTY</th>
+          <th class="pi-center">UNIT PRICE (<span [class.field-empty]="isDraft() && (getValue('currency', 'USD')) === '—'">{{ getValue('currency', 'USD') }}</span>)</th>
+          <th class="pi-right">TOTAL AMOUNT (<span [class.field-empty]="isDraft() && (getValue('currency', 'USD')) === '—'">{{ getValue('currency', 'USD') }}</span>)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>
+            <div class="pi-product-name"><span [class.field-empty]="isDraft() && (getValue('product_name')) === '—'">{{ getValue('product_name') }}</span></div>
+            <div class="pi-product-meta">Origin: <span [class.field-empty]="isDraft() && (getValue('origin_country')) === '—'">{{ getValue('origin_country') }}</span></div>
+            <div class="pi-product-meta" *ngIf="parsedData?.quality_grade">Quality: <span [class.field-empty]="isDraft() && (getValue('quality_grade')) === '—'">{{ getValue('quality_grade') }}</span></div>
+            <div class="pi-specs" *ngIf="parsedData?.technical_specifications || parsedData?.specifications"><span [class.field-empty]="isDraft() && (getValue('technical_specifications', getValue('specifications', ''))) === '—'">Specs: {{ getValue('technical_specifications', getValue('specifications', '')) }}</span></div>
+          </td>
+          <td class="pi-center"><span [class.field-empty]="isDraft() && (getValue('hs_code')) === '—'">{{ getValue('hs_code') }}</span></td>
+          <td class="pi-center"><span [class.field-empty]="isDraft() && (getValue('quantity_with_unit')) === '—'">{{ getValue('quantity_with_unit') }}</span></td>
+          <td class="pi-center"><span [class.field-empty]="isDraft() && (getValue('unit_price')) === '—'">{{ formatNumber(getValue('unit_price')) }}</span></td>
+          <td class="pi-right pi-bold"><span [class.field-empty]="isDraft() && (getValue('total_value')) === '—'">{{ formatNumber(getValue('total_value')) }}</span></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <!-- Total Section -->
+    <div class="pi-total-section">
+      <span class="pi-total-label">TOTAL PAYABLE:</span>
+      <span class="pi-total-val"><span [class.field-empty]="isDraft() && (getValue('currency', 'USD')) === '—'">{{ getValue('currency', 'USD') }}</span> <span [class.field-empty]="isDraft() && (getValue('total_value')) === '—'">{{ formatNumber(getValue('total_value')) }}</span></span>
+    </div>
+    
+    <div *ngIf="parsedData?.total_amount_words" class="pi-words-row">
+      Amount in words: <span [class.field-empty]="isDraft() && (getValue('total_amount_words')) === '—'">{{ getValue('total_amount_words') | uppercase }}</span>
+    </div>
+
+    <div class="pi-separator"></div>
+
+    <!-- Commercial Terms & Bank Details -->
+    <div class="pi-terms-bank-grid">
+      <!-- Left: Commercial Terms -->
+      <div class="pi-commercial-terms">
+        <h3 class="pi-section-header">COMMERCIAL TERMS</h3>
+        <table class="pi-details-table">
+          <tr>
+            <td>Incoterm:</td>
+            <td><strong><span [class.field-empty]="isDraft() && (getValue('incoterm')) === '—'">{{ getValue('incoterm') }}</span> <span [class.field-empty]="isDraft() && (getValue('port_of_loading')) === '—'">{{ getValue('port_of_loading') }}</span></strong></td>
+          </tr>
+          <tr>
+            <td>Payment Method:</td>
+            <td><strong><span [class.field-empty]="isDraft() && (getValue('payment_method')) === '—'">{{ getValue('payment_method') }}</span></strong></td>
+          </tr>
+          <tr>
+            <td>Port of Loading:</td>
+            <td><strong><span [class.field-empty]="isDraft() && (getValue('port_of_loading')) === '—'">{{ getValue('port_of_loading') }}</span></strong></td>
+          </tr>
+          <tr>
+            <td>Port of Discharge:</td>
+            <td><strong><span [class.field-empty]="isDraft() && (getValue('port_of_destination')) === '—'">{{ getValue('port_of_destination') }}</span></strong></td>
+          </tr>
+          <tr *ngIf="getInsuranceText()">
+            <td>Insurance:</td>
+            <td><strong>{{ getInsuranceText() }}</strong></td>
+          </tr>
+          <tr *ngIf="parsedData?.partial_shipments">
+            <td>Partial Shipments:</td>
+            <td><strong>{{ getValue('partial_shipments', 'Allowed') }}</strong></td>
+          </tr>
+          <tr *ngIf="parsedData?.transshipment">
+            <td>Transshipment:</td>
+            <td><strong>{{ getValue('transshipment', 'Allowed') }}</strong></td>
+          </tr>
+        </table>
+      </div>
+
+      <!-- Right: Bank Details -->
+      <div class="pi-bank-details">
+        <h3 class="pi-section-header">
+          <ng-container *ngIf="parsedData?.payment_method === 'Letter of Credit' || parsedData?.payment_method === 'LC'; else defaultBank">
+            ADVISING BANK DETAILS
+          </ng-container>
+          <ng-template #defaultBank>BENEFICIARY BANK DETAILS</ng-template>
+        </h3>
+        <div class="pi-bank-box">
+          <table class="pi-details-table">
+            <tr>
+              <td>Bank Name:</td>
+              <td><strong><span [class.field-empty]="isDraft() && (getValue('bank_name')) === '—'">{{ getValue('bank_name') }}</span></strong></td>
+            </tr>
+            <tr *ngIf="parsedData?.show_full_bank_block !== false">
+              <td>Account Number:</td>
+              <td><strong><span [class.field-empty]="isDraft() && (getValue('bank_account_no')) === '—'">{{ getValue('bank_account_no') }}</span></strong></td>
+            </tr>
+            <tr>
+              <td>SWIFT / BIC:</td>
+              <td><strong><span [class.field-empty]="isDraft() && (getValue('seller_bank_swift')) === '—'">{{ getValue('seller_bank_swift') }}</span></strong></td>
+            </tr>
+            <tr *ngIf="parsedData?.show_full_bank_block !== false">
+              <td>IBAN:</td>
+              <td><strong><span [class.field-empty]="isDraft() && (getValue('bank_iban')) === '—'">{{ getValue('bank_iban') }}</span></strong></td>
+            </tr>
+            <tr>
+              <td>Branch:</td>
+              <td><strong><span [class.field-empty]="isDraft() && (getValue('bank_branch')) === '—'">{{ getValue('bank_branch') }}</span></strong></td>
+            </tr>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="pi-separator"></div>
+
+    <!-- Shipment & Packaging Details -->
+    <div class="pi-shipment-section">
+      <h3 class="pi-section-header">SHIPMENT & PACKAGING DETAILS (ESTIMATED)</h3>
+      <div class="pi-shipment-grid">
+        <table class="pi-details-table">
+          <tr *ngIf="parsedData?.estimated_shipment_date">
+            <td>Est. Shipment Date:</td>
+            <td><strong>{{ parsedData?.estimated_shipment_date }}</strong></td>
+          </tr>
+          <tr *ngIf="parsedData?.gross_weight > 0">
+            <td>Gross Weight:</td>
+            <td><strong>{{ parsedData?.gross_weight | number:'1.2-2' }} {{ parsedData?.weight_unit }}</strong></td>
+          </tr>
+          <tr *ngIf="parsedData?.cbm > 0">
+            <td>Total Volume:</td>
+            <td><strong>{{ parsedData?.cbm | number:'1.3-3' }} CBM</strong></td>
+          </tr>
+        </table>
+        <table class="pi-details-table">
+          <tr *ngIf="parsedData?.mode_of_transport">
+            <td>Mode of Transport:</td>
+            <td><strong>{{ parsedData?.mode_of_transport }}</strong></td>
+          </tr>
+          <tr *ngIf="parsedData?.net_weight > 0">
+            <td>Net Weight:</td>
+            <td><strong>{{ parsedData?.net_weight | number:'1.2-2' }} {{ parsedData?.weight_unit }}</strong></td>
+          </tr>
+          <tr *ngIf="parsedData?.container_type">
+            <td>Container Type:</td>
+            <td><strong>{{ parsedData?.container_type }}</strong></td>
+          </tr>
+          <tr *ngIf="parsedData?.number_of_packages">
+            <td>No. of Packages:</td>
+            <td><strong>{{ getValue('number_of_packages') }}</strong></td>
+          </tr>
+          <tr *ngIf="parsedData?.packaging_type">
+            <td>Packaging Type:</td>
+            <td><strong>{{ getValue('packaging_type') }}</strong></td>
+          </tr>
+          <tr *ngIf="parsedData?.marks_and_numbers">
+            <td>Marks & Numbers:</td>
+            <td><strong>{{ getValue('marks_and_numbers') }}</strong></td>
+          </tr>
+        </table>
+      </div>
+      <div style="font-size: 8pt; color: #666; margin-top: 8px; font-style: italic;">
+        Note: Actual packing details, weights, and measurements will be confirmed in the final Commercial Invoice and Packing List upon completion of loading.
+      </div>
+    </div>
+
+    <!-- Footer Grid -->
+    <div class="pi-footer-grid">
+      <div class="pi-disclaimer-box">
+        This Proforma Invoice is issued in good faith as an estimate of the transaction. All values are subject to revision until the Final Commercial Invoice is issued post-shipment. Please refer to Page 2 for Standard Terms &amp; Conditions of Sale.
+      </div>
+
+      <div class="pi-signature-box">
+        <p>For and on behalf of,</p>
+        <strong class="pi-sign-name"><span [class.field-empty]="isDraft() && (getValue('seller_name', '[Firm Name]')) === '—'">{{ getValue('seller_name', '[Firm Name]') }}</span></strong>
+        
+        <div class="pi-signature-images">
+          <img *ngIf="parsedData?.firm_stamp_path || parsedData?.seller_stamp" [src]="getImageUrl(parsedData?.firm_stamp_path || parsedData?.seller_stamp)" class="pi-stamp">
+          <img *ngIf="parsedData?.firm_signature_path || parsedData?.seller_signature" [src]="getImageUrl(parsedData?.firm_signature_path || parsedData?.seller_signature)" class="pi-sign">
+        </div>
+      </div>
+    </div>
+
+    <!-- Page 1 Footer -->
+    <div class="pi-footer">
+      Page 1 of 2
+    </div>
+  </div> <!-- END PAGE 1 -->
+
+  <!-- PAGE 2 -->
+  <div class="a4-container pi-page" [class.watermarked]="isDraft()">
+    
+    <h3 class="pi-page-title">STANDARD TERMS &amp; CONDITIONS OF SALE</h3>
+    
+    <div class="pi-term">
+      <strong>1. Acceptance &amp; Validity</strong>
+      <p>This Proforma Invoice constitutes a firm offer to sell the described goods. It remains valid for <span [class.field-empty]="isDraft() && (getValue('validity', '30 Days')) === '—'">{{ getValue('validity', '30 Days') }}</span>. The Buyer's remittance of payment or opening of a Letter of Credit constitutes full acceptance of these terms.</p>
+    </div>
+
+    <div class="pi-term">
+      <strong>2. Payment Terms</strong>
+      <p>Payment must be made in the currency specified on Page 1 to the designated bank account. The Buyer is responsible for all bank charges incurred outside the Seller's country. Delayed payments may result in suspension of shipment.</p>
+    </div>
+
+    <div class="pi-term">
+      <strong>3. Delivery &amp; Title</strong>
+      <p>Delivery is subject to the agreed Incoterms® 2020 rules. Title to the goods shall not pass to the Buyer until full payment has been received by the Seller. Risk of loss passes according to the specified Incoterm.</p>
+    </div>
+
+    <div class="pi-term">
+      <strong>4. Shipment &amp; Documentation</strong>
+      <p>Partial shipments and transshipments are permitted unless explicitly stated otherwise on Page 1. The Seller shall provide standard export documentation including Commercial Invoice, Packing List, and Bill of Lading/Airway Bill. Additional documentation required by the Buyer must be agreed upon in writing prior to shipment.</p>
+    </div>
+
+    <div class="pi-term">
+      <strong>5. Force Majeure</strong>
+      <p>Neither party shall be held liable for any failure to perform its obligations if such failure is due to acts of God, war, blockades, epidemics, pandemics, strikes, governmental restrictions, sanctions, or any other causes beyond its reasonable control.</p>
+    </div>
+
+    <div class="pi-term">
+      <strong>6. Warranty &amp; Quality</strong>
+      <p>The Seller warrants that the goods supplied shall conform to the specifications, quality, and description stated on Page 1. Any claims regarding the quality or quantity of goods must be submitted in writing within 14 days of the arrival of goods at the destination port, supported by an independent surveyor's report.</p>
+    </div>
+
+    <div class="pi-term">
+      <strong>7. Inspection</strong>
+      <p>The Buyer or their authorized agent may inspect the goods prior to shipment at the Seller's premises upon reasonable notice. Pre-shipment inspection, if required, shall be at the Buyer's expense unless otherwise agreed.</p>
+    </div>
+
+    <div class="pi-term">
+      <strong>8. Compliance with Laws</strong>
+      <p>Both parties shall comply with all applicable export control regulations, trade sanctions, anti-corruption laws, and customs regulations of their respective jurisdictions. The Buyer shall not re-export the goods in violation of any applicable export restrictions.</p>
+    </div>
+
+    <div class="pi-term">
+      <strong>9. Limitation of Liability</strong>
+      <p>The Seller's total liability under this transaction shall in no event exceed the total invoice value of the goods. In no event shall either party be liable for indirect, incidental, consequential, or punitive damages.</p>
+    </div>
+
+    <div class="pi-term">
+      <strong>10. Governing Law &amp; Arbitration</strong>
+      <p>This agreement shall be governed by the United Nations Convention on Contracts for the International Sale of Goods (CISG). Any dispute arising out of or in connection with this contract shall be finally settled by arbitration under the Rules of Arbitration of the International Chamber of Commerce (ICC), and the place of arbitration shall be Singapore, unless otherwise agreed in writing by both parties.</p>
+    </div>
+
+    <!-- Page 2 Footer -->
+    <div class="pi-footer">
+      Page 2 of 2
+    </div>
+  </div> <!-- END PAGE 2 -->
+
+</div>

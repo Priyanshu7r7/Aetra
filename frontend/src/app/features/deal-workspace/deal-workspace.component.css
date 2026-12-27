@@ -24,3 +24,14 @@
   font-size: 0.95rem;
   line-height: 1.5;
 }
+
+/* Smooth side-by-side breathing room when Product Intelligence drawer is open */
+.deal-workspace-shell {
+  transition: padding-right 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (min-width: 1200px) {
+  .deal-workspace-shell.pi-drawer-open {
+    padding-right: 500px;
+  }
+}

@@ -123,3 +123,85 @@ func UserRateLimit() gin.HandlerFunc {
 		c.Next()
 	}
 }
+
+type cooldownStore struct {
+	mu       sync.Mutex
+	lastHit  map[string]time.Time
+	cooldown time.Duration
+}
+
+func newCooldownStore(d time.Duration) *cooldownStore {
+	cs := &cooldownStore{
+		lastHit:  make(map[string]time.Time),
+		cooldown: d,
+	}
+	go func() {
+		for {
+			time.Sleep(5 * time.Minute)
+			cs.mu.Lock()
+			for k, t := range cs.lastHit {
+				if time.Since(t) > cs.cooldown*2 {
+					delete(cs.lastHit, k)
+				}
+			}
+			cs.mu.Unlock()
+		}
+	}()
+	return cs
+}
+
+func (cs *cooldownStore) Allow(key string) (bool, int) {
+	cs.mu.Lock()
+	defer cs.mu.Unlock()
+	if prev, ok := cs.lastHit[key]; ok {
+		elapsed := time.Since(prev)
+		if elapsed < cs.cooldown {
+			retry := int((cs.cooldown - elapsed).Seconds()) + 1
+			if retry < 1 {
+				retry = 1
+			}
+			return false, retry
+		}
+	}
+	cs.lastHit[key] = time.Now()
+	return true, 0
+}
+
+var forceRefreshCooldown = newCooldownStore(60 * time.Second)
+
+// ForceRefreshRateLimit enforces a 60-second cooldown ONLY when ?force=true is requested,
+// protecting free daily API credits (e.g., SimplyDuty, Gemini, WITS) while keeping normal
+// cached reads completely unthrottled.
+func ForceRefreshRateLimit() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if c.Query("force") != "true" {
+			c.Next()
+			return
+		}
+		userKey := c.ClientIP()
+		if uid, ok := c.Get("user_id"); ok {
+			userKey = fmt.Sprintf("u:%v", uid)
+		}
+		scope := c.FullPath()
+		if pid := c.Param("id"); pid != "" {
+			scope += ":" + pid
+		}
+		key := userKey + "|" + scope
+		if ok, retryAfter := forceRefreshCooldown.Allow(key); !ok {
+			c.Header("Retry-After", fmt.Sprintf("%d", retryAfter))
+			c.AbortWithStatusJSON(http.StatusTooManyRequests, gin.H{
+				"error":               fmt.Sprintf("Please wait %ds before forcing another live refresh.", retryAfter),
+				"retry_after_seconds": retryAfter,
+			})
+			return
+		}
+		c.Next()
+	}
+}
+
+// ResetForceRefreshCooldownForTest clears cooldown state between unit tests.
+func ResetForceRefreshCooldownForTest() {
+	forceRefreshCooldown.mu.Lock()
+	forceRefreshCooldown.lastHit = make(map[string]time.Time)
+	forceRefreshCooldown.mu.Unlock()
+}

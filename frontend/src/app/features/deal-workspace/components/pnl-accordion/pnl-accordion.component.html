@@ -1,15 +1,26 @@
 <div class="workspace-accordion" [class.expanded]="isExpanded">
   <div class="accordion-header" (click)="toggleExpand.emit()">
     <div class="header-left">
-      <span class="accordion-icon">💰</span>
-      <span class="accordion-title">Profit and Loss</span>
+      <span class="accordion-icon" style="display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 6px; background: rgba(34, 197, 94, 0.12); color: #22c55e;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="12" y1="1" x2="12" y2="23"></line>
+          <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+        </svg>
+      </span>
+      <span class="accordion-title">Profit & Loss</span>
     </div>
     <div class="header-center">
-      <span class="context-summary" *ngIf="hasCostsEntered && hasRevenue">
-        {{ dealCosts.currency || product?.target_currency }} {{ estimatedRevenue | number:'1.2-2' }} · Margin {{ marginPercentage | number:'1.2-2' }}%
-        <span *ngIf="liveMarginPercentage !== null && liveMarginPercentage !== marginPercentage" style="opacity: 0.6;"> · Live {{ liveMarginPercentage | number:'1.2-2' }}%</span>
+      <span class="context-summary" *ngIf="hasCostsEntered && hasRevenue" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+        <span>Buyer: <strong style="color: #f1f5f9; font-family: monospace;">{{ targetCurrency }} {{ (estimatedRevenue || 0) | number:'1.2-2' }}</strong></span>
+        <span style="opacity: 0.4;">|</span>
+        <span>Expenses: <strong style="color: #f1f5f9; font-family: monospace;">{{ costCurrency }} {{ currentEffectiveCosts | number:'1.2-2' }}</strong></span>
+        <span style="opacity: 0.4;">|</span>
+        <span style="display: inline-flex; align-items: center; gap: 4px; color: #4ade80;">
+          <span style="width: 5px; height: 5px; border-radius: 50%; background: #22c55e;"></span>
+          <strong>Net Profit: {{ costCurrency }} {{ currentEffectiveProfit | number:'1.2-2' }} ({{ currentEffectiveMargin | number:'1.1-2' }}%)</strong>
+        </span>
       </span>
-      <span class="context-summary empty" *ngIf="!(hasCostsEntered && hasRevenue)">No costs entered — click to track your profit margin</span>
+      <span class="context-summary empty" *ngIf="!(hasCostsEntered && hasRevenue)">No costs entered — click to track deal unit economics</span>
     </div>
     <div class="header-right">
       <div class="accordion-chevron">▾</div>
@@ -18,173 +29,649 @@
   <div class="accordion-body">
     <div class="accordion-inner-content">
       <div class="pnl-module" style="background: var(--revoxim-bg-inset); border: 1px solid var(--revoxim-border); border-radius: 12px; padding: 1.5rem;">
-        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.5rem;">
+        
+        <!-- Header & Action Button -->
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.25rem;">
           <div>
-            <h3 style="font-size: 1.1rem; font-weight: 600; color: var(--revoxim-text-primary); margin: 0 0 0.25rem 0;">Profit & Loss Tracking</h3>
-            <div style="color: var(--revoxim-text-tertiary); font-size: 13px;">Track true unit economics and margins across this deal's lifecycle.</div>
+            <h3 style="font-size: 1.15rem; font-weight: 700; color: var(--revoxim-text-primary); margin: 0 0 0.35rem 0; display: flex; align-items: center; gap: 8px;">
+              <span>Profit & Loss Tracking</span>
+              <span *ngIf="hasCostsEntered && currentEffectiveProfit > 0" 
+                    style="display: inline-flex; align-items: center; gap: 5px; font-size: 0.72rem; font-weight: 600; background: rgba(34, 197, 94, 0.12); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.25); border-radius: 9999px; padding: 2px 8px;">
+                <span style="width: 5px; height: 5px; border-radius: 50%; background: #22c55e;"></span>
+                Profitable
+              </span>
+              <span *ngIf="hasCostsEntered && currentEffectiveProfit < 0" 
+                    style="display: inline-flex; align-items: center; gap: 5px; font-size: 0.72rem; font-weight: 600; background: rgba(239, 68, 68, 0.12); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.25); border-radius: 9999px; padding: 2px 8px;">
+                <span style="width: 5px; height: 5px; border-radius: 50%; background: #ef4444;"></span>
+                Loss
+              </span>
+            </h3>
+            <div style="color: var(--revoxim-text-tertiary); font-size: 13px;">
+              Track what your buyer pays, supplier and shipping invoices, and net take-home profit.
+            </div>
           </div>
-          <button class="btn-secondary" (click)="toggleEdit.emit(); $event.stopPropagation()" style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; background: var(--revoxim-bg-card); border: 1px solid var(--revoxim-border); border-radius: 8px; padding: 6px 12px; color: var(--revoxim-text-secondary);">
-            <span>{{ dealCosts ? 'Edit Costs' : 'Enter Costs' }}</span>
-            <span *ngIf="!editingCosts">✏️</span>
-            <span *ngIf="editingCosts">✖️</span>
+          <button class="btn-secondary" (click)="toggleEdit.emit(); $event.stopPropagation()" 
+                  style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; background: var(--revoxim-bg-card); border: 1px solid var(--revoxim-border); border-radius: 8px; padding: 6px 12px; color: var(--revoxim-text-secondary); cursor: pointer;">
+            <span>{{ dealCosts ? (editingCosts ? 'Close Edit' : 'Edit Expenses') : 'Enter Expenses' }}</span>
+            <svg *ngIf="!editingCosts" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+              <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+            </svg>
+            <svg *ngIf="editingCosts" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
           </button>
         </div>
 
-        <!-- P&L Metric Tiles — Row 1 -->
-        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 0.75rem;">
-          <div style="background: rgba(255,255,255,0.03); padding: 1rem; border-radius: 8px; border: 1px solid var(--revoxim-border);">
-            <div style="font-size: 11px; color: var(--revoxim-text-tertiary); margin-bottom: 0.5rem; letter-spacing: 0.5px;">ESTIMATED REVENUE</div>
-            <div style="font-size: 1.25rem; font-weight: 600; color: var(--revoxim-text-primary);">
-              {{ estimatedRevenue !== null ? (product?.target_currency + ' ' + (estimatedRevenue | number:'1.2-2')) : '—' }}
+        <!-- Professional Deal Summary Banner -->
+        <div *ngIf="hasCostsEntered && hasRevenue" 
+             style="border-radius: 10px; padding: 12px 16px; margin-bottom: 1.25rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; border-width: 1px; border-style: solid;"
+             [style.background]="currentEffectiveProfit >= 0 ? 'rgba(34, 197, 94, 0.05)' : 'rgba(239, 68, 68, 0.06)'"
+             [style.borderColor]="currentEffectiveProfit >= 0 ? 'rgba(34, 197, 94, 0.2)' : 'rgba(239, 68, 68, 0.25)'">
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <span *ngIf="currentEffectiveProfit >= 0" style="display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: rgba(56, 189, 248, 0.12); color: #38bdf8; flex-shrink: 0;">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="16" x2="12" y2="12"></line>
+                <line x1="12" y1="8" x2="12.01" y2="8"></line>
+              </svg>
+            </span>
+            <span *ngIf="currentEffectiveProfit < 0" style="display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: rgba(239, 68, 68, 0.12); color: #ef4444; flex-shrink: 0;">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path>
+                <line x1="12" y1="9" x2="12" y2="13"></line>
+                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+              </svg>
+            </span>
+            <div style="font-size: 0.92rem; color: #f1f5f9; line-height: 1.4;">
+              <ng-container *ngIf="currentEffectiveProfit >= 0">
+                <strong style="color: #e2e8f0;">Deal Summary:</strong> You sell this deal for 
+                <span style="color: #38bdf8; font-weight: 600; font-family: monospace;">{{ targetCurrency }} {{ (estimatedRevenue || 0) | number:'1.2-2' }}</span> 
+                and spend <span style="color: #fbbf24; font-weight: 600; font-family: monospace;">{{ costCurrency }} {{ currentEffectiveCosts | number:'1.2-2' }}</span> in total expenses.
+                You keep <span style="color: #4ade80; font-weight: 700; font-family: monospace;">{{ costCurrency }} {{ currentEffectiveProfit | number:'1.2-2' }}</span> in net profit 
+                (<span style="color: #4ade80; font-weight: 700;">{{ currentEffectiveMargin | number:'1.1-2' }}% margin</span>).
+              </ng-container>
+              <ng-container *ngIf="currentEffectiveProfit < 0">
+                <strong style="color: #f87171;">Warning:</strong> Total bills (<span style="color: #f87171; font-weight: 600; font-family: monospace;">{{ costCurrency }} {{ currentEffectiveCosts | number:'1.2-2' }}</span>) exceed buyer payment (<span style="color: #38bdf8; font-weight: 600; font-family: monospace;">{{ targetCurrency }} {{ (estimatedRevenue || 0) | number:'1.2-2' }}</span>). Projected loss: <span style="color: #f87171; font-weight: 700; font-family: monospace;">{{ costCurrency }} {{ (-currentEffectiveProfit) | number:'1.2-2' }}</span>.
+              </ng-container>
             </div>
           </div>
-          <div style="background: rgba(255,255,255,0.03); padding: 1rem; border-radius: 8px; border: 1px solid var(--revoxim-border);">
-            <div style="font-size: 11px; color: var(--revoxim-text-tertiary); margin-bottom: 0.5rem; letter-spacing: 0.5px;">ESTIMATED COSTS</div>
-            <div style="font-size: 1.25rem; font-weight: 600; color: var(--revoxim-text-primary);">
-              {{ dealCosts ? ((dealCosts.currency || 'USD') + ' ' + (totalCosts | number:'1.2-2')) : ((product?.target_currency || 'USD') + ' 0.00') }}
-            </div>
-            <div *ngIf="landedCostPerUnit !== null" style="font-size: 10px; color: var(--revoxim-text-tertiary); margin-top: 4px;">
-              Landed: {{ dealCosts.currency || 'USD' }} {{ landedCostPerUnit | number:'1.2-2' }} / unit
-            </div>
-          </div>
-          <div style="background: rgba(255,255,255,0.03); padding: 1rem; border-radius: 8px; border: 1px solid var(--revoxim-border);">
-            <div style="font-size: 11px; color: var(--revoxim-text-tertiary); margin-bottom: 0.5rem; letter-spacing: 0.5px;">ACTUAL COSTS</div>
-            <div style="font-size: 1.25rem; font-weight: 600; color: var(--revoxim-text-primary);">
-              {{ hasActualCosts ? ((dealCosts.currency || 'USD') + ' ' + (actualTotalCosts | number:'1.2-2')) : '—' }}
-            </div>
-            <div *ngIf="actualLandedCostPerUnit !== null" style="font-size: 10px; color: var(--revoxim-text-tertiary); margin-top: 4px;">
-              Landed: {{ dealCosts.currency || 'USD' }} {{ actualLandedCostPerUnit | number:'1.2-2' }} / unit
-            </div>
-          </div>
+          <span *ngIf="currentEffectiveProfit >= 0" 
+                style="display: inline-flex; align-items: center; gap: 6px; background: rgba(34, 197, 94, 0.12); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.25); padding: 4px 10px; border-radius: 9999px; font-size: 0.75rem; font-weight: 600; white-space: nowrap;">
+            <span style="width: 6px; height: 6px; border-radius: 50%; background: #22c55e;"></span>
+            Profitable Deal
+          </span>
+          <span *ngIf="currentEffectiveProfit < 0" 
+                style="display: inline-flex; align-items: center; gap: 6px; background: rgba(239, 68, 68, 0.12); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.25); padding: 4px 10px; border-radius: 9999px; font-size: 0.75rem; font-weight: 600; white-space: nowrap;">
+            <span style="width: 6px; height: 6px; border-radius: 50%; background: #ef4444;"></span>
+            Loss Warning
+          </span>
         </div>
 
-        <!-- P&L Metric Tiles — Row 2 -->
-        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1.5rem;">
-          <div style="background: rgba(255,255,255,0.03); padding: 1rem; border-radius: 8px; border: 1px solid var(--revoxim-border);">
-            <div style="font-size: 11px; color: var(--revoxim-text-tertiary); margin-bottom: 0.5rem; letter-spacing: 0.5px;">ESTIMATED MARGIN</div>
-            <div style="font-size: 1.25rem; font-weight: 600;" [style.color]="(hasCostsEntered && marginPercentage !== null) ? getMarginColor(marginPercentage) : 'inherit'">
-              {{ (hasCostsEntered && marginPercentage !== null) ? (marginPercentage | number:'1.2-2') + '%' : '—' }}
+        <!-- The 3 Hero Cards (Revenue vs Bills vs Net Profit) -->
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1.25rem;">
+          
+          <!-- Card 1: Buyer Pays You -->
+          <div style="background: rgba(56, 189, 248, 0.04); padding: 1.25rem; border-radius: 10px; border: 1px solid rgba(56, 189, 248, 0.2); display: flex; flex-direction: column; justify-content: space-between;">
+            <div>
+              <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 0.6rem;">
+                <div>
+                  <div style="font-size: 11px; font-weight: 600; color: #38bdf8; letter-spacing: 0.5px; text-transform: uppercase;">
+                    1. Buyer Pays You
+                  </div>
+                  <div style="font-size: 10px; color: var(--revoxim-text-tertiary); margin-top: 1px;">
+                    Total Contract Revenue
+                  </div>
+                </div>
+                <span style="font-size: 10px; font-weight: 500; background: rgba(56, 189, 248, 0.12); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.25); padding: 2px 6px; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.5px; white-space: nowrap;">
+                  Inflow
+                </span>
+              </div>
+              <div style="font-size: 1.45rem; font-weight: 700; color: var(--revoxim-text-primary); font-family: monospace;">
+                {{ estimatedRevenue !== null ? (targetCurrency + ' ' + (estimatedRevenue | number:'1.2-2')) : '—' }}
+              </div>
             </div>
-            <div *ngIf="hasCostsEntered && grossProfit" style="font-size: 10px; color: var(--revoxim-text-tertiary); margin-top: 4px;">
-              Profit: {{ dealCosts?.currency || 'USD' }} {{ grossProfit | number:'1.2-2' }}
+            <div style="margin-top: 0.75rem; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 0.5rem;">
+              <div *ngIf="product?.target_price && product?.estimated_qty" style="font-size: 11px; color: var(--revoxim-text-tertiary); font-family: monospace;">
+                {{ product.target_currency }} {{ product.target_price }} × {{ product.estimated_qty | number }} {{ product.estimated_qty_unit || 'units' }}
+              </div>
+              <div *ngIf="isCrossCurrency && convertedRevenueInCostCurrency !== null" style="font-size: 11px; color: #00c896; margin-top: 2px; font-family: monospace;">
+                ≈ {{ costCurrency }} {{ convertedRevenueInCostCurrency | number:'1.2-2' }} (@ {{ effectiveFxRate | number:'1.2-4' }})
+              </div>
+              <div *ngIf="!isCrossCurrency" style="font-size: 11px; color: var(--revoxim-text-tertiary); margin-top: 2px;">
+                Fixed contract price
+              </div>
             </div>
-            <div *ngIf="dealCosts && !hasCostsEntered" style="font-size: 10px; color: var(--revoxim-text-tertiary); margin-top: 4px;">Enter costs to calculate margin</div>
           </div>
-          <div style="background: rgba(255,255,255,0.03); padding: 1rem; border-radius: 8px; border: 1px solid var(--revoxim-border);">
-            <div style="font-size: 11px; color: var(--revoxim-text-tertiary); margin-bottom: 0.5rem; letter-spacing: 0.5px;">ACTUAL MARGIN</div>
-            <div style="font-size: 1.25rem; font-weight: 600;" [style.color]="(hasActualCosts && actualMarginPercentage !== null) ? getMarginColor(actualMarginPercentage) : 'inherit'">
-              {{ hasActualCosts ? (actualMarginPercentage | number:'1.2-2') + '%' : '—' }}
+
+          <!-- Card 2: Total Bills to Pay -->
+          <div style="background: rgba(245, 158, 11, 0.04); padding: 1.25rem; border-radius: 10px; border: 1px solid rgba(245, 158, 11, 0.2); display: flex; flex-direction: column; justify-content: space-between;">
+            <div>
+              <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 0.6rem;">
+                <div>
+                  <div style="font-size: 11px; font-weight: 600; color: #fbbf24; letter-spacing: 0.5px; text-transform: uppercase;">
+                    2. Total Bills to Pay
+                  </div>
+                  <div style="font-size: 10px; color: var(--revoxim-text-tertiary); margin-top: 1px;">
+                    All Deal Expenses
+                  </div>
+                </div>
+                <span style="font-size: 10px; font-weight: 500; background: rgba(245, 158, 11, 0.12); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.25); padding: 2px 6px; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.5px; white-space: nowrap;">
+                  Outflow
+                </span>
+              </div>
+              <div style="font-size: 1.45rem; font-weight: 700; color: var(--revoxim-text-primary); font-family: monospace;">
+                {{ hasCostsEntered ? (costCurrency + ' ' + (currentEffectiveCosts | number:'1.2-2')) : ((targetCurrency || 'USD') + ' 0.00') }}
+              </div>
             </div>
-            <div *ngIf="hasActualCosts && actualMarginPercentage < marginPercentage" style="font-size: 10px; color: #F05454; margin-top: 4px;">▼ {{(marginPercentage - actualMarginPercentage) | number:'1.1-2'}}% vs Est.</div>
-            <div *ngIf="hasActualCosts && actualMarginPercentage >= marginPercentage" style="font-size: 10px; color: #22c55e; margin-top: 4px;">▲ {{(actualMarginPercentage - marginPercentage) | number:'1.1-2'}}% vs Est.</div>
+            <div style="margin-top: 0.75rem; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 0.5rem;">
+              <div *ngIf="hasActualCosts" style="font-size: 11px; color: #22c55e; font-family: monospace;">
+                Invoiced: {{ costCurrency }} {{ actualTotalCosts | number:'1.2-2' }}
+              </div>
+              <div *ngIf="!hasActualCosts && hasCostsEntered" style="font-size: 11px; color: var(--revoxim-text-tertiary);">
+                Initial planned budget
+              </div>
+              <div *ngIf="isCrossCurrency && convertedForecastCostsInRevCurrency !== null" style="font-size: 11px; color: #38bdf8; margin-top: 2px; font-family: monospace;">
+                ≈ {{ targetCurrency }} {{ convertedForecastCostsInRevCurrency | number:'1.2-2' }}
+              </div>
+              <div *ngIf="estimatedQty > 0 && currentEffectiveCosts > 0" style="font-size: 11px; color: var(--revoxim-text-tertiary); margin-top: 2px; font-family: monospace;">
+                Landed: {{ costCurrency }} {{ (currentEffectiveCosts / estimatedQty) | number:'1.2-2' }} / {{ product?.estimated_qty_unit || 'unit' }}
+              </div>
+            </div>
           </div>
-          <div style="padding: 1rem; border-radius: 8px; border: 1px solid;" [style.background]="(hasCostsEntered && liveMarginPercentage !== null && liveMarginPercentage < marginPercentage) ? 'rgba(239,68,68,0.06)' : 'rgba(255,255,255,0.03)'" [style.borderColor]="(hasCostsEntered && liveMarginPercentage !== null && liveMarginPercentage < marginPercentage) ? 'rgba(239,68,68,0.25)' : 'var(--revoxim-border)'">
-            <div style="font-size: 11px; color: var(--revoxim-text-tertiary); margin-bottom: 0.5rem; letter-spacing: 0.5px;">
-              LIVE MARGIN TODAY
-              <span *ngIf="liveExchangeRate" style="font-size: 9px; opacity: 0.6; margin-left: 4px;">@ {{ liveExchangeRate | number:'1.2-4' }}</span>
+
+          <!-- Card 3: Net Profit -->
+          <div style="padding: 1.25rem; border-radius: 10px; border: 1px solid; display: flex; flex-direction: column; justify-content: space-between;"
+               [style.background]="currentEffectiveProfit >= 0 ? 'rgba(34, 197, 94, 0.05)' : 'rgba(239, 68, 68, 0.06)'"
+               [style.borderColor]="currentEffectiveProfit >= 0 ? 'rgba(34, 197, 94, 0.3)' : 'rgba(239, 68, 68, 0.3)'">
+            <div>
+              <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 0.6rem;">
+                <div>
+                  <div style="font-size: 11px; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase;"
+                       [style.color]="currentEffectiveProfit >= 0 ? '#4ade80' : '#f87171'">
+                    3. Net Profit
+                  </div>
+                  <div style="font-size: 10px; color: var(--revoxim-text-tertiary); margin-top: 1px;">
+                    Take-Home Margin
+                  </div>
+                </div>
+                <span *ngIf="hasCostsEntered && hasRevenue" 
+                      style="font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 4px; white-space: nowrap; font-family: monospace;"
+                      [style.background]="currentEffectiveProfit >= 0 ? 'rgba(34, 197, 94, 0.15)' : 'rgba(239, 68, 68, 0.15)'"
+                      [style.color]="currentEffectiveProfit >= 0 ? '#4ade80' : '#f87171'"
+                      [style.border]="currentEffectiveProfit >= 0 ? '1px solid rgba(34, 197, 94, 0.3)' : '1px solid rgba(239, 68, 68, 0.3)'">
+                  {{ currentEffectiveMargin | number:'1.1-2' }}% margin
+                </span>
+              </div>
+              <div style="font-size: 1.45rem; font-weight: 700; font-family: monospace;"
+                   [style.color]="currentEffectiveProfit >= 0 ? '#22c55e' : '#f87171'">
+                {{ hasCostsEntered ? (costCurrency + ' ' + (currentEffectiveProfit | number:'1.2-2')) : '—' }}
+              </div>
             </div>
-            <div style="font-size: 1.25rem; font-weight: 600;" [style.color]="(hasCostsEntered && liveMarginPercentage !== null) ? getMarginColor(liveMarginPercentage) : ((hasCostsEntered && marginPercentage !== null) ? getMarginColor(marginPercentage) : 'inherit')">
-              {{ (hasCostsEntered && liveMarginPercentage !== null) ? (liveMarginPercentage | number:'1.2-2') + '%' : ((hasCostsEntered && marginPercentage !== null) ? (marginPercentage | number:'1.2-2') + '%' : '—') }}
+            <div style="margin-top: 0.75rem; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 0.5rem;">
+              <div *ngIf="isCrossCurrency && currentEffectiveProfitInTargetCurrency !== null" style="font-size: 11px; color: #38bdf8; font-family: monospace;">
+                ≈ {{ targetCurrency }} {{ currentEffectiveProfitInTargetCurrency | number:'1.2-2' }}
+              </div>
+              <div *ngIf="hasCostsEntered && liveMarginPercentage !== null && isCrossCurrency" style="font-size: 11px; margin-top: 2px;"
+                   [style.color]="liveMarginPercentage < currentEffectiveMargin ? '#f87171' : '#22c55e'">
+                <span *ngIf="liveMarginPercentage < currentEffectiveMargin">Live FX drift: {{ liveMarginPercentage | number:'1.1-2' }}% today</span>
+                <span *ngIf="liveMarginPercentage >= currentEffectiveMargin">Live FX favourable: {{ liveMarginPercentage | number:'1.1-2' }}% today</span>
+              </div>
+              <div *ngIf="!isCrossCurrency && hasCostsEntered" style="font-size: 11px; display: flex; align-items: center; gap: 5px;"
+                   [style.color]="currentEffectiveProfit >= 0 ? '#4ade80' : '#f87171'">
+                <span style="width: 5px; height: 5px; border-radius: 50%;" [style.background]="currentEffectiveProfit >= 0 ? '#22c55e' : '#ef4444'"></span>
+                <span>{{ currentEffectiveProfit >= 0 ? 'Net earnings after all bills' : 'Operating at a loss' }}</span>
+              </div>
             </div>
-            <div *ngIf="hasCostsEntered && liveMarginPercentage !== null && liveMarginPercentage < marginPercentage" style="font-size: 10px; color: #F05454; margin-top: 4px;">⚠ FX drift eroding margin</div>
-            <div *ngIf="hasCostsEntered && liveMarginPercentage !== null && liveMarginPercentage >= marginPercentage" style="font-size: 10px; color: #22c55e; margin-top: 4px;">✓ FX movement in your favour</div>
+          </div>
+
+        </div>
+
+        <!-- Visual Profit Waterfall (Where Every Dollar of Revenue Goes) -->
+        <div *ngIf="hasCostsEntered && hasRevenue" style="background: rgba(255,255,255,0.02); border: 1px solid var(--revoxim-border); border-radius: 10px; padding: 1rem 1.25rem; margin-bottom: 1.5rem;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+            <span style="font-size: 0.75rem; font-weight: 600; color: var(--revoxim-text-secondary); text-transform: uppercase; letter-spacing: 0.5px;">
+              Revenue Distribution Breakdown
+            </span>
+            <span style="font-size: 0.75rem; color: var(--revoxim-text-tertiary); font-family: monospace;">
+              100% = {{ targetCurrency }} {{ (estimatedRevenue || 0) | number:'1.2-2' }}
+              <span *ngIf="isCrossCurrency && convertedRevenueInCostCurrency !== null" style="color: #00c896; margin-left: 4px;">
+                (≈ {{ costCurrency }} {{ convertedRevenueInCostCurrency | number:'1.2-2' }})
+              </span>
+            </span>
+          </div>
+
+          <!-- Multi-segment progress bar -->
+          <div style="height: 12px; border-radius: 6px; background: rgba(255,255,255,0.06); display: flex; overflow: hidden; margin-bottom: 10px; box-shadow: inset 0 1px 3px rgba(0,0,0,0.5);">
+            <div *ngIf="costOfGoodsPct > 0" [style.width.%]="costOfGoodsPct" style="background: #3b82f6; transition: width 0.3s ease;" title="Goods: {{ costOfGoodsPct | number:'1.1-1' }}%"></div>
+            <div *ngIf="freightPct > 0" [style.width.%]="freightPct" style="background: #a855f7; transition: width 0.3s ease;" title="Freight: {{ freightPct | number:'1.1-1' }}%"></div>
+            <div *ngIf="otherExpensesPct > 0" [style.width.%]="otherExpensesPct" style="background: #f59e0b; transition: width 0.3s ease;" title="Duties & Fees: {{ otherExpensesPct | number:'1.1-1' }}%"></div>
+            <div *ngIf="netProfitPct > 0" [style.width.%]="netProfitPct" style="background: #22c55e; transition: width 0.3s ease;" title="Net Profit: {{ netProfitPct | number:'1.1-1' }}%"></div>
+          </div>
+
+          <!-- Legend with values & percentages -->
+          <div style="display: flex; gap: 1.5rem; flex-wrap: wrap; font-size: 0.78rem;">
+            <div style="display: flex; align-items: center; gap: 6px;">
+              <span style="width: 8px; height: 8px; border-radius: 2px; background: #3b82f6; display: inline-block;"></span>
+              <span style="color: var(--revoxim-text-tertiary);">Goods:</span>
+              <strong style="color: #f1f5f9; font-family: monospace;">{{ costCurrency }} {{ goodsCostAmount | number:'1.0-0' }} ({{ costOfGoodsPct | number:'1.1-1' }}%)</strong>
+            </div>
+            <div style="display: flex; align-items: center; gap: 6px;">
+              <span style="width: 8px; height: 8px; border-radius: 2px; background: #a855f7; display: inline-block;"></span>
+              <span style="color: var(--revoxim-text-tertiary);">Freight:</span>
+              <strong style="color: #f1f5f9; font-family: monospace;">{{ costCurrency }} {{ freightCostAmount | number:'1.0-0' }} ({{ freightPct | number:'1.1-1' }}%)</strong>
+            </div>
+            <div style="display: flex; align-items: center; gap: 6px;">
+              <span style="width: 8px; height: 8px; border-radius: 2px; background: #f59e0b; display: inline-block;"></span>
+              <span style="color: var(--revoxim-text-tertiary);">Duties & Fees:</span>
+              <strong style="color: #f1f5f9; font-family: monospace;">{{ costCurrency }} {{ otherExpensesAmount | number:'1.0-0' }} ({{ otherExpensesPct | number:'1.1-1' }}%)</strong>
+            </div>
+            <div style="display: flex; align-items: center; gap: 6px; margin-left: auto;">
+              <span style="width: 8px; height: 8px; border-radius: 2px; background: #22c55e; display: inline-block;"></span>
+              <span style="color: #4ade80; font-weight: 600;">Net Profit:</span>
+              <strong style="color: #4ade80; font-family: monospace;">{{ costCurrency }} {{ currentEffectiveProfit | number:'1.0-0' }} ({{ netProfitPct | number:'1.1-1' }}%)</strong>
+            </div>
           </div>
         </div>
 
         <!-- Margin Alert Warning -->
-        <div *ngIf="showMarginAlert" style="background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 8px; padding: 1rem; margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.75rem;">
-          <span style="font-size: 1.25rem;">⚠️</span>
-          <span style="color: #F05454; font-size: 0.9rem; font-weight: 500;">
-            Live Margin Today: {{ liveMarginPercentage | number:'1.2-2' }}% vs estimated {{ marginPercentage | number:'1.2-2' }}%. Currency has moved against you — you may be shipping at a loss.
+        <div *ngIf="showMarginAlert" style="background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.25); border-radius: 8px; padding: 1rem; margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.75rem;">
+          <span style="color: #ef4444; display: flex;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path>
+              <line x1="12" y1="9" x2="12" y2="13"></line>
+              <line x1="12" y1="17" x2="12.01" y2="17"></line>
+            </svg>
+          </span>
+          <span style="color: #f87171; font-size: 0.88rem; font-weight: 500;">
+            Live Margin Today: {{ liveMarginPercentage | number:'1.2-2' }}% vs forecast {{ forecastMarginPercentage | number:'1.2-2' }}%. Currency has moved against you — monitor FX settlement risk.
           </span>
         </div>
 
-        <!-- Inline Cost Form -->
+        <!-- Inline Cost Form (when editingCosts === true) -->
         <div *ngIf="editingCosts" style="background: #0f1115; border: 1px solid var(--revoxim-border); border-radius: 8px; padding: 1.5rem;" (click)="$event.stopPropagation()">
-          <h4 style="font-size: 0.9rem; margin: 0 0 1rem 0; color: var(--revoxim-text-primary); border-bottom: 1px solid var(--revoxim-border); padding-bottom: 0.5rem;">Itemized Deal Costs</h4>
+          <h4 style="font-size: 0.88rem; font-weight: 600; margin: 0 0 1rem 0; color: var(--revoxim-text-primary); border-bottom: 1px solid var(--revoxim-border); padding-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 0.5px;">
+            Edit Deal Expenses & Supplier Invoices
+          </h4>
 
-          <!-- Currency & FX Rate Row -->
-          <div style="display: flex; gap: 1rem; margin-bottom: 1.5rem; align-items: flex-end;">
-            <div style="width: 180px;">
-              <label style="font-size: 0.75rem; color: var(--revoxim-text-tertiary); margin-bottom: 0.4rem; display: block;">Currency</label>
-              <select [(ngModel)]="costsForm.currency" class="form-input" style="width: 100%; background: #1a1d24; border: 1px solid var(--revoxim-border); border-radius: 4px; padding: 6px; color: #ffffff; appearance: auto;">
-                <option *ngFor="let curr of costCurrencies" [value]="curr" style="background: #1a1d24; color: #ffffff;">{{ curr }}</option>
-              </select>
+          <!-- Currency & FX Controls (1-Step Automatic Workflow) -->
+          <div style="margin-bottom: 1.25rem; background: rgba(255, 255, 255, 0.02); border: 1px solid var(--revoxim-border); border-radius: 8px; padding: 12px 16px;">
+            <div style="display: flex; gap: 1.25rem; align-items: center; justify-content: space-between; flex-wrap: wrap;">
+              
+              <!-- Left side: Currency Selector & Exchange Rate -->
+              <div style="display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;">
+                
+                <!-- Cost Currency Dropdown -->
+                <div style="min-width: 160px;">
+                  <label style="font-size: 0.72rem; color: var(--revoxim-text-tertiary); margin-bottom: 0.35rem; display: block; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600;">
+                    Cost Currency
+                  </label>
+                  <select [(ngModel)]="costsForm.currency" (ngModelChange)="currencyChange.emit($event)" 
+                          class="form-input" 
+                          style="width: 100%; background: #15181e; border: 1px solid var(--revoxim-border); border-radius: 6px; padding: 7px 10px; color: #ffffff; font-size: 0.85rem; font-weight: 600; appearance: auto; cursor: pointer;">
+                    <option *ngFor="let curr of costCurrencies" [value]="curr" style="background: #15181e; color: #ffffff;">{{ curr }}</option>
+                  </select>
+                </div>
+
+                <!-- Exchange Rate Input (Shown only when cross-currency) -->
+                <div *ngIf="costsForm.currency !== (product?.target_currency || 'USD')" style="min-width: 220px;">
+                  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
+                    <label style="font-size: 0.72rem; color: var(--revoxim-text-tertiary); text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600;">
+                      FX Rate (1 {{ product?.target_currency || 'USD' }})
+                    </label>
+                    <span style="font-size: 0.68rem; color: #34d399; display: inline-flex; align-items: center; gap: 4px; font-weight: 500;">
+                      <span style="width: 5px; height: 5px; border-radius: 50%; background: #10b981;"></span>
+                      Live rate auto-applied
+                    </span>
+                  </div>
+                  <input type="number" step="0.000001" [(ngModel)]="costsForm['manual_fx_rate']" (ngModelChange)="manualFxChange.emit($event)" 
+                         placeholder="e.g. 129.97" 
+                         class="form-input" 
+                         style="width: 100%; background: #15181e; border: 1px solid var(--revoxim-border); border-radius: 6px; padding: 7px 10px; color: #ffffff; font-family: monospace; font-size: 0.85rem; font-weight: 600;"/>
+                </div>
+
+                <!-- Notice when same currency -->
+                <div *ngIf="costsForm.currency === (product?.target_currency || 'USD')" style="padding-top: 18px; display: flex; align-items: center; gap: 6px; color: #94a3b8; font-size: 0.78rem;">
+                  <span style="display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%; background: rgba(34, 197, 94, 0.15); color: #34d399;">✓</span>
+                  <span>Same currency as contract ({{ costsForm.currency }}) — no FX conversion needed</span>
+                </div>
+              </div>
+
+              <!-- Right side: Auto-conversion Badge & Reset Action -->
+              <div *ngIf="costsForm.currency !== (product?.target_currency || 'USD')" style="display: flex; align-items: center; gap: 10px; padding-top: 14px;">
+                <span style="display: inline-flex; align-items: center; gap: 5px; font-size: 0.72rem; background: rgba(56, 189, 248, 0.1); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 6px; padding: 4px 8px;">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                  </svg>
+                  Auto-converted to {{ costsForm.currency }}
+                </span>
+                <button type="button" (click)="resetCostAmounts.emit(); $event.stopPropagation()" 
+                        title="Revert expense items back to clean baseline" 
+                        style="background: transparent; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 6px; padding: 4px 10px; color: #94a3b8; font-size: 0.72rem; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; transition: all 0.2s;">
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                    <path d="M3 3v5h5"></path>
+                  </svg>
+                  Reset to Base
+                </button>
+              </div>
+
             </div>
-            <div style="width: 180px;">
-              <label style="font-size: 0.75rem; color: var(--revoxim-text-tertiary); margin-bottom: 0.4rem; display: block;">Manual FX Rate</label>
-              <input type="number" step="0.000001" [(ngModel)]="costsForm['manual_fx_rate']" placeholder="e.g. 83.5" class="form-input" style="width:100%; background:var(--revoxim-bg-inset); border:1px solid var(--revoxim-border); border-radius:4px; padding:6px; color:white;"/>
-            </div>
-            <div style="display: flex; flex-direction: column; gap: 4px;">
-              <button *ngIf="liveExchangeRate" (click)="useLiveRate.emit(); $event.stopPropagation()" style="background: rgba(0,200,150,0.1); border: 1px solid rgba(0,200,150,0.3); border-radius: 4px; padding: 5px 10px; color: #00c896; font-size: 0.75rem; font-weight: 600; cursor: pointer; white-space: nowrap;">
-                ⚡ Use Live Rate ({{ liveExchangeRate | number:'1.2-4' }})
-              </button>
-              <div *ngIf="liveExchangeRate" style="font-size: 0.65rem; color: var(--revoxim-text-tertiary);">Live rate from open exchange API</div>
-              <div *ngIf="!liveExchangeRate && costsForm.currency === (product?.target_currency || 'USD')" style="font-size: 0.7rem; color: var(--revoxim-text-tertiary);">Same currency — no FX needed</div>
+
+            <!-- Real-time Multi-Currency Conversion Info Bar -->
+            <div *ngIf="costsForm.currency !== (product?.target_currency || 'USD')" 
+                 style="margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.05); font-size: 0.75rem; color: #94a3b8; display: flex; gap: 1.5rem; flex-wrap: wrap; align-items: center;">
+              <span>
+                <strong>Buyer Pays:</strong> 
+                <span style="color: #f1f5f9; font-family: monospace;">{{ targetCurrency }} {{ (estimatedRevenue || 0) | number:'1.2-2' }}</span> 
+                <span style="color: #34d399; font-family: monospace; margin-left: 4px;">(≈ {{ costsForm.currency }} {{ ((estimatedRevenue || 0) * (costsForm['manual_fx_rate'] || liveExchangeRate || 1)) | number:'1.2-2' }})</span>
+              </span>
+              <span>
+                <strong>Total Expenses:</strong> 
+                <span style="color: #f1f5f9; font-family: monospace;">{{ costsForm.currency }} {{ formForecastTotal | number:'1.2-2' }}</span> 
+                <span style="color: #38bdf8; font-family: monospace; margin-left: 4px;">(≈ {{ targetCurrency }} {{ (formForecastTotal / (costsForm['manual_fx_rate'] || liveExchangeRate || 1)) | number:'1.2-2' }})</span>
+              </span>
+              <span>
+                <strong>Projected Profit:</strong> 
+                <span [style.color]="currentEffectiveProfit >= 0 ? '#4ade80' : '#f87171'" style="font-family: monospace; font-weight: 600;">
+                  {{ costsForm.currency }} {{ currentEffectiveProfit | number:'1.2-2' }}
+                </span>
+                <span *ngIf="currentEffectiveProfitInTargetCurrency !== null" [style.color]="currentEffectiveProfit >= 0 ? '#4ade80' : '#f87171'" style="font-family: monospace; margin-left: 4px; opacity: 0.85;">
+                  (≈ {{ targetCurrency }} {{ currentEffectiveProfitInTargetCurrency | number:'1.2-2' }})
+                </span>
+              </span>
             </div>
           </div>
 
-          <!-- Cost Table -->
+          <!-- Cost Table with Inputs for BOTH Initial Budget and Actual Invoices -->
           <div style="overflow-x: auto;">
             <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem;">
               <thead>
                 <tr style="border-bottom: 1px solid var(--revoxim-border);">
-                  <th style="text-align: left; padding: 8px 12px; font-size: 0.75rem; color: var(--revoxim-text-tertiary); font-weight: 600; width: 160px;">COST CATEGORY</th>
-                  <th style="text-align: left; padding: 8px 12px; font-size: 0.75rem; color: var(--revoxim-text-tertiary); font-weight: 600;">ESTIMATED</th>
-                  <th style="text-align: left; padding: 8px 12px; font-size: 0.75rem; color: #22c55e; font-weight: 600;">ACTUAL</th>
-                  <th style="text-align: right; padding: 8px 12px; font-size: 0.75rem; color: var(--revoxim-text-tertiary); font-weight: 600; width: 130px;">VARIANCE</th>
+                  <th style="text-align: left; padding: 10px 12px; font-size: 0.72rem; color: var(--revoxim-text-tertiary); font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; width: 220px;">EXPENSE ITEM</th>
+                  <th style="text-align: left; padding: 10px 12px; font-size: 0.72rem; color: #94a3b8; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; width: 170px;">INITIAL BUDGET</th>
+                  <th style="text-align: left; padding: 10px 12px; font-size: 0.72rem; color: #22c55e; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; width: 170px;">ACTUAL INVOICED</th>
+                  <th style="text-align: right; padding: 10px 12px; font-size: 0.72rem; color: var(--revoxim-text-tertiary); font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; width: 190px;">STATUS / VARIANCE</th>
                 </tr>
               </thead>
               <tbody>
                 <tr *ngFor="let line of costLines" style="border-bottom: 1px solid rgba(255,255,255,0.03);">
-                  <td style="padding: 6px 12px; color: var(--revoxim-text-secondary); font-size: 0.8rem;">{{ line.label }}</td>
-                  <td style="padding: 6px 12px; font-size: 0.85rem; color: #e2e8f0; font-family: monospace;">
-                    {{ (costsForm[line.key] || 0) | number:'1.2-2' }}
+                  <td style="padding: 10px 12px;">
+                    <div style="color: var(--revoxim-text-primary); font-size: 0.85rem; font-weight: 600;">{{ line.label }}</div>
+                    <div style="color: var(--revoxim-text-tertiary); font-size: 0.72rem;">{{ line.desc }}</div>
                   </td>
                   <td style="padding: 6px 8px;">
-                    <input type="number" step="0.01" [(ngModel)]="costsForm[line.actualKey]" class="form-input" style="width: 100%; max-width: 160px; background:rgba(34, 197, 94, 0.05); border:1px solid rgba(34, 197, 94, 0.2); border-radius:4px; padding:5px 8px; color:white; font-size: 0.85rem;"/>
+                    <input type="number" step="0.01" [(ngModel)]="costsForm[line.key]" (ngModelChange)="costItemChange.emit({ key: line.key, value: $event })" class="form-input" placeholder="0.00"
+                           style="width: 100%; max-width: 150px; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--revoxim-border); border-radius: 4px; padding: 5px 8px; color: white; font-size: 0.85rem; font-family: monospace;"/>
                   </td>
-                  <td style="padding: 6px 12px; text-align: right; font-size: 0.8rem; font-weight: 500;" [style.color]="getVarianceColor(getVariance(costsForm[line.key] || 0, costsForm[line.actualKey] || 0))">
-                    <span *ngIf="(costsForm[line.actualKey] || 0) > 0">
-                      {{ getVariance(costsForm[line.key] || 0, costsForm[line.actualKey] || 0) >= 0 ? '+' : '' }}{{ getVariance(costsForm[line.key] || 0, costsForm[line.actualKey] || 0) | number:'1.2-2' }}
-                      <span style="font-size: 0.7rem; opacity: 0.7;"> ({{ getVariancePercent(costsForm[line.key] || 0, costsForm[line.actualKey] || 0) >= 0 ? '+' : '' }}{{ getVariancePercent(costsForm[line.key] || 0, costsForm[line.actualKey] || 0) | number:'1.0-1' }}%)</span>
-                    </span>
-                    <span *ngIf="!((costsForm[line.actualKey] || 0) > 0)" style="color: var(--revoxim-text-tertiary);">—</span>
+                  <td style="padding: 6px 8px;">
+                    <input type="number" step="0.01" [(ngModel)]="costsForm[line.actualKey]" (ngModelChange)="costItemChange.emit({ key: line.actualKey, value: $event })" class="form-input" placeholder="0.00"
+                           style="width: 100%; max-width: 150px; background: rgba(34, 197, 94, 0.05); border: 1px solid rgba(34, 197, 94, 0.3); border-radius: 4px; padding: 5px 8px; color: white; font-size: 0.85rem; font-family: monospace;"/>
+                  </td>
+                  <td style="padding: 6px 12px; text-align: right; font-size: 0.8rem; font-weight: 500;">
+                    <ng-container [ngSwitch]="getItemBudgetStatus(costsForm[line.key], costsForm[line.actualKey]).type">
+                      <!-- Case 1: Unbudgeted invoice (Neutral, professional badge) -->
+                      <span *ngSwitchCase="'unbudgeted'" style="display: inline-flex; align-items: center; gap: 5px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.2); color: #94a3b8; border-radius: 4px; padding: 2px 7px; font-size: 0.72rem; font-weight: 500; font-family: monospace;">
+                        <span style="width: 5px; height: 5px; border-radius: 50%; background: #64748b;"></span>
+                        Invoiced: {{ costsForm[line.actualKey] | number:'1.2-2' }}
+                      </span>
+                      <!-- Case 2: Saved money -->
+                      <span *ngSwitchCase="'saved'" style="display: inline-flex; align-items: center; gap: 4px; background: rgba(34, 197, 94, 0.1); border: 1px solid rgba(34, 197, 94, 0.25); color: #4ade80; border-radius: 4px; padding: 2px 7px; font-size: 0.72rem; font-weight: 500; font-family: monospace;">
+                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                          <polyline points="20 6 9 17 4 12"></polyline>
+                        </svg>
+                        -{{ getItemBudgetStatus(costsForm[line.key], costsForm[line.actualKey]).amount | number:'1.2-2' }} Saved
+                      </span>
+                      <!-- Case 3: Over budget -->
+                      <span *ngSwitchCase="'over'" style="display: inline-flex; align-items: center; gap: 4px; background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.25); color: #fbbf24; border-radius: 4px; padding: 2px 7px; font-size: 0.72rem; font-weight: 500; font-family: monospace;">
+                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                          <line x1="12" y1="19" x2="12" y2="5"></line>
+                          <polyline points="5 12 12 5 19 12"></polyline>
+                        </svg>
+                        +{{ getItemBudgetStatus(costsForm[line.key], costsForm[line.actualKey]).amount | number:'1.2-2' }} Over
+                      </span>
+                      <!-- Case 4: Exact match -->
+                      <span *ngSwitchCase="'exact'" style="display: inline-flex; align-items: center; gap: 4px; background: rgba(34, 197, 94, 0.08); border: 1px solid rgba(34, 197, 94, 0.2); color: #4ade80; border-radius: 4px; padding: 2px 7px; font-size: 0.72rem; font-weight: 500;">
+                        <span style="width: 5px; height: 5px; border-radius: 50%; background: #22c55e;"></span>
+                        On Budget
+                      </span>
+                      <!-- Case 5: Awaiting bill -->
+                      <span *ngSwitchCase="'pending'" style="display: inline-flex; align-items: center; gap: 4px; color: var(--revoxim-text-tertiary); font-size: 0.72rem; opacity: 0.8;">
+                        <span style="width: 5px; height: 5px; border-radius: 50%; background: var(--revoxim-text-tertiary); opacity: 0.5;"></span>
+                        Pending
+                      </span>
+                      <span *ngSwitchDefault style="color: var(--revoxim-text-tertiary);">—</span>
+                    </ng-container>
                   </td>
                 </tr>
               </tbody>
               <tfoot>
                 <tr style="border-top: 2px solid var(--revoxim-border);">
-                  <td style="padding: 10px 12px; color: var(--revoxim-text-primary); font-weight: 600; font-size: 0.85rem;">TOTAL</td>
-                  <td style="padding: 10px 12px; color: var(--revoxim-text-primary); font-weight: 600; font-size: 0.85rem;">{{ costsForm.currency || 'USD' }} {{ totalCosts | number:'1.2-2' }}</td>
-                  <td style="padding: 10px 12px; color: #22c55e; font-weight: 600; font-size: 0.85rem;">
-                    <span *ngIf="hasActualCosts">{{ costsForm.currency || 'USD' }} {{ actualTotalCosts | number:'1.2-2' }}</span>
-                    <span *ngIf="!hasActualCosts" style="color: var(--revoxim-text-tertiary);">—</span>
+                  <td style="padding: 12px; color: var(--revoxim-text-primary); font-weight: 700; font-size: 0.82rem; letter-spacing: 0.5px; text-transform: uppercase;">
+                    TOTAL EXPENSES
                   </td>
-                  <td style="padding: 10px 12px; text-align: right; font-weight: 600; font-size: 0.85rem;" [style.color]="hasActualCosts ? getVarianceColor(getVariance(totalCosts, actualTotalCosts)) : 'inherit'">
-                    <span *ngIf="hasActualCosts">
-                      {{ getVariance(totalCosts, actualTotalCosts) >= 0 ? '+' : '' }}{{ getVariance(totalCosts, actualTotalCosts) | number:'1.2-2' }}
+                  <td style="padding: 12px; color: #94a3b8; font-weight: 600; font-size: 0.85rem; font-family: monospace;">
+                    {{ costsForm.currency || costCurrency }} {{ formEstimatedTotal | number:'1.2-2' }}
+                  </td>
+                  <td style="padding: 12px; color: #22c55e; font-weight: 600; font-size: 0.85rem; font-family: monospace;">
+                    <span *ngIf="formActualTotal > 0">{{ costsForm.currency || costCurrency }} {{ formActualTotal | number:'1.2-2' }}</span>
+                    <span *ngIf="formActualTotal === 0" style="color: var(--revoxim-text-tertiary);">—</span>
+                  </td>
+                  <td style="padding: 12px; text-align: right; font-size: 0.82rem;">
+                    <!-- Accurate Expense Variance vs Initial Plan -->
+                    <span *ngIf="formCostVariance > 0" 
+                          style="display: inline-flex; align-items: center; gap: 4px; background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.25); color: #fbbf24; border-radius: 4px; padding: 2px 7px; font-size: 0.72rem; font-weight: 500; font-family: monospace;">
+                      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="12" y1="19" x2="12" y2="5"></line>
+                        <polyline points="5 12 12 5 19 12"></polyline>
+                      </svg>
+                      +{{ formCostVariance | number:'1.2-2' }} vs plan
                     </span>
-                    <span *ngIf="!hasActualCosts" style="color: var(--revoxim-text-tertiary);">—</span>
+                    <span *ngIf="formCostVariance < 0" 
+                          style="display: inline-flex; align-items: center; gap: 4px; background: rgba(34, 197, 94, 0.1); border: 1px solid rgba(34, 197, 94, 0.25); color: #4ade80; border-radius: 4px; padding: 2px 7px; font-size: 0.72rem; font-weight: 500; font-family: monospace;">
+                      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="12" y1="5" x2="12" y2="19"></line>
+                        <polyline points="19 12 12 19 5 12"></polyline>
+                      </svg>
+                      -{{ (-formCostVariance) | number:'1.2-2' }} Saved
+                    </span>
+                    <span *ngIf="formCostVariance === 0" style="color: var(--revoxim-text-tertiary); font-size: 0.75rem;">
+                      On budget
+                    </span>
                   </td>
                 </tr>
               </tfoot>
             </table>
           </div>
 
+          <!-- Professional Settlement Summary Footer -->
+          <div style="margin-top: 1rem; padding: 10px 14px; background: rgba(255, 255, 255, 0.02); border: 1px solid var(--revoxim-border); border-radius: 8px; display: flex; align-items: center; justify-content: space-between; font-size: 0.8rem; flex-wrap: wrap; gap: 8px;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span style="width: 7px; height: 7px; border-radius: 50%;" [style.background]="currentEffectiveProfit >= 0 ? '#22c55e' : '#ef4444'"></span>
+              <span style="color: var(--revoxim-text-tertiary);">Net Deal Margin:</span>
+              <strong [style.color]="currentEffectiveProfit >= 0 ? '#4ade80' : '#f87171'">{{ currentEffectiveMargin | number:'1.1-2' }}%</strong>
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span style="color: var(--revoxim-text-tertiary);">Projected Profit:</span>
+              <strong style="font-family: monospace; font-size: 0.88rem;" [style.color]="currentEffectiveProfit >= 0 ? '#4ade80' : '#f87171'">
+                {{ currentEffectiveProfit >= 0 ? '+' : '' }}{{ costCurrency }} {{ currentEffectiveProfit | number:'1.2-2' }}
+                <span *ngIf="isCrossCurrency && currentEffectiveProfitInTargetCurrency !== null" style="font-size: 0.78rem; opacity: 0.85; margin-left: 4px;">
+                  (≈ {{ currentEffectiveProfitInTargetCurrency >= 0 ? '+' : '' }}{{ targetCurrency }} {{ currentEffectiveProfitInTargetCurrency | number:'1.2-2' }})
+                </span>
+              </strong>
+            </div>
+          </div>
+
           <!-- Other Costs Description -->
           <div *ngIf="(costsForm.other_costs || 0) > 0 || (costsForm.actual_other_costs || 0) > 0" style="margin-top: 0.75rem;">
-            <label style="font-size: 0.75rem; color: var(--revoxim-text-tertiary); margin-bottom: 0.4rem; display: block;">Other Costs Description</label>
+            <label style="font-size: 0.72rem; color: var(--revoxim-text-tertiary); margin-bottom: 0.4rem; display: block; text-transform: uppercase; letter-spacing: 0.5px;">Other Costs Description</label>
             <input type="text" [(ngModel)]="costsForm.other_costs_description" placeholder="Describe other costs..." class="form-input" style="width:100%; max-width: 400px; background:var(--revoxim-bg-inset); border:1px solid var(--revoxim-border); border-radius:4px; padding:6px 8px; color:white; font-size: 0.85rem;"/>
           </div>
 
           <div style="display: flex; justify-content: flex-end; margin-top: 1.5rem; gap: 1rem;">
             <button class="btn-secondary" (click)="toggleEdit.emit()">Cancel</button>
-            <button class="btn-primary" (click)="save.emit()" [disabled]="savingCosts" style="background: var(--revoxim-teal); border: none; border-radius: 8px; padding: 8px 16px; font-weight: 600; color: #0F1117;">
+            <button class="btn-primary" (click)="save.emit()" [disabled]="savingCosts" style="background: var(--revoxim-teal); border: none; border-radius: 8px; padding: 8px 16px; font-weight: 600; color: #0F1117; cursor: pointer;">
               {{ savingCosts ? 'Saving...' : 'Save Costs' }}
             </button>
           </div>
         </div>
+
+        <!-- Read-Only Cost Breakdown Table (when editingCosts === false && hasCostsEntered) -->
+        <div *ngIf="!editingCosts && hasCostsEntered" style="background: rgba(255,255,255,0.02); border: 1px solid var(--revoxim-border); border-radius: 8px; padding: 1.25rem;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+            <h4 style="font-size: 0.82rem; font-weight: 600; margin: 0; color: var(--revoxim-text-primary); text-transform: uppercase; letter-spacing: 0.5px;">
+              Itemized Expenses & Supplier Invoices
+            </h4>
+            <span style="font-size: 0.72rem; color: var(--revoxim-text-tertiary); text-transform: uppercase; letter-spacing: 0.5px;">
+              Currency: {{ costCurrency }}
+            </span>
+          </div>
+
+          <div style="overflow-x: auto;">
+            <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem;">
+              <thead>
+                <tr style="border-bottom: 1px solid var(--revoxim-border);">
+                  <th style="text-align: left; padding: 10px 12px; font-size: 0.72rem; color: var(--revoxim-text-tertiary); font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; width: 220px;">EXPENSE ITEM</th>
+                  <th style="text-align: left; padding: 10px 12px; font-size: 0.72rem; color: #94a3b8; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; width: 170px;">INITIAL BUDGET</th>
+                  <th style="text-align: left; padding: 10px 12px; font-size: 0.72rem; color: #22c55e; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; width: 170px;">ACTUAL INVOICED</th>
+                  <th style="text-align: right; padding: 10px 12px; font-size: 0.72rem; color: var(--revoxim-text-tertiary); font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; width: 190px;">STATUS / VARIANCE</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let line of costLines" style="border-bottom: 1px solid rgba(255,255,255,0.03);">
+                  <td style="padding: 10px 12px;">
+                    <div style="color: var(--revoxim-text-primary); font-size: 0.85rem; font-weight: 600;">{{ line.label }}</div>
+                    <div style="color: var(--revoxim-text-tertiary); font-size: 0.72rem;">{{ line.desc }}</div>
+                  </td>
+                  <td style="padding: 10px 12px; font-size: 0.85rem; color: #e2e8f0; font-family: monospace;">
+                    {{ (dealCosts?.[line.key] || 0) | number:'1.2-2' }}
+                  </td>
+                  <td style="padding: 10px 12px; font-size: 0.85rem; font-family: monospace;">
+                    <span *ngIf="(dealCosts?.[line.actualKey] || 0) > 0" style="color: #22c55e; font-weight: 500;">
+                      {{ (dealCosts?.[line.actualKey] || 0) | number:'1.2-2' }}
+                    </span>
+                    <span *ngIf="!(dealCosts?.[line.actualKey] > 0) && (dealCosts?.[line.key] > 0)" style="color: var(--revoxim-text-tertiary); font-style: italic; font-size: 0.75rem;">
+                      Awaiting bill
+                    </span>
+                    <span *ngIf="!(dealCosts?.[line.actualKey] > 0) && !(dealCosts?.[line.key] > 0)" style="color: var(--revoxim-text-tertiary);">
+                      —
+                    </span>
+                  </td>
+                  <td style="padding: 10px 12px; text-align: right; font-size: 0.8rem; font-weight: 500;">
+                    <ng-container [ngSwitch]="getItemBudgetStatus(dealCosts?.[line.key], dealCosts?.[line.actualKey]).type">
+                      <!-- Case 1: Unbudgeted invoice (Neutral, professional badge) -->
+                      <span *ngSwitchCase="'unbudgeted'" style="display: inline-flex; align-items: center; gap: 5px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.2); color: #94a3b8; border-radius: 4px; padding: 2px 7px; font-size: 0.72rem; font-weight: 500; font-family: monospace;">
+                        <span style="width: 5px; height: 5px; border-radius: 50%; background: #64748b;"></span>
+                        Invoiced: {{ dealCosts?.[line.actualKey] | number:'1.2-2' }}
+                      </span>
+                      <!-- Case 2: Saved money -->
+                      <span *ngSwitchCase="'saved'" style="display: inline-flex; align-items: center; gap: 4px; background: rgba(34, 197, 94, 0.1); border: 1px solid rgba(34, 197, 94, 0.25); color: #4ade80; border-radius: 4px; padding: 2px 7px; font-size: 0.72rem; font-weight: 500; font-family: monospace;">
+                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                          <polyline points="20 6 9 17 4 12"></polyline>
+                        </svg>
+                        -{{ getItemBudgetStatus(dealCosts?.[line.key], dealCosts?.[line.actualKey]).amount | number:'1.2-2' }} Saved
+                      </span>
+                      <!-- Case 3: Over budget -->
+                      <span *ngSwitchCase="'over'" style="display: inline-flex; align-items: center; gap: 4px; background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.25); color: #fbbf24; border-radius: 4px; padding: 2px 7px; font-size: 0.72rem; font-weight: 500; font-family: monospace;">
+                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                          <line x1="12" y1="19" x2="12" y2="5"></line>
+                          <polyline points="5 12 12 5 19 12"></polyline>
+                        </svg>
+                        +{{ getItemBudgetStatus(dealCosts?.[line.key], dealCosts?.[line.actualKey]).amount | number:'1.2-2' }} Over
+                      </span>
+                      <!-- Case 4: Exact match -->
+                      <span *ngSwitchCase="'exact'" style="display: inline-flex; align-items: center; gap: 4px; background: rgba(34, 197, 94, 0.08); border: 1px solid rgba(34, 197, 94, 0.2); color: #4ade80; border-radius: 4px; padding: 2px 7px; font-size: 0.72rem; font-weight: 500;">
+                        <span style="width: 5px; height: 5px; border-radius: 50%; background: #22c55e;"></span>
+                        On Budget
+                      </span>
+                      <!-- Case 5: Awaiting bill -->
+                      <span *ngSwitchCase="'pending'" style="display: inline-flex; align-items: center; gap: 4px; color: var(--revoxim-text-tertiary); font-size: 0.72rem; opacity: 0.8;">
+                        <span style="width: 5px; height: 5px; border-radius: 50%; background: var(--revoxim-text-tertiary); opacity: 0.5;"></span>
+                        Pending
+                      </span>
+                      <span *ngSwitchDefault style="color: var(--revoxim-text-tertiary);">—</span>
+                    </ng-container>
+                  </td>
+                </tr>
+              </tbody>
+              <tfoot>
+                <tr style="border-top: 2px solid var(--revoxim-border);">
+                  <td style="padding: 12px; color: var(--revoxim-text-primary); font-weight: 700; font-size: 0.82rem; letter-spacing: 0.5px; text-transform: uppercase;">
+                    TOTAL EXPENSES
+                  </td>
+                  <td style="padding: 12px; color: #94a3b8; font-weight: 600; font-size: 0.85rem; font-family: monospace;">
+                    {{ costCurrency }} {{ totalCosts | number:'1.2-2' }}
+                  </td>
+                  <td style="padding: 12px; color: #22c55e; font-weight: 600; font-size: 0.85rem; font-family: monospace;">
+                    <span *ngIf="hasActualCosts">{{ costCurrency }} {{ actualTotalCosts | number:'1.2-2' }}</span>
+                    <span *ngIf="!hasActualCosts" style="color: var(--revoxim-text-tertiary);">—</span>
+                  </td>
+                  <td style="padding: 12px; text-align: right; font-size: 0.82rem;">
+                    <!-- Accurate Expense Variance vs Initial Plan -->
+                    <span *ngIf="hasActualCosts && totalCostVariance > 0" 
+                          style="display: inline-flex; align-items: center; gap: 4px; background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.25); color: #fbbf24; border-radius: 4px; padding: 2px 7px; font-size: 0.72rem; font-weight: 500; font-family: monospace;">
+                      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="12" y1="19" x2="12" y2="5"></line>
+                        <polyline points="5 12 12 5 19 12"></polyline>
+                      </svg>
+                      +{{ totalCostVariance | number:'1.2-2' }} vs plan
+                    </span>
+                    <span *ngIf="hasActualCosts && totalCostVariance < 0" 
+                          style="display: inline-flex; align-items: center; gap: 4px; background: rgba(34, 197, 94, 0.1); border: 1px solid rgba(34, 197, 94, 0.25); color: #4ade80; border-radius: 4px; padding: 2px 7px; font-size: 0.72rem; font-weight: 500; font-family: monospace;">
+                      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="12" y1="5" x2="12" y2="19"></line>
+                        <polyline points="19 12 12 19 5 12"></polyline>
+                      </svg>
+                      -{{ (-totalCostVariance) | number:'1.2-2' }} Saved
+                    </span>
+                    <span *ngIf="hasActualCosts && totalCostVariance === 0" style="color: var(--revoxim-text-tertiary); font-size: 0.75rem;">
+                      On budget
+                    </span>
+                    <span *ngIf="!hasActualCosts" style="color: var(--revoxim-text-tertiary); font-size: 0.75rem;">
+                      Awaiting bills
+                    </span>
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+
+          <!-- Professional Settlement Summary Footer -->
+          <div style="margin-top: 1rem; padding: 10px 14px; background: rgba(255, 255, 255, 0.02); border: 1px solid var(--revoxim-border); border-radius: 8px; display: flex; align-items: center; justify-content: space-between; font-size: 0.8rem; flex-wrap: wrap; gap: 8px;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span style="width: 7px; height: 7px; border-radius: 50%;" [style.background]="currentEffectiveProfit >= 0 ? '#22c55e' : '#ef4444'"></span>
+              <span style="color: var(--revoxim-text-tertiary);">Net Deal Margin:</span>
+              <strong [style.color]="currentEffectiveProfit >= 0 ? '#4ade80' : '#f87171'">{{ currentEffectiveMargin | number:'1.1-2' }}%</strong>
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span style="color: var(--revoxim-text-tertiary);">Net Profit:</span>
+              <strong style="font-family: monospace; font-size: 0.88rem;" [style.color]="currentEffectiveProfit >= 0 ? '#4ade80' : '#f87171'">
+                {{ currentEffectiveProfit >= 0 ? '+' : '' }}{{ costCurrency }} {{ currentEffectiveProfit | number:'1.2-2' }}
+                <span *ngIf="isCrossCurrency && currentEffectiveProfitInTargetCurrency !== null" style="font-size: 0.78rem; opacity: 0.85; margin-left: 4px;">
+                  (≈ {{ currentEffectiveProfitInTargetCurrency >= 0 ? '+' : '' }}{{ targetCurrency }} {{ currentEffectiveProfitInTargetCurrency | number:'1.2-2' }})
+                </span>
+              </strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Empty state when no costs entered yet -->
+        <div *ngIf="!editingCosts && !hasCostsEntered" style="text-align: center; padding: 2rem; background: rgba(255,255,255,0.02); border: 1px dashed var(--revoxim-border); border-radius: 8px;">
+          <div style="width: 40px; height: 40px; border-radius: 8px; background: rgba(56, 189, 248, 0.1); color: #38bdf8; display: flex; align-items: center; justify-content: center; margin: 0 auto 0.75rem auto;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="20" x2="18" y2="10"></line>
+              <line x1="12" y1="20" x2="12" y2="4"></line>
+              <line x1="6" y1="20" x2="6" y2="14"></line>
+            </svg>
+          </div>
+          <div style="color: var(--revoxim-text-primary); font-weight: 600; font-size: 0.95rem; margin-bottom: 0.25rem;">No Expenses Recorded</div>
+          <div style="color: var(--revoxim-text-tertiary); font-size: 0.8rem; margin-bottom: 1rem;">Track freight, cargo insurance, inspection, and customs duties to monitor net deal margin.</div>
+          <button class="btn-primary" (click)="toggleEdit.emit(); $event.stopPropagation()" style="background: var(--revoxim-teal); border: none; border-radius: 6px; padding: 6px 14px; font-size: 0.8rem; font-weight: 600; color: #0F1117; cursor: pointer;">
+            Enter Planned Expenses
+          </button>
+        </div>
+
       </div>
     </div>
   </div>

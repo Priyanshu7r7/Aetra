@@ -1,0 +1,72 @@
+<div class="cargo-wrap" *ngIf="product">
+
+  <!-- TOP CARD: SINGLE-SOURCE ROUTE TRACKER & LIVE B/L TIMELINE -->
+  <section class="cargo-card">
+    <div class="cargo-head">
+      <div>
+        <span class="cargo-eyebrow">Vessel Route &amp; Live Tracking · Single Source for B/L</span>
+        <h2 class="cargo-title">
+          {{ originName || product.origin_country || 'Origin' }} → {{ destName || product.destination_country || 'Destination' }}
+        </h2>
+      </div>
+
+      <div class="bl-link-bar">
+        <input type="text"
+               class="bl-input mono"
+               [ngModel]="localBl"
+               (ngModelChange)="onBlInput($event)"
+               placeholder="Enter Bill of Lading / AWB Number..." />
+        <button type="button"
+                class="tos-btn-primary"
+                [disabled]="isLinkingShipment || !localBl.trim()"
+                (click)="linkShipment.emit()">
+          {{ isLinkingShipment ? 'Syncing…' : (activeShipment ? 'Refresh Tracking' : 'Link Shipment') }}
+        </button>
+      </div>
+    </div>
+
+    <!-- Clean Geospatial Vector Route -->
+    <div class="route-strip">
+      <div class="port-node">
+        <span class="port-label">Port of Loading</span>
+        <strong class="mono">{{ product.loading_port || product.origin_country || 'POL' }}</strong>
+      </div>
+
+      <div class="route-arc">
+        <span class="route-mode">{{ product.transport_mode || 'Sea Freight' }}</span>
+        <svg viewBox="0 0 280 24" class="arc-svg" fill="none">
+          <line x1="10" y1="12" x2="270" y2="12" stroke="currentColor" stroke-opacity="0.22" stroke-width="2" stroke-dasharray="4 4"/>
+          <line x1="10" y1="12" [attr.x2]="activeShipment ? 160 : 50" y2="12" stroke="currentColor" stroke-width="2.5"/>
+          <circle cx="10" cy="12" r="4" fill="currentColor"/>
+          <circle [attr.cx]="activeShipment ? 160 : 50" cy="12" r="5" fill="currentColor"/>
+          <circle cx="270" cy="12" r="4" stroke="currentColor" stroke-width="2"/>
+        </svg>
+        <span class="route-hint" *ngIf="!activeShipment">
+          {{ currentStage >= 5 ? 'Enter BL number above to activate live container telemetry' : 'Tracking activates once carrier issues Bill of Lading (Phase 5)' }}
+        </span>
+      </div>
+
+      <div class="port-node right">
+        <span class="port-label">Port of Discharge</span>
+        <strong class="mono">{{ product.destination_port || product.destination_country || 'POD' }}</strong>
+      </div>
+    </div>
+
+    <div *ngIf="activeShipment" class="timeline-box">
+      <app-shipment-timeline [shipment]="activeShipment"></app-shipment-timeline>
+    </div>
+  </section>
+
+  <!-- DEDICATED FULL-WIDTH PARTIAL SHIPMENTS, CARGO & CONTAINER SPEC -->
+  <section class="cargo-specs-wrap">
+    <app-shipment-details-accordion
+      [isExpanded]="true"
+      [product]="product"
+      [hideBlInput]="true"
+      [externalBlNumber]="localBl"
+      (blAwbLoaded)="onBlInput($event)"
+      (shipmentChange)="shipmentChange.emit($event)">
+    </app-shipment-details-accordion>
+  </section>
+
+</div>

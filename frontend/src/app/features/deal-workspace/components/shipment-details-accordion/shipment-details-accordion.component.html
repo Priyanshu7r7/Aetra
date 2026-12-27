@@ -4,78 +4,122 @@
       <span class="accordion-icon">🚢</span>
       <span class="accordion-title">Shipment Details</span>
     </div>
-    <div class="header-center">
-      <div class="auto-save-indicator" *ngIf="savingStatus !== 'idle'">
+    
+    <div class="header-center shipments-tabs" *ngIf="isExpanded && shipments.length > 0" (click)="$event.stopPropagation()">
+      <button type="button" class="shipment-tab" *ngFor="let ship of shipments; let i = index" 
+           [class.active]="selectedShipmentIndex === i && !isCreatingNew"
+           (click)="selectShipment(i)"
+           [attr.aria-selected]="selectedShipmentIndex === i && !isCreatingNew">
+        <span class="tab-indicator" [class.active-dot]="selectedShipmentIndex === i && !isCreatingNew"></span>
+        <span class="tab-title">Shipment {{ ship.shipment_code || (i + 1) }}</span>
+        <span class="tab-qty-pill" *ngIf="ship.shipment_qty">
+          {{ ship.shipment_qty | number }} {{ product.estimated_qty_unit || 'Units' }}
+        </span>
+      </button>
+      <button type="button" class="shipment-tab new-tab" [class.active]="isCreatingNew" (click)="startNewShipment()" title="Add Partial Shipment"
+           [attr.aria-selected]="isCreatingNew">
+        <span class="new-tab-plus">+</span>
+        <span class="tab-title">Split Shipment</span>
+      </button>
+    </div>
+
+    <div class="header-right">
+      <div class="auto-save-indicator" *ngIf="savingStatus !== 'idle'" style="margin-right: 15px;">
         <span *ngIf="savingStatus === 'saving'" class="spinner"></span>
         <span *ngIf="savingStatus === 'saved'" class="saved-tick">✓ Saved</span>
         <span *ngIf="savingStatus === 'error'" class="error-text">Error saving</span>
       </div>
-    </div>
-    <div class="header-right">
       <div class="accordion-chevron">▾</div>
     </div>
   </div>
 
   <div class="accordion-body">
-    <div class="accordion-inner-content">
+    <div class="accordion-inner-content" [class.tab-transitioning]="isSwitchingTab">
+      <div class="shipment-ledger-banner" *ngIf="isExpanded && shipments.length > 0">
+        <div class="ledger-info">
+          <strong>Master Deal Quantity</strong>
+          <span>{{ product.estimated_qty | number }} {{ product.estimated_qty_unit }}</span>
+        </div>
+        <div class="ledger-info" [class.warning]="remainingQty < 0">
+          <strong>Remaining Unallocated</strong>
+          <span>{{ remainingQty | number:'1.0-2' }} {{ product.estimated_qty_unit }}</span>
+        </div>
+        <div class="ledger-info" style="flex: 2; display: flex; flex-direction: column; margin-left: 1rem;">
+          <strong>Fulfillment Progress</strong>
+          <div style="display: flex; align-items: center; gap: 0.5rem; margin-top: 4px;">
+            <div class="progress-track-bar">
+              <div [style.width]="(((product.estimated_qty || 0) - remainingQty) / (product.estimated_qty || 1) * 100) + '%'" style="height: 100%; background: var(--revoxim-teal); border-radius: 4px;"></div>
+            </div>
+            <span style="font-size: 0.8rem; color: var(--revoxim-text-secondary);">{{ (((product.estimated_qty || 0) - remainingQty) / (product.estimated_qty || 1) * 100) | number:'1.0-0' }}%</span>
+          </div>
+        </div>
+        <div class="ledger-actions" style="margin-left: auto;">
+          <button *ngIf="!isCreatingNew" (click)="deleteShipment()" class="btn-danger btn-sm">
+            <i class="fa fa-trash"></i> Delete Partial Shipment
+          </button>
+        </div>
+      </div>
+
       <p class="accordion-hint">These fields are used on Commercial Invoice, Packing List, Certificate of Origin, and Shipping Instructions. Fill them once shipment is booked.</p>
       
       <div class="form-grid">
+        <!-- Commercial Allocation Row -->
+        <div class="form-group full-width" style="background: rgba(39, 201, 126, 0.05); padding: 16px; border-radius: 8px; border: 1px dashed var(--revoxim-teal); margin-bottom: 0.5rem;">
+          <label style="color: var(--revoxim-teal);">Commercial Shipment Quantity (Allocation)</label>
+          <div style="display: flex; gap: 0.5rem; align-items: center; margin-top: 0.5rem;">
+            <input type="number" [(ngModel)]="formModel.shipment_qty" [ngModelOptions]="{standalone: true}" placeholder="Enter allocated quantity for this shipment" class="revoxim-input" style="flex: 1; border-color: var(--revoxim-teal); font-weight: bold; font-size: 1.1rem; padding: 0.8rem;">
+            <div style="background: var(--revoxim-bg-card); border: 1px solid var(--revoxim-border); padding: 0.8rem 1.2rem; border-radius: 6px; font-weight: bold; color: var(--revoxim-text-primary);">
+              {{ product.estimated_qty_unit }}
+            </div>
+          </div>
+          <small style="color: var(--revoxim-text-secondary); margin-top: 0.5rem; display: block;">This defines how much of the Master Deal ({{ product.estimated_qty }} {{ product.estimated_qty_unit }}) is fulfilled by this shipment.</small>
+        </div>
+
+        <!-- Row 0 -->
+        <div class="form-group full-width">
+          <label>Mode of Transport</label>
+          <app-custom-select name="transport_mode" [(ngModel)]="formModel.transport_mode" (ngModelChange)="onTransportModeChange()" [ngModelOptions]="{standalone: true}" [options]="TRANSPORT_MODES"></app-custom-select>
+        </div>
+        <div class="form-group">
+          <label>PO / Contract Number</label>
+          <input type="text" [(ngModel)]="formModel.purchase_order_ref" [ngModelOptions]="{standalone: true}" appNormalizeInput="code" style="text-transform: uppercase;" placeholder="Optional" class="revoxim-input">
+        </div>
+        <div class="form-group">
+          <label>VGM Method</label>
+          <app-custom-select name="vgm_method" [(ngModel)]="formModel.vgm_method" [ngModelOptions]="{standalone: true}" [options]="VGM_METHODS"></app-custom-select>
+        </div>
+
         <!-- Row 1 -->
         <div class="form-group">
-          <label>Vessel Name</label>
-          <input type="text" [(ngModel)]="formModel.vessel_name"  placeholder="e.g. MSC ANNA" class="revoxim-input">
+          <label>Vessel / Flight Name</label>
+          <input type="text" [(ngModel)]="formModel.vessel_name" [ngModelOptions]="{standalone: true}" appNormalizeInput="entity" placeholder="e.g. MSC ANNA or Flight BA123" class="revoxim-input">
         </div>
         <div class="form-group">
           <label>Voyage Number</label>
-          <input type="text" [(ngModel)]="formModel.voyage_number"  placeholder="e.g. V.114N" class="revoxim-input">
+          <input type="text" [(ngModel)]="formModel.voyage_number" [ngModelOptions]="{standalone: true}" appNormalizeInput="code" style="text-transform: uppercase;" placeholder="e.g. V.114N" class="revoxim-input">
         </div>
 
         <!-- Row 2 -->
-        <div class="form-group">
-          <label>Container Number</label>
-          <input type="text" [(ngModel)]="formModel.container_number"  placeholder="e.g. MSCU1234567" class="revoxim-input">
-        </div>
-        <div class="form-group">
-          <label>Seal Number</label>
-          <input type="text" [(ngModel)]="formModel.seal_no"  placeholder="e.g. 8945612" class="revoxim-input">
-        </div>
-
-        <!-- Row 3 -->
-        <div class="form-group">
-          <label>Container Type</label>
-          <select [(ngModel)]="formModel.container_type"  class="revoxim-input">
-            <option value="20GP">20GP</option>
-            <option value="40GP">40GP</option>
-            <option value="40HC">40HC</option>
-            <option value="LCL">LCL</option>
-            <option value="Air">Air</option>
-          </select>
-        </div>
-        <div class="form-group">
+        <div class="form-group full-width" *ngIf="!hideBlInput">
           <label>BL / AWB Number</label>
-          <input type="text" [(ngModel)]="formModel.bl_awb_number"  placeholder="e.g. MSCUAB123456" class="revoxim-input">
+          <input type="text" [(ngModel)]="formModel.bl_awb_number" [ngModelOptions]="{standalone: true}" appNormalizeInput="compact_code" style="text-transform: uppercase;" placeholder="e.g. MSCUAB123456" class="revoxim-input">
         </div>
 
         <!-- Row 4 -->
         <div class="form-group weight-group">
           <div class="weight-input">
             <label>Gross Weight</label>
-            <input type="number" [(ngModel)]="formModel.gross_weight"  class="revoxim-input">
+            <input type="number" [(ngModel)]="formModel.gross_weight" (ngModelChange)="syncDownToLineItem()" [ngModelOptions]="{standalone: true}" class="revoxim-input">
           </div>
           <div class="weight-unit">
             <label>&nbsp;</label>
-            <select [(ngModel)]="formModel.weight_unit"  class="revoxim-input">
-              <option value="MT">MT</option>
-              <option value="KG">KG</option>
-              <option value="LBS">LBS</option>
-            </select>
+            <app-custom-select name="weight_unit" [(ngModel)]="formModel.weight_unit" (ngModelChange)="onWeightUnitChange()" [ngModelOptions]="{standalone: true}" [options]="WEIGHT_UNITS"></app-custom-select>
           </div>
         </div>
         <div class="form-group weight-group">
           <div class="weight-input">
             <label>Net Weight</label>
-            <input type="number" [(ngModel)]="formModel.net_weight"  class="revoxim-input">
+            <input type="number" [(ngModel)]="formModel.net_weight" (ngModelChange)="syncDownToLineItem()" [ngModelOptions]="{standalone: true}" class="revoxim-input">
           </div>
           <div class="weight-unit" style="visibility: hidden;">
             <label>&nbsp;</label>
@@ -86,56 +130,474 @@
         <!-- Row 5 -->
         <div class="form-group">
           <label>Total Packages</label>
-          <input type="number" [(ngModel)]="formModel.total_packages"  class="revoxim-input">
+          <input type="number" [(ngModel)]="formModel.total_packages" (ngModelChange)="syncDownToLineItem()" [ngModelOptions]="{standalone: true}" class="revoxim-input">
         </div>
         <div class="form-group">
           <label>Package Type</label>
-          <input type="text" [(ngModel)]="formModel.package_type"  placeholder="e.g. 50kg PP Bags" class="revoxim-input">
+          <app-custom-select name="package_type" [(ngModel)]="formModel.package_type" (ngModelChange)="onHeaderPackageTypeChange()" [ngModelOptions]="{standalone: true}" [options]="pkgTypes"></app-custom-select>
+          <input *ngIf="formModel.package_type === 'Custom'" type="number" class="revoxim-input" [(ngModel)]="formModel.custom_tare_kg" (ngModelChange)="onHeaderCustomTareChange()" [ngModelOptions]="{standalone: true}" placeholder="Tare kg/unit" style="height: 28px; margin-top: 4px; width: 100%; font-size: 0.72rem; border-color: #f59e0b;" title="Declared Tare Weight (KG) per package unit" />
         </div>
 
         <!-- Row 6 -->
         <div class="form-group full-width">
           <label>Shipping Marks</label>
-          <textarea [(ngModel)]="formModel.shipping_marks"  rows="3" class="revoxim-input"></textarea>
+          <textarea [(ngModel)]="formModel.shipping_marks" [ngModelOptions]="{standalone: true}" appNormalizeInput="code" style="text-transform: uppercase;" rows="3" class="revoxim-input"></textarea>
+        </div>
+
+        <!-- Row 6b: Per-Shipment Identification / Batch / Ear-Tag Traceability -->
+        <div class="form-group full-width">
+          <app-shipment-traceability
+            [hsCode]="product.hs_code || ''"
+            [productId]="product.id || null"
+            [shipmentId]="isCreatingNew ? null : (shipments[selectedShipmentIndex]?.id || null)"
+            [shipmentQty]="+formModel.shipment_qty || 0"
+            [qtyUnit]="product.estimated_qty_unit || ''"
+            [isCreatingNew]="isCreatingNew"
+            [(mode)]="formModel.traceability_mode"
+            [(refValue)]="formModel.traceability_ref"
+            [(meta)]="formModel.traceability_meta"
+            (manifestUploaded)="loadShipments(selectedShipmentIndex); shipmentChange.emit()">
+          </app-shipment-traceability>
         </div>
 
         <!-- Row 7 -->
         <div class="form-group full-width">
           <label>Notify Party Name</label>
-          <input type="text" [(ngModel)]="formModel.notify_party_name"  class="revoxim-input">
+          <input type="text" [(ngModel)]="formModel.notify_party_name" [ngModelOptions]="{standalone: true}" appNormalizeInput="entity" class="revoxim-input">
         </div>
 
         <!-- Row 8 -->
         <div class="form-group full-width">
           <label>Notify Party Address</label>
-          <textarea [(ngModel)]="formModel.notify_party_address"  rows="2" class="revoxim-input"></textarea>
+          <textarea [(ngModel)]="formModel.notify_party_address" [ngModelOptions]="{standalone: true}" appNormalizeInput="sentence" rows="2" class="revoxim-input"></textarea>
+        </div>
+
+        <!-- Row 8b: Also Notify Party (Destination Customs Broker) -->
+        <div class="form-group full-width">
+          <label>Also Notify Party (Destination Customs Broker / Agent)</label>
+          <input type="text" [(ngModel)]="formModel.also_notify_name" [ngModelOptions]="{standalone: true}" appNormalizeInput="entity" placeholder="e.g. Apex Customs Broker LAX (Leave empty for default carrier agent)" class="revoxim-input">
+        </div>
+
+        <div class="form-group full-width" *ngIf="formModel.also_notify_name">
+          <label>Also Notify Party Address & Contact</label>
+          <textarea [(ngModel)]="formModel.also_notify_address" [ngModelOptions]="{standalone: true}" appNormalizeInput="sentence" rows="2" placeholder="Suite 200, Harbor Blvd, Long Beach, CA (Attn: Import Ops / +1-310-555-0199)" class="revoxim-input"></textarea>
         </div>
 
         <div class="form-group full-width">
           <label>Notify Party Bank (or L/C Bank)</label>
-          <input type="text" [(ngModel)]="formModel.bank_name" placeholder="e.g. Standard Chartered Bank, LC Ref..." class="revoxim-input">
+          <input type="text" [(ngModel)]="formModel.bank_name" [ngModelOptions]="{standalone: true}" appNormalizeInput="entity" placeholder="e.g. Standard Chartered Bank, LC Ref..." class="revoxim-input">
         </div>
 
         <!-- Row 9 -->
         <div class="form-group">
           <label>CBM (optional)</label>
-          <input type="number" [(ngModel)]="formModel.cbm"  class="revoxim-input">
+          <input type="number" [(ngModel)]="formModel.cbm" (ngModelChange)="syncDownToLineItem()" [ngModelOptions]="{standalone: true}" class="revoxim-input">
         </div>
         <div class="form-group">
           <label>Dimensions (cm)</label>
-          <input type="text" [(ngModel)]="formModel.dimensions_cm" placeholder="e.g. 120x80x100" class="revoxim-input">
+          <input type="text" [(ngModel)]="formModel.dimensions_cm" [ngModelOptions]="{standalone: true}" placeholder="e.g. 120x80x100" class="revoxim-input">
+        </div>
+
+        <!-- Row 10: Dangerous Goods & IMDG Declaration -->
+        <div class="form-group full-width dg-classification-panel">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.85rem;">
+            <label class="dg-title-label">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color: #f59e0b;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+              Cargo Hazard Classification (IMDG / IATA DGR)
+            </label>
+            <span class="dg-helper-note">Controls Box 15 in Shipping Instructions</span>
+          </div>
+
+          <!-- 2-Way Segmented Selector -->
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 1rem;">
+            <button type="button"
+              (click)="setHazardous(false)"
+              class="dg-choice-btn"
+              [class.active-safe]="!formModel.is_hazardous">
+              <svg *ngIf="!formModel.is_hazardous" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              Non-Hazardous (Standard Cargo)
+            </button>
+            <button type="button"
+              (click)="setHazardous(true)"
+              class="dg-choice-btn"
+              [class.active-hazard]="formModel.is_hazardous">
+              <svg *ngIf="formModel.is_hazardous" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              Hazardous / Dangerous Goods (DG)
+            </button>
+          </div>
+
+          <!-- Expandable DG Specification Fields when Hazardous is selected -->
+          <div *ngIf="formModel.is_hazardous" class="animate-fadein" style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem; padding-top: 0.75rem; border-top: 1px dashed rgba(239, 68, 68, 0.3);">
+            <div>
+              <label style="font-size: 0.75rem; color: #fca5a5; font-weight: 600; margin-bottom: 0.3rem; display: block;">
+                UN Number <span style="color: #ef4444;">*</span>
+              </label>
+              <input [(ngModel)]="formModel.un_number" [ngModelOptions]="{standalone: true}" appNormalizeInput="compact_code" placeholder="e.g. UN 3481, UN 1993" class="revoxim-input" style="border-color: rgba(239, 68, 68, 0.4); font-family: monospace; text-transform: uppercase;">
+            </div>
+            <div>
+              <label style="font-size: 0.75rem; color: #fca5a5; font-weight: 600; margin-bottom: 0.3rem; display: block;">
+                IMDG Class / Division <span style="color: #ef4444;">*</span>
+              </label>
+              <select [(ngModel)]="formModel.imdg_class" [ngModelOptions]="{standalone: true}" class="revoxim-input" style="height: 42px; border-color: rgba(239, 68, 68, 0.4); background: #1e293b; color: #fff;">
+                <option value="">Select IMDG Class</option>
+                <option value="Class 1: Explosives">Class 1: Explosives</option>
+                <option value="Class 2.1: Flammable Gas">Class 2.1: Flammable Gas</option>
+                <option value="Class 2.2: Non-Flammable Gas">Class 2.2: Non-Flammable Gas</option>
+                <option value="Class 2.3: Toxic Gas">Class 2.3: Toxic Gas</option>
+                <option value="Class 3: Flammable Liquid">Class 3: Flammable Liquid</option>
+                <option value="Class 4.1: Flammable Solid">Class 4.1: Flammable Solid</option>
+                <option value="Class 4.2: Spontaneously Combustible">Class 4.2: Spontaneously Combustible</option>
+                <option value="Class 4.3: Dangerous When Wet">Class 4.3: Dangerous When Wet</option>
+                <option value="Class 5.1: Oxidizer">Class 5.1: Oxidizer</option>
+                <option value="Class 5.2: Organic Peroxide">Class 5.2: Organic Peroxide</option>
+                <option value="Class 6.1: Toxic">Class 6.1: Toxic</option>
+                <option value="Class 8: Corrosive">Class 8: Corrosive</option>
+                <option value="Class 9: Miscellaneous DG">Class 9: Miscellaneous DG (Batteries/Equipment)</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size: 0.75rem; color: #fca5a5; font-weight: 600; margin-bottom: 0.3rem; display: block;">
+                Packing Group
+              </label>
+              <select [(ngModel)]="formModel.packing_group" [ngModelOptions]="{standalone: true}" class="revoxim-input" style="height: 42px; border-color: rgba(239, 68, 68, 0.4); background: #1e293b; color: #fff;">
+                <option value="">N/A (Not Applicable)</option>
+                <option value="I">PG I — Great Danger</option>
+                <option value="II">PG II — Medium Danger</option>
+                <option value="III">PG III — Minor Danger</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size: 0.75rem; color: #fca5a5; font-weight: 600; margin-bottom: 0.3rem; display: block;">
+                24/7 Emergency Response Phone
+              </label>
+              <input [(ngModel)]="formModel.dg_emergency_contact" [ngModelOptions]="{standalone: true}" placeholder="e.g. +1-800-535-5053 (CHEMTREC)" class="revoxim-input" style="border-color: rgba(239, 68, 68, 0.4);">
+            </div>
+          </div>
         </div>
 
       </div>
       
+      <!-- Containers Dynamic Array -->
+      <div class="array-section-wrapper" style="margin-top: 2.5rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+          <h4 class="section-heading-row">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: #6366f1;"><rect x="2" y="7" width="20" height="10" rx="2" ry="2"></rect><line x1="2" y1="12" x2="22" y2="12"></line></svg>
+            Containers
+          </h4>
+          <button *ngIf="formModel.containers_data?.length > 0" type="button" class="btn-array-add" (click)="addContainer()">+ Add Container</button>
+        </div>
+
+        <!-- Empty State -->
+        <div *ngIf="!formModel.containers_data || formModel.containers_data.length === 0" class="array-empty-box">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom: 1rem; opacity: 0.25;"><rect x="2" y="7" width="20" height="10" rx="2" ry="2"></rect><line x1="2" y1="12" x2="22" y2="12"></line></svg>
+          <div class="array-empty-title">No containers added yet</div>
+          <div class="array-empty-sub">FCL or LCL shipments require container assignment</div>
+          <button type="button" class="btn-array-add" (click)="addContainer()">+ Add First Container</button>
+        </div>
+
+        <!-- Data Grid -->
+        <div *ngIf="formModel.containers_data?.length > 0" class="containers-grid-card">
+          <div *ngFor="let container of formModel.containers_data; let i = index; let last = last; trackBy: trackByIndex" 
+               style="padding: 1.25rem; position: relative;"
+               [style.border-bottom]="!last ? '1px solid var(--revoxim-border)' : 'none'">
+            
+            <div style="display: grid; grid-template-columns: 1.5fr 1.5fr 1fr 1.5fr 40px; gap: 1rem; align-items: flex-end;">
+              <div>
+                <label class="micro-field-label">{{ isLivestockContainer(container.type) ? 'Vessel Pen / Bay ID' : 'Container No.' }}</label>
+                <input type="text" class="revoxim-input" [(ngModel)]="container.container_no" [ngModelOptions]="{standalone: true}" appNormalizeInput="compact_code" [placeholder]="isLivestockContainer(container.type) ? 'e.g. PEN-DECK3-A1' : 'e.g. MSCU1234567'" style="height: 36px; margin: 0; text-transform: uppercase;" />
+              </div>
+              
+              <div>
+                <label class="micro-field-label">{{ isLivestockContainer(container.type) ? 'Quarantine / Vet Seal No.' : 'Seal No.' }}</label>
+                <input type="text" class="revoxim-input" [(ngModel)]="container.seal_no" [ngModelOptions]="{standalone: true}" appNormalizeInput="code" [placeholder]="isLivestockContainer(container.type) ? 'e.g. VET-IN-77610' : 'Seal'" style="height: 36px; margin: 0; text-transform: uppercase;" />
+              </div>
+              
+              <div>
+                <label class="micro-field-label">Tare Wt (kg)</label>
+                <input type="number" class="revoxim-input" [(ngModel)]="container.tare_weight" [ngModelOptions]="{standalone: true}" [readonly]="isLivestockContainer(container.type)" [placeholder]="isLivestockContainer(container.type) ? '0 (Deck Pen)' : 'kg'" style="height: 36px; margin: 0;" />
+              </div>
+              
+              <div>
+                <label class="micro-field-label">Type</label>
+                <app-custom-select name="container_type_{{i}}" [(ngModel)]="container.type" (ngModelChange)="onContainerTypeChange(container)" [ngModelOptions]="{standalone: true}" [options]="CONTAINER_TYPES" style="height: 36px; margin: 0;"></app-custom-select>
+              </div>
+              
+              <button type="button" class="btn-icon-remove" (click)="removeContainer(i)" title="Remove Container">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+              </button>
+            </div>
+            
+          </div>
+        </div>
+      </div>
+
+      <!-- Line Items Dynamic Array -->
+      <div class="array-section-wrapper" style="margin-top: 2rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+          <h4 class="section-heading-row">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: #6366f1;"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+            Cargo Line Items
+          </h4>
+          <button *ngIf="formModel.line_items?.length > 0" type="button" class="btn-array-add" (click)="addLineItem()">+ Add Line Item</button>
+        </div>
+
+        <!-- Real-Time Cargo Validation Summary Banner -->
+        <div *ngIf="validationSummary.blocks.length > 0 || validationSummary.warnings.length > 0"
+             style="margin-bottom: 1rem; padding: 0.75rem 1rem; border-radius: 8px; font-size: 0.78rem;"
+             [style.background]="validationSummary.blocks.length > 0 ? 'rgba(239, 68, 68, 0.1)' : 'rgba(245, 158, 11, 0.1)'"
+             [style.border]="validationSummary.blocks.length > 0 ? '1px solid rgba(239, 68, 68, 0.25)' : '1px solid rgba(245, 158, 11, 0.25)'">
+          <div style="font-weight: 700; margin-bottom: 0.35rem; display: flex; align-items: center; gap: 0.4rem;"
+               [style.color]="validationSummary.blocks.length > 0 ? '#fca5a5' : '#fde68a'">
+            <span>{{ validationSummary.blocks.length > 0 ? '🛑 Cargo Validation Blocks' : '⚠️ Cargo Packaging & Payload Advisory' }}</span>
+          </div>
+          <div *ngFor="let b of validationSummary.blocks" style="color: #fca5a5; margin-left: 0.5rem; margin-bottom: 0.2rem;">
+            • {{ b }}
+          </div>
+          <div *ngFor="let w of validationSummary.warnings" style="color: #fde68a; margin-left: 0.5rem; margin-bottom: 0.2rem;">
+            • {{ w }}
+          </div>
+        </div>
+
+        <!-- Empty State -->
+        <div *ngIf="!formModel.line_items || formModel.line_items.length === 0" class="array-empty-box">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom: 1rem; opacity: 0.25;"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+          <div class="array-empty-title">No cargo line items added</div>
+          <div class="array-empty-sub">Add items to specify weights, packages, and dimensions</div>
+          <button type="button" class="btn-array-add" (click)="addLineItem()">+ Add First Line Item</button>
+        </div>
+
+        <!-- Data Grid -->
+        <div *ngIf="formModel.line_items?.length > 0" style="display: flex; flex-direction: column; gap: 0.75rem;">
+          
+          <div *ngFor="let item of formModel.line_items; let i = index; trackBy: trackByIndex" class="line-item-card">
+
+            <!-- Card Header -->
+            <div class="line-item-header">
+              <div style="display: flex; align-items: center; gap: 0.6rem;">
+                <span class="line-item-title">Line Item #{{ i + 1 }}</span>
+                <span *ngIf="getLineAnomaly(item).isAnomaly"
+                      style="font-size: 0.65rem; padding: 0.15rem 0.45rem; border-radius: 4px; font-weight: 600; display: inline-flex; align-items: center; gap: 0.25rem;"
+                      [style.background]="getLineAnomaly(item).severity === 'BLOCK' ? 'rgba(239, 68, 68, 0.2)' : 'rgba(245, 158, 11, 0.2)'"
+                      [style.color]="getLineAnomaly(item).severity === 'BLOCK' ? '#fca5a5' : '#fde68a'"
+                      [style.border]="getLineAnomaly(item).severity === 'BLOCK' ? '1px solid rgba(239, 68, 68, 0.4)' : '1px solid rgba(245, 158, 11, 0.4)'">
+                  ⚠️ Gross Anomaly
+                </span>
+                <span *ngIf="getLineOverload(item).isOverloaded"
+                      style="font-size: 0.65rem; padding: 0.15rem 0.45rem; border-radius: 4px; font-weight: 600; background: rgba(99, 102, 241, 0.2); color: #c7d2fe; border: 1px solid rgba(99, 102, 241, 0.4); display: inline-flex; align-items: center; gap: 0.25rem;">
+                  📦 Overloaded Container
+                </span>
+              </div>
+              <button type="button" class="btn-line-remove" (click)="removeLineItem(i)">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                Remove
+              </button>
+            </div>
+
+            <!-- Row 1: Container | Marks & Nos | Description -->
+            <div style="display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,1.5fr) minmax(0,2.5fr); gap: 1rem; padding: 0.85rem 1rem 0.5rem;">
+              <div>
+                <label class="micro-field-label">Container</label>
+                <app-custom-select name="line_item_container_{{i}}" [(ngModel)]="item.container_no" [ngModelOptions]="{standalone: true}" [options]="dynamicContainerOptions" style="height: 34px; margin: 0; min-width: 0; width: 100%;"></app-custom-select>
+              </div>
+              <div>
+                <label class="micro-field-label">Marks &amp; Nos.</label>
+                <input type="text" class="revoxim-input" [(ngModel)]="item.shipping_marks" [ngModelOptions]="{standalone: true}" appNormalizeInput="code" placeholder="e.g. PO# 12345" style="height: 34px; margin: 0; min-width: 0; width: 100%; text-transform: uppercase;" />
+              </div>
+              <div>
+                <label class="micro-field-label">Description of Goods</label>
+                <input type="text" class="revoxim-input" [(ngModel)]="item.description" [ngModelOptions]="{standalone: true}" appNormalizeInput="title" placeholder="Cargo description" style="height: 34px; margin: 0; min-width: 0; width: 100%;" />
+              </div>
+            </div>
+
+            <!-- Row 2 (Commodity Deal: KG, MT, Grams, LBS) -->
+            <div *ngIf="isCommodityDeal" style="display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,155px) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,75px); gap: 0.75rem; padding: 0.5rem 1rem 0.85rem;">
+              <div>
+                <label class="micro-field-label">Package Type</label>
+                <app-custom-select name="line_item_pkg_type_{{i}}" [(ngModel)]="item.pkg_type" (ngModelChange)="autoSumTotals()" [ngModelOptions]="{standalone: true}" [options]="pkgTypes" style="height: 34px; margin: 0; min-width: 0; width: 100%;"></app-custom-select>
+                <input *ngIf="item.pkg_type === 'Custom'" type="number" class="revoxim-input" [(ngModel)]="item.custom_tare_kg" (ngModelChange)="autoSumTotals()" [ngModelOptions]="{standalone: true}" placeholder="Tare kg/unit" style="height: 28px; margin-top: 4px; width: 100%; font-size: 0.72rem; border-color: #f59e0b;" title="Declared Tare Weight (KG) per package unit" />
+              </div>
+              <div>
+                <label class="micro-field-label" title="Individual bag or container size">Pack Size</label>
+                <div style="display: flex; gap: 4px; height: 34px;">
+                  <input type="number" class="revoxim-input" [(ngModel)]="item.units_per_pkg" (ngModelChange)="onPackSizeChange(item)" [ngModelOptions]="{standalone: true}" placeholder="e.g. 50" style="height: 34px; margin: 0; min-width: 0; flex: 1 1 55%;" />
+                  <div style="flex: 1 1 45%; min-width: 65px;">
+                    <app-custom-select name="line_item_pack_unit_{{i}}" [(ngModel)]="item.pack_size_unit" (ngModelChange)="onPackSizeUnitChange(item)" [ngModelOptions]="{standalone: true}" [options]="packSizeUnits" style="height: 34px; margin: 0; width: 100%;"></app-custom-select>
+                  </div>
+                </div>
+              </div>
+              <div>
+                <label class="micro-field-label">Total Packages</label>
+                <input type="number" class="revoxim-input" [(ngModel)]="item.pkgs" (ngModelChange)="onPackagesChange(item)" [ngModelOptions]="{standalone: true}" placeholder="e.g. 1000" style="height: 34px; margin: 0; min-width: 0; width: 100%;" />
+              </div>
+              <div>
+                <label class="micro-field-label">Gross ({{ currentWeightUnit }})</label>
+                <input type="number" class="revoxim-input" [(ngModel)]="item.gross_weight" (ngModelChange)="autoSumTotals()" [ngModelOptions]="{standalone: true}" placeholder="0.00"
+                       [style.borderColor]="getLineAnomaly(item).isAnomaly ? '#f59e0b' : ''"
+                       [style.boxShadow]="getLineAnomaly(item).isAnomaly ? '0 0 0 1px #f59e0b' : ''"
+                       style="height: 34px; margin: 0; min-width: 0; width: 100%;" />
+              </div>
+              <div>
+                <label class="micro-field-label">Net ({{ currentWeightUnit }})</label>
+                <input type="number" class="revoxim-input" [(ngModel)]="item.net_weight" (ngModelChange)="onNetWeightChange(item)" [ngModelOptions]="{standalone: true}" placeholder="0.00" style="height: 34px; margin: 0; min-width: 0; width: 100%;" />
+              </div>
+              <div>
+                <label class="micro-field-label">CBM</label>
+                <input type="number" class="revoxim-input" [(ngModel)]="item.cbm" (ngModelChange)="autoSumTotals()" [ngModelOptions]="{standalone: true}" placeholder="0.00" style="height: 34px; margin: 0; min-width: 0; width: 100%;" />
+              </div>
+            </div>
+
+            <!-- Row 2 (Manufactured / Piece Goods: Pieces, Units, Sets) -->
+            <div *ngIf="!isCommodityDeal" style="display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,95px) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,75px); gap: 0.75rem; padding: 0.5rem 1rem 0.85rem;">
+              <div>
+                <label class="micro-field-label">Package Type</label>
+                <app-custom-select name="line_item_pkg_type_{{i}}" [(ngModel)]="item.pkg_type" (ngModelChange)="autoSumTotals()" [ngModelOptions]="{standalone: true}" [options]="pkgTypes" style="height: 34px; margin: 0; min-width: 0; width: 100%;"></app-custom-select>
+                <input *ngIf="item.pkg_type === 'Custom'" type="number" class="revoxim-input" [(ngModel)]="item.custom_tare_kg" (ngModelChange)="autoSumTotals()" [ngModelOptions]="{standalone: true}" placeholder="Tare kg/unit" style="height: 28px; margin-top: 4px; width: 100%; font-size: 0.72rem; border-color: #f59e0b;" title="Declared Tare Weight (KG) per package unit" />
+              </div>
+              <div>
+                <label class="micro-field-label" title="Items inside each master carton/crate">Items / Pack</label>
+                <input type="number" class="revoxim-input" [(ngModel)]="item.units_per_pkg" (ngModelChange)="onPackSizeChange(item)" [ngModelOptions]="{standalone: true}" placeholder="e.g. 50" style="height: 34px; margin: 0; min-width: 0; width: 100%;" />
+              </div>
+              <div>
+                <label class="micro-field-label">Total Packages</label>
+                <input type="number" class="revoxim-input" [(ngModel)]="item.pkgs" (ngModelChange)="onPackagesChange(item)" [ngModelOptions]="{standalone: true}" placeholder="Pkgs" style="height: 34px; margin: 0; min-width: 0; width: 100%;" />
+              </div>
+              <div>
+                <label class="micro-field-label">Total {{ product.estimated_qty_unit || 'Units' }}</label>
+                <input type="number" class="revoxim-input" [(ngModel)]="item.quantity" (ngModelChange)="autoSumTotals()" [ngModelOptions]="{standalone: true}" placeholder="0" style="height: 34px; margin: 0; min-width: 0; width: 100%;" />
+              </div>
+              <div>
+                <label class="micro-field-label">Gross ({{ currentWeightUnit }})</label>
+                <input type="number" class="revoxim-input" [(ngModel)]="item.gross_weight" (ngModelChange)="autoSumTotals()" [ngModelOptions]="{standalone: true}" placeholder="0.00"
+                       [style.borderColor]="getLineAnomaly(item).isAnomaly ? '#f59e0b' : ''"
+                       [style.boxShadow]="getLineAnomaly(item).isAnomaly ? '0 0 0 1px #f59e0b' : ''"
+                       style="height: 34px; margin: 0; min-width: 0; width: 100%;" />
+              </div>
+              <div>
+                <label class="micro-field-label">Net ({{ currentWeightUnit }})</label>
+                <input type="number" class="revoxim-input" [(ngModel)]="item.net_weight" (ngModelChange)="autoSumTotals()" [ngModelOptions]="{standalone: true}" placeholder="0.00" style="height: 34px; margin: 0; min-width: 0; width: 100%;" />
+              </div>
+              <div>
+                <label class="micro-field-label">CBM</label>
+                <input type="number" class="revoxim-input" [(ngModel)]="item.cbm" (ngModelChange)="autoSumTotals()" [ngModelOptions]="{standalone: true}" placeholder="0.00" style="height: 34px; margin: 0; min-width: 0; width: 100%;" />
+              </div>
+            </div>
+
+            <!-- Inline Gross Weight Anomaly Alert Banner with 1-Click Fix -->
+            <div *ngIf="getLineAnomaly(item).isAnomaly"
+                 style="margin: 0.25rem 1rem 0.75rem; padding: 0.55rem 0.85rem; border-radius: 6px; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; transition: all 0.2s;"
+                 [style.background]="getLineAnomaly(item).severity === 'BLOCK' ? 'rgba(239, 68, 68, 0.12)' : 'rgba(245, 158, 11, 0.12)'"
+                 [style.border]="getLineAnomaly(item).severity === 'BLOCK' ? '1px solid rgba(239, 68, 68, 0.3)' : '1px solid rgba(245, 158, 11, 0.3)'">
+              <div style="display: flex; align-items: center; gap: 0.5rem; min-width: 0;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                     [style.color]="getLineAnomaly(item).severity === 'BLOCK' ? '#f87171' : '#fbbf24'">
+                  <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                  <line x1="12" y1="9" x2="12" y2="13"></line>
+                  <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                </svg>
+                <span style="font-size: 0.75rem; color: #fef3c7; line-height: 1.3;">
+                  {{ getLineAnomaly(item).message }}
+                </span>
+              </div>
+              <button *ngIf="getLineAnomaly(item).expectedDisplayGross !== undefined"
+                      type="button"
+                      (click)="fixGrossAnomaly(item)"
+                      style="background: #f59e0b; color: #1e1b4b; border: none; border-radius: 5px; padding: 0.35rem 0.75rem; font-size: 0.72rem; font-weight: 700; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 0.35rem; box-shadow: 0 2px 6px rgba(245, 158, 11, 0.3); transition: transform 0.1s;"
+                      onmouseover="this.style.transform='translateY(-1px)'"
+                      onmouseout="this.style.transform='translateY(0)'">
+                <span>⚡ Fix to {{ getLineAnomaly(item).expectedDisplayGross }} {{ currentWeightUnit }}</span>
+              </button>
+            </div>
+
+            <!-- Inline Container Overload Banner with 1-Click Auto-Split -->
+            <div *ngIf="getLineOverload(item).isOverloaded"
+                 style="margin: 0.25rem 1rem 0.75rem; padding: 0.55rem 0.85rem; border-radius: 6px; background: rgba(99, 102, 241, 0.12); border: 1px solid rgba(99, 102, 241, 0.3); display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; transition: all 0.2s;">
+              <div style="display: flex; align-items: center; gap: 0.5rem; min-width: 0;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#818cf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="1" y="3" width="15" height="13"></rect>
+                  <polygon points="16 8 20 8 23 11 23 16 16 16 8"></polygon>
+                  <circle cx="5.5" cy="18.5" r="2.5"></circle>
+                  <circle cx="18.5" cy="18.5" r="2.5"></circle>
+                </svg>
+                <span style="font-size: 0.75rem; color: #e0e7ff; line-height: 1.3;">
+                  {{ getLineOverload(item).message }}
+                </span>
+              </div>
+              <button type="button"
+                      (click)="autoSplitLine(i)"
+                      style="background: #6366f1; color: #ffffff; border: none; border-radius: 5px; padding: 0.35rem 0.75rem; font-size: 0.72rem; font-weight: 700; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 0.35rem; box-shadow: 0 2px 6px rgba(99, 102, 241, 0.3); transition: transform 0.1s;"
+                      onmouseover="this.style.transform='translateY(-1px)'"
+                      onmouseout="this.style.transform='translateY(0)'">
+                <span>⚡ Split into {{ getLineOverload(item).recommendedContainers }} Containers</span>
+              </button>
+            </div>
+
+          </div>
+        </div>
+      </div>
+      
       <!-- Save Button Row -->
-      <div style="margin-top: 1.5rem; display: flex; justify-content: flex-end;">
-        <button class="btn-elite" (click)="onSave()" [disabled]="savingStatus === 'saving'">
+      <div style="margin-top: 2.5rem; display: flex; justify-content: flex-end; padding-top: 1.5rem; border-top: 1px solid rgba(255,255,255,0.05);">
+        <button class="btn-elite" (click)="onSave()" [disabled]="savingStatus === 'saving'" style="padding: 0.75rem 2rem; font-size: 0.9rem; border-radius: 8px; box-shadow: 0 4px 12px rgba(99, 102, 241, 0.2); letter-spacing: 0.02em;">
           <span *ngIf="savingStatus === 'saving'" class="btn-spinner"></span>
-          {{ savingStatus === 'saving' ? 'Saving...' : 'Save Shipment Details' }}
+          {{ savingStatus === 'saving' ? 'Saving Details...' : 'Save Shipment Details' }}
         </button>
       </div>
 
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- PROFESSIONAL DELETE PARTIAL SHIPMENT CONFIRMATION MODAL   -->
+  <!-- ========================================================= -->
+  <div class="confirm-modal-backdrop" *ngIf="showDeleteConfirmModal" (click)="cancelDelete()">
+    <div class="confirm-modal-card" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+      <div class="confirm-modal-header">
+        <div class="confirm-modal-icon-wrap">
+          <svg class="warning-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+          </svg>
+        </div>
+        <div class="confirm-modal-text">
+          <h3 class="confirm-modal-title" id="deleteModalTitle">Delete Partial Shipment #{{ shipmentToDeleteNumber }}</h3>
+          <p class="confirm-modal-subtitle">Permanently remove this shipment slice from deal ledger</p>
+        </div>
+      </div>
+
+      <div class="confirm-modal-body">
+        <p class="confirm-modal-desc">
+          Are you sure you want to permanently delete this partial shipment?
+          <span *ngIf="shipmentToDeleteQty > 0">
+            Its allocated quantity of <strong>{{ shipmentToDeleteQty | number }} {{ product.estimated_qty_unit || 'Units' }}</strong> will be safely restored to the remaining unallocated balance.
+          </span>
+          This action cannot be undone.
+        </p>
+
+        <div class="confirm-modal-details" *ngIf="shipments[selectedShipmentIndex]">
+          <div class="detail-row">
+            <span class="detail-label">Shipment Target</span>
+            <span class="detail-val">Shipment #{{ shipmentToDeleteNumber }}</span>
+          </div>
+          <div class="detail-row" *ngIf="shipments[selectedShipmentIndex]?.port_of_loading || shipments[selectedShipmentIndex]?.port_of_discharge">
+            <span class="detail-label">Route</span>
+            <span class="detail-val">{{ shipments[selectedShipmentIndex]?.port_of_loading || 'Origin Port' }} → {{ shipments[selectedShipmentIndex]?.port_of_discharge || 'Destination Port' }}</span>
+          </div>
+          <div class="detail-row" *ngIf="shipments[selectedShipmentIndex]?.vessel_name">
+            <span class="detail-label">Vessel / Carrier</span>
+            <span class="detail-val">{{ shipments[selectedShipmentIndex]?.vessel_name }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="confirm-modal-actions">
+        <button type="button" class="btn-modal-cancel" (click)="cancelDelete()" [disabled]="isDeleting">
+          Cancel
+        </button>
+        <button type="button" class="btn-modal-delete" (click)="confirmDeleteShipment()" [disabled]="isDeleting">
+          <span class="btn-spinner" *ngIf="isDeleting"></span>
+          <span *ngIf="!isDeleting">Delete Shipment</span>
+          <span *ngIf="isDeleting">Deleting...</span>
+        </button>
+      </div>
     </div>
   </div>
 </div>

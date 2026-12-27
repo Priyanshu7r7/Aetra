@@ -1,8 +1,9 @@
 package repository
 
 import (
+	"errors"
 	"time"
-	
+
 	"exim-backend/internal/models"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -10,25 +11,28 @@ import (
 
 type ShipmentRepository interface {
 	CreateShipment(shipment *models.Shipment) error
+	CreateShipmentLineItem(lineItem *models.ShipmentLineItem) error
 	GetShipmentByID(shipmentID uint, firmID uint) (*models.Shipment, error)
 	GetShipmentByPublicID(publicID string, firmID uint) (*models.Shipment, error)
 	GetShipmentByBL(firmID uint, blNumber string) (*models.Shipment, error)
 	GetShipmentByProductID(productID uint) (*models.Shipment, error)
+	GetShipmentsByProductID(productID uint) ([]models.Shipment, error)
+	DeleteShipment(shipmentID uint, firmID uint) error
 	GetAllShipments(firmID uint) ([]models.Shipment, error)
 	AddShipmentEvent(event *models.ShipmentEvent) error
 	GetShipmentEvents(shipmentID uint) ([]models.ShipmentEvent, error)
 	UpdateShipmentStatus(shipment *models.Shipment) error
-	
+
 	// Upsert methods for live parsing
 	UpsertShipment(shipment *models.Shipment) error
 	UpsertContainer(container *models.ShipmentContainer) error
 	UpsertEvent(event *models.ShipmentEvent) error
-	
+
 	UpdateShipmentMMSI(shipmentID uint, mmsi string) error
 	GetActiveMMSIs() ([]string, error)
 	UpdateShipmentLocationByMMSI(mmsi string, lat float64, lng float64) error
 	UpdateTransportMode(shipmentID uint, mode string) error
-	
+
 	// Hot/Cold Tiering tracking methods
 	AppendTrackPoint(shipmentID uint, point []float64) error
 	AppendTrackPointByMMSI(mmsi string, point []float64) error
@@ -49,6 +53,10 @@ func (r *shipmentRepository) CreateShipment(shipment *models.Shipment) error {
 	return r.db.Create(shipment).Error
 }
 
+func (r *shipmentRepository) CreateShipmentLineItem(lineItem *models.ShipmentLineItem) error {
+	return r.db.Create(lineItem).Error
+}
+
 func (r *shipmentRepository) UpsertShipment(shipment *models.Shipment) error {
 	return r.db.Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "bl_number"}, {Name: "firm_id"}},
@@ -67,7 +75,7 @@ func (r *shipmentRepository) UpsertEvent(event *models.ShipmentEvent) error {
 	// For events, if an event with the same code exists for the container, update it (or ignore)
 	return r.db.Clauses(clause.OnConflict{
 		// Since we don't have a strict unique constraint on (shipment_id, container_id, event_code) in schema yet,
-		// we'll just check if it exists manually or rely on Gorm to insert. 
+		// we'll just check if it exists manually or rely on Gorm to insert.
 		// Actually, let's just create if it doesn't exist by querying first to be safe without schema migrations.
 		DoNothing: true,
 	}).Create(event).Error
@@ -98,7 +106,7 @@ func (r *shipmentRepository) UpdateShipmentLocationByMMSI(mmsi string, lat float
 func (r *shipmentRepository) UpdateTransportMode(shipmentID uint, mode string) error {
 	err := r.db.Model(&models.Shipment{}).Where("id = ?", shipmentID).Updates(map[string]interface{}{
 		"transport_mode": mode,
-		"vessel_mmsi":    "",  
+		"vessel_mmsi":    "",
 		"current_lat":    0,
 		"current_lng":    0,
 	}).Error
@@ -110,7 +118,7 @@ func (r *shipmentRepository) UpdateTransportMode(shipmentID uint, mode string) e
 
 func (r *shipmentRepository) GetShipmentByID(shipmentID uint, firmID uint) (*models.Shipment, error) {
 	var shipment models.Shipment
-	err := r.db.Preload("Containers").Preload("Events", func(db *gorm.DB) *gorm.DB {
+	err := r.db.Preload("LineItems").Preload("Containers").Preload("Events", func(db *gorm.DB) *gorm.DB {
 		return db.Order("occurred_at DESC")
 	}).Where("firm_id = ?", firmID).First(&shipment, shipmentID).Error
 	return &shipment, err
@@ -118,7 +126,7 @@ func (r *shipmentRepository) GetShipmentByID(shipmentID uint, firmID uint) (*mod
 
 func (r *shipmentRepository) GetShipmentByPublicID(publicID string, firmID uint) (*models.Shipment, error) {
 	var shipment models.Shipment
-	err := r.db.Preload("Containers").Preload("Events", func(db *gorm.DB) *gorm.DB {
+	err := r.db.Preload("LineItems").Preload("Containers").Preload("Events", func(db *gorm.DB) *gorm.DB {
 		return db.Order("occurred_at DESC")
 	}).Where("public_id = ? AND firm_id = ?", publicID, firmID).First(&shipment).Error
 	return &shipment, err
@@ -126,7 +134,7 @@ func (r *shipmentRepository) GetShipmentByPublicID(publicID string, firmID uint)
 
 func (r *shipmentRepository) GetShipmentByBL(firmID uint, blNumber string) (*models.Shipment, error) {
 	var shipment models.Shipment
-	err := r.db.Preload("Containers").Preload("Events", func(db *gorm.DB) *gorm.DB {
+	err := r.db.Preload("LineItems").Preload("Containers").Preload("Events", func(db *gorm.DB) *gorm.DB {
 		return db.Order("occurred_at DESC")
 	}).Where("firm_id = ? AND bl_number = ?", firmID, blNumber).First(&shipment).Error
 	return &shipment, err
@@ -134,10 +142,48 @@ func (r *shipmentRepository) GetShipmentByBL(firmID uint, blNumber string) (*mod
 
 func (r *shipmentRepository) GetShipmentByProductID(productID uint) (*models.Shipment, error) {
 	var shipment models.Shipment
-	err := r.db.Preload("Containers").Preload("Events", func(db *gorm.DB) *gorm.DB {
+	err := r.db.Preload("LineItems").Preload("Containers").Preload("Events", func(db *gorm.DB) *gorm.DB {
 		return db.Order("occurred_at DESC")
 	}).Where("product_id = ?", productID).First(&shipment).Error
 	return &shipment, err
+}
+
+func (r *shipmentRepository) GetShipmentsByProductID(productID uint) ([]models.Shipment, error) {
+	var shipments []models.Shipment
+	err := r.db.Preload("LineItems").Preload("Containers").Preload("Events", func(db *gorm.DB) *gorm.DB {
+		return db.Order("occurred_at DESC")
+	}).Where("product_id = ?", productID).Find(&shipments).Error
+	return shipments, err
+}
+
+func (r *shipmentRepository) DeleteShipment(shipmentID uint, firmID uint) error {
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		// 1. Delete associated line items
+		if err := tx.Where("shipment_id = ?", shipmentID).Delete(&models.ShipmentLineItem{}).Error; err != nil {
+			return err
+		}
+
+		// 2. Delete associated containers
+		if err := tx.Where("shipment_id = ?", shipmentID).Delete(&models.ShipmentContainer{}).Error; err != nil {
+			return err
+		}
+
+		// 3. Delete associated events
+		if err := tx.Where("shipment_id = ?", shipmentID).Delete(&models.ShipmentEvent{}).Error; err != nil {
+			return err
+		}
+
+		// 4. Delete the shipment itself ensuring firm_id matches
+		res := tx.Where("id = ? AND firm_id = ?", shipmentID, firmID).Delete(&models.Shipment{})
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			return errors.New("shipment not found or unauthorized")
+		}
+
+		return nil
+	})
 }
 
 func (r *shipmentRepository) GetAllShipments(firmID uint) ([]models.Shipment, error) {
@@ -197,7 +243,7 @@ func (r *shipmentRepository) GetTrackHistory(shipmentID uint) ([][]float64, erro
 	if err != nil {
 		return nil, err
 	}
-	
+
 	var result [][]float64
 	for _, p := range points {
 		result = append(result, []float64{p.Lat, p.Lng})
@@ -215,7 +261,7 @@ func (r *shipmentRepository) ClearTrackHistory(shipmentID uint, r2Key string) er
 func (r *shipmentRepository) GetShipmentsForArchival(daysOld int) ([]models.Shipment, error) {
 	var shipments []models.Shipment
 	cutoff := time.Now().AddDate(0, 0, -daysOld)
-	
+
 	// Terminal milestones: EMPTY_IN, GATE_OUT_POD, CUSTOMS_CLEARED, DISCHARGED
 	err := r.db.Where("current_milestone IN ?", []string{"EMPTY_IN", "GATE_OUT_POD", "CUSTOMS_CLEARED", "DISCHARGED"}).
 		Where("updated_at < ?", cutoff).

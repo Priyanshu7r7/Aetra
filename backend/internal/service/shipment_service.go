@@ -160,7 +160,7 @@ func (s *shipmentService) TrackShipment(firmID uint, productID *uint, blNumber s
 	}
 
 	// 2. If not found, simulate calling Terminal49 (The Simulator)
-	
+
 	// ---> NEW: Get the next available Terminal49 API key from our Thread-Safe Round-Robin Queue
 	currentApiKey := s.keyManager.GetNextKey()
 	log.Printf("[TERMINAL49 API] Using API Key: %s for tracking BL: %s", currentApiKey, blNumber)
@@ -175,7 +175,7 @@ func (s *shipmentService) TrackShipment(firmID uint, productID *uint, blNumber s
 		if err == nil {
 			req.Header.Add("Authorization", "Token "+currentApiKey)
 			req.Header.Add("Accept", "application/vnd.api+json")
-			
+
 			client := &http.Client{Timeout: 10 * time.Second}
 			res, err := client.Do(req)
 			if err == nil {
@@ -187,9 +187,9 @@ func (s *shipmentService) TrackShipment(firmID uint, productID *uint, blNumber s
 						if err == nil && parsedPayload != nil {
 							apiSuccess = true
 							log.Printf("[TERMINAL49 API] SUCCESS! Parsed live JSON payload for %s", blNumber)
-							
+
 							shipment, containers, events := MapToDatabaseModels(parsedPayload, firmID, productID, blNumber)
-							
+
 							// Upsert into DB
 							if err := s.repo.UpsertShipment(shipment); err == nil {
 								dbShipment, _ := s.repo.GetShipmentByBL(firmID, blNumber)
@@ -204,7 +204,7 @@ func (s *shipmentService) TrackShipment(firmID uint, productID *uint, blNumber s
 									}
 								}
 							}
-							
+
 						} else {
 							log.Printf("[TERMINAL49 API] JSON Parse Error: %v", err)
 						}
@@ -229,7 +229,7 @@ func (s *shipmentService) TrackShipment(firmID uint, productID *uint, blNumber s
 	publicID := "shp_" + uuid.New().String()[:8]
 	lfd := time.Now().AddDate(0, 0, rand.Intn(10)+2) // 2 to 12 days in future
 	now := time.Now()
-	
+
 	// Pre-generate container ID for simulator
 	containerNo := "MSKU" + uuid.New().String()[:7]
 
@@ -245,8 +245,8 @@ func (s *shipmentService) TrackShipment(firmID uint, productID *uint, blNumber s
 		CurrentMilestone: "OCEAN_TRANSIT", // In transit so Live Tracking field shows up
 		LastFreeDay:      &lfd,
 		CustomsStatus:    "CLEARED",
-		EstimatedArrival: &now, 
-		CurrentLat:       34.0522, 
+		EstimatedArrival: &now,
+		CurrentLat:       34.0522,
 		CurrentLng:       -118.2437,
 		WebhookActive:    true,
 	}
@@ -284,7 +284,7 @@ func (s *shipmentService) TrackShipment(firmID uint, productID *uint, blNumber s
 	for _, e := range events {
 		occAt := now.AddDate(0, 0, e.Days)
 		raw, _ := json.Marshal(map[string]string{"simulated": "true", "event": e.Code})
-		
+
 		evt := &models.ShipmentEvent{
 			ShipmentID:  newShipment.ID,
 			ContainerID: &container.ID,
@@ -300,9 +300,9 @@ func (s *shipmentService) TrackShipment(firmID uint, productID *uint, blNumber s
 	for i := 0; i <= 20; i++ {
 		// Linearly interpolate between Shanghai and LA
 		t := float64(i) / 20.0
-		lat := 31.2304 + (34.0522 - 31.2304) * t
-		lng := 121.4737 + (-118.2437 - 121.4737) * t
-		
+		lat := 31.2304 + (34.0522-31.2304)*t
+		lng := 121.4737 + (-118.2437-121.4737)*t
+
 		_ = s.repo.AppendTrackPoint(newShipment.ID, []float64{lat, lng})
 	}
 

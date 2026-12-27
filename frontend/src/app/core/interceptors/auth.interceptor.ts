@@ -19,14 +19,20 @@ export class AuthInterceptor implements HttpInterceptor {
 
   intercept(request: HttpRequest<any>, next: HttpHandler): Observable<HttpEvent<any>> {
     const token = this.authService.getToken();
-    if (token && !request.headers.has('Authorization')) {
+    const isAuthRoute = request.url.includes('/auth/');
+    const isShareRoute = request.url.includes('/share/');
+    const isExternalUrl = request.url.startsWith('https://open.er-api.com') ||
+                          (request.url.startsWith('http') && !request.url.includes('/api'));
+
+    if (token && !request.headers.has('Authorization') && !isAuthRoute && !isExternalUrl) {
       request = this.addToken(request, token);
     }
 
     return next.handle(request).pipe(
       catchError((error: HttpErrorResponse) => {
         // If we get a 401 Unauthorized, try to refresh the token
-        if (error.status === 401 && !request.url.includes('auth/login') && !request.url.includes('auth/logout') && !request.url.includes('auth/refresh')) {
+        // Skip auth endpoints and share routes to let components handle auth errors directly
+        if (error.status === 401 && !isAuthRoute && !isShareRoute) {
           return this.handle401Error(request, next);
         }
         return throwError(() => error);

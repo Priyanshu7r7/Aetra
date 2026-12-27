@@ -107,7 +107,7 @@ func (s *AirTrackingService) pollFlights() {
 			lng = shipment.CurrentLng + 0.1
 			if shipment.CurrentLat == 0 {
 				lat = 25.2532 // Dubai
-				lng = 55.3657 
+				lng = 55.3657
 			}
 		}
 

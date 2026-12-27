@@ -1,0 +1,65 @@
+<section class="stage-strip" *ngIf="product">
+
+  <!-- CLOSED DEAL STATE (STAGE 8+) -->
+  <div class="stage-card closed-card" *ngIf="viewingStageId >= 8; else activeProgressBar">
+    <div class="closed-left">
+      <div class="closed-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      </div>
+      <div>
+        <h2 class="closed-title">Deal Completed &amp; Paid</h2>
+        <p class="closed-sub">All 7 stages finished. Every verified PDF and shipment record is safely saved.</p>
+      </div>
+    </div>
+    <div class="closed-actions">
+      <button type="button" class="tos-btn-primary" (click)="viewClosedDocs.emit()">View All Documents</button>
+      <button type="button" class="tos-btn-secondary" (click)="exportDiary.emit()">Export Deal Summary PDF</button>
+    </div>
+  </div>
+
+  <!-- FULL-WIDTH 7-STAGE PROGRESS BAR -->
+  <ng-template #activeProgressBar>
+    <div class="stage-card">
+      <div class="stage-track" role="tablist" aria-label="Deal stages">
+        <ng-container *ngFor="let phase of pipelineStages; let last = last">
+          <button type="button"
+                  role="tab"
+                  [attr.aria-selected]="viewingStageId === phase.id"
+                  class="stage-pill"
+                  [class.completed]="currentPipelineStage > phase.id"
+                  [class.active]="currentPipelineStage === phase.id"
+                  [class.viewing]="viewingStageId === phase.id"
+                  [class.future]="currentPipelineStage < phase.id"
+                  (click)="stageSelected.emit(phase.id)">
+            <span class="stage-circle">
+              <svg *ngIf="currentPipelineStage > phase.id" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+              <span *ngIf="currentPipelineStage <= phase.id">{{ phase.id }}</span>
+            </span>
+            <span class="stage-text">
+              <span class="stage-name">{{ phase.id }}. {{ phaseLabels[phase.id] }}</span>
+              <span class="stage-sub" *ngIf="currentPipelineStage > phase.id && phaseCompletionDates[phase.id]">{{ phaseCompletionDates[phase.id] }}</span>
+              <span class="stage-sub current" *ngIf="currentPipelineStage === phase.id">Current Stage</span>
+            </span>
+          </button>
+
+          <div *ngIf="!last"
+               class="stage-connector"
+               [class.done]="currentPipelineStage > phase.id"
+               [class.current]="currentPipelineStage === phase.id"></div>
+        </ng-container>
+      </div>
+
+      <!-- Helper banner ONLY when previewing an earlier/later stage -->
+      <div class="preview-banner" *ngIf="viewingStageId !== currentPipelineStage">
+        <span>
+          Browsing <strong>Stage {{ viewingStageId }}: {{ phaseLabels[viewingStageId] }}</strong>
+          · Your deal is currently on <strong>Stage {{ currentPipelineStage }}: {{ phaseLabels[currentPipelineStage] }}</strong>.
+        </span>
+        <button type="button" class="btn-link" (click)="stageSelected.emit(currentPipelineStage)">
+          Go back to Stage {{ currentPipelineStage }} →
+        </button>
+      </div>
+    </div>
+  </ng-template>
+
+</section>

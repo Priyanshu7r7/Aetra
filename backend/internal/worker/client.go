@@ -18,7 +18,7 @@ func NewTaskClient(redisOpt asynq.RedisClientOpt, enabled bool) *TaskClient {
 	if !enabled {
 		return &TaskClient{enabled: false}
 	}
-	
+
 	client := asynq.NewClient(redisOpt)
 	return &TaskClient{
 		client:  client,
@@ -54,7 +54,7 @@ func (c *TaskClient) GetJobStatus(jobID string, inspector *asynq.Inspector) (*as
 	if !c.enabled || inspector == nil {
 		return nil, fmt.Errorf("async queue is disabled")
 	}
-	
+
 	// This finds the task regardless of whether it's active, pending, or completed
 	// If it's archived/completed, we'll need a different approach, or rely on the DB.
 	// We'll query it for simplicity.

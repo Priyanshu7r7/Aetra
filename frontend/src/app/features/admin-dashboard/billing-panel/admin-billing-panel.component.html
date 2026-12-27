@@ -1,0 +1,244 @@
+<div class="billing-shell">
+  <div class="billing-header">
+    <div>
+      <h2>Billing, Plans &amp; Upgrade Funnel</h2>
+      <p>Manage global tiers, custom tenant limits, screening token grants, and owner upgrade requests.</p>
+    </div>
+    <button type="button" class="bp-btn ghost" (click)="loadAll()">Refresh</button>
+  </div>
+
+  <div *ngIf="toast" class="bp-alert success">{{ toast }}</div>
+  <div *ngIf="errorMsg" class="bp-alert error">{{ errorMsg }}</div>
+
+  <div class="bp-tabs">
+    <button type="button" [class.active]="subTab === 'subscriptions'" (click)="subTab = 'subscriptions'">Tenant Subscriptions</button>
+    <button type="button" [class.active]="subTab === 'plans'" (click)="subTab = 'plans'">Plans ({{ plans.length }})</button>
+    <button type="button" [class.active]="subTab === 'leads'" (click)="subTab = 'leads'">
+      Hot Upgrade Leads <span *ngIf="openLeadsCount > 0" class="bp-badge">{{ openLeadsCount }}</span>
+    </button>
+    <button type="button" [class.active]="subTab === 'audit'" (click)="subTab = 'audit'">Admin Audit</button>
+  </div>
+
+  <!-- Tenant Subscriptions -->
+  <div *ngIf="subTab === 'subscriptions'" class="bp-card">
+    <table class="bp-table">
+      <thead>
+        <tr>
+          <th>Tenant</th>
+          <th>Plan &amp; Status</th>
+          <th>Seats</th>
+          <th>Tokens</th>
+          <th>Price</th>
+          <th class="right">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let s of subscriptions">
+          <td>
+            <div class="bp-strong">{{ s.company_name || s.owner_name }}</div>
+            <div class="bp-sub">{{ s.owner_email }} · {{ s.owner_role }}</div>
+          </td>
+          <td>
+            <span class="bp-pill plan">{{ s.plan_name }}</span>
+            <span class="bp-pill" [class.warn]="s.status === 'past_due' || s.status === 'suspended' || s.status === 'expired'" [class.ok]="s.status === 'active'">
+              {{ s.status }}
+            </span>
+          </td>
+          <td>
+            <span [class.danger-txt]="s.over_seat_limit">
+              {{ s.active_seats }} / {{ s.is_unlimited_seats ? '∞' : s.max_seats }}
+            </span>
+            <span *ngIf="s.over_seat_limit" class="bp-pill warn">Over Limit</span>
+          </td>
+          <td>{{ s.tokens_balance }} <span class="bp-sub">/ {{ s.monthly_tokens }} mo</span></td>
+          <td>${{ s.effective_price }} <span class="bp-sub">/{{ s.billing_cycle }}</span></td>
+          <td class="right">
+            <button type="button" class="bp-btn small" (click)="openAssignModal(s)">Edit Plan</button>
+            <button type="button" class="bp-btn small ghost" (click)="openTokenModal(s)">Tokens</button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <div *ngIf="!loading && subscriptions.length === 0" class="bp-empty">No tenant accounts found.</div>
+  </div>
+
+  <!-- Plans Catalog -->
+  <div *ngIf="subTab === 'plans'" class="bp-grid">
+    <div *ngFor="let p of plans" class="bp-plan-card">
+      <div class="bp-plan-top">
+        <div>
+          <h3>{{ p.name }}</h3>
+          <span class="bp-sub">{{ p.code }}</span>
+        </div>
+        <button type="button" class="bp-btn small" (click)="openPlanEditor(p)">Edit</button>
+      </div>
+      <div class="bp-price">${{ p.price_monthly }}<span>/mo</span> · ${{ p.price_yearly }}<span>/yr</span></div>
+      <div class="bp-meta">Seats: <strong>{{ p.is_unlimited_seats ? 'Unlimited' : p.max_seats }}</strong> · Tokens/mo: <strong>{{ p.monthly_screening_tokens }}</strong></div>
+    </div>
+  </div>
+
+  <!-- Hot Upgrade Leads -->
+  <div *ngIf="subTab === 'leads'" class="bp-card">
+    <table class="bp-table">
+      <thead>
+        <tr>
+          <th>Firm</th>
+          <th>Upgrade</th>
+          <th>Status</th>
+          <th>Note</th>
+          <th class="right">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let r of upgradeRequests">
+          <td>
+            <div class="bp-strong">{{ r.company_name || r.owner_name }}</div>
+            <div class="bp-sub">{{ r.owner_email }}</div>
+          </td>
+          <td>{{ r.current_plan_code }} → <strong>{{ r.requested_plan_code }}</strong></td>
+          <td><span class="bp-pill" [class.ok]="r.status === 'APPROVED'" [class.warn]="r.status === 'OPEN'">{{ r.status }}</span></td>
+          <td class="bp-sub">{{ r.note || '—' }}</td>
+          <td class="right">
+            <ng-container *ngIf="r.status === 'OPEN'">
+              <button type="button" class="bp-btn small" (click)="resolveLead(r, 'APPROVED')">Approve &amp; Assign</button>
+              <button type="button" class="bp-btn small ghost" (click)="resolveLead(r, 'DISMISSED')">Dismiss</button>
+            </ng-container>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <div *ngIf="upgradeRequests.length === 0" class="bp-empty">No upgrade requests yet.</div>
+  </div>
+
+  <!-- Admin Audit -->
+  <div *ngIf="subTab === 'audit'" class="bp-card">
+    <table class="bp-table">
+      <thead>
+        <tr>
+          <th>When</th>
+          <th>Action</th>
+          <th>Firm</th>
+          <th>After</th>
+          <th>Reason</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let e of auditEvents">
+          <td class="bp-sub">{{ e.created_at | date:'short' }}</td>
+          <td><strong>{{ e.action }}</strong></td>
+          <td>{{ e.target_firm_id || '—' }}</td>
+          <td><code class="bp-code">{{ formatJson(e.after_json) }}</code></td>
+          <td class="bp-sub">{{ e.reason || '—' }}</td>
+        </tr>
+      </tbody>
+    </table>
+    <div *ngIf="auditEvents.length === 0" class="bp-empty">No admin audit events recorded yet.</div>
+  </div>
+</div>
+
+<!-- Plan Editor Modal -->
+<div *ngIf="editingPlan" class="bp-overlay">
+  <div class="bp-modal">
+    <h3>Edit Plan: {{ editingPlan.code }}</h3>
+    <div class="bp-form-grid">
+      <label>Name <input [(ngModel)]="planForm.name"></label>
+      <label>Monthly Price <input type="number" min="0" [(ngModel)]="planForm.price_monthly"></label>
+      <label>Yearly Price <input type="number" min="0" [(ngModel)]="planForm.price_yearly"></label>
+      <label>Max Seats <input type="number" min="1" [(ngModel)]="planForm.max_seats"></label>
+      <label>Monthly Tokens <input type="number" min="0" [(ngModel)]="planForm.monthly_screening_tokens"></label>
+      <label class="bp-check"><input type="checkbox" [(ngModel)]="planForm.is_unlimited_seats"> Unlimited Seats</label>
+    </div>
+    <div class="bp-feat-grid">
+      <label *ngFor="let f of featureOptions" class="bp-check">
+        <input type="checkbox" [(ngModel)]="planForm.features[f.key]"> {{ f.label }}
+      </label>
+    </div>
+    <div class="bp-modal-actions">
+      <button type="button" class="bp-btn ghost" (click)="editingPlan = null">Cancel</button>
+      <button type="button" class="bp-btn" (click)="savePlan()">Save Plan</button>
+    </div>
+  </div>
+</div>
+
+<!-- Tenant Assignment Modal -->
+<div *ngIf="assignTarget" class="bp-overlay">
+  <div class="bp-modal">
+    <h3>Assign Plan: {{ assignTarget.company_name || assignTarget.owner_name }}</h3>
+    <div class="bp-form-grid">
+      <label>Plan
+        <select [(ngModel)]="assignForm.plan_code">
+          <option *ngFor="let p of plans" [value]="p.code">{{ p.name }} ({{ p.code }})</option>
+        </select>
+      </label>
+      <label>Status
+        <select [(ngModel)]="assignForm.status">
+          <option value="trial">trial</option>
+          <option value="active">active</option>
+          <option value="past_due">past_due</option>
+          <option value="suspended">suspended</option>
+          <option value="expired">expired</option>
+        </select>
+      </label>
+      <label>Billing Cycle
+        <select [(ngModel)]="assignForm.billing_cycle">
+          <option value="monthly">monthly</option>
+          <option value="yearly">yearly</option>
+          <option value="custom">custom</option>
+        </select>
+      </label>
+      <label>Custom Max Seats <input type="number" min="1" [(ngModel)]="assignForm.custom_max_seats" placeholder="Plan default"></label>
+      <label>Unlimited Seats Override
+        <select [(ngModel)]="assignForm.custom_is_unlimited_seats">
+          <option value="inherit">Plan Default</option>
+          <option value="on">Force Unlimited</option>
+          <option value="off">Force Capped</option>
+        </select>
+      </label>
+      <label>Custom Monthly Tokens <input type="number" min="0" [(ngModel)]="assignForm.custom_monthly_tokens" placeholder="Plan default"></label>
+      <label>Custom Price <input type="number" min="0" [(ngModel)]="assignForm.custom_price" placeholder="Plan default"></label>
+      <label>Period End Date <input type="date" [(ngModel)]="assignForm.current_period_end"></label>
+      <label class="full">Reason (audit log) <input [(ngModel)]="assignForm.reason" placeholder="e.g. Annual Enterprise contract"></label>
+      <label class="full">Admin Notes <input [(ngModel)]="assignForm.admin_notes"></label>
+    </div>
+    <div class="bp-feat-grid" *ngIf="assignTarget">
+      <div style="grid-column: 1 / -1;" class="bp-sub">Per-Firm Feature Overrides (tri-state: default / on / off)</div>
+      <label *ngFor="let f of featureOptions" style="flex-direction:row;align-items:center;justify-content:space-between;gap:0.4rem;color:#e2e8f0;font-size:0.78rem;">
+        <span>{{ f.label }}</span>
+        <select [(ngModel)]="assignForm.feature_overrides[f.key]" style="padding:0.2rem 0.4rem;font-size:0.75rem;">
+          <option value="inherit">Plan Default</option>
+          <option value="on">Force On</option>
+          <option value="off">Force Off</option>
+        </select>
+      </label>
+    </div>
+    <div class="bp-modal-actions">
+      <button type="button" class="bp-btn ghost" (click)="assignTarget = null">Cancel</button>
+      <button type="button" class="bp-btn" (click)="saveAssignment()">Apply Subscription</button>
+    </div>
+  </div>
+</div>
+
+<!-- Token Adjust & Ledger Modal -->
+<div *ngIf="tokenTarget" class="bp-overlay">
+  <div class="bp-modal">
+    <h3>Token Ledger: {{ tokenTarget.company_name || tokenTarget.owner_name }}</h3>
+    <div class="bp-form-grid">
+      <label>Delta (+/-) <input type="number" [(ngModel)]="tokenForm.delta"></label>
+      <label>Reason <input [(ngModel)]="tokenForm.reason" placeholder="monthly_grant or manual_adjustment"></label>
+      <label>Period Key (idempotent) <input [(ngModel)]="tokenForm.period_key" placeholder="e.g. 2026-12"></label>
+      <label>Note <input [(ngModel)]="tokenForm.note"></label>
+    </div>
+    <div class="bp-modal-actions" style="margin-bottom: 1rem;">
+      <button type="button" class="bp-btn ghost" (click)="tokenTarget = null">Close</button>
+      <button type="button" class="bp-btn" (click)="submitTokenAdjustment()">Apply Token Adjustment</button>
+    </div>
+    <div class="bp-ledger">
+      <div *ngFor="let tx of tokenLedger" class="bp-ledger-row">
+        <span><strong>{{ tx.delta > 0 ? '+' : '' }}{{ tx.delta }}</strong> → {{ tx.balance_after }}</span>
+        <span class="bp-sub">{{ tx.reason }} {{ tx.period_key ? '(' + tx.period_key + ')' : '' }}</span>
+        <span class="bp-sub">{{ tx.created_at | date:'short' }}</span>
+      </div>
+      <div *ngIf="tokenLedger.length === 0" class="bp-sub">No ledger entries yet.</div>
+    </div>
+  </div>
+</div>

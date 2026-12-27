@@ -2,12 +2,153 @@
   <div class="header-bar">
     <div class="header-text">
       <h1 class="page-title">Access Control</h1>
-      <p class="page-subtitle">Manage administrative managers and team permissions</p>
+      <p class="page-subtitle">
+        {{ isManager ? 'Manage employees on your team and monitor deal access' : 'Manage administrative managers and team permissions' }}
+      </p>
     </div>
     <button class="btn btn-accent-glow" (click)="openTeamModal()">
-      + Add Manager
+      + Add {{ memberLabel }}
     </button>
   </div>
+
+  <div *ngIf="loadError" class="alert-premium danger" style="margin-bottom: 1rem;">
+    {{ loadError }}
+  </div>
+
+  <!-- Compact Plan Usage Meter & Soft Upgrade Badges -->
+  <section class="usage-meter-card" *ngIf="entitlements">
+    <div class="usage-meter-top">
+      <div class="usage-meter-title">
+        <span class="usage-plan-pill">{{ entitlements.plan_name }}</span>
+        <span class="usage-status-pill" [class.warn]="!entitlements.can_write || entitlements.over_seat_limit">
+          {{ entitlements.over_seat_limit ? 'Over Seat Limit' : entitlements.status }}
+        </span>
+      </div>
+      <div class="usage-stats">
+        <span><strong>{{ entitlements.active_seats }} / {{ entitlements.is_unlimited_seats ? '∞' : entitlements.max_seats }}</strong> seats used</span>
+        <span class="usage-dot">·</span>
+        <span><strong>{{ entitlements.tokens_balance }}</strong> scans left</span>
+        <span class="usage-dot" *ngIf="entitlements.current_period_end || entitlements.trial_ends_at">·</span>
+        <span *ngIf="entitlements.current_period_end || entitlements.trial_ends_at">
+          Renews {{ (entitlements.trial_ends_at && entitlements.status === 'trial' ? entitlements.trial_ends_at : entitlements.current_period_end) | date:'mediumDate' }}
+        </span>
+      </div>
+      <button type="button" class="btn-upgrade-soft" [disabled]="upgradeRequesting"
+              (click)="requestPlanUpgrade(entitlements.plan_code === 'individual' ? 'team_5' : 'team_10')">
+        {{ upgradeRequesting ? 'Sending…' : (entitlements.can_manage_billing ? 'Request Upgrade' : 'Ask Owner to Upgrade') }}
+      </button>
+    </div>
+
+    <div *ngIf="upgradeMessage" class="policy-success" style="margin: 0.75rem 0 0;">{{ upgradeMessage }}</div>
+    <div *ngIf="upgradeError" class="alert-premium danger" style="margin: 0.75rem 0 0;">{{ upgradeError }}</div>
+
+    <div class="locked-badges" *ngIf="!hasFeature('maker_checker') || !hasFeature('functional_desks') || !hasFeature('ooo_delegation')">
+      <button type="button" class="locked-chip" *ngIf="!hasFeature('maker_checker')" (click)="requestPlanUpgrade('team_10', 'Approval Inbox & Maker-Checker')">
+        🔒 Approval Inbox · Team 10
+      </button>
+      <button type="button" class="locked-chip" *ngIf="!hasFeature('functional_desks')" (click)="requestPlanUpgrade('team_10', 'Functional Desks')">
+        🔒 Functional Desks · Team 10
+      </button>
+      <button type="button" class="locked-chip" *ngIf="!hasFeature('ooo_delegation')" (click)="requestPlanUpgrade('team_10', 'OOO Backup Delegate')">
+        🔒 OOO Backup Delegate · Team 10
+      </button>
+    </div>
+  </section>
+
+  <!-- Deal Visibility & Cost Privacy Policy -->
+  <section class="policy-card" *ngIf="!policyLoading">
+    <div class="policy-head">
+      <div>
+        <h2>Deal Visibility &amp; Cost Privacy</h2>
+        <p>
+          {{ canManagePolicy
+            ? 'Control whether managers and employees see all firm deals or only their own team\'s deals.'
+            : 'Active access policy configured by your Firm Owner.' }}
+        </p>
+      </div>
+      <span class="policy-pill" [class.private]="visibilityMode === 'team_private'">
+        {{ visibilityMode === 'team_private' ? 'Team Private' : 'Open Firm' }}
+      </span>
+    </div>
+
+    <div *ngIf="policyError" class="alert-premium danger" style="margin-bottom: 0.75rem;">{{ policyError }}</div>
+    <div *ngIf="policyMessage" class="policy-success">{{ policyMessage }}</div>
+
+    <div class="policy-modes" *ngIf="canManagePolicy">
+      <button type="button" class="policy-mode-btn" [class.active]="visibilityMode === 'open'" (click)="setVisibilityMode('open')">
+        <strong>Open Firm</strong>
+        <span>All managers and employees can view and collaborate on every firm deal.</span>
+      </button>
+      <button type="button" class="policy-mode-btn" [class.active]="visibilityMode === 'team_private'" (click)="setVisibilityMode('team_private')">
+        <strong>Team Private (Recommended)</strong>
+        <span>Managers see only their own team's deals. Employees see only their own assigned deals.</span>
+      </button>
+    </div>
+
+    <div class="policy-footer" *ngIf="canManagePolicy">
+      <label class="policy-toggle">
+        <input type="checkbox" [(ngModel)]="hideCostsFromEmployees">
+        <span>Hide unit costs, total expenses, profit &amp; margins from employees</span>
+      </label>
+      <button type="button" class="btn btn-accent-glow" [disabled]="policySaving" (click)="saveAccessPolicy()">
+        {{ policySaving ? 'Saving…' : 'Save Policy' }}
+      </button>
+    </div>
+  </section>
+
+  <!-- Four-Eyes Governance Policy (Team 10 / Enterprise) -->
+  <section class="policy-card" *ngIf="govPolicy">
+    <div class="policy-head">
+      <div>
+        <h2>Four-Eyes Maker-Checker &amp; Bank Hold</h2>
+        <p *ngIf="hasFeature('maker_checker')">
+          Active Checkers: <strong>{{ govPolicy.active_checkers_count }}</strong>
+          <span *ngIf="govPolicy.active_checkers_count < 2"> · Add at least 2 Checkers before enabling Strict Four-Eyes.</span>
+          <span *ngIf="hasFeature('mandatory_four_eyes')"> · <strong>Mandatory (Locked by Enterprise policy)</strong></span>
+        </p>
+        <p *ngIf="!hasFeature('maker_checker')">
+          Independent Four-Eyes reviews, Functional Desks &amp; Bank-Change Hold protection.
+        </p>
+      </div>
+      <span class="policy-pill" [class.private]="govMode === 'strict_four_eyes'">
+        {{ govMode === 'strict_four_eyes' ? 'Strict Four-Eyes' : 'Standard' }}
+      </span>
+    </div>
+
+    <div *ngIf="govError" class="alert-premium danger" style="margin-bottom: 0.75rem;">{{ govError }}</div>
+    <div *ngIf="govMessage" class="policy-success">{{ govMessage }}</div>
+
+    <div class="policy-modes" *ngIf="canManagePolicy && hasFeature('maker_checker')">
+      <button type="button" class="policy-mode-btn" [class.active]="govMode === 'standard'" [disabled]="hasFeature('mandatory_four_eyes')" (click)="govMode = 'standard'">
+        <strong>Standard</strong>
+        <span>{{ hasFeature('mandatory_four_eyes') ? 'Disabled — Strict Four-Eyes is mandatory on your Enterprise plan.' : 'Direct finalize/verify for lean teams with full audit attribution.' }}</span>
+      </button>
+      <button type="button" class="policy-mode-btn" [class.active]="govMode === 'strict_four_eyes'" (click)="govMode = 'strict_four_eyes'">
+        <strong>Strict Four-Eyes</strong>
+        <span>All final invoices, doc verifies &amp; sanctions overrides require independent approval.</span>
+      </button>
+    </div>
+
+    <div class="policy-footer" *ngIf="canManagePolicy && hasFeature('maker_checker')">
+      <div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap;">
+        <label class="policy-toggle">
+          <input type="checkbox" [(ngModel)]="govRequireBankHold" [disabled]="hasFeature('mandatory_four_eyes')">
+          <span>Hold bank-detail changes until approved</span>
+        </label>
+        <label class="policy-toggle" style="gap:0.4rem;">
+          <span>SLA (hrs):</span>
+          <input type="number" min="1" max="72" [(ngModel)]="govSlaHours" class="sla-input" />
+        </label>
+      </div>
+      <button type="button" class="btn btn-accent-glow" [disabled]="govSaving" (click)="saveGovernancePolicy()">
+        {{ govSaving ? 'Saving…' : 'Save Governance' }}
+      </button>
+    </div>
+
+    <div *ngIf="!hasFeature('maker_checker')" class="secondary-text" style="font-size:0.82rem;">
+      🔒 Upgrade to <strong>Team 10</strong> or <strong>Enterprise</strong> to enable Strict Four-Eyes approvals, Functional Desks, and Bank-Change Hold.
+    </div>
+  </section>
 
   <div class="glass-table-wrapper">
     <table class="premium-table">
@@ -16,6 +157,7 @@
           <th>Authorized User</th>
           <th>Official Email</th>
           <th>System Role</th>
+          <th>Workload</th>
           <th class="actions-col"></th>
         </tr>
       </thead>
@@ -30,28 +172,44 @@
           <td class="secondary-text">{{ member.email }}</td>
           <td>
             <span class="badge-premium role-badge shadow-glow-mini">{{ member.role }}</span>
+            <span *ngIf="hasFeature('functional_desks') && member.desk && member.desk !== 'general'"
+                  class="desk-badge" style="margin-left:0.4rem;">{{ getDeskLabel(member.desk) }}</span>
           </td>
-          <td class="actions-col">
-            <button class="btn-icon-blur" title="Manage Permissions">⚙️</button>
+          <td class="secondary-text">
+            <span *ngIf="member.team_size > 0">{{ member.team_size }} member(s) · </span>{{ member.lead_count }} lead(s) · {{ member.deal_count }} deal(s)
+          </td>
+          <td class="actions-col" style="display:flex;gap:0.45rem;justify-content:flex-end;">
+            <button *ngIf="hasFeature('functional_desks')" type="button" class="btn btn-secondary-glass" style="padding: 0.4rem 0.75rem; font-size: 0.75rem;"
+                    (click)="openDeskModal(member)" title="Assign SoD-safe functional desk">
+              Desk
+            </button>
+            <button type="button" class="btn btn-secondary-glass" style="padding: 0.4rem 0.75rem; font-size: 0.75rem;"
+                    (click)="openDeactivateModal(member)" title="Reassign all work and deactivate account">
+              Reassign &amp; Deactivate
+            </button>
           </td>
         </tr>
       </tbody>
     </table>
     
-    <div *ngIf="team.length === 0" class="empty-state-container">
+    <div *ngIf="!loadError && team.length === 0" class="empty-state-container">
       <div class="empty-icon shadow-glow">👥</div>
       <h3>Team is currently empty</h3>
-      <p>Assign managers to help oversee trade pipelines and document verification.</p>
+      <p>
+        {{ isManager ? 'Add employees to help execute deals and prepare export documents.' : 'Assign managers to help oversee trade pipelines and document verification.' }}
+      </p>
     </div>
   </div>
 </div>
 
-<!-- Create Manager Modal -->
+<!-- Create Member Modal -->
 <div *ngIf="showTeamModal" class="premium-modal-overlay">
   <div class="premium-modal glass-morph">
     <div class="modal-header">
-       <h2>Register New Manager</h2>
-       <p>Create a secure access point for a new firm administrator.</p>
+       <h2>Register New {{ memberLabel }}</h2>
+       <p>
+         {{ isManager ? 'Create a secure workspace login for an employee on your team.' : 'Create a secure access point for a new firm administrator.' }}
+       </p>
     </div>
     
     <div class="modal-body">
@@ -76,10 +234,85 @@
     </div>
 
     <div class="modal-footer">
-      <button class="btn btn-accent-glow" (click)="createManager()" [disabled]="isCreatingMember">
+      <button class="btn btn-accent-glow" (click)="createMember()" [disabled]="isCreatingMember">
         {{ isCreatingMember ? 'Authorizing...' : 'Grant Access' }}
       </button>
       <button class="btn btn-secondary-glass" (click)="closeTeamModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- Reassign & Deactivate Modal -->
+<div *ngIf="showDeactivateModal && deactivatingMember" class="premium-modal-overlay">
+  <div class="premium-modal glass-morph">
+    <div class="modal-header">
+      <h2>Reassign &amp; Deactivate {{ deactivatingMember.name }}</h2>
+      <p>
+        Transfer {{ deactivatingMember.lead_count }} active lead(s) and {{ deactivatingMember.deal_count }} active deal(s) to another active member, then revoke login access immediately.
+      </p>
+    </div>
+    <div class="modal-body">
+      <div *ngIf="deactivateError" class="alert-premium danger">{{ deactivateError }}</div>
+      <div *ngIf="deactivateLoading" class="secondary-text">Loading eligible owners…</div>
+      <div *ngIf="!deactivateLoading" class="form-grid">
+        <div class="form-field full">
+          <label>Transfer All Work To</label>
+          <select [(ngModel)]="deactivateTargetUserId" style="width: 100%; padding: 0.7rem; border-radius: 10px; background: rgba(255,255,255,0.06); color: #fff; border: 1px solid rgba(255,255,255,0.18);">
+            <option *ngFor="let u of assignableTargets" [ngValue]="u.id" style="color: #111;">
+              {{ u.name }} ({{ u.role }})
+            </option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-accent-glow" style="background: #dc2626;" [disabled]="deactivateLoading || deactivateSaving || !deactivateTargetUserId" (click)="confirmDeactivate()">
+        {{ deactivateSaving ? 'Transferring…' : 'Transfer & Deactivate' }}
+      </button>
+      <button class="btn btn-secondary-glass" (click)="closeDeactivateModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- 5-Card Functional Desk Picker Modal -->
+<div *ngIf="showDeskModal && deskMember" class="premium-modal-overlay">
+  <div class="premium-modal glass-morph" style="max-width: 680px;">
+    <div class="modal-header">
+      <h2>Assign Desk · {{ deskMember.name }}</h2>
+      <p>Choose a Segregation-of-Duties-safe functional desk preset.</p>
+    </div>
+    <div class="modal-body">
+      <div *ngIf="deskError" class="alert-premium danger">{{ deskError }}</div>
+      <div class="desk-grid">
+        <button
+          *ngFor="let card of deskCards"
+          type="button"
+          class="desk-card"
+          [class.active]="selectedDesk === card.key"
+          (click)="selectedDesk = card.key"
+        >
+          <div class="desk-card-top">
+            <strong>{{ card.title }}</strong>
+            <span class="desk-badge">{{ card.badge }}</span>
+          </div>
+          <span>{{ card.desc }}</span>
+        </button>
+      </div>
+
+      <div *ngIf="hasFeature('advanced_permissions')" style="margin-top: 1rem;">
+        <label class="policy-toggle">
+          <input type="checkbox" [(ngModel)]="showAdvancedPerms" />
+          <span>Advanced (Enterprise): custom capability overrides (JSON)</span>
+        </label>
+        <textarea *ngIf="showAdvancedPerms" [(ngModel)]="advancedPermsJson" rows="3" class="adv-json-input"
+                  placeholder='{"audit:read": true}'></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-accent-glow" [disabled]="deskSaving" (click)="saveMemberDesk()">
+        {{ deskSaving ? 'Saving…' : 'Assign Desk' }}
+      </button>
+      <button class="btn btn-secondary-glass" (click)="closeDeskModal()">Cancel</button>
     </div>
   </div>
 </div>

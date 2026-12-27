@@ -1,0 +1,361 @@
+<div class="sb-preview-wrapper">
+  <div class="a4-container" [class.watermarked]="isDraft()">
+    <div>
+      <!-- Top Authority Ribbon -->
+      <div class="tricolor-stripe">
+        <div class="stripe-primary" [style.background]="parsedData?.ribbon_color_1 || '#FF9933'"></div>
+        <div class="stripe-secondary" [style.background]="parsedData?.ribbon_color_2 || '#cbd5e1'"></div>
+        <div class="stripe-accent" [style.background]="parsedData?.ribbon_color_3 || '#138808'"></div>
+      </div>
+
+      <!-- Header Section -->
+      <div class="header-bar">
+        <div class="header-left">
+          <img *ngIf="parsedData?.firm_logo_path || parsedData?.seller_logo"
+            [src]="getImageUrl(parsedData?.firm_logo_path || parsedData?.seller_logo)" class="firm-logo-img" alt="Logo">
+          <div class="firm-name">{{ getValue('firm_company_name', getValue('seller_name', getValue('exporter_name',
+            'EXPORT FIRM'))) }}</div>
+          <div class="firm-address">{{ getValue('firm_company_address', getValue('seller_address',
+            getValue('exporter_address', '—'))) }}</div>
+          <div class="firm-contacts">
+            <span *ngIf="parsedData?.firm_phone || parsedData?.seller_phone">Tel: {{ getValue('firm_phone',
+              getValue('seller_phone', '')) }} &nbsp;|&nbsp; </span>
+            <span *ngIf="parsedData?.firm_email || parsedData?.seller_email">Email: {{ getValue('firm_email',
+              getValue('seller_email', '')) }}</span>
+          </div>
+        </div>
+        <div class="header-right">
+          <div class="doc-title-main">{{ parsedData?.doc_title || 'SHIPPING BILL DATA SHEET' }}</div>
+          <div class="doc-subtitle">{{ parsedData?.doc_subtitle || 'Electronic Customs Filing Schedule • Broker
+            Reference' }}</div>
+          <div class="doc-statute">{{ parsedData?.statutory_authority || 'Section 50, Customs Act, 1962 • Indian Customs
+            EDI System (ICES)' }}</div>
+          <div class="meta-pills-grid">
+            <div class="meta-item meta-item-full">
+              <strong>Filing Reference:</strong> <span class="meta-ref-badge">{{ doc?.doc_number ||
+                parsedData?.doc_number || 'PENDING' }}</span>
+            </div>
+            <div class="meta-item"><strong>Filing Date:</strong> <span>{{ parsedData?.date || '—' }}</span></div>
+            <div class="meta-item"><strong>Status:</strong> <span style="color:#0284c7;">{{ (doc?.status || 'DRAFT') |
+                uppercase }}</span></div>
+            <div class="meta-item"><strong>Port (POL):</strong> <span>{{ parsedData?.port_code || 'INNSA1' }}</span>
+            </div>
+            <div class="meta-item"><strong>Destination:</strong> <span>{{ getValue('destination_country',
+                getValue('country_of_destination', '—')) }}</span></div>
+            <div class="meta-item meta-item-full"
+              style="border-bottom: none; border-top: 1px dotted #cbd5e1; padding-top: 2px; margin-top: 1px; margin-bottom: 0;">
+              <strong>EDI Job / Filer Ref:</strong> <span>{{ parsedData?.icegate_job_no || 'JOB-INNSA1-2026-0001'
+                }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Official Advisory Box -->
+      <div class="advisory-box">
+        <strong>⚠️ Statutory Customs Advisory:</strong> {{ parsedData?.advisory_notice || 'This document is a structured
+        customs data declaration schedule prepared by the exporter for the licensed Customs Broker to generate and file
+        the electronic checklist on the official customs portal. The official legal clearance is issued upon Customs
+        assessment and grant of departure authorization.' }}
+      </div>
+
+      <!-- Section 1: Exporter & Statutory Identifiers -->
+      <div class="section-block">
+        <div class="section-header">
+          <span>1. Exporter &amp; Tax Registration Particulars</span>
+          <span class="section-tag">Customs Header Profile</span>
+        </div>
+        <table class="customs-table">
+          <tr>
+            <td class="lbl">{{ parsedData?.tax_label_1 || 'IEC / Exporter Code' }}</td>
+            <td class="val val-highlight">{{ parsedData?.tax_val_1 || getValue('iec_code', getValue('seller_tax_id',
+              '—')) }}</td>
+            <td class="lbl">{{ parsedData?.tax_label_2 || 'Bank AD / Tax ID' }}</td>
+            <td class="val val-highlight">{{ parsedData?.tax_val_2 || getValue('ad_code', '—') }}</td>
+          </tr>
+          <tr *ngIf="!parsedData?.is_two_box_tax_layout && parsedData?.origin_country !== 'US' && parsedData?.origin_country_code !== 'US' && (parsedData?.show_tax_row_2 || parsedData?.tax_label_3 || parsedData?.gstin)">
+            <td class="lbl">{{ parsedData?.tax_label_3 || 'GSTIN / Tax ID' }}</td>
+            <td class="val val-hsn" [attr.colspan]="(parsedData?.tax_label_4 || parsedData?.exporter_pan) ? 1 : 3">{{ parsedData?.tax_val_3 || getValue('gstin', '—') }}</td>
+            <ng-container *ngIf="parsedData?.tax_label_4 || (parsedData?.exporter_pan && (parsedData?.origin_country === 'IN' || parsedData?.origin_country_code === 'IN' || parsedData?.origin_country === 'India'))">
+              <td class="lbl">{{ parsedData?.tax_label_4 || 'Exporter PAN' }}</td>
+              <td class="val val-hsn">{{ parsedData?.tax_val_4 || parsedData?.exporter_pan || '—' }}</td>
+            </ng-container>
+          </tr>
+          <tr>
+            <td class="lbl">Exporter Legal Name</td>
+            <td class="val val-bold" colspan="3">{{ getValue('seller_name', getValue('exporter_name', '—')) }}
+              &nbsp;<span style="color:#64748b; font-weight:normal;">({{ parsedData?.exporter_type || 'Registered
+                Exporter' }} • State/Region: {{ parsedData?.state_name || 'Origin Jurisdiction' }})</span></td>
+          </tr>
+          <tr>
+            <td class="lbl">Registered Address</td>
+            <td class="val" colspan="3">{{ getValue('seller_address', getValue('exporter_address', '—')) }}</td>
+          </tr>
+          <tr>
+            <td class="lbl">Authorized Dealer Bank</td>
+            <td class="val" colspan="3">
+              {{ getValue('seller_bank_name', '—') }}
+              <span *ngIf="parsedData?.seller_bank_branch">&nbsp;•&nbsp; Branch: {{ parsedData.seller_bank_branch
+                }}</span>
+              <span *ngIf="parsedData?.seller_bank_account_no">&nbsp;•&nbsp; A/C: {{ parsedData.seller_bank_account_no
+                }}</span>
+              <span *ngIf="parsedData?.seller_bank_swift">&nbsp;•&nbsp; SWIFT: {{ parsedData.seller_bank_swift }}</span>
+            </td>
+          </tr>
+        </table>
+      </div>
+
+      <!-- Section 2: Consignee & Shipment Logistics -->
+      <div class="section-block">
+        <div class="section-header">
+          <span>2. Consignee &amp; Shipment Logistics</span>
+          <span class="section-tag">Destination &amp; Routing</span>
+        </div>
+        <table class="customs-table">
+          <tr>
+            <td class="lbl">Buyer / Consignee</td>
+            <td class="val val-bold" colspan="3">{{ getValue('buyer_name', '—') }}</td>
+          </tr>
+          <tr>
+            <td class="lbl">Consignee Address</td>
+            <td class="val" colspan="3">{{ getValue('buyer_address', '—') }}</td>
+          </tr>
+          <tr>
+            <td class="lbl">Country of Export</td>
+            <td class="val">{{ parsedData?.origin_country || 'India (IN)' }}</td>
+            <td class="lbl">Country of Destination</td>
+            <td class="val val-bold">{{ getValue('country_of_destination', getValue('destination_country', '—')) }} ({{
+              getValue('destination_country', '—') }})</td>
+          </tr>
+          <tr>
+            <td class="lbl">Customs Port of Loading</td>
+            <td class="val val-highlight">{{ parsedData?.port_of_loading_display || (getValue('port_of_loading', 'Nhava
+              Sheva') + ' (' + (parsedData?.port_code || 'INNSA1') + ')') }}</td>
+            <td class="lbl">Port of Discharge (POD)</td>
+            <td class="val">{{ getValue('port_of_discharge', getValue('port_of_destination', '—')) }}</td>
+          </tr>
+          <tr>
+            <td class="lbl">Nature of Cargo</td>
+            <td class="val">{{ parsedData?.container_type || 'Containerized (FCL)' }}</td>
+            <td class="lbl">Transport Mode</td>
+            <td class="val">Sea / Maritime Freight</td>
+          </tr>
+          <tr>
+            <td class="lbl">Vessel &amp; Voyage</td>
+            <td class="val">{{ getValue('vessel_name', 'To Be Advised / Nominated Carrier') }}{{
+              parsedData?.voyage_number ? ' / ' + parsedData.voyage_number : '' }}</td>
+            <td class="lbl">B/L / Booking Ref</td>
+            <td class="val">{{ getValue('bl_number', parsedData?.booking_ref || 'TBC / Post-Gate-In') }}</td>
+          </tr>
+          <tr>
+            <td class="lbl">Total Packages</td>
+            <td class="val val-bold">{{ getValue('total_packages', parsedData?.package_count || '—') }} {{
+              getValue('package_type', 'Packages') }}</td>
+            <td class="lbl">Gross / Net Weight</td>
+            <td class="val val-bold">{{ getValue('gross_weight', '—') }} &nbsp;/&nbsp; {{ getValue('net_weight', '—') }}
+            </td>
+          </tr>
+          <tr *ngIf="parsedData?.container_no">
+            <td class="lbl">Container / Seal No</td>
+            <td class="val" colspan="3">{{ getValue('container_no', '') }} <span
+                *ngIf="parsedData?.seal_no">&nbsp;•&nbsp; Seal: {{ parsedData.seal_no }}</span></td>
+          </tr>
+        </table>
+      </div>
+
+      <!-- Section 3: Commercial Invoice & Customs Valuation -->
+      <div class="section-block">
+        <div class="section-header">
+          <span>3. Commercial Invoice &amp; Valuation Details</span>
+          <span class="section-tag">Foreign Currency &amp; Local Valuation</span>
+        </div>
+        <table class="customs-table">
+          <tr>
+            <td class="lbl">Export Invoice No</td>
+            <td class="val val-bold">{{ getValue('invoice_reference', getValue('export_invoice_no', '—')) }}</td>
+            <td class="lbl">Invoice Date</td>
+            <td class="val">{{ parsedData?.date || '—' }}</td>
+          </tr>
+          <tr>
+            <td class="lbl">Incoterms</td>
+            <td class="val val-highlight">{{ getValue('incoterm', 'FOB') }}</td>
+            <td class="lbl">Invoice Currency</td>
+            <td class="val val-bold">{{ getValue('currency', 'USD') }}</td>
+          </tr>
+          <tr *ngIf="parsedData?.has_deductions">
+            <td class="lbl">Commercial Invoice Total</td>
+            <td class="val">{{ parsedData?.invoice_value_fc || '—' }}</td>
+            <td class="lbl">Freight / Insurance Deducted</td>
+            <td class="val" style="color:#b91c1c; font-size:7pt;">
+              <span *ngIf="parsedData?.freight_deducted_fc">- {{ parsedData.freight_deducted_fc }} freight </span>
+              <span *ngIf="parsedData?.insurance_deducted_fc">/ - {{ parsedData.insurance_deducted_fc }} ins</span>
+            </td>
+          </tr>
+          <tr>
+            <td class="lbl">Total FOB Value (FC)</td>
+            <td class="val val-highlight" style="font-size:8pt;">{{ parsedData?.fob_value_fc || getValue('fob_value',
+              '0.00 USD') }}</td>
+            <td class="lbl">Customs FX Benchmark</td>
+            <td class="val" style="font-size:6.8pt; color:#475569;">{{ parsedData?.fx_conversion_rate || '1 USD = 84.50
+              INR' }}</td>
+          </tr>
+          <tr>
+            <td class="lbl">Customs Assessed Value</td>
+            <td class="val val-highlight" colspan="3" style="font-size:8pt; color:#1e3a8a;">
+              {{ parsedData?.fob_value_local || parsedData?.fob_value_inr || '—' }} &nbsp;<span
+                style="font-size:6.5pt; color:#64748b; font-weight:normal;">(For customs entry valuation; convert at
+                prevailing national customs notified exchange rate)</span>
+              <div *ngIf="parsedData?.customs_valuation_note" style="font-size:6.5pt; color:#475569; margin-top:2px; font-weight:normal; border-top:1px dashed #cbd5e1; padding-top:2px;">
+                <strong>Valuation Note:</strong> {{ parsedData.customs_valuation_note }}
+              </div>
+            </td>
+          </tr>
+        </table>
+      </div>
+
+      <!-- Section 4: Item-Wise Cargo Table -->
+      <div class="section-block">
+        <div class="section-header">
+          <span>4. Item-Wise Cargo Specification &amp; Tariff HSN</span>
+          <span class="section-tag">Commodity Classification</span>
+        </div>
+        <table class="item-table">
+          <thead>
+            <tr>
+              <th style="width: 5%; text-align:center;">#</th>
+              <th style="width: 45%;">Commercial Description of Goods</th>
+              <th style="width: 16%;">HSN / Tariff Code</th>
+              <th style="width: 12%; text-align:right;">Quantity / UQC</th>
+              <th style="width: 10%; text-align:right;">Unit FOB</th>
+              <th style="width: 12%; text-align:right;">Total FOB</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="text-align:center; font-weight:bold;">01</td>
+              <td>
+                <strong>{{ parsedData?.product_name || '—' }}</strong>
+                <div *ngIf="parsedData?.specifications" style="font-size:6.5pt; color:#475569;">{{
+                  parsedData.specifications }}</div>
+              </td>
+              <td class="val-hsn">
+                <strong>{{ parsedData?.hs_code_8digit || parsedData?.hs_code || '—' }}</strong>
+              </td>
+              <td style="text-align:right; font-weight:bold;">{{ parsedData?.quantity_with_unit || (getValue('quantity',
+                '—') + ' ' + getValue('qty_unit', '')) }}</td>
+              <td style="text-align:right;">{{ parsedData?.fob_unit_price || '—' }}</td>
+              <td style="text-align:right; font-weight:800; color:#1e3a8a;">{{ parsedData?.fob_value_fc ||
+                getValue('fob_value', '0.00 USD') }}</td>
+            </tr>
+            <tr class="item-total-row">
+              <td colspan="3" style="text-align:right; text-transform:uppercase; font-size:6.5pt; color:#334155;">
+                Consignment Totals:</td>
+              <td style="text-align:right; font-weight:800;">{{ parsedData?.quantity_with_unit || (getValue('quantity',
+                '—') + ' ' + getValue('qty_unit', '')) }}</td>
+              <td></td>
+              <td style="text-align:right; font-weight:900; color:#1e3a8a;">{{ parsedData?.fob_value_fc ||
+                getValue('fob_value', '0.00 USD') }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Section 5: Export Incentive Schemes & Tax Treatment -->
+      <div class="section-block">
+        <div class="section-header">
+          <span>5. Export Incentive Schemes &amp; Tax Treatment</span>
+          <span class="section-tag">Statutory Trade Benefits</span>
+        </div>
+        <table class="customs-table">
+          <tr>
+            <td class="lbl">GST / VAT Export Status</td>
+            <td class="val" colspan="3"><strong>{{ parsedData?.gst_export_status || 'Zero-Rated Export Supply / Exempt'
+                }}</strong></td>
+          </tr>
+          <tr>
+            <td class="lbl">LUT / Exemption Ref</td>
+            <td class="val val-hsn">{{ parsedData?.lut_number || 'ARN/ADIN20265432F' }}</td>
+            <td class="lbl">Duty Drawback / Relief</td>
+            <td class="val">{{ parsedData?.duty_drawback_applicable || 'Standard Drawback Scheme' }}</td>
+          </tr>
+          <tr>
+            <td class="lbl">Remission / Scheme</td>
+            <td class="val"><strong>{{ parsedData?.rodtep_applicable || 'Applicable' }}</strong></td>
+            <td class="lbl">Tariff Benefit Rate</td>
+            <td class="val val-highlight">{{ parsedData?.rodtep_rate || '—' }} <span *ngIf="parsedData?.rodtep_cap_label" style="font-size:6.5pt; font-weight:normal; color:#475569;">({{ parsedData.rodtep_cap_label }})</span></td>
+          </tr>
+          <tr>
+            <td class="lbl">Estimated Benefit Claim</td>
+            <td class="val val-highlight" colspan="3">
+              {{ parsedData?.rodtep_benefit_inr || '—' }}
+              <span *ngIf="parsedData?.rodtep_benefit_fc"
+                style="font-size:6.5pt; color:#475569; font-weight:normal;">&nbsp; (Approx {{
+                parsedData.rodtep_benefit_fc }} equivalent)</span>
+            </td>
+          </tr>
+        </table>
+      </div>
+
+      <!-- Legal Undertaking / Declaration -->
+      <div class="legal-declaration-box">
+        {{ parsedData?.legal_undertaking || 'EXPORTER\'S STATUTORY UNDERTAKING TO CUSTOMS BROKER: We hereby declare that
+        the particulars given in this export declaration schedule are true, correct, and complete to the best of our
+        knowledge and belief, and accurately correspond with our Commercial Invoice, Packing List, and the physical
+        cargo being exported. We confirm compliance with applicable national customs legislation and authorize our
+        customs broker to file on our behalf.' }}
+      </div>
+
+      <!-- Dual Signature Cards -->
+      <div class="signatures-grid">
+        <!-- Exporter Box -->
+        <div class="signature-card">
+          <div class="sig-card-title">
+            <span>{{ parsedData?.broker_desk_title || 'For and on behalf of Exporter' }}</span>
+            <span style="font-weight:normal; color:#64748b;">Applicant Signature &amp; Stamp</span>
+          </div>
+          <div class="sig-body">
+            <img *ngIf="parsedData?.seller_signature || parsedData?.firm_signature_path"
+              [src]="getImageUrl(parsedData?.seller_signature || parsedData?.firm_signature_path)" class="sig-img"
+              alt="Signature">
+            <img *ngIf="parsedData?.seller_stamp || parsedData?.firm_stamp_path"
+              [src]="getImageUrl(parsedData?.seller_stamp || parsedData?.firm_stamp_path)" class="stamp-img"
+              alt="Stamp">
+            <div class="sig-info">
+              <div><strong>{{ parsedData?.authorized_signatory || (getValue('seller_name', 'Exporter') + ' Authorized
+                  Signatory') }}</strong></div>
+              <div>{{ parsedData?.authorized_designation || 'Export Manager / Officer' }}</div>
+              <div style="color:#64748b; font-size:6pt;">Date: {{ parsedData?.date || '—' }} • Port of Loading</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Customs Broker Box -->
+        <div class="signature-card">
+          <div class="sig-card-title">
+            <span>{{ parsedData?.broker_desk_sub || 'Customs Broker Acknowledgment' }}</span>
+            <span style="font-weight:normal; color:#64748b;">Customs Processing Desk</span>
+          </div>
+          <div class="sig-body">
+            <div class="sig-info" style="line-height:1.35; width:100%;">
+              <div><strong>Clearance Desk / Agency:</strong> {{ parsedData?.forwarder_name || 'Local Port Customs
+                Documentation Desk' }}</div>
+              <div><strong>Broker License / Filer ID:</strong> {{ parsedData?.port_code }}-BROKER &nbsp;|&nbsp;
+                <strong>Job / Filing Ref:</strong> {{ parsedData?.icegate_job_no || 'JOB-0001' }}</div>
+              <div style="margin-top:2px; border-top:1px dashed #cbd5e1; padding-top:2px; color:#64748b;">
+                Checklist Generated By: __________________ &nbsp; Seal: [
+                &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ]
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Page Line -->
+    <div class="page-bottom-line">
+      <span>{{ parsedData?.doc_title || 'Customs Declaration' }} Reference • Generated via Revoxim Enterprise Customs
+        Engine</span>
+      <span>Page 1 of 1 • Strict Confidential Trade Record</span>
+    </div>
+  </div>
+</div>

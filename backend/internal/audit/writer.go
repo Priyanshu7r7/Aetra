@@ -45,7 +45,6 @@ func (w *Writer) Start() {
 	// Call auditWriter.Stop() from main after receiving the OS signal.
 }
 
-
 // Stop gracefully flushes the remaining logs and shuts down.
 func (w *Writer) Stop() {
 	close(w.doneChan)
@@ -104,8 +103,6 @@ func (w *Writer) drainChannel() {
 		}
 	}
 }
-
-
 
 func (w *Writer) cleanupCron() {
 	// Run cleanup immediately on startup, then every 24 hours

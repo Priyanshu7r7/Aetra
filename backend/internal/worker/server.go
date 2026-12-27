@@ -6,15 +6,15 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/hibiken/asynq"
 	"exim-backend/internal/service"
+	"github.com/hibiken/asynq"
 )
 
 type TaskServer struct {
-	server       *asynq.Server
-	mux          *asynq.ServeMux
-	enabled      bool
-	
+	server  *asynq.Server
+	mux     *asynq.ServeMux
+	enabled bool
+
 	// Services required by tasks
 	docService *service.GeneratedDocService
 }
@@ -38,7 +38,7 @@ func NewTaskServer(redisOpt asynq.RedisClientOpt, enabled bool, docSvc *service.
 	)
 
 	mux := asynq.NewServeMux()
-	
+
 	ts := &TaskServer{
 		server:     server,
 		mux:        mux,
@@ -57,7 +57,7 @@ func (s *TaskServer) Start() error {
 		log.Println("[TaskServer] Async queue is disabled. Worker not starting.")
 		return nil
 	}
-	
+
 	log.Println("[TaskServer] Starting background job worker...")
 	return s.server.Start(s.mux)
 }

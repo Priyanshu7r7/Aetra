@@ -1,0 +1,1 @@
+ALTER TABLE lead_products ADD COLUMN IF NOT EXISTS transport_mode VARCHAR(50) DEFAULT 'Sea';

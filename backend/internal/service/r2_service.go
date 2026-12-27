@@ -9,7 +9,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
-	
+
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/credentials"
@@ -39,7 +39,7 @@ func NewR2Service(accountID, accessKey, secretKey, bucketName, publicURL string)
 		config.WithCredentialsProvider(credentials.NewStaticCredentialsProvider(accessKey, secretKey, "")),
 		config.WithRegion("auto"),
 	)
-	
+
 	if err != nil {
 		log.Printf("[R2] Failed to initialize R2 config: %v", err)
 		return nil
@@ -59,7 +59,7 @@ func (r *R2Service) UploadTrack(blNumber string, track [][]float64) (string, err
 	}
 
 	key := fmt.Sprintf("tracks/%s.json", blNumber)
-	
+
 	data, err := json.Marshal(track)
 	if err != nil {
 		return "", err
@@ -88,17 +88,17 @@ func (r *R2Service) UploadFile(key string, file io.Reader, contentType string) (
 		if err := os.MkdirAll(filepath.Dir(localPath), os.ModePerm); err != nil {
 			return "", fmt.Errorf("failed to create local fallback dir: %w", err)
 		}
-		
+
 		out, err := os.Create(localPath)
 		if err != nil {
 			return "", fmt.Errorf("failed to create local fallback file: %w", err)
 		}
 		defer out.Close()
-		
+
 		if _, err := io.Copy(out, file); err != nil {
 			return "", fmt.Errorf("failed to write local fallback file: %w", err)
 		}
-		
+
 		// Return the local URL path for development
 		return "/" + localPath, nil
 	}

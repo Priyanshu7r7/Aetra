@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+  @page { size: A4 portrait; margin: 0; }
+  @media print {
+    html, body { width: 210mm; height: 297mm; margin: 0; padding: 0; }
+    .unece-a4-sheet { page-break-inside: avoid; }
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: #000000;
+    font-size: 7.2pt;
+    line-height: 1.25;
+    background: #ffffff;
+    -webkit-font-smoothing: antialiased;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  
+  .unece-a4-sheet {
+    width: 210mm;
+    height: 297mm;
+    margin: 0 auto;
+    background: #ffffff; 
+    position: relative; 
+    box-sizing: border-box; 
+    padding: 10mm 12mm 8mm 12mm;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  
+  .watermarked::after {
+    content: "DRAFT";
+    position: absolute; 
+    top: 50%; 
+    left: 50%; 
+    transform: translate(-50%, -50%) rotate(-45deg); 
+    font-size: 14rem; 
+    font-weight: 950; 
+    color: rgba(0, 0, 0, 0.04); 
+    pointer-events: none; 
+    white-space: nowrap; 
+    letter-spacing: 0.1em; 
+    z-index: 100;
+  }
+
+  /* Document Top Header */
+  .unece-title-bar {
+    text-align: center;
+    margin-bottom: 5px;
+    flex-shrink: 0;
+  }
+
+  .doc-main-title {
+    font-size: 13pt;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: #000000;
+    margin: 0;
+    text-transform: uppercase;
+  }
+
+  /* Pages Strip inside Tier 1 right col */
+  .cell-pages-strip {
+    height: 20px;
+    padding: 2px 6px;
+    box-sizing: border-box;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    text-align: right;
+  }
+
+  .pages-text {
+    font-size: 6.2pt;
+    font-weight: 600;
+    color: #000000;
+    margin-right: 4px;
+  }
+
+  .pages-val {
+    font-size: 6.8pt;
+    font-weight: 700;
+    color: #000000;
+  }
+
+  /* UN/ECE Outer Frame */
+  .unece-grid {
+    border: 1.5px solid #000000;
+    width: 100%;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+  }
+
+  /* Common Layout Primitives */
+  .grid-row {
+    display: flex;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .sub-grid-row {
+    display: flex;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .grid-col {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+  }
+
+  .col-100 { width: 100%; flex: 0 0 100%; }
+  .col-60  { width: 60%; flex: 0 0 60%; }
+  .col-50  { width: 50%; flex: 0 0 50%; }
+  .col-25  { width: 25%; flex: 0 0 25%; }
+  .col-20  { width: 20%; flex: 0 0 20%; }
+
+  .col-border-right {
+    border-right: 1px solid #000000;
+  }
+
+  .cell-border-top {
+    border-top: 1px solid #000000;
+  }
+
+  /* Box Cells */
+  .box-cell {
+    padding: 3.5px 5px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .cell-exporter {
+    min-height: 85px;
+  }
+
+  .exporter-body {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .exporter-text {
+    flex: 1;
+  }
+
+  .exporter-logo-wrap {
+    flex-shrink: 0;
+  }
+
+  .ci-brand-logo {
+    max-height: 40px;
+    max-width: 110px;
+    object-fit: contain;
+  }
+
+  .cell-meta {
+    min-height: 42px;
+  }
+
+  .cell-consignee {
+    min-height: 72px;
+  }
+
+  .cell-buyer {
+    min-height: 72px;
+  }
+
+  .cell-payment {
+    min-height: 52px;
+    justify-content: flex-start;
+  }
+
+  .cell-label {
+    font-size: 6.2pt;
+    font-weight: 700;
+    color: #000000;
+    margin-bottom: 1.5px;
+    text-transform: capitalize;
+  }
+
+  .cell-sublabel {
+    font-size: 5.6pt;
+    font-weight: 800;
+    color: #475569;
+    letter-spacing: 0.03em;
+    margin-top: 3px;
+  }
+
+  .entity-name {
+    font-weight: 700;
+    font-size: 7.6pt;
+    color: #000000;
+    margin-bottom: 1px;
+  }
+
+  .entity-address {
+    font-size: 6.8pt;
+    color: #1e293b;
+    line-height: 1.25;
+  }
+
+  .entity-meta, .entity-contact {
+    font-size: 6.5pt;
+    color: #334155;
+    margin-top: 1px;
+  }
+
+  .ref-value {
+    font-weight: 700;
+    font-size: 7.4pt;
+    color: #000000;
+  }
+
+  .ref-sub {
+    font-size: 6.5pt;
+    color: #334155;
+  }
+
+  .same-as-consignee {
+    font-size: 6.8pt;
+    font-weight: 600;
+    color: #64748b;
+    letter-spacing: 0.05em;
+    padding-top: 4px;
+  }
+
+  .notify-block {
+    margin-top: 3px;
+    padding-top: 2px;
+    border-top: 1px dashed #cbd5e1;
+    font-size: 6.2pt;
+    line-height: 1.2;
+  }
+
+  .notify-lbl {
+    font-weight: 700;
+    color: #475569;
+  }
+
+  .notify-val {
+    font-weight: 600;
+    color: #000000;
+  }
+
+  .notify-addr {
+    color: #64748b;
+  }
+
+  /* Transport Matrix Values */
+  .transport-val {
+    font-size: 6.8pt;
+    color: #000000;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .payment-terms-val {
+    font-size: 7.2pt;
+    color: #000000;
+    line-height: 1.25;
+  }
+
+  .payment-delivery-sub {
+    font-size: 6.4pt;
+    color: #334155;
+    margin-top: 2px;
+  }
+
+  /* Tier 4: Cargo Table */
+  .tier-cargo {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .unece-cargo-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 6.8pt;
+  }
+
+  .unece-cargo-table thead tr {
+    border-bottom: 1px solid #000000;
+  }
+
+  .unece-cargo-table th {
+    padding: 3px 5px;
+    font-size: 6.2pt;
+    font-weight: 700;
+    text-transform: capitalize;
+    color: #000000;
+    background: #ffffff;
+  }
+
+  .unece-cargo-table tbody td {
+    padding: 4px 5px;
+    vertical-align: top;
+    color: #000000;
+  }
+
+  .col-prod-code {
+    font-size: 6.8pt;
+  }
+
+  .code-sub {
+    font-size: 5.8pt;
+    color: #475569;
+    font-weight: normal;
+  }
+
+  .item-name {
+    font-size: 7.5pt;
+    color: #000000;
+    margin-bottom: 1px;
+  }
+
+  .item-meta {
+    font-size: 6.2pt;
+    color: #334155;
+  }
+
+  .item-specs {
+    font-size: 6.2pt;
+    color: #475569;
+    font-style: italic;
+    margin: 1px 0;
+    line-height: 1.2;
+  }
+
+  /* Subtotals Strip */
+  .tier-subtotals {
+    display: flex;
+    flex-direction: column;
+    font-size: 6.8pt;
+    background: #ffffff;
+    border-bottom: 1px solid #000000;
+  }
+
+  .subtot-row {
+    display: flex;
+    padding: 2.5px 6px;
+    align-items: center;
+    box-sizing: border-box;
+  }
+
+  .subtot-row-total {
+    border-top: 1px solid #000000;
+  }
+
+  .subtot-label {
+    font-size: 6.8pt;
+    color: #000000;
+  }
+
+  .subtot-val {
+    font-size: 6.8pt;
+    color: #000000;
+  }
+
+  /* Tier 5: Bottom Tier */
+  .tier-bottom {
+    display: flex;
+  }
+
+  .cell-additional {
+    min-height: 54px;
+    padding: 3px 6px;
+  }
+
+  .additional-body {
+    font-size: 6pt;
+    color: #334155;
+    line-height: 1.25;
+  }
+
+  .amount-words-text {
+    margin-bottom: 2px;
+  }
+
+  .split-tt-text {
+    margin-bottom: 2px;
+    color: #1e3a8a;
+  }
+
+  .statutory-note {
+    font-style: italic;
+    color: #64748b;
+    margin-top: 2px;
+  }
+
+  .fta-statutory-box {
+    margin-top: 3px;
+    padding: 3px 5px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-left: 3px solid #059669;
+    border-radius: 2px;
+  }
+
+  .fta-badge {
+    font-size: 6.5pt;
+    font-weight: 700;
+    color: #047857;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+    margin-bottom: 2px;
+  }
+
+  .fta-text {
+    font-size: 6.5pt;
+    line-height: 1.25;
+    color: #1e293b;
+    font-style: italic;
+  }
+
+  .fta-meta {
+    font-size: 6pt;
+    color: #475569;
+    margin-top: 2px;
+  }
+
+  .cell-bank {
+    min-height: 60px;
+    padding: 3px 6px;
+  }
+
+  .bank-details-body {
+    font-size: 6pt;
+    line-height: 1.25;
+    color: #000000;
+  }
+
+  /* Total box with vertical split for Currency */
+  .cell-total-split {
+    min-height: 32px;
+    display: flex;
+    background: #ffffff;
+  }
+
+  .total-left-pane {
+    flex: 1;
+    padding: 3px 6px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .total-right-pane {
+    width: 34%;
+    border-left: 1px solid #000000;
+    padding: 3px 6px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    text-align: right;
+  }
+
+  .total-hdr {
+    font-size: 7.5pt;
+    font-weight: 900;
+    color: #000000;
+  }
+
+  .incoterms-sub {
+    font-size: 6.5pt;
+    color: #000000;
+  }
+
+  .grand-total-val {
+    font-size: 8.5pt;
+    font-weight: 900;
+    color: #000000;
+  }
+
+  .curr-label {
+    font-size: 6pt;
+    font-weight: 700;
+    color: #000000;
+    text-transform: capitalize;
+  }
+
+  .cell-signatory-company {
+    min-height: 22px;
+    padding: 2.5px 6px;
+  }
+
+  .cell-signatory-name {
+    min-height: 22px;
+    padding: 2.5px 6px;
+  }
+
+  .sig-company-name, .sig-person-name {
+    font-size: 6.8pt;
+    color: #000000;
+  }
+
+  .cell-signature-box {
+    min-height: 38px;
+    position: relative;
+  }
+
+  .sig-stamp-container {
+    height: 34px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .official-stamp-img {
+    max-height: 34px;
+    max-width: 60px;
+    object-fit: contain;
+  }
+
+  .official-signature-img {
+    max-height: 32px;
+    max-width: 90px;
+    object-fit: contain;
+  }
+
+  /* Utilities */
+  .text-center { text-align: center; }
+  .text-right { text-align: right; }
+  .font-bold { font-weight: 700; }
+  .font-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .annex-a4-sheet {
+    width: 210mm;
+    height: 297mm;
+    padding: 12mm 14mm;
+    margin: 0 auto;
+    background: #fff;
+    position: relative;
+    box-sizing: border-box;
+    page-break-before: always;
+    break-before: page;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    overflow: hidden;
+  }
+  .annex-hdr {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    border-bottom: 2px solid #000;
+    padding-bottom: 6px;
+    margin-bottom: 8px;
+  }
+  .annex-title { font-size: 9pt; font-weight: 800; color: #000; letter-spacing: 0.03em; }
+  .annex-sub { font-size: 7pt; color: #334155; margin-top: 2px; }
+  .annex-meta-right { text-align: right; font-size: 7pt; color: #000; }
+  .annex-table { width: 100%; border-collapse: collapse; font-size: 6.8pt; }
+  .annex-table th {
+    background: #f1f5f9;
+    color: #000;
+    font-weight: 700;
+    text-transform: uppercase;
+    font-size: 6.4pt;
+    padding: 3.5px 5px;
+    border: 1px solid #000;
+    text-align: left;
+  }
+  .annex-table td {
+    padding: 2.5px 5px;
+    border: 1px solid #cbd5e1;
+    color: #000;
+    line-height: 1.25;
+  }
+  .annex-table tr:nth-child(even) td { background: #f8fafc; }
+  .annex-footer {
+    border-top: 1.5px solid #000;
+    padding-top: 6px;
+    margin-top: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    font-size: 7pt;
+  }
+</style>
+</head>
+<body>
+
+<div class="unece-a4-sheet {{if .IsDraft}}watermarked{{end}}">
+
+  <!-- Document Top Header -->
+  <div class="unece-title-bar">
+    <h1 class="doc-main-title">COMMERCIAL INVOICE</h1>
+  </div>
+
+  <!-- Main UN/ECE Form Grid Frame -->
+  <div class="unece-grid">
+
+    <!-- Tier 1: Exporter & Invoice/BL Reference Grid -->
+    <div class="grid-row tier-top">
+      <!-- Left: Exporter Box -->
+      <div class="grid-col col-50 col-border-right">
+        <div class="box-cell cell-exporter">
+          <div class="cell-label">Exporter</div>
+          <div class="exporter-body">
+            <div class="exporter-text">
+              <div class="entity-name">{{if .D.seller_name}}{{.D.seller_name}}{{else}}EXPORTER{{end}}</div>
+              <div class="entity-address">{{.D.seller_address}}</div>
+              <div class="entity-meta">
+                <span><strong>Country:</strong> {{if .D.seller_country_display}}{{.D.seller_country_display}}{{else if .D.seller_country_name}}{{.D.seller_country_name}}{{else if .D.seller_country}}{{.D.seller_country}}{{else}}India{{end}}</span>
+                {{if .D.seller_tax_slot1_value}}
+                  <span> • <strong>{{if .D.seller_tax_slot1_label}}{{.D.seller_tax_slot1_label}}{{else}}TAX ID/IEC{{end}}:</strong> {{.D.seller_tax_slot1_value}}</span>
+                {{end}}
+                {{if .D.seller_tax_slot2_value}}
+                  <span> • <strong>{{if .D.seller_tax_slot2_label}}{{.D.seller_tax_slot2_label}}{{else}}GSTIN{{end}}:</strong> {{.D.seller_tax_slot2_value}}</span>
+                {{end}}
+              </div>
+              <div class="entity-contact">
+                {{if .D.seller_phone}}<span>Tel: {{.D.seller_phone}}</span>{{end}}
+                {{if .D.seller_email}}<span> • Email: {{.D.seller_email}}</span>{{end}}
+              </div>
+            </div>
+            {{if .LogoDataURI}}
+            <div class="exporter-logo-wrap">
+              <img src="{{.LogoDataURI}}" class="ci-brand-logo">
+            </div>
+            {{end}}
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: 3-row Meta Sub-grid -->
+      <div class="grid-col col-50">
+        <!-- Row 1: Pages bar -->
+        <div class="sub-grid-row cell-pages-strip">
+          <span class="pages-text">Pages:</span>
+          <span class="pages-val">{{ if .ContinuationPages }}1 of {{ (index .ContinuationPages 0).TotalDocPages }}{{ else }}1 of 1{{ end }}</span>
+        </div>
+        <!-- Row 2: Invoice Number & Date | Bill of Lading Number -->
+        <div class="sub-grid-row cell-border-top">
+          <div class="box-cell col-50 col-border-right cell-meta">
+            <div class="cell-label">Invoice Number &amp; Date</div>
+            <div class="ref-value">{{if .DocNumber}}{{.DocNumber}}{{else}}{{.D.invoice_no}}{{end}}</div>
+            <div class="ref-sub">{{if .D.date}}{{.D.date}}{{else}}{{.D.issue_date}}{{end}}</div>
+          </div>
+          <div class="box-cell col-50 cell-meta">
+            <div class="cell-label">Bill of Lading Number</div>
+            <div class="ref-value">{{if .D.bl_number}}{{.D.bl_number}}{{else}}{{.D.bl_awb_number}}{{end}}</div>
+            {{if .D.bl_date}}<div class="ref-sub">Date: {{.D.bl_date}}</div>{{end}}
+          </div>
+        </div>
+        <!-- Row 3: Reference | Buyer Reference -->
+        <div class="sub-grid-row cell-border-top">
+          <div class="box-cell col-50 col-border-right cell-meta">
+            <div class="cell-label">Reference</div>
+            <div class="ref-value">{{if .D.export_invoice_no}}{{.D.export_invoice_no}}{{else if .D.invoice_reference}}{{.D.invoice_reference}}{{else if .D.sales_contract_no}}{{.D.sales_contract_no}}{{else}}—{{end}}</div>
+          </div>
+          <div class="box-cell col-50 cell-meta">
+            <div class="cell-label">Buyer Reference</div>
+            <div class="ref-value">{{if .D.purchase_order_ref}}{{.D.purchase_order_ref}}{{else if .D.buyer_reference}}{{.D.buyer_reference}}{{else}}—{{end}}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tier 2: Consignee & Buyer (if not Consignee) -->
+    <div class="grid-row tier-consignee cell-border-top">
+      <!-- Left: Consignee -->
+      <div class="grid-col col-50 col-border-right">
+        <div class="box-cell cell-consignee">
+          <div class="cell-label">Consignee</div>
+          <div class="entity-name">{{if .D.consignee_name}}{{.D.consignee_name}}{{else}}{{.D.buyer_name}}{{end}}</div>
+          <div class="entity-address">{{if .D.consignee_address}}{{.D.consignee_address}}{{else}}{{.D.buyer_address}}{{end}}</div>
+          <div class="entity-meta">
+            <strong>Country:</strong> {{.D.destination_country}}
+            {{if .D.buyer_tax_id}} • <strong>{{if .D.buyer_tax_label}}{{.D.buyer_tax_label}}{{else}}Tax ID{{end}}:</strong> {{.D.buyer_tax_id}}{{end}}
+          </div>
+          <div class="entity-contact">
+            {{if .D.buyer_contact_name}}<span>Attn: {{.D.buyer_contact_name}}</span>{{end}}
+            {{if .D.buyer_phone}}<span> • Tel: {{.D.buyer_phone}}</span>{{end}}
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Buyer (if not Consignee) -->
+      <div class="grid-col col-50">
+        <div class="box-cell cell-buyer">
+          <div class="cell-label">Buyer (if not Consignee)</div>
+          {{if eq .D.buyer_not_consignee "SAME AS CONSIGNEE"}}
+            <div class="same-as-consignee">SAME AS CONSIGNEE</div>
+          {{else}}
+            <div class="entity-body">{{.D.buyer_not_consignee}}</div>
+          {{end}}
+          {{if .D.notify_party_name}}
+            <div class="notify-block">
+              <span class="notify-lbl">NOTIFY PARTY:</span>
+              <span class="notify-val">{{.D.notify_party_name}}</span>
+              {{if .D.notify_party_address}}<span class="notify-addr">— {{.D.notify_party_address}}</span>{{end}}
+            </div>
+          {{end}}
+        </div>
+      </div>
+    </div>
+
+    <!-- Tier 3: UN/ECE Transport Matrix (4 Rows) -->
+    <div class="grid-row tier-transport cell-border-top">
+      <div class="grid-col col-100">
+        
+        <!-- Sub-row 1: 4 columns -->
+        <div class="sub-grid-row">
+          <div class="box-cell col-25 col-border-right">
+            <div class="cell-label">Method of Dispatch</div>
+            <div class="transport-val">{{.D.method_of_dispatch}}</div>
+          </div>
+          <div class="box-cell col-25 col-border-right">
+            <div class="cell-label">Type of Shipment</div>
+            <div class="transport-val">{{.D.type_of_shipment}}</div>
+          </div>
+          <div class="box-cell col-25 col-border-right">
+            <div class="cell-label">Country of Origin of Goods</div>
+            <div class="transport-val font-bold">{{.D.origin_country}}</div>
+            {{if .D.is_reexport_dispatch}}<div style="font-size: 6.5pt; color: #475569; margin-top: 1px;">Shipped From: {{.D.dispatch_country_name}}</div>{{end}}
+          </div>
+          <div class="box-cell col-25">
+            <div class="cell-label">Country of Final Destination</div>
+            <div class="transport-val font-bold">{{.D.destination_country}}</div>
+          </div>
+        </div>
+
+        <!-- Sub-row 2 & 3: Vessel / Voyage / Port of Loading / Departure + Terms/Method of Payment -->
+        <div class="sub-grid-row cell-border-top">
+          <!-- Left 50%: 2 stacked rows of 2 columns each -->
+          <div class="grid-col col-50 col-border-right">
+            <div class="sub-grid-row">
+              <div class="box-cell col-50 col-border-right">
+                <div class="cell-label">Vessel / Aircraft</div>
+                <div class="transport-val">{{.D.vessel_name}}</div>
+              </div>
+              <div class="box-cell col-50">
+                <div class="cell-label">Voyage No</div>
+                <div class="transport-val">{{.D.voyage_number}}</div>
+              </div>
+            </div>
+            <div class="sub-grid-row cell-border-top">
+              <div class="box-cell col-50 col-border-right">
+                <div class="cell-label">Port of Loading</div>
+                <div class="transport-val">{{.D.port_of_loading}}</div>
+              </div>
+              <div class="box-cell col-50">
+                <div class="cell-label">Date of Departure</div>
+                <div class="transport-val">{{.D.actual_ship_date}}</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right 50%: Terms / Method of Payment (2 rows tall) -->
+          <div class="grid-col col-50">
+            <div class="box-cell cell-payment">
+              <div class="cell-label">Terms / Method of Payment</div>
+              <div class="payment-terms-val font-bold">{{.D.terms_of_payment}}</div>
+              <div class="payment-delivery-sub">Delivery Term: <strong>{{.D.incoterms_full}}</strong></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sub-row 4: Port of Discharge / Final Destination / Marine Policy / LC No -->
+        <div class="sub-grid-row cell-border-top">
+          <div class="box-cell col-25 col-border-right">
+            <div class="cell-label">Port of Discharge</div>
+            <div class="transport-val">{{.D.port_of_discharge}}</div>
+          </div>
+          <div class="box-cell col-25 col-border-right">
+            <div class="cell-label">Final Destination</div>
+            <div class="transport-val">{{if .D.final_destination}}{{.D.final_destination}}{{else}}{{.D.port_of_discharge}}{{end}}</div>
+          </div>
+          <div class="box-cell col-25 col-border-right">
+            <div class="cell-label">Marine Cover Policy No</div>
+            <div class="transport-val">{{.D.marine_cover_policy_no}}</div>
+          </div>
+          <div class="box-cell col-25">
+            <div class="cell-label">Letter of Credit No</div>
+            <div class="transport-val">{{.D.letter_of_credit_no}}</div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Tier 4: Cargo Line Items Table (flex: 1 stretches to fill page) -->
+    <div class="grid-row tier-cargo cell-border-top">
+      <table class="unece-cargo-table">
+        <thead>
+          <tr>
+            <th style="width: 14%; border-right: 1px solid #000;">Product Code</th>
+            <th style="width: 36%; border-right: 1px solid #000;">Description of Goods</th>
+            <th style="width: 10%; border-right: 1px solid #000; text-align: center;">HS Code</th>
+            <th style="width: 12%; border-right: 1px solid #000; text-align: right;">Unit Quantity</th>
+            <th style="width: 8%; border-right: 1px solid #000; text-align: center;">Unit Type</th>
+            <th style="width: 10%; border-right: 1px solid #000; text-align: right;">Price</th>
+            <th style="width: 10%; text-align: right;">Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="col-prod-code font-bold">
+              <div>{{if .D.container_number}}{{.D.container_number}}{{else}}01{{end}}</div>
+              {{if .D.seal_number}}<div class="code-sub">Seal: {{.D.seal_number}}</div>{{end}}
+              {{if .D.marks_and_numbers}}<div class="code-sub">{{.D.marks_and_numbers}}</div>{{end}}
+            </td>
+            <td class="col-desc">
+              <div class="item-name font-bold">{{.D.product_name}}</div>
+              {{if .D.quality_grade}}<div class="item-meta">Grade: {{.D.quality_grade}}</div>{{end}}
+              {{if .D.specifications}}<div class="item-specs">{{.D.specifications}}</div>{{else if .D.technical_specifications}}<div class="item-specs">{{.D.technical_specifications}}</div>{{end}}
+              {{if .D.traceability_clause}}<div class="item-specs" style="font-weight: 600; color: #1e293b;">{{.D.traceability_clause}}</div>{{end}}
+              <div class="item-meta">Gross: {{if .D.gross_weight}}{{.D.gross_weight}}{{else}}{{.D.gross_weight_kg}} KG{{end}} • Net: {{if .D.net_weight}}{{.D.net_weight}}{{else}}{{.D.net_weight_kg}} KG{{end}} • Packages: {{if .D.number_of_packages}}{{.D.number_of_packages}}{{else}}{{.D.total_packages}}{{end}} {{if .D.packaging_type}}{{.D.packaging_type}}{{else}}{{.D.package_type}}{{end}}</div>
+            </td>
+            <td class="text-center font-mono">{{.D.hs_code}}</td>
+            <td class="text-right font-bold">{{if .D.quantity}}{{.D.quantity}}{{else}}250000{{end}}</td>
+            <td class="text-center">{{if .D.quantity_unit}}{{.D.quantity_unit}}{{else}}KG{{end}}</td>
+            <td class="text-right font-mono">{{.D.unit_price}}</td>
+            <td class="text-right font-mono font-bold">{{if .D.total_value}}{{.D.total_value}}{{else}}{{.D.total_amount}}{{end}}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Subtotals Strip (Total This Page & Consignment Total) -->
+    <div class="grid-row tier-subtotals cell-border-top">
+      <!-- Row 1: Total This Page -->
+      <div class="subtot-row">
+        <div class="subtotals-left col-60">
+          <div class="subtot-label">Total This Page</div>
+        </div>
+        <div class="subtotals-qty col-20 text-right">
+          <div class="subtot-val">{{if .D.quantity}}{{.D.quantity}}{{else}}250000{{end}}</div>
+        </div>
+        <div class="subtotals-amt col-20 text-right">
+          <div class="subtot-val font-mono">{{if .D.total_value}}{{.D.total_value}}{{else}}{{.D.total_amount}}{{end}}</div>
+        </div>
+      </div>
+      <!-- Row 2: Consignment Total -->
+      <div class="subtot-row subtot-row-total">
+        <div class="subtotals-left col-60">
+          <div class="subtot-label font-bold">Consignment Total</div>
+        </div>
+        <div class="subtotals-qty col-20 text-right">
+          <div class="subtot-val font-bold">{{if .D.quantity}}{{.D.quantity}}{{else}}250000{{end}}</div>
+        </div>
+        <div class="subtotals-amt col-20 text-right">
+          <div class="subtot-val font-mono font-bold">{{if .D.total_value}}{{.D.total_value}}{{else}}{{.D.total_amount}}{{end}}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tier 5: Bottom Tier (Additional Info / Bank Details & Total / Signatures) -->
+    <div class="grid-row tier-bottom cell-border-top">
+      <!-- Left: Additional Info & Bank Details -->
+      <div class="grid-col col-50 col-border-right">
+        <!-- Additional Info -->
+        <div class="box-cell cell-additional">
+          <div class="cell-label">Additional Info</div>
+          <div class="additional-body">
+            {{if .D.total_amount_words}}
+              <div class="amount-words-text"><strong>Amount in Words:</strong> {{.D.total_amount_words}}</div>
+            {{end}}
+            {{if .IsSplitTT}}
+              <div class="split-tt-text">
+                <span>Less: Advance Received ({{if .D.deposit_percent}}{{.D.deposit_percent}}{{else}}30%{{end}}): <strong>-{{.D.display_deposit_amount}}</strong></span><br>
+                <span><strong>NET BALANCE DUE ({{if .D.balance_percent}}{{.D.balance_percent}}{{else}}70%{{end}}): {{.D.display_balance_amount}}</strong></span>
+              </div>
+            {{end}}
+            {{if .D.apply_fta_declaration}}
+              <div class="fta-statutory-box">
+                <div class="fta-badge">PREFERENTIAL ORIGIN DECLARATION ({{.D.fta_treaty_name}})</div>
+                <div class="fta-text">{{.D.fta_declaration_text}}</div>
+                {{if .D.fta_auth_number}}
+                  <div class="fta-meta">Exporter Auth/REX No: <strong>{{.D.fta_auth_number}}</strong></div>
+                {{end}}
+              </div>
+            {{else}}
+              <div class="statutory-note">
+                We hereby certify that this commercial invoice is true and correct, and that the goods described originate in {{.D.origin_country}}.
+              </div>
+            {{end}}
+            {{if or .D.seller_regulatory_permits .D.importer_regulatory_permits .D.deal_regulatory_permits .D.preferential_coo_ref}}
+            <div style="margin-top: 5px; padding: 4px 6px; border: 1px solid #cbd5e1; background: #f8fafc; border-radius: 3px; font-size: 8px; line-height: 1.35; color: #1e293b;">
+              {{if .D.seller_regulatory_permits}}<div><strong>Exporter Permits:</strong> {{.D.seller_regulatory_permits}}</div>{{end}}
+              {{if .D.importer_regulatory_permits}}<div><strong>Importer Permits:</strong> {{.D.importer_regulatory_permits}}</div>{{end}}
+              {{if .D.deal_regulatory_permits}}<div><strong>Certificates / Refs:</strong> {{.D.deal_regulatory_permits}}</div>{{end}}
+              {{if .D.preferential_coo_ref}}<div><strong>Preferential COO Ref:</strong> {{.D.preferential_coo_ref}}</div>{{end}}
+            </div>
+            {{end}}
+          </div>
+        </div>
+        <!-- Bank Details -->
+        <div class="box-cell cell-bank cell-border-top">
+          <div class="cell-label">Bank Details</div>
+          <div class="bank-details-body">
+            {{if .D.seller_bank_name}}<div><strong>BENEFICIARY'S BANK NAME:</strong> {{.D.seller_bank_name}}</div>{{end}}
+            <div><strong>BENEFICIARY'S NAME:</strong> {{.D.seller_name}}</div>
+            {{if .D.seller_bank_account_no}}<div><strong>BANK ACCOUNT NO:</strong> {{.D.seller_bank_account_no}}</div>{{end}}
+            {{if .D.seller_bank_swift}}<div><strong>SWIFT CODE:</strong> {{.D.seller_bank_swift}}</div>{{end}}
+            {{if .D.seller_bank_iban}}<div><strong>IBAN:</strong> {{.D.seller_bank_iban}}</div>{{end}}
+            {{if .D.seller_bank_branch}}<div><strong>BRANCH:</strong> {{.D.seller_bank_branch}}</div>{{end}}
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: TOTAL & Currency, Signatory Company, Name of Authorized Signatory, Signature -->
+      <div class="grid-col col-50">
+        <!-- TOTAL Box with vertical split for Currency -->
+        <div class="cell-total-split">
+          <div class="total-left-pane">
+            <div class="total-hdr">TOTAL:</div>
+            <div class="incoterms-sub">Incoterms® 2020: <strong>{{.D.incoterms_full}}</strong></div>
+          </div>
+          <div class="total-right-pane">
+            <div class="grand-total-val">{{.D.currency}} {{if .D.total_value}}{{.D.total_value}}{{else}}{{.D.total_amount}}{{end}}</div>
+            <div class="curr-label">Currency</div>
+          </div>
+        </div>
+
+        <!-- Signatory Company -->
+        <div class="box-cell cell-signatory-company cell-border-top">
+          <div class="cell-label">Signatory Company</div>
+          <div class="sig-company-name font-bold">{{.D.seller_name}}</div>
+        </div>
+
+        <!-- Name of Authorized Signatory -->
+        <div class="box-cell cell-signatory-name cell-border-top">
+          <div class="cell-label">Name of Authorized Signatory</div>
+          <div class="sig-person-name font-bold">{{if .D.signatory_name}}{{.D.signatory_name}}{{else}}Authorized Signatory{{end}} ({{if .D.signatory_designation}}{{.D.signatory_designation}}{{else}}Export Manager{{end}})</div>
+        </div>
+
+        <!-- Signature & Stamp Box -->
+        <div class="box-cell cell-signature-box cell-border-top">
+          <div class="cell-label">Signature</div>
+          <div class="sig-stamp-container">
+            {{if .StampDataURI}}
+              <img src="{{.StampDataURI}}" class="official-stamp-img">
+            {{end}}
+            {{if .SignatureDataURI}}
+              <img src="{{.SignatureDataURI}}" class="official-signature-img">
+            {{end}}
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div> <!-- End Main UN/ECE Grid -->
+
+</div>
+
+{{ range $page := .ContinuationPages }}
+<div class="annex-a4-sheet {{ if $.IsDraft }}watermarked{{ end }}">
+  <div>
+    <div class="annex-hdr">
+      <div>
+        <div class="annex-title">{{ if $.TraceabilityCols.Title }}{{ $.TraceabilityCols.Title }}{{ else }}IDENTIFICATION ANNEXURE SCHEDULE{{ end }}</div>
+        <div class="annex-sub">
+          Attachment to Commercial Invoice <strong>{{ $.DocNumber }}</strong>
+          {{ if $.D.date }} &bull; Dated {{ $.D.date }}{{ end }}
+          {{ if $.D.buyer_name }} &bull; Buyer: {{ $.D.buyer_name }}{{ end }}
+        </div>
+        <div class="annex-sub">
+          Goods: <strong>{{ $.D.product_name }}</strong>
+          {{ if $.D.hs_code }} (HS {{ $.D.hs_code }}){{ end }}
+          {{ if $.D.vessel_name }} &bull; Vessel: {{ $.D.vessel_name }}{{ end }}
+        </div>
+      </div>
+      <div class="annex-meta-right">
+        <div style="font-weight: 800;">Sheet {{ $page.PageNumber }} of {{ $page.TotalPages }}</div>
+        <div>Doc Page {{ $page.DisplayPage }} of {{ $page.TotalDocPages }}</div>
+        <div style="font-weight: 700;">{{ $.D.seller_name }}</div>
+      </div>
+    </div>
+
+    <table class="annex-table">
+      <thead>
+        <tr>
+          <th style="width: 8%; text-align: center;">#</th>
+          <th style="width: 28%;">{{ if $.TraceabilityCols.PrimaryCol }}{{ $.TraceabilityCols.PrimaryCol }}{{ else }}Primary ID{{ end }}</th>
+          <th style="width: 26%;">{{ if $.TraceabilityCols.SecondaryCol }}{{ $.TraceabilityCols.SecondaryCol }}{{ else }}Secondary ID{{ end }}</th>
+          <th style="width: 20%;">{{ if $.TraceabilityCols.GroupCol }}{{ $.TraceabilityCols.GroupCol }}{{ else }}Group / Package{{ end }}</th>
+          <th style="width: 18%;">{{ if $.TraceabilityCols.NotesCol }}{{ $.TraceabilityCols.NotesCol }}{{ else }}Notes{{ end }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{ range $row := $page.Rows }}
+        <tr>
+          <td style="text-align: center; font-weight: 600;">{{ $row.Seq }}</td>
+          <td style="font-family: monospace; font-weight: 700;">{{ $row.ID }}</td>
+          <td style="font-family: monospace;">{{ if $row.SecondaryID }}{{ $row.SecondaryID }}{{ else }}—{{ end }}</td>
+          <td>{{ if $row.Group }}{{ $row.Group }}{{ else }}—{{ end }}</td>
+          <td>{{ if $row.Notes }}{{ $row.Notes }}{{ else }}—{{ end }}</td>
+        </tr>
+        {{ end }}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="annex-footer">
+    <div>
+      <div><strong>Sheet Subtotal:</strong> {{ $page.SubTotalCount }} {{ if $.TraceabilityCols.UnitLabel }}{{ $.TraceabilityCols.UnitLabel }}{{ else }}Units{{ end }}</div>
+      {{ if $page.IsLastPage }}
+      <div style="margin-top: 2px; font-weight: 800;">CONSIGNMENT SCHEDULE TOTAL: {{ $.TraceabilityTotalItems }} {{ if $.TraceabilityCols.UnitLabel }}{{ $.TraceabilityCols.UnitLabel }}{{ else }}Units{{ end }}</div>
+      {{ else }}
+      <div style="margin-top: 2px; color: #475569;">Continued on next sheet... (Grand total on final page)</div>
+      {{ end }}
+    </div>
+    {{ if $page.IsLastPage }}
+    <div style="text-align: right;">
+      <div style="display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-height: 26px;">
+        {{ if $.StampDataURI }}<img src="{{ $.StampDataURI }}" style="max-height: 26px;">{{ end }}
+        {{ if $.SignatureDataURI }}<img src="{{ $.SignatureDataURI }}" style="max-height: 22px;">{{ end }}
+      </div>
+      <div style="border-top: 1px solid #000; padding-top: 2px; font-weight: 700;">
+        {{ $.D.seller_name }} &bull; Authorized Signatory
+      </div>
+    </div>
+    {{ else }}
+    <div style="color: #475569; font-style: italic;">Ref: {{ $.DocNumber }}</div>
+    {{ end }}
+  </div>
+</div>
+{{ end }}
+
+</body>
+</html>

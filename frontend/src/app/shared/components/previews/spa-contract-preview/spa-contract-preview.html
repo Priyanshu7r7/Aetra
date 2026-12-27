@@ -1,0 +1,445 @@
+<div id="printable-multi-page" class="spa-pdf-doc" [class.watermarked]="isDraft()">
+
+    <!-- ── LETTERHEAD ── -->
+    <div class="spa-letterhead">
+      <div class="spa-lh-left">
+        <img *ngIf="parsedData?.firm_logo_path || parsedData?.seller_logo" [src]="getImageUrl(parsedData?.firm_logo_path || parsedData?.seller_logo)" class="spa-logo">
+        <div class="spa-seller-name">{{ getValue('seller_full_name', getValue('seller_name', '[Firm Name]')) | uppercase }}</div>
+      </div>
+      <div class="spa-lh-center">
+        <h1 class="spa-main-title">SALES AND PURCHASE AGREEMENT</h1>
+        <div class="spa-subtitle">International Commercial Contract · Strictly Private and Confidential</div>
+      </div>
+      <div class="spa-lh-right">
+        <div><strong>Contract Ref:</strong> {{ doc?.doc_number || parsedData?.doc_number || 'PENDING' }}</div>
+        <div><strong>Date:</strong> <span [class.field-empty]="isDraft() && getValue('date') === '—'">{{ getValue('date') }}</span></div>
+      </div>
+    </div>
+
+    <!-- ── PREAMBLE ── -->
+    <p class="spa-preamble">
+      This International Sales and Purchase Agreement (hereinafter referred to as the <strong>"Agreement"</strong> or <strong>"Contract"</strong>) is made and entered into on <strong><span [class.field-empty]="isDraft() && getValue('contract_date') === '—'">{{ getValue('contract_date') }}</span></strong> by and between:
+    </p>
+
+    <!-- ── PARTIES ── -->
+    <div class="spa-parties-grid">
+      <div class="spa-party-box">
+        <h3 class="spa-party-title">THE SELLER</h3>
+        <table class="spa-party-table">
+          <tr><td class="spa-pt-label">Company Name:</td><td><strong><span [class.field-empty]="isDraft() && getValue('seller_full_name', getValue('seller_name', '[Firm Name]')) === '[Firm Name]'">{{ getValue('seller_full_name', getValue('seller_name', '[Firm Name]')) }}</span></strong></td></tr>
+          <tr><td class="spa-pt-label" style="vertical-align:top">Address:</td><td style="white-space:pre-line"><span [class.field-empty]="isDraft() && getValue('seller_address', '[Firm Address]') === '[Firm Address]'">{{ getValue('seller_address', '[Firm Address]') }}</span></td></tr>
+          <tr><td class="spa-pt-label">Country:</td><td><span [class.field-empty]="isDraft() && getValue('seller_country', '[Country]') === '[Country]'">{{ getValue('seller_country', '[Country]') }}</span></td></tr>
+          <tr><td class="spa-pt-label">{{ getValue('seller_tax_id_label', 'Tax ID') }}:</td><td><span [class.field-empty]="isDraft() && getValue('seller_tax_id_value', getValue('seller_tax_id', getValue('firm_tax_id_1', getValue('seller_iec_code', '[Tax ID]')))) === '[Tax ID]'">{{ getValue('seller_tax_id_value', getValue('seller_tax_id', getValue('firm_tax_id_1', getValue('seller_iec_code', '[Tax ID]')))) }}</span></td></tr>
+          <tr><td class="spa-pt-label">Email:</td><td><span [class.field-empty]="isDraft() && getValue('seller_email', '[Email]') === '[Email]'">{{ getValue('seller_email', '[Email]') }}</span></td></tr>
+          <tr><td class="spa-pt-label">Phone:</td><td><span [class.field-empty]="isDraft() && getValue('seller_phone', '[Phone Number]') === '[Phone Number]'">{{ getValue('seller_phone', '[Phone Number]') }}</span></td></tr>
+          <tr><td class="spa-pt-label">Represented By:</td><td><span [class.field-empty]="isDraft() && getValue('signatory_name', 'Authorized Signatory') === 'Authorized Signatory'">{{ getValue('signatory_name', 'Authorized Signatory') }}</span></td></tr>
+        </table>
+      </div>
+
+      <div class="spa-and-divider">AND</div>
+
+      <div class="spa-party-box">
+        <h3 class="spa-party-title">THE BUYER</h3>
+        <table class="spa-party-table">
+          <tr><td class="spa-pt-label">Company Name:</td><td><strong><span [class.field-empty]="isDraft() && getValue('buyer_name', '[Buyer Name]') === '[Buyer Name]'">{{ getValue('buyer_name', '[Buyer Name]') }}</span></strong></td></tr>
+          <tr><td class="spa-pt-label" style="vertical-align:top">Address:</td><td style="white-space:pre-line"><span [class.field-empty]="isDraft() && getValue('buyer_address', '[Buyer Address]') === '[Buyer Address]'">{{ getValue('buyer_address', '[Buyer Address]') }}</span></td></tr>
+          <tr><td class="spa-pt-label">Country:</td><td><span [class.field-empty]="isDraft() && getValue('buyer_country', '[Country]') === '[Country]'">{{ getValue('buyer_country', '[Country]') }}</span></td></tr>
+          <tr><td class="spa-pt-label">Tax ID / Corporate No:</td><td><span [class.field-empty]="isDraft() && getValue('buyer_tax_id', '[Tax ID]') === '[Tax ID]'">{{ getValue('buyer_tax_id', '[Tax ID]') }}</span></td></tr>
+          <tr><td class="spa-pt-label">Email:</td><td><span [class.field-empty]="isDraft() && getValue('buyer_email', '[Email]') === '[Email]'">{{ getValue('buyer_email', '[Email]') }}</span></td></tr>
+          <tr><td class="spa-pt-label">Phone:</td><td><span [class.field-empty]="isDraft() && getValue('buyer_phone', '[Phone Number]') === '[Phone Number]'">{{ getValue('buyer_phone', '[Phone Number]') }}</span></td></tr>
+          <tr><td class="spa-pt-label">Represented By:</td><td><span [class.field-empty]="isDraft() && getValue('buyer_contact_name', '[Contact Name]') === '[Contact Name]'">{{ getValue('buyer_contact_name', '[Contact Name]') }}</span></td></tr>
+        </table>
+      </div>
+    </div>
+
+    <!-- ── RECITALS ── -->
+    <div style="page-break-inside: avoid;">
+      <div class="spa-section-break"></div>
+      <h3 class="spa-section-heading">Recitals</h3>
+      <p class="spa-body-text spa-indent"><strong>WHEREAS</strong>, the Seller with full corporate and legal responsibility, declares that it is willing and able to sell and deliver the commodity described herein.</p>
+      <p class="spa-body-text spa-indent"><strong>WHEREAS</strong>, the Buyer with full corporate and legal responsibility, declares that it is willing and financially able to purchase the commodity described herein, subject to the terms and conditions set forth in this Agreement.</p>
+      <p class="spa-body-text spa-indent"><strong>NOW THEREFORE</strong>, in consideration of the mutual promises, covenants, and agreements contained herein, the Parties hereto agree as follows:</p>
+    </div>
+
+    <!-- ── ARTICLE 1 ── -->
+    <app-spa-clause-block clauseKey="article_1" clauseTitle="ARTICLE 1 — DEFINITIONS"
+      [dealId]="activeLeadId" [productId]="doc?.product_id"
+      [isDraft]="isDraft()" [isGlobalEditMode]="isGlobalEditMode"
+      [currentOverride]="spaOverrides['article_1'] || null" (overrideChanged)="loadOverrides()">
+      <p class="spa-body-text">In this Agreement, the following terms shall have the meanings respectively assigned to them below, unless the context otherwise requires:</p>
+      <ul class="spa-list">
+        <li><strong>"Agreement" or "Contract"</strong> means this Sales and Purchase Agreement, including all its annexes and appendices.</li>
+        <li><strong>"Commodity" or "Product"</strong> means the goods specified in Article 2 to be sold and purchased under this Agreement.</li>
+        <li><strong>"Metric Ton" (MT)</strong> means a measure of weight equivalent to 1,000 kilograms.</li>
+        <li><strong>"Banking Day"</strong> means any day on which commercial banks are open for international transactions in the jurisdictions of the Seller and the Buyer.</li>
+        <li><strong>"Incoterms"</strong> means the International Rules for the Interpretation of Trade Terms published by the International Chamber of Commerce (ICC), 2020 edition.</li>
+        <li><strong>"SGS"</strong> means Société Générale de Surveillance, or an equivalent mutually agreed independent international inspection company.</li>
+        <li><strong>"LC"</strong> means Letter of Credit, governed by the Uniform Customs and Practice for Documentary Credits (UCP 600).</li>
+        <li><strong>"Force Majeure"</strong> has the meaning set forth in Article 15 of this Agreement.</li>
+      </ul>
+    </app-spa-clause-block>
+
+    <!-- ── ARTICLE 2 ── -->
+    <div style="page-break-inside: avoid;">
+
+      <app-spa-clause-block clauseKey="article_2_intro" clauseTitle="ARTICLE 2 — COMMODITY AND SPECIFICATIONS"
+        [dealId]="activeLeadId" [productId]="doc?.product_id"
+        [isDraft]="isDraft()" [isGlobalEditMode]="isGlobalEditMode"
+        [currentOverride]="spaOverrides['article_2_intro']" (overrideChanged)="loadOverrides()">
+        <p class="spa-body-text">The Seller agrees to sell and the Buyer agrees to buy the following Commodity in accordance with the specifications detailed below. The quality of the Commodity at the time of loading shall strictly conform to these specifications.</p>
+      </app-spa-clause-block>
+      <table class="spa-data-table">
+        <tbody>
+          <tr><td class="spa-dt-label">Commodity Name</td><td><strong><span [class.field-empty]="isDraft() && (getValue('product_name') || getValue('product_description')) === '—'">{{ getValue('product_name') || getValue('product_description') }}</span></strong></td></tr>
+          <tr><td class="spa-dt-label">Country of Origin</td><td><strong><span [class.field-empty]="isDraft() && getValue('origin_country') === '—'">{{ getValue('origin_country') }}</span></strong></td></tr>
+          <tr><td class="spa-dt-label">HS Code</td><td><span [class.field-empty]="isDraft() && getValue('hs_code') === '—'">{{ getValue('hs_code') }}</span></td></tr>
+          <tr><td class="spa-dt-label" style="vertical-align:top">Technical Specifications</td><td style="white-space:pre-wrap"><span [class.field-empty]="isDraft() && getValue('technical_specifications', getValue('specifications', getValue('product_specifications', 'As per standard export quality.'))) === '—'">{{ getValue('technical_specifications', getValue('specifications', getValue('product_specifications', 'As per standard export quality.'))) }}</span></td></tr>
+        </tbody>
+      </table>
+      <app-spa-clause-block clauseKey="article_2_outro" clauseTitle=""
+        [dealId]="activeLeadId" [productId]="doc?.product_id"
+        [isDraft]="isDraft()" [isGlobalEditMode]="isGlobalEditMode"
+        [currentOverride]="spaOverrides['article_2_outro']" (overrideChanged)="loadOverrides()">
+        <p class="spa-body-text">The specifications mentioned above are final and binding. Any independent inspection carried out at the port of loading (as per Article 7) shall test against these exact parameters.</p>
+      </app-spa-clause-block>
+    </div>
+
+    <!-- ── ARTICLE 3 ── -->
+    <div style="page-break-inside: avoid;">
+
+      <app-spa-clause-block clauseKey="article_3_intro" clauseTitle="ARTICLE 3 — QUANTITY AND TOLERANCE"
+        [dealId]="activeLeadId" [productId]="doc?.product_id"
+        [isDraft]="isDraft()" [isGlobalEditMode]="isGlobalEditMode"
+        [currentOverride]="spaOverrides['article_3_intro']" (overrideChanged)="loadOverrides()">
+        <p class="spa-body-text">The total quantity of the Commodity to be delivered under this Agreement is set forth below:</p>
+      </app-spa-clause-block>
+      <ul class="spa-list">
+        <li><strong>Total Estimated Quantity:</strong> <span [class.field-empty]="isDraft() && getValue('quantity_with_unit', getValue('quantity')) === '—'">{{ getValue('quantity_with_unit', getValue('quantity')) }}</span></li>
+        <li><strong>Operational Tolerance:</strong> A tolerance of plus or minus Five Percent (+/- 5%) of the total quantity and amount is acceptable at the Seller's option during loading. Payment shall be strictly adjusted based on the actual loaded quantity as certified by the independent inspector.</li>
+      </ul>
+    </div>
+
+    <!-- ── ARTICLE 4 ── -->
+    <div style="page-break-inside: avoid;">
+      <app-spa-clause-block clauseKey="article_4_intro" clauseTitle="ARTICLE 4 — PRICE AND CONTRACT VALUE"
+        [dealId]="activeLeadId" [productId]="doc?.product_id"
+        [isDraft]="isDraft()" [isGlobalEditMode]="isGlobalEditMode"
+        [currentOverride]="spaOverrides['article_4_intro']" (overrideChanged)="loadOverrides()">
+        <p class="spa-body-text">The unit price and the total estimated value of the Contract are mutually agreed as follows:</p>
+      </app-spa-clause-block>
+      <table class="spa-data-table">
+        <tbody>
+          <tr><td class="spa-dt-label">Unit Price</td><td><strong><span [class.field-empty]="isDraft() && getValue('currency', 'USD') === '—'">{{ getValue('currency', 'USD') }}</span> <span [class.field-empty]="isDraft() && getValue('unit_price') === '—'">{{ getValue('unit_price') }}</span></strong> per {{ getValue('estimated_qty_unit', 'MT') }}</td></tr>
+          <tr><td class="spa-dt-label">Incoterm Basis</td><td><strong><span [class.field-empty]="isDraft() && getValue('incoterm') === '—'">{{ getValue('incoterm') }}</span> <span [class.field-empty]="isDraft() && getValue('port_of_loading') === '—'">{{ getValue('port_of_loading') }}</span></strong></td></tr>
+          <tr><td class="spa-dt-label">Total Estimated Value</td><td><strong><span [class.field-empty]="isDraft() && getValue('currency', 'USD') === '—'">{{ getValue('currency', 'USD') }}</span> <span [class.field-empty]="isDraft() && getValue('total_value', getValue('total_contract_value')) === '—'">{{ getValue('total_value', getValue('total_contract_value')) }}</span></strong></td></tr>
+        </tbody>
+      </table>
+      <app-spa-clause-block clauseKey="article_4_outro" clauseTitle=""
+        [dealId]="activeLeadId" [productId]="doc?.product_id"
+        [isDraft]="isDraft()" [isGlobalEditMode]="isGlobalEditMode"
+        [currentOverride]="spaOverrides['article_4_outro']" (overrideChanged)="loadOverrides()">
+        <p class="spa-body-text">The price is fixed and not subject to any escalation or revision. The final payment amount will be calculated by multiplying the unit price by the final net weight determined at the loading port by the independent surveyor.</p>
+      </app-spa-clause-block>
+    </div>
+
+    <!-- ── ARTICLE 5 (LC path) ── -->
+    <ng-container *ngIf="isLC()">
+      <app-spa-clause-block clauseKey="article_5_lc" clauseTitle="ARTICLE 5 — PAYMENT TERMS AND BANKING"
+        [dealId]="activeLeadId" [productId]="doc?.product_id"
+        [isDraft]="isDraft()" [isGlobalEditMode]="isGlobalEditMode"
+        [currentOverride]="spaOverrides['article_5_lc'] || null" (overrideChanged)="loadOverrides()">
+        <p class="spa-body-text">5.1. The Buyer agrees to pay the Seller for the Commodity by means of an <strong>Irrevocable, Confirmed, and Transferable Letter of Credit (LC)</strong> governed by and subject to the <strong>Uniform Customs and Practice for Documentary Credits, ICC Publication No. 600 (UCP 600)</strong>, as amended from time to time.</p>
+        <p class="spa-body-text">5.2. The LC shall be issued by a first-class international bank acceptable to the Seller, in favour of the Seller, within <strong>Seven (7) International Banking Days</strong> of the signing of this Agreement by both Parties.</p>
+        <p class="spa-body-text">5.3. The LC shall be valid for a minimum of <strong>Ninety (90) Days</strong> from the date of issuance, denominated in <strong><span [class.field-empty]="isDraft() && getValue('currency', 'USD') === '—'">{{ getValue('currency', 'USD') }}</span></strong>, and shall be payable at sight against the presentation of compliant shipping documents as specified in Article 11 of this Agreement.</p>
+        <p class="spa-body-text">5.4. Documents shall be presented to the nominated bank within <strong>Twenty-One (21) Calendar Days</strong> of the Bill of Lading date, but within the LC validity period.</p>
+        <p class="spa-body-text">5.5. All banking charges, LC issuance fees, and confirmation charges incurred outside the Seller's country shall be borne solely by the <strong>Buyer</strong>. All charges incurred within the Seller's country shall be borne by the <strong>Seller</strong>.</p>
+        <div class="spa-note-box"><em>Note: Because payment is by Letter of Credit, no direct bank wire coordinates are required in this contract. The LC instrument constitutes the Buyer's irrevocable payment undertaking. Seller's banking details will be communicated directly to the issuing bank upon LC issuance.</em></div>
+      </app-spa-clause-block>
+    </ng-container>
+
+    <!-- ── ARTICLE 5 (TT path) ── -->
+    <ng-container *ngIf="!isLC()">
+      <div style="page-break-inside: avoid;">
+        <app-spa-clause-block clauseKey="article_5_tt_intro" clauseTitle="ARTICLE 5 — PAYMENT TERMS AND BANKING"
+          [dealId]="activeLeadId" [productId]="doc?.product_id"
+          [isDraft]="isDraft()" [isGlobalEditMode]="isGlobalEditMode"
+          [currentOverride]="spaOverrides['article_5_tt_intro'] || null" (overrideChanged)="loadOverrides()">
+          <p class="spa-body-text">5.1. The Buyer agrees to pay the Seller for the Commodity via <strong><span [class.field-empty]="isDraft() && getValue('payment_terms', getValue('payment_method')) === '—'">{{ getValue('payment_terms', getValue('payment_method')) }}</span></strong> by Telegraphic Transfer (T/T) wire transfer to the Seller's designated bank account detailed below.</p>
+          <p class="spa-body-text">5.2. Payment shall be executed in the currency of <span [class.field-empty]="isDraft() && getValue('currency', 'USD') === '—'">{{ getValue('currency', 'USD') }}</span>. All banking charges incurred at the Buyer's bank shall be borne by the Buyer. Any shortfall in the amount received by the Seller due to intermediary bank deductions shall be topped up by the Buyer without delay.</p>
+          <p class="spa-body-text">5.3. All banking charges incurred at the Seller's bank shall be borne by the Seller.</p>
+        </app-spa-clause-block>
+        <div class="spa-bank-box">
+          <h4 class="spa-bank-title">Seller's Designated Banking Coordinates</h4>
+          <table class="spa-party-table">
+            <tr><td class="spa-pt-label">Bank Name:</td><td><strong><span [class.field-empty]="isDraft() && getValue('seller_bank_name', getValue('bank_name')) === '—'">{{ getValue('seller_bank_name', getValue('bank_name')) }}</span></strong></td></tr>
+            <tr *ngIf="parsedData?.bank_branch"><td class="spa-pt-label">Branch:</td><td><span [class.field-empty]="isDraft() && getValue('bank_branch') === '—'">{{ getValue('bank_branch') }}</span></td></tr>
+            <tr><td class="spa-pt-label">Account Name:</td><td><strong><span [class.field-empty]="isDraft() && getValue('seller_full_name', getValue('seller_name')) === '—'">{{ getValue('seller_full_name', getValue('seller_name')) }}</span></strong></td></tr>
+            <tr><td class="spa-pt-label">Account Number:</td><td><strong><span [class.field-empty]="isDraft() && getValue('bank_account_no') === '—'">{{ getValue('bank_account_no') }}</span></strong></td></tr>
+            <tr><td class="spa-pt-label">SWIFT / BIC Code:</td><td><strong><span [class.field-empty]="isDraft() && getValue('bank_swift', getValue('seller_bank_swift')) === '—'">{{ getValue('bank_swift', getValue('seller_bank_swift')) }}</span></strong></td></tr>
+            <tr *ngIf="parsedData?.bank_iban"><td class="spa-pt-label">IBAN:</td><td><strong><span [class.field-empty]="isDraft() && getValue('bank_iban') === '—'">{{ getValue('bank_iban') }}</span></strong></td></tr>
+          </table>
+        </div>
+      </div>
+    </ng-container>
+
+    <!-- ── ARTICLE 6 ── -->
+    <div style="page-break-inside: avoid;">
+
+      <app-spa-clause-block clauseKey="article_6_intro" clauseTitle="ARTICLE 6 — DELIVERY AND SHIPMENT"
+        [dealId]="activeLeadId" [productId]="doc?.product_id"
+        [isDraft]="isDraft()" [isGlobalEditMode]="isGlobalEditMode"
+        [currentOverride]="spaOverrides['article_6_intro']" (overrideChanged)="loadOverrides()">
+        <p class="spa-body-text">6.1. <strong>Incoterm:</strong> Delivery of the Commodity shall be executed on a strictly <strong>{{ getValue('incoterm') | uppercase }}</strong> basis (Incoterms 2020), at the designated Port of Loading.</p>
+      </app-spa-clause-block>
+      <table class="spa-data-table">
+        <tbody>
+          <tr><td class="spa-dt-label">Port of Loading</td><td><strong><span [class.field-empty]="isDraft() && getValue('port_of_loading') === '—'">{{ getValue('port_of_loading') }}</span></strong></td></tr>
+          <tr><td class="spa-dt-label">Port of Discharge</td><td><strong><span [class.field-empty]="isDraft() && getValue('port_of_destination', getValue('port_of_discharge')) === '—'">{{ getValue('port_of_destination', getValue('port_of_discharge')) }}</span></strong></td></tr>
+          <tr><td class="spa-dt-label">Estimated Shipment Time</td><td><span [class.field-empty]="isDraft() && getValue('latest_shipment_date', getValue('vessel_etd', 'As per mutually agreed schedule')) === '—'">{{ getValue('latest_shipment_date', getValue('vessel_etd', 'As per mutually agreed schedule')) }}</span></td></tr>
+        </tbody>
+      </table>
+      <app-spa-clause-block clauseKey="article_6_outro" clauseTitle=""
+        [dealId]="activeLeadId" [productId]="doc?.product_id"
+        [isDraft]="isDraft()" [isGlobalEditMode]="isGlobalEditMode"
+        [currentOverride]="spaOverrides['article_6_outro']" (overrideChanged)="loadOverrides()">
+        <p class="spa-body-text">6.2. <strong>Partial Shipments:</strong> Not Allowed unless agreed in writing between both parties.</p>
+        <p class="spa-body-text">6.3. <strong>Transhipment:</strong> Not Allowed unless agreed in writing.</p>
+        <p class="spa-body-text">6.4. <strong>Vessel Requirements:</strong> The performing vessel must be seaworthy, class 100 A1 or equivalent, and not older than 25 years. The vessel must be certified under the International Safety Management (ISM) Code.</p>
+        <p class="spa-body-text">6.5. <strong>Notice of Readiness (NOR):</strong> The Master of the Vessel shall tender NOR during standard working hours upon arrival at the loading port, whether in berth or not (WIBON), whether in port or not (WIPON), whether in customs clearance or not (WICCON), provided the vessel is ready in all respects to load the cargo.</p>
+      </app-spa-clause-block>
+    </div>
+
+    <!-- ── ARTICLE 7 ── -->
+    <app-spa-clause-block clauseKey="article_7" clauseTitle="ARTICLE 7 — TRANSACTION PROCEDURES"
+      [dealId]="activeLeadId" [productId]="doc?.product_id"
+      [isDraft]="isDraft()" [isGlobalEditMode]="isGlobalEditMode"
+      [currentOverride]="spaOverrides['article_7']" (overrideChanged)="loadOverrides()">
+      <p class="spa-body-text">The execution of this Agreement shall strictly follow the operational procedures outlined below:</p>
+      <div style="padding-left: 1rem;">
+        <p class="spa-body-text"><strong>Step 1:</strong> The Seller issues this Sales and Purchase Agreement (SPA) as a legally binding draft to the Buyer.</p>
+        <p class="spa-body-text"><strong>Step 2:</strong> The Buyer reviews, signs, seals, and returns the SPA to the Seller within five (5) international banking days. The returned document constitutes the legally binding, active contract.</p>
+        <p class="spa-body-text"><strong>Step 3:</strong> The Buyer's bank issues the agreed payment instrument (as defined in Article 5) to the Seller's designated bank account within seven (7) banking days of signing this Agreement.</p>
+        <p class="spa-body-text"><strong>Step 4:</strong> Upon confirmation and authentication of the payment instrument by the Seller's bank, the Seller prepares the shipment, books the vessel, and commences loading procedures.</p>
+        <p class="spa-body-text"><strong>Step 5:</strong> The independent inspection agency executes the physical inspection of the cargo at the loading port to confirm quantity and quality specifications.</p>
+        <p class="spa-body-text"><strong>Step 6:</strong> Upon completion of loading, the Seller issues the full set of shipping documents to the Buyer (or the Buyer's negotiating bank) for payment realization or presentation against the Letter of Credit.</p>
+        <p class="spa-body-text"><strong>Step 7:</strong> Payment is executed to the Seller. Title transfers to the Buyer, and the vessel departs to the designated Port of Discharge.</p>
+      </div>
+    </app-spa-clause-block>
+
+    <!-- ── ARTICLE 8 ── -->
+    <app-spa-clause-block clauseKey="article_8" clauseTitle="ARTICLE 8 — INSPECTION AND CERTIFICATION"
+      [dealId]="activeLeadId" [productId]="doc?.product_id"
+      [isDraft]="isDraft()" [isGlobalEditMode]="isGlobalEditMode"
+      [currentOverride]="spaOverrides['article_8'] || null" (overrideChanged)="loadOverrides()">
+      <p class="spa-body-text">8.1. Pre-shipment inspection of the Commodity regarding quality, quantity, and weight shall be carried out by an independent, internationally recognized inspection agency (such as SGS, Bureau Veritas, or Cotecna) at the port of loading or the Seller's premises prior to and during shipment.</p>
+      <p class="spa-body-text">8.2. The inspection certificate issued by the designated agency shall be considered final, binding, and conclusive upon both parties concerning the quality and quantity of the goods at the time of shipment. Any claims regarding deviations post-shipment shall not be entertained if they contradict the final SGS (or equivalent) certificate.</p>
+      <p class="spa-body-text">8.3. The costs of such inspection at the loading port shall be borne by the Seller, unless otherwise explicitly agreed in writing. If the Buyer requires a second inspection at the Port of Discharge, the costs of such inspection shall be borne entirely by the Buyer.</p>
+    </app-spa-clause-block>
+
+    <!-- ── ARTICLE 9 ── -->
+    <app-spa-clause-block clauseKey="article_9" clauseTitle="ARTICLE 9 — PACKING AND MARKING"
+      [dealId]="activeLeadId" [productId]="doc?.product_id"
+      [isDraft]="isDraft()" [isGlobalEditMode]="isGlobalEditMode"
+      [currentOverride]="spaOverrides['article_9']" (overrideChanged)="loadOverrides()">
+      <p class="spa-body-text">9.1. <strong>Packing:</strong> The Commodity shall be packed securely and adequately for long-distance ocean transport, rough handling, and varying weather conditions. The packing type is agreed as: <strong><span [class.field-empty]="isDraft() && getValue('packaging_details', getValue('packaging_type', 'Standard Export Packaging')) === '—'">{{ getValue('packaging_details', getValue('packaging_type', 'Standard Export Packaging')) }}</span></strong>.</p>
+      <p class="spa-body-text">9.2. <strong>Fumigation:</strong> All wooden packaging materials (if used) must comply with ISPM 15 standards and be appropriately stamped and certified by a recognized fumigation authority.</p>
+      <p class="spa-body-text">9.3. <strong>Markings:</strong> Shipping marks shall be clearly printed on the packaging to indicate the Commodity name, net weight, gross weight, origin, and destination. The Buyer shall bear the cost of any special packing or marking requested beyond standard export protocol.</p>
+    </app-spa-clause-block>
+
+    <!-- ── ARTICLE 10 ── -->
+    <app-spa-clause-block clauseKey="article_10" clauseTitle="ARTICLE 10 — INSURANCE"
+      [dealId]="activeLeadId" [productId]="doc?.product_id"
+      [isDraft]="isDraft()" [isGlobalEditMode]="isGlobalEditMode"
+      [currentOverride]="spaOverrides['article_10']" (overrideChanged)="loadOverrides()">
+      <p class="spa-body-text">10.1. Where the agreed Incoterm (e.g., CIF, CIP) places the obligation upon the Seller to obtain insurance, the Seller shall provide marine insurance covering 110% of the invoice value against all risks (Institute Cargo Clauses A).</p>
+      <p class="spa-body-text">10.2. Where the Incoterm places the obligation of insurance upon the Buyer (e.g., FOB, CFR, EXW), the Buyer shall effect and maintain adequate insurance for the goods from the point risk passes, and the Seller shall bear no liability for any loss or damage thereafter.</p>
+    </app-spa-clause-block>
+
+    <!-- ── ARTICLE 11 ── -->
+    <app-spa-clause-block clauseKey="article_11" clauseTitle="ARTICLE 11 — DOCUMENTS REQUIRED"
+      [dealId]="activeLeadId" [productId]="doc?.product_id"
+      [isDraft]="isDraft()" [isGlobalEditMode]="isGlobalEditMode"
+      [currentOverride]="spaOverrides['article_11']" (overrideChanged)="loadOverrides()">
+      <p class="spa-body-text">The Seller shall present the following documents to the Buyer (or the Buyer's bank) for payment realization and customs clearance:</p>
+      <ol class="spa-list">
+        <li><strong>Commercial Invoice:</strong> Three (3) originals and three (3) copies, signed and stamped by the Seller, indicating contract number, description of goods, unit price, and total value.</li>
+        <li><strong>Bill of Lading:</strong> Full set of 3/3 original Clean On Board Ocean Bills of Lading, made out "To Order", blank endorsed, marked "Freight Prepaid" or "Freight Collect" as per Incoterms.</li>
+        <li><strong>Packing List:</strong> Three (3) originals and three (3) copies detailing gross weight, net weight, and packaging particulars.</li>
+        <li><strong>Certificate of Origin:</strong> One (1) original and two (2) copies issued by the Chamber of Commerce of the country of origin.</li>
+        <li><strong>Inspection Certificate:</strong> One (1) original Certificate of Quality and Quantity issued by the independent surveyor at the port of loading.</li>
+        <li><strong>Insurance Policy/Certificate:</strong> (If CIF/CIP) One (1) original covering 110% of invoice value.</li>
+      </ol>
+    </app-spa-clause-block>
+
+    <!-- ── ARTICLE 12 ── -->
+    <app-spa-clause-block clauseKey="article_12" clauseTitle="ARTICLE 12 — TITLE AND RISK"
+      [dealId]="activeLeadId" [productId]="doc?.product_id"
+      [isDraft]="isDraft()" [isGlobalEditMode]="isGlobalEditMode"
+      [currentOverride]="spaOverrides['article_12']" (overrideChanged)="loadOverrides()">
+      <p class="spa-body-text">12.1. <strong>Transfer of Title:</strong> Title to the Commodity shall remain with the Seller and shall not pass to the Buyer until the Seller has received payment in full for the goods in accordance with Article 5.</p>
+      <p class="spa-body-text">12.2. <strong>Transfer of Risk:</strong> The risk of loss or damage to the goods shall pass from the Seller to the Buyer in exact accordance with the specified Incoterm (Incoterms 2020) stated in Article 6.</p>
+      <p class="spa-body-text">12.3. Notwithstanding the passing of risk, the Seller strictly reserves the right of disposal of the goods until the agreed payment instrument is realized in full.</p>
+    </app-spa-clause-block>
+
+    <!-- ── ARTICLE 13 ── -->
+    <app-spa-clause-block clauseKey="article_13" clauseTitle="ARTICLE 13 — TAXES, DUTIES, AND LEVIES"
+      [dealId]="activeLeadId" [productId]="doc?.product_id"
+      [isDraft]="isDraft()" [isGlobalEditMode]="isGlobalEditMode"
+      [currentOverride]="spaOverrides['article_13']" (overrideChanged)="loadOverrides()">
+      <p class="spa-body-text">13.1. All taxes, duties, levies, and charges incurred in the country of origin or export shall be borne entirely by the Seller.</p>
+      <p class="spa-body-text">13.2. All taxes, duties, levies, and customs clearance charges incurred in the country of destination, transit countries, or import shall be borne solely by the Buyer.</p>
+      <p class="spa-body-text">13.3. Neither party shall be liable for the other party's corporate income taxes, corporate levies, or similar internal domestic taxation.</p>
+    </app-spa-clause-block>
+
+    <!-- ── ARTICLE 14 ── -->
+    <app-spa-clause-block clauseKey="article_14" clauseTitle="ARTICLE 14 — NON-CIRCUMVENTION AND CONFIDENTIALITY"
+      [dealId]="activeLeadId" [productId]="doc?.product_id"
+      [isDraft]="isDraft()" [isGlobalEditMode]="isGlobalEditMode"
+      [currentOverride]="spaOverrides['article_14']" (overrideChanged)="loadOverrides()">
+      <p class="spa-body-text">Both parties agree to treat all information exchanged in connection with this Contract, including pricing, technical specifications, and banking coordinates, as strictly confidential. The Parties agree to adhere strictly to the International Chamber of Commerce (ICC) rules on Non-Circumvention and Non-Disclosure (NCNDA). This obligation shall survive the termination or expiration of this Contract for a period of five (5) years.</p>
+    </app-spa-clause-block>
+
+    <!-- ── ARTICLE 15 ── -->
+    <app-spa-clause-block clauseKey="article_15" clauseTitle="ARTICLE 15 — FORCE MAJEURE"
+      [dealId]="activeLeadId" [productId]="doc?.product_id"
+      [isDraft]="isDraft()" [isGlobalEditMode]="isGlobalEditMode"
+      [currentOverride]="spaOverrides['article_15']" (overrideChanged)="loadOverrides()">
+      <p class="spa-body-text">15.1. A party shall not be liable for any failure of or delay in the performance of this Contract for the period that such failure or delay is due to causes beyond its reasonable control, including but not limited to acts of God, war, strikes or labor disputes, embargoes, government orders, port congestion, vessel unavailability, pandemic, or any other force majeure event (a "Force Majeure Event").</p>
+      <p class="spa-body-text">15.2. The affected party must notify the other party promptly in writing within forty-eight (48) hours of the occurrence and nature of the Force Majeure Event, providing an official certificate from the Chamber of Commerce or a competent government authority in the affected jurisdiction.</p>
+      <p class="spa-body-text">15.3. If the Force Majeure Event extends for more than sixty (60) consecutive days, either party may terminate this Contract by written notice without liability, except for the refund of any advance payments or deposits for which no goods were delivered.</p>
+    </app-spa-clause-block>
+
+    <!-- ── ARTICLE 16 ── -->
+    <app-spa-clause-block clauseKey="article_16" clauseTitle="ARTICLE 16 — DEFAULT AND TERMINATION"
+      [dealId]="activeLeadId" [productId]="doc?.product_id"
+      [isDraft]="isDraft()" [isGlobalEditMode]="isGlobalEditMode"
+      [currentOverride]="spaOverrides['article_16']" (overrideChanged)="loadOverrides()">
+      <p class="spa-body-text">16.1. If either party fundamentally breaches any of its obligations under this Contract, the non-breaching party may provide written notice of default. If the breaching party fails to cure the default within fourteen (14) Banking Days of receipt of such notice, the non-breaching party may terminate this Contract immediately.</p>
+      <p class="spa-body-text">16.2. <strong>Buyer's Default:</strong> Upon termination due to the Buyer's default (including failure to issue the agreed payment instrument), the Seller shall be entitled to retain any deposits paid and seek compensation for actual losses, demurrage, and dead freight.</p>
+      <p class="spa-body-text">16.3. <strong>Seller's Default:</strong> Upon termination due to the Seller's default (including failure to ship the goods), the Buyer shall be entitled to a full and immediate refund of any deposits and seek compensation for actual losses.</p>
+    </app-spa-clause-block>
+
+    <!-- ── ADDITIONAL CLAUSES (dynamic) ── -->
+    <ng-container *ngIf="additionalClauses.length > 0">
+      <h3 class="spa-section-heading">ADDITIONAL CLAUSES</h3>
+      <div *ngFor="let clause of additionalClauses"
+           [id]="'spa-clause-wrap-' + clause.clause_key"
+           [class.spa-clause-just-inserted]="recentlyInsertedKey === clause.clause_key">
+        <app-spa-clause-block
+          [clauseKey]="clause.clause_key"
+          [clauseTitle]="clause.clause_title"
+          [dealId]="activeLeadId"
+          [productId]="doc?.product_id"
+          [isDraft]="isDraft()"
+          [isGlobalEditMode]="isGlobalEditMode"
+          [currentOverride]="clause"
+          (overrideChanged)="loadOverrides()">
+          <div style="font-style: italic; color: #64748b;">(Custom inserted clause)</div>
+        </app-spa-clause-block>
+      </div>
+    </ng-container>
+
+    <!-- ── ARTICLE 17 ── -->
+    <app-spa-clause-block clauseKey="article_17" clauseTitle="ARTICLE 17 — WARRANTY AND CLAIMS"
+      [dealId]="activeLeadId" [productId]="doc?.product_id"
+      [isDraft]="isDraft()" [isGlobalEditMode]="isGlobalEditMode"
+      [currentOverride]="spaOverrides['article_17']" (overrideChanged)="loadOverrides()">
+      <p class="spa-body-text">{{ getValue('warranty_clause', 'The Seller warrants that the goods delivered under this Contract shall conform to the specifications set out in this Contract.') }}</p>
+    </app-spa-clause-block>
+
+    <!-- ── ARTICLE 18 ── -->
+    <app-spa-clause-block clauseKey="article_18" clauseTitle="ARTICLE 18 — SANCTIONS AND COMPLIANCE"
+      [dealId]="activeLeadId" [productId]="doc?.product_id"
+      [isDraft]="isDraft()" [isGlobalEditMode]="isGlobalEditMode"
+      [currentOverride]="spaOverrides['article_18']" (overrideChanged)="loadOverrides()">
+      <p class="spa-body-text">{{ getValue('sanctions_clause', 'Neither party shall be required to perform any obligation under this Contract if such performance would violate any applicable economic or trade sanctions laws.') }}</p>
+    </app-spa-clause-block>
+
+    <!-- ── ARTICLE 19 ── -->
+    <app-spa-clause-block clauseKey="article_19" clauseTitle="ARTICLE 19 — ANTI-CORRUPTION"
+      [dealId]="activeLeadId" [productId]="doc?.product_id"
+      [isDraft]="isDraft()" [isGlobalEditMode]="isGlobalEditMode"
+      [currentOverride]="spaOverrides['article_19']" (overrideChanged)="loadOverrides()">
+      <p class="spa-body-text">{{ getValue('anti_corruption_clause', 'Each party represents and warrants that it will comply with all applicable anti-corruption laws.') }}</p>
+    </app-spa-clause-block>
+
+    <!-- ── ARTICLE 20 ── -->
+    <app-spa-clause-block clauseKey="article_20" clauseTitle="ARTICLE 20 — LIMITATION OF LIABILITY"
+      [dealId]="activeLeadId" [productId]="doc?.product_id"
+      [isDraft]="isDraft()" [isGlobalEditMode]="isGlobalEditMode"
+      [currentOverride]="spaOverrides['article_20']" (overrideChanged)="loadOverrides()">
+      <p class="spa-body-text">{{ getValue('limitation_of_liability_clause', 'In no event shall either party be liable to the other for any indirect, incidental, consequential, special, or punitive damages.') }}</p>
+    </app-spa-clause-block>
+
+    <!-- ── ARTICLE 21 ── -->
+    <app-spa-clause-block clauseKey="article_21" clauseTitle="ARTICLE 21 — ENTIRE AGREEMENT"
+      [dealId]="activeLeadId" [productId]="doc?.product_id"
+      [isDraft]="isDraft()" [isGlobalEditMode]="isGlobalEditMode"
+      [currentOverride]="spaOverrides['article_21']" (overrideChanged)="loadOverrides()">
+      <p class="spa-body-text">{{ getValue('entire_agreement_clause', 'This Agreement constitutes the entire agreement between the Parties.') }}</p>
+    </app-spa-clause-block>
+
+    <!-- ── ARTICLE 22 ── -->
+    <app-spa-clause-block clauseKey="article_22" clauseTitle="ARTICLE 22 — NOTICES"
+      [dealId]="activeLeadId" [productId]="doc?.product_id"
+      [isDraft]="isDraft()" [isGlobalEditMode]="isGlobalEditMode"
+      [currentOverride]="spaOverrides['article_22']" (overrideChanged)="loadOverrides()">
+      <p class="spa-body-text">{{ getValue('notices_clause', 'Any notice required or permitted to be given under this Agreement shall be in writing.') }}</p>
+    </app-spa-clause-block>
+
+    <!-- ── ARTICLE 23 ── -->
+    <app-spa-clause-block clauseKey="article_23" clauseTitle="ARTICLE 23 — ASSIGNMENT"
+      [dealId]="activeLeadId" [productId]="doc?.product_id"
+      [isDraft]="isDraft()" [isGlobalEditMode]="isGlobalEditMode"
+      [currentOverride]="spaOverrides['article_23']" (overrideChanged)="loadOverrides()">
+      <p class="spa-body-text">{{ getValue('assignment_clause', 'Neither Party may assign this Agreement without the prior written consent of the other Party.') }}</p>
+    </app-spa-clause-block>
+
+    <!-- ── ARTICLE 24 ── -->
+    <app-spa-clause-block clauseKey="article_24" clauseTitle="ARTICLE 24 — GOVERNING LAW AND ARBITRATION"
+      [dealId]="activeLeadId" [productId]="doc?.product_id"
+      [isDraft]="isDraft()" [isGlobalEditMode]="isGlobalEditMode"
+      [currentOverride]="spaOverrides['article_24']" (overrideChanged)="loadOverrides()">
+      <p class="spa-body-text">24.1. This Contract shall be governed by, and construed in accordance with, <strong><span [class.field-empty]="isDraft() && getValue('governing_law', 'English Law and the United Nations Convention on Contracts for the International Sale of Goods (CISG)') === '—'">{{ getValue('governing_law', 'English Law and the United Nations Convention on Contracts for the International Sale of Goods (CISG)') }}</span></strong>.</p>
+      <p class="spa-body-text">24.2. Any dispute, controversy, or claim arising out of or relating to this Contract, or the breach, termination, or invalidity thereof, shall be finally settled by arbitration administered by the <strong><span [class.field-empty]="isDraft() && getValue('arbitration_institution', 'International Chamber of Commerce (ICC)') === '—'">{{ getValue('arbitration_institution', 'International Chamber of Commerce (ICC)') }}</span></strong> in accordance with its Arbitration Rules in force at the time. The seat of the arbitration shall be <strong><span [class.field-empty]="isDraft() && getValue('arbitration_city', getValue('governing_law_place', 'London, UK')) === '—'">{{ getValue('arbitration_city', getValue('governing_law_place', 'London, UK')) }}</span></strong>. The language of the arbitration shall be English. The arbitral award shall be final and binding on both Parties.</p>
+      <p class="spa-body-text" style="font-style:italic; margin-top:2rem;">IN WITNESS WHEREOF, the Parties hereto have caused this Agreement to be executed by their duly authorized representatives as of the date first above written. This Contract may be executed in counterparts and via electronic signature, each of which shall be deemed an original, but all of which together shall constitute one and the same instrument.</p>
+    </app-spa-clause-block>
+
+    <!-- ── SIGNATURE BLOCK ── -->
+    <div class="spa-signature-block">
+      <div class="spa-sig-party">
+        <div class="spa-sig-heading">For and on behalf of SELLER</div>
+        <div class="spa-sig-image-area">
+          <img *ngIf="parsedData?.firm_stamp_path || parsedData?.seller_stamp" [src]="getImageUrl(parsedData?.firm_stamp_path || parsedData?.seller_stamp)" style="max-height:80px;max-width:120px;object-fit:contain;opacity:0.85;mix-blend-mode:multiply;">
+          <img *ngIf="parsedData?.firm_signature_path || parsedData?.seller_signature" [src]="getImageUrl(parsedData?.firm_signature_path || parsedData?.seller_signature)" style="max-height:70px;max-width:160px;object-fit:contain;margin-left:8px;">
+        </div>
+        <div class="spa-sig-line"></div>
+        <strong class="spa-sig-name"><span [class.field-empty]="isDraft() && getValue('signatory_name', 'Authorized Signatory') === '—'">{{ getValue('signatory_name', 'Authorized Signatory') }}</span></strong>
+        <span class="spa-sig-company"><span [class.field-empty]="isDraft() && getValue('seller_full_name', getValue('seller_name')) === '—'">{{ getValue('seller_full_name', getValue('seller_name')) }}</span></span>
+        <span class="spa-sig-date">Date: <span [class.field-empty]="isDraft() && getValue('contract_date') === '—'">{{ getValue('contract_date') }}</span></span>
+      </div>
+
+      <div class="spa-sig-party">
+        <div class="spa-sig-heading">For and on behalf of BUYER</div>
+        <div class="spa-sig-image-area" style="color:#cbd5e1;font-style:italic;font-size:9pt;display:flex;align-items:flex-end;padding-bottom:8px;">[ Buyer's Stamp &amp; Signature ]</div>
+        <div class="spa-sig-line"></div>
+        <strong class="spa-sig-name">Authorized Signatory</strong>
+        <span class="spa-sig-company"><span [class.field-empty]="isDraft() && getValue('buyer_name') === '—'">{{ getValue('buyer_name') }}</span></span>
+        <span class="spa-sig-date">Date: ________________________</span>
+      </div>
+    </div>
+
+  </div>
+
+<!-- Fixed confirmation toast (screen only, visible for any Article 1-24 replace or new insert) -->
+<div class="spa-insert-toast" *ngIf="insertBannerMessage">
+  {{ insertBannerMessage }}
+</div>
+
+<!-- Firm Clause Library slide-over drawer (outside #printable-multi-page so PDF/print never captures it) -->
+<div class="clause-library-backdrop" *ngIf="showClauseLibrary" (click)="showClauseLibrary = false">
+  <div class="clause-library-drawer" (click)="$event.stopPropagation()">
+    <button type="button" class="clause-library-close" (click)="showClauseLibrary = false" title="Close">✕</button>
+    <app-clause-library-panel [isLCPayment]="isLC()" (insertClause)="insertFromLibrary($event)"></app-clause-library-panel>
+  </div>
+</div>

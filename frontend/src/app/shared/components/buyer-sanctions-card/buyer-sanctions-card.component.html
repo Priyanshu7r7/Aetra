@@ -1,0 +1,246 @@
+<!-- FULL-WIDTH EXECUTIVE VERDICT BANNER (shown in 'full' and 'banner' modes) -->
+<div class="bsc-banner" [ngClass]="bannerTone" *ngIf="sectionMode !== 'breakdown'">
+  <div class="bsc-banner-top">
+    <div class="bsc-banner-left">
+      <div class="bsc-title-row">
+        <span class="bsc-status-dot" [ngClass]="bannerTone"></span>
+        <h2 class="bsc-banner-title">{{ bannerHeadline }}</h2>
+        <span class="bsc-verdict-pill" [ngClass]="bannerTone" *ngIf="effectiveStatus !== 'UNSCREENED'">
+          {{ bannerTone === 'bad' ? 'Match / High Risk' : (bannerTone === 'warn' ? 'Human Review' : 'Cleared') }}
+        </span>
+      </div>
+      <p class="bsc-banner-summary">{{ bannerPlainSummary }}</p>
+      <p class="bsc-banner-meta">
+        <span>{{ buyer?.entity_name || buyerName || 'Unknown Buyer' }}</span>
+        <ng-container *ngIf="person?.entity_name"> · {{ person.entity_name }}</ng-container>
+        <span *ngIf="buyer?.screened_at"> · Checked {{ buyer.screened_at | date:'d MMM y' }}</span>
+        <span *ngIf="tokenStatusCopy"> · {{ tokenStatusCopy }}</span>
+      </p>
+    </div>
+
+    <div class="bsc-actions">
+      <span class="bsc-sync-pill" *ngIf="syncFreshnessLabel" [ngClass]="syncFreshnessTone" [title]="syncFreshnessTooltip">
+        <span class="bsc-dot"></span>
+        {{ syncFreshnessLabel }}
+      </span>
+      <button type="button" class="bsc-btn warn-btn" *ngIf="hasPossibleHit" (click)="reviewMatch.emit()">
+        Review Match
+      </button>
+      <button type="button" class="bsc-btn danger" *ngIf="hasConfirmedHit" (click)="requestOverride.emit()">
+        Review &amp; Override
+      </button>
+      <button type="button" class="bsc-btn sec" [disabled]="isScreening || isOutOfTokens"
+        [title]="isOutOfTokens ? 'Insufficient screening tokens (0 remaining)' : tokenStatusCopy"
+        (click)="runScreening.emit()">
+        {{ primaryScreenLabel }}
+      </button>
+      <ng-container *ngIf="showReportButtons && effectiveStatus !== 'UNSCREENED' && effectiveStatus !== 'ERROR'">
+        <button type="button" class="bsc-btn sec" [disabled]="resolvedOfac50Pending || isViewingCompliancePdf" (click)="viewReport.emit()">
+          Report
+        </button>
+        <button type="button" class="bsc-btn pri" [disabled]="resolvedOfac50Pending || isDownloadingCompliancePdf" (click)="downloadReport.emit()">
+          PDF
+        </button>
+      </ng-container>
+    </div>
+  </div>
+
+  <!-- 4 Borderless Inline Metrics separated by hairline divider (ZERO Russian-doll inner boxes) -->
+  <div class="bsc-metrics-strip" *ngIf="effectiveStatus !== 'UNSCREENED' || kybSummary">
+    <div class="bsc-metric" [ngClass]="headlineTone === 'bad' ? 'bad' : (effectiveStatus === 'POSSIBLE' ? 'warn' : (effectiveStatus === 'CLEAR' ? 'ok' : 'muted'))"
+         title="Checks buyer & contact against 8 official government blacklists (US OFAC, US BIS/CSL, UK FCDO, EU FSF, UN SC, Canada SEMA, Switzerland SECO, Australia DFAT).">
+      <span class="bsc-metric-lbl">Global Watchlists</span>
+      <strong>{{ watchlistPillLabel }}</strong>
+      <small>8 Gov Lists · US/UK/EU/UN+</small>
+    </div>
+
+    <div class="bsc-metric" [ngClass]="emailSummaryClass" *ngIf="!showDealFields && kybSummary">
+      <span class="bsc-metric-lbl">Buyer Email Check</span>
+      <strong>{{ emailSummaryLabel }}</strong>
+      <small>Domain &amp; Mail Server</small>
+    </div>
+
+    <div class="bsc-metric" [ngClass]="profileReadyClass" *ngIf="!showDealFields && kybSummary">
+      <span class="bsc-metric-lbl">Invoice Consignee</span>
+      <strong>{{ profileReadyLabel }}</strong>
+      <small>Export Doc Readiness</small>
+    </div>
+
+    <div class="bsc-metric" [ngClass]="dealPartiesPillClass" *ngIf="showDealFields"
+         title="Checks settlement bank, ocean vessel, and Bill of Lading notify party against the same 8 government watchlists — free.">
+      <span class="bsc-metric-lbl">Shipment Parties</span>
+      <strong>{{ dealPartiesPillLabel }}</strong>
+      <small>Bank · Ship · Broker</small>
+    </div>
+
+    <div class="bsc-metric" [ngClass]="riskMetricClass" *ngIf="showDealFields"
+         title="Automatic safety checks for transshipment routes, sanctioned banks, dual-use goods, and ship flag checks.">
+      <span class="bsc-metric-lbl">Risk &amp; Route Flags</span>
+      <strong>{{ riskMetricLabel }}</strong>
+      <small>{{ hasHighSeverityRedFlag ? 'High Risk Alert' : (redFlagCount > 0 ? 'Human Review' : 'Deal Safety Clear') }}</small>
+    </div>
+
+    <div class="bsc-metric" [ngClass]="osintBadgeClass" *ngIf="showDealFields"
+         title="Searches public news for fraud, smuggling, or enforcement stories about your buyer.">
+      <span class="bsc-metric-lbl">Adverse News</span>
+      <strong>{{ osintBadgeLabel }}</strong>
+      <small>Fraud &amp; Media Scan</small>
+    </div>
+
+    <div class="bsc-metric" [ngClass]="uboDisplayClass" *ngIf="effectiveStatus !== 'UNSCREENED'"
+         title="UBO = Ultimate Beneficial Owner. Direct Gov Lists checks names, IMOs, SWIFT, and tax IDs directly; 50% ownership trees require a paid OpenSanctions key.">
+      <span class="bsc-metric-lbl">Ownership / UBO</span>
+      <strong>{{ uboDisplayText }}</strong>
+      <small>{{ enginePillClass === 'err' ? 'Check Failed' : (ofac50Enabled ? '50% Rule Enabled' : 'Direct Lists') }}</small>
+    </div>
+  </div>
+
+  <!-- API Error Banner (Red — Fail-closed) -->
+  <div class="bsc-detail-box bad" *ngIf="effectiveStatus === 'ERROR' || resolvedEngineMode === 'API_ERROR'">
+    <strong>Live watchlist server returned an error — verification did not run live</strong>
+    <p class="bsc-err-msg">
+      {{ resolvedErrorMessage || 'Update your OpenSanctions API key in backend settings, then click Re-Screen Buyer.' }}
+    </p>
+  </div>
+
+  <!-- Match Alerts (Red = Confirmed Match, Yellow = Possible Match / Human Review) -->
+  <div class="bsc-detail-box" [ngClass]="hit.isConfirmed ? 'bad' : 'warn'" *ngFor="let hit of hitEntities">
+    <div class="bsc-hit-head">
+      <span class="bsc-hit-badge" [ngClass]="hit.isConfirmed ? 'bad' : 'warn'">
+        {{ hit.isConfirmed ? 'Confirmed Match' : 'Possible Match · Human Review' }} — {{ hit.roleLabel }}
+      </span>
+      <span class="bsc-ds-tag" *ngIf="hit.scorePct !== null">{{ hit.scorePct }}% Name Similarity</span>
+    </div>
+
+    <div class="bsc-hit-compare">
+      <span>You searched: <strong>{{ hit.searchedName }}</strong></span>
+      <span class="bsc-hit-arrow">→</span>
+      <span>Watchlist entry: <strong>{{ hit.matchedName }}</strong></span>
+    </div>
+
+    <div class="bsc-detail-row"
+      *ngIf="hit.entity.matched_datasets?.length || hit.entity.matched_countries?.length || hit.entity.matched_programs?.length || (hit.entity.triggered_alias && hit.entity.triggered_alias !== hit.matchedName)">
+      <span class="bsc-metric-lbl" *ngIf="hit.entity.matched_datasets?.length">Listed in:</span>
+      <span class="bsc-ds-tag" *ngFor="let ds of hit.entity.matched_datasets">{{ formatDatasetName(ds) }}</span>
+      <span class="bsc-metric-lbl" *ngIf="hit.entity.matched_countries?.length">Country:</span>
+      <strong *ngIf="hit.entity.matched_countries?.length">{{ formatCountries(hit.entity.matched_countries) }}</strong>
+      <span class="bsc-metric-lbl" *ngIf="hit.entity.matched_programs?.length">Program:</span>
+      <span class="bsc-ds-tag program" *ngFor="let p of hit.entity.matched_programs">{{ p }}</span>
+      <span class="bsc-metric-lbl" *ngIf="hit.entity.triggered_alias && hit.entity.triggered_alias !== hit.matchedName">
+        Alias: <strong>{{ hit.entity.triggered_alias }}</strong>
+      </span>
+    </div>
+
+    <p class="bsc-hit-guidance">{{ hit.explanation }} {{ hit.guidance }}</p>
+
+    <div class="bsc-hit-actions">
+      <a [href]="verifyRecordUrl(hit.entity)" target="_blank" rel="noopener noreferrer" class="bsc-verify-ext">
+        {{ hit.verifyLabel }}
+      </a>
+      <button type="button" class="bsc-btn bsc-btn-sm" [ngClass]="hit.isConfirmed ? 'danger' : 'warn-btn'"
+        (click)="hit.isConfirmed ? requestOverride.emit(hit.entity?.latest_log) : reviewMatch.emit(hit.entity?.latest_log)">
+        {{ hit.isConfirmed ? 'Review & Override' : 'Review & Clear Alert' }}
+      </button>
+    </div>
+  </div>
+
+  <!-- Sanctioned Parent Owner (Red) -->
+  <div class="bsc-detail-box bad" *ngFor="let e of resolvedOfac50Matches">
+    <strong>Sanctioned Parent Owner Detected: {{ e.ofac50_owner_name }}</strong>
+    <p>{{ (e.ofac50_ownership_pct || 0) * 100 | number:'1.0-2' }}% sanctioned ownership stake. Do not ship until cleared.</p>
+  </div>
+</div>
+
+<!-- UNIFIED SCREENING BREAKDOWN TABLE (shown in 'full' and 'breakdown' modes) -->
+<div class="bsc-breakdown-card" *ngIf="sectionMode !== 'banner' && (effectiveStatus !== 'UNSCREENED' || resolvedOsint)">
+  <div class="bsc-bd-head">
+    <h3 class="bsc-bd-title">Screening Breakdown</h3>
+    <span class="bsc-engine-pill" [ngClass]="enginePillClass">
+      <span class="bsc-dot"></span>
+      {{ enginePillLabel }}
+    </span>
+  </div>
+
+  <!-- Group 1: Buyer & Contact -->
+  <div class="bsc-group">
+    <div class="bsc-group-label">Buyer &amp; Contact</div>
+    <div class="bsc-row" *ngFor="let row of buyerIdentityRows" [ngClass]="row.tone">
+      <div class="bsc-row-main">
+        <div class="bsc-row-top">
+          <strong class="bsc-row-label">{{ row.label }}</strong>
+          <span class="bsc-row-name">{{ row.name }}</span>
+        </div>
+        <div class="bsc-row-sub">
+          <span class="bsc-cov-tag" *ngIf="row.coverageBadge" [ngClass]="row.coverageTone"
+                title="Checked directly against 8 official government blacklists. Hidden 50% parent-company ownership trees require a paid OpenSanctions key.">
+            {{ row.coverageBadge }}
+          </span>
+          <small class="bsc-row-time" *ngIf="row.screenedAt">Checked {{ row.screenedAt | date:'d MMM y, h:mm a' }}</small>
+        </div>
+      </div>
+      <span class="bsc-row-badge" [ngClass]="row.tone">{{ row.statusText }}</span>
+    </div>
+  </div>
+
+  <!-- Group 2: Shipment & Payment Parties (Deal Workspace) -->
+  <div class="bsc-group" *ngIf="showDealFields">
+    <div class="bsc-group-label">Shipment &amp; Payment Parties (Free)</div>
+    <div class="bsc-row" *ngFor="let dp of dealPartyRows" [ngClass]="dp.tone" [class.unconfigured]="!dp.isConfigured">
+      <div class="bsc-row-main">
+        <div class="bsc-row-top">
+          <strong class="bsc-row-label">{{ dp.label }}</strong>
+          <span class="bsc-row-name">{{ dp.name }}</span>
+        </div>
+        <div class="bsc-row-sub">
+          <span class="bsc-cov-tag" *ngIf="dp.coverageBadge" [ngClass]="dp.coverageTone"
+                title="Checked directly against 8 official government blacklists. Hidden 50% parent-company ownership trees require a paid OpenSanctions key.">
+            {{ dp.coverageBadge }}
+          </span>
+          <small class="bsc-row-time" *ngIf="dp.screenedAt">Checked {{ dp.screenedAt | date:'d MMM y, h:mm a' }}</small>
+        </div>
+      </div>
+      <span class="bsc-row-badge" [ngClass]="dp.tone">{{ dp.statusText }}</span>
+    </div>
+  </div>
+
+  <!-- Group 3: News & Fraud Scan -->
+  <div class="bsc-group" *ngIf="resolvedOsint">
+    <div class="bsc-group-label">News &amp; Fraud Scan</div>
+    <div class="bsc-row" [ngClass]="osintBadgeClass">
+      <div class="bsc-row-main">
+        <div class="bsc-row-top">
+          <strong class="bsc-row-label">Public media &amp; enforcement search</strong>
+        </div>
+        <p class="bsc-osint-desc">{{ osintPlainSummary }}</p>
+      </div>
+      <div class="bsc-row-right">
+        <button type="button" class="bsc-btn bsc-btn-sm sec"
+          *ngIf="resolvedOsint?.status === 'UNAVAILABLE'"
+          [disabled]="isRefreshingNews"
+          (click)="refreshNews.emit()">
+          {{ isRefreshingNews ? 'Checking…' : 'Retry (Free)' }}
+        </button>
+        <span class="bsc-row-badge" [ngClass]="osintBadgeClass">{{ osintSectionLabel }}</span>
+      </div>
+    </div>
+
+    <div class="bsc-osint-links"
+      *ngIf="(resolvedOsint?.status === 'ALERT' || resolvedOsint?.risk === 'HIGH' || resolvedOsint?.risk === 'MEDIUM') && resolvedOsint?.headlines?.length">
+      <div class="bsc-osint-link-row" *ngFor="let h of resolvedOsint.headlines; let i = index">
+        <a *ngIf="resolvedOsint.source_urls?.[i]; else plainHeadline" [href]="resolvedOsint.source_urls[i]"
+          target="_blank" rel="noopener noreferrer" class="bsc-news-link">
+          <span class="bsc-news-domain" *ngIf="extractDomain(resolvedOsint.source_urls[i]) as dom">{{ dom }}</span>
+          <span class="bsc-news-title">{{ h }} ↗</span>
+        </a>
+        <ng-template #plainHeadline><span>• {{ h }}</span></ng-template>
+      </div>
+    </div>
+  </div>
+
+  <ng-content></ng-content>
+</div>
+
+<!-- Slot for alerts when rendered in banner-only mode -->
+<ng-container *ngIf="sectionMode === 'banner'">
+  <ng-content></ng-content>
+</ng-container>

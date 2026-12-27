@@ -3,14 +3,16 @@ import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { AuthService } from '../../core/services/auth.service';
 import { ApiService } from '../../core/services/api.service';
+import { BillingService } from '../../core/services/billing.service';
 import { Router } from '@angular/router';
 
 import { FormsModule } from '@angular/forms';
+import { AdminBillingPanelComponent } from './billing-panel/admin-billing-panel.component';
 
 @Component({
   selector: 'app-admin-dashboard',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, AdminBillingPanelComponent],
   templateUrl: './admin-dashboard.component.html',
   styleUrls: ['./admin-dashboard.component.css']
 })
@@ -21,7 +23,12 @@ export class AdminDashboardComponent implements OnInit {
   searchTerm = '';
   userName = '';
   userInitial = '';
-  activeTab = 'dashboard';
+  activeTab = 'dashboard'; // 'dashboard', 'buyers', 'billing'
+  openUpgradeLeadsCount = 0;
+
+  // Buyers State
+  buyers: any[] = [];
+  loadingBuyers = false;
 
   // Compliance State
   pendingUpdates: any[] = [];
@@ -42,6 +49,7 @@ export class AdminDashboardComponent implements OnInit {
   constructor(
     private authService: AuthService,
     private apiService: ApiService,
+    private billingService: BillingService,
     private cdr: ChangeDetectorRef,
     private zone: NgZone,
     private router: Router
@@ -55,6 +63,14 @@ export class AdminDashboardComponent implements OnInit {
     }
     this.fetchTenants();
     this.fetchPendingUpdates();
+    this.fetchBuyers();
+    this.billingService.listUpgradeRequests('OPEN').subscribe({
+      next: (rows) => this.zone.run(() => {
+        this.openUpgradeLeadsCount = (rows || []).length;
+        this.cdr.detectChanges();
+      }),
+      error: () => {}
+    });
   }
 
   logout() {
@@ -167,6 +183,48 @@ export class AdminDashboardComponent implements OnInit {
   formatDate(dateStr: string): string {
     if (!dateStr) return '';
     return new Date(dateStr).toLocaleString();
+  }
+
+  fetchBuyers() {
+    this.loadingBuyers = true;
+    this.apiService.getBuyers().subscribe({
+      next: (data) => {
+        this.buyers = data || [];
+        this.loadingBuyers = false;
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.error('Failed to fetch buyers:', err);
+        this.loadingBuyers = false;
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  exportBuyersExcel() {
+    // Generate file download link from API
+    const token = this.authService.getToken();
+    const url = `${this.apiService.apiUrl}/admin/buyers/export`;
+    
+    // Perform fetch with Auth header
+    fetch(url, {
+      method: 'GET',
+      headers: {
+        'Authorization': `Bearer ${token}`
+      }
+    })
+    .then(response => response.blob())
+    .then(blob => {
+      const windowUrl = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = windowUrl;
+      a.download = 'buyers.xlsx';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(windowUrl);
+    })
+    .catch(err => console.error('Export failed', err));
   }
 
   // Delete Modal Methods

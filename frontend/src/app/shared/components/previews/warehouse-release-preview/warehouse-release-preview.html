@@ -1,0 +1,211 @@
+<div class="a4-preview-wrapper">
+  <div class="a4-sheet" [class.watermarked]="isDraft()">
+    <div>
+      <!-- 1. Exporter Letterhead -->
+      <div class="letterhead-bar">
+        <div class="logo-wrap">
+          <img *ngIf="parsedData?.firm_logo_path || parsedData?.seller_logo"
+            [src]="getImageUrl(parsedData?.firm_logo_path || parsedData?.seller_logo)" class="firm-logo" alt="Logo" />
+          <div *ngIf="!parsedData?.firm_logo_path && !parsedData?.seller_logo" class="firm-name-lg">
+            {{ getValue('seller_name', 'REVOXIM') }}
+          </div>
+        </div>
+        <div class="firm-sub">
+          <div class="firm-name-sm">{{ getValue('seller_name') }}</div>
+          <div>{{ getValue('seller_address') }}</div>
+          <div>
+            Tel: {{ getValue('seller_phone', '—') }} | Email: {{ getValue('seller_email', '—') }}
+            <span *ngIf="parsedData?.shipper_tax_id"> | Tax/Reg: <strong>{{ parsedData.shipper_tax_id }}</strong></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. Title & Meta -->
+      <div class="doc-title-box">
+        <div>
+          <div class="doc-title">{{ getValue('doc_title', 'WAREHOUSE / FACTORY GATE RELEASE NOTE') }}</div>
+          <div class="doc-subtitle">{{ getValue('doc_subtitle', 'Authorization for Cargo Collection & Ex Works Transfer of Risk • ICC Incoterms® 2020') }}</div>
+        </div>
+        <div class="doc-meta-right">
+          <span class="badge-blue">{{ getValue('release_status', 'AUTHORIZED FOR COLLECTION') }}</span>
+          <div class="doc-meta-num">Release Ref: {{ doc?.doc_number || getValue('doc_number') }}</div>
+          <div class="doc-meta-date">Issued: {{ getValue('date', getValue('today_str')) }}</div>
+        </div>
+      </div>
+
+      <!-- 3. Parties & Pickup Facility -->
+      <div class="party-grid">
+        <div class="party-card">
+          <div class="party-label">Seller / Warehouse Custodian (Issuing Premises)</div>
+          <div class="party-name">{{ getValue('seller_name') }}</div>
+          <div class="party-address">
+            Dispatch Facility:
+            <app-inline-doc-field [value]="getValue('handover_location', getValue('seller_address'))"
+              [rawValue]="parsedData?.handover_location" placeholder="Enter warehouse address"
+              [editable]="inlineEditable" [editAll]="isFieldEditMode" [bold]="true"
+              (commit)="commitField('handover_location', $event)"></app-inline-doc-field>
+          </div>
+          <div class="party-address">
+            Gate / Bay:
+            <app-inline-doc-field [value]="getValue('collection_bay', 'Export Dispatch Gate / Loading Bay 01')"
+              [rawValue]="parsedData?.collection_bay" placeholder="Gate / Loading Bay"
+              [editable]="inlineEditable" [editAll]="isFieldEditMode"
+              (commit)="commitField('collection_bay', $event)"></app-inline-doc-field>
+          </div>
+        </div>
+        <div class="party-card">
+          <div class="party-label">Buyer / Consignee &amp; Collecting Carrier</div>
+          <div class="party-name">{{ getValue('buyer_name', getValue('consignee_name')) }}</div>
+          <div class="party-address">{{ getValue('buyer_address', getValue('consignee_address')) }}</div>
+          <div class="party-address">
+            Collecting Agent / Carrier:
+            <app-inline-doc-field [value]="getValue('collecting_carrier', 'Buyer Nominated Carrier / Forwarder')"
+              [rawValue]="parsedData?.collecting_carrier" placeholder="Forwarder / Carrier Name"
+              [editable]="inlineEditable" [editAll]="isFieldEditMode" [bold]="true"
+              (commit)="commitField('collecting_carrier', $event)"></app-inline-doc-field>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. Reference Metadata -->
+      <div class="details-grid">
+        <div>
+          <div class="detail-label">Order / PO Reference</div>
+          <div class="detail-val">
+            <app-inline-doc-field [value]="getValue('po_reference')" [rawValue]="parsedData?.po_reference"
+              placeholder="Enter PO / Contract Ref" [editable]="inlineEditable" [editAll]="isFieldEditMode"
+              [bold]="true" (commit)="commitField('po_reference', $event)"></app-inline-doc-field>
+          </div>
+        </div>
+        <div>
+          <div class="detail-label">Commercial Invoice Ref</div>
+          <div class="detail-val">
+            <app-inline-doc-field [value]="getCommercialInvoiceRef()"
+              [rawValue]="parsedData?.commercial_invoice_ref" placeholder="Enter Invoice Ref"
+              [editable]="inlineEditable" [editAll]="isFieldEditMode" [bold]="true"
+              (commit)="commitField('commercial_invoice_ref', $event)"></app-inline-doc-field>
+          </div>
+        </div>
+        <div><div class="detail-label">Incoterm® Rule</div><div class="detail-val">EXW (Ex Works Named Place)</div></div>
+        <div>
+          <div class="detail-label">Pickup Validity Window</div>
+          <div class="detail-val">
+            <app-inline-doc-field [value]="getValue('pickup_window')" [rawValue]="parsedData?.pickup_window"
+              placeholder="e.g. 04-10 Dec 2026 (08:00-17:00)" [editable]="inlineEditable"
+              [editAll]="isFieldEditMode" [bold]="true"
+              (commit)="commitField('pickup_window', $event)"></app-inline-doc-field>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5. Cargo Description Table -->
+      <div class="section-title">Cargo Released for Collection at Named Place</div>
+      <table class="cargo-table">
+        <thead>
+          <tr>
+            <th style="width: 18%;">Marks &amp; Numbers</th>
+            <th style="width: 34%;">Description of Goods &amp; HS Code</th>
+            <th style="width: 16%;">Packages / Type</th>
+            <th style="width: 16%;">Quantity</th>
+            <th style="width: 16%;">Gross / Net Wt &amp; Vol</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>
+              <app-inline-doc-field [value]="getValue('shipping_marks', 'N/M')" [rawValue]="parsedData?.shipping_marks"
+                placeholder="Shipping Marks" [editable]="inlineEditable" [editAll]="isFieldEditMode"
+                (commit)="commitField('shipping_marks', $event)"></app-inline-doc-field>
+            </td>
+            <td>
+              <strong>{{ getValue('product_name') }}</strong><br />
+              <span class="hs-sub">HS Code: <code>{{ getValue('hs_code') }}</code></span>
+            </td>
+            <td>{{ getValue('total_packages', '—') }} {{ getValue('package_type') }}</td>
+            <td><strong>{{ getValue('quantity') }}</strong></td>
+            <td>Gross: {{ getValue('gross_weight') }}<br />Net: {{ getValue('net_weight') }}<br />Vol: {{ getValue('cbm') }} CBM</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <!-- 6. ICC EXW Clause -->
+      <div class="clause-box">
+        <strong>ICC INCOTERMS® 2020 — EXW TRANSFER OF RISK &amp; LIABILITY CLAUSE:</strong><br />
+        <app-inline-doc-field
+          [value]="getValue('notes', 'Goods inspected, export-packed, and placed unconditionally at buyer\'s disposal at the named warehouse/factory gate per ICC Incoterms® 2020 EXW. Loading onto collecting vehicle and export customs clearance are strictly for buyer\'s account and risk.')"
+          [rawValue]="parsedData?.notes" placeholder="Enter EXW risk & gate release terms"
+          [editable]="inlineEditable" [editAll]="isFieldEditMode" [multiline]="true"
+          (commit)="commitField('notes', $event)"></app-inline-doc-field>
+      </div>
+
+      <!-- 7. Dual Gate Sign-off -->
+      <div class="section-title">Physical Handover &amp; Gate-Out Verification</div>
+      <div class="gate-grid">
+        <div class="gate-box">
+          <div class="gate-box-title">1. Seller / Warehouse Custodian Authorization</div>
+          <div class="gate-auth-media">
+            <div>
+              <img *ngIf="parsedData?.firm_signature_path || parsedData?.seller_signature"
+                [src]="getImageUrl(parsedData?.firm_signature_path || parsedData?.seller_signature)" class="sig-img" alt="Signature" />
+            </div>
+            <div>
+              <img *ngIf="parsedData?.firm_stamp_path || parsedData?.seller_stamp"
+                [src]="getImageUrl(parsedData?.firm_stamp_path || parsedData?.seller_stamp)" class="stamp-img" alt="Stamp" />
+            </div>
+          </div>
+          <div class="gate-field">
+            <span>Authorized Issuer</span>
+            <app-inline-doc-field [value]="getValue('signatory_name', 'AUTHORIZED SIGNATORY')"
+              [rawValue]="parsedData?.signatory_name" placeholder="Issuer Name"
+              [editable]="inlineEditable" [editAll]="isFieldEditMode" [bold]="true"
+              (commit)="commitField('signatory_name', $event)"></app-inline-doc-field>
+          </div>
+          <div class="gate-field">
+            <span>Role</span>
+            <app-inline-doc-field [value]="getValue('signatory_title', 'Export Operations Manager')"
+              [rawValue]="parsedData?.signatory_title" placeholder="Role / Title"
+              [editable]="inlineEditable" [editAll]="isFieldEditMode"
+              (commit)="commitField('signatory_title', $event)"></app-inline-doc-field>
+          </div>
+          <div class="gate-field"><span>Goods Ready Timestamp</span><span>{{ getValue('date', getValue('today_str')) }}</span></div>
+        </div>
+        <div class="gate-box">
+          <div class="gate-box-title">2. Collecting Carrier / Driver Receipt &amp; Gate-Out</div>
+          <div class="gate-field">
+            <span>Driver Full Name</span>
+            <app-inline-doc-field [value]="getValue('driver_name', 'To be recorded at gate')"
+              [rawValue]="parsedData?.driver_name" placeholder="Enter driver full name"
+              [editable]="inlineEditable" [editAll]="isFieldEditMode"
+              (commit)="commitField('driver_name', $event)"></app-inline-doc-field>
+          </div>
+          <div class="gate-field">
+            <span>Driver ID / License No.</span>
+            <app-inline-doc-field [value]="getValue('driver_id', 'ID verified on pickup')"
+              [rawValue]="parsedData?.driver_id" placeholder="Enter license / ID no."
+              [editable]="inlineEditable" [editAll]="isFieldEditMode"
+              (commit)="commitField('driver_id', $event)"></app-inline-doc-field>
+          </div>
+          <div class="gate-field">
+            <span>Vehicle / Truck Reg. No.</span>
+            <app-inline-doc-field [value]="getValue('vehicle_reg', 'Plate No. at gate')"
+              [rawValue]="parsedData?.vehicle_reg" placeholder="Enter truck / plate no."
+              [editable]="inlineEditable" [editAll]="isFieldEditMode"
+              (commit)="commitField('vehicle_reg', $event)"></app-inline-doc-field>
+          </div>
+          <div class="gate-field">
+            <span>Driver Signature &amp; Time Out</span>
+            <app-inline-doc-field [value]="getValue('driver_timeout', '________________________')"
+              [rawValue]="parsedData?.driver_timeout" placeholder="Gate-out timestamp / note"
+              [editable]="inlineEditable" [editAll]="isFieldEditMode"
+              (commit)="commitField('driver_timeout', $event)"></app-inline-doc-field>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-meta">
+      <span>Governing Law: {{ getValue('statute', 'ICC Incoterms® 2020 EXW') }}</span>
+      <span>Doc Ref: {{ doc?.doc_number || getValue('doc_number') }} • Integrity Hash: {{ getValue('verification_hash', 'REV-VERIFIED') }}</span>
+    </div>
+  </div>
+</div>

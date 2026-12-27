@@ -1,0 +1,525 @@
+<aside class="cdp-shell" *ngIf="lead" aria-label="Buyer instant dossier">
+  <!-- Ambient Header -->
+  <header class="cdp-head">
+    <div class="cdp-identity">
+      <div class="cdp-monogram">{{ initials }}</div>
+      <div class="cdp-id-copy">
+        <div class="cdp-title-row">
+          <h3 class="cdp-title" [title]="lead.organization_name">{{ lead.organization_name }}</h3>
+          <div class="cdp-win-controls">
+            <button type="button" class="cdp-icon-btn" (click)="toggleExpand.emit()"
+              [title]="isExpanded ? 'Restore width' : 'Expand dossier'">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="15 3 21 3 21 9"></polyline>
+                <polyline points="9 21 3 21 3 15"></polyline>
+                <line x1="21" y1="3" x2="14" y2="10"></line>
+                <line x1="3" y1="21" x2="10" y2="14"></line>
+              </svg>
+            </button>
+            <button type="button" class="cdp-icon-btn" (click)="close.emit()" title="Close dossier (Esc)"
+              aria-label="Close dossier">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <p class="cdp-sub">
+          <span>{{ lead.lead_role || 'Importer' }}</span>
+          <span *ngIf="lead.current_platform"> · {{ lead.current_platform }}</span>
+          <span *ngIf="countryMeta"> · {{ countryMeta.flag }} {{ countryMeta.name }}</span>
+          <span *ngIf="!countryMeta && lead.buyer_country"> · {{ lead.buyer_country }}</span>
+        </p>
+
+        <div class="cdp-status-row">
+          <span class="cdp-status-pill" [ngClass]="trustMeta.tone">
+            <span class="cdp-dot"></span>
+            {{ trustMeta.dossierPill }}
+          </span>
+          <span class="cdp-sync-dot" *ngIf="isLoadingDetails">Syncing…</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Primary Pill Action Strip (Open Workspace primary; Deal CTA quiet & compliance-gated) -->
+  <div class="cdp-actions-bar">
+    <button type="button" class="cdp-btn-pri" (click)="openProfile.emit(lead)" title="Open full buyer workspace &amp; KYB vault">
+      <span>Open Workspace</span>
+      <svg class="cdp-btn-pri-ico" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+        stroke-linecap="round" stroke-linejoin="round">
+        <line x1="7" y1="17" x2="17" y2="7"></line>
+        <polyline points="7 7 17 7 17 17"></polyline>
+      </svg>
+    </button>
+    <button *ngIf="!trustMeta.isFlagged" type="button" class="cdp-btn-sec" (click)="newDeal.emit(lead)"
+      title="Start new export deal (N)">
+      + Deal
+    </button>
+    <a *ngIf="whatsappUrl" class="cdp-btn-wa" [href]="whatsappUrl" target="_blank" rel="noopener noreferrer"
+      title="Message on WhatsApp">
+      WhatsApp
+    </a>
+    <a *ngIf="mailtoHref" class="cdp-btn-sec" [href]="mailtoHref" title="Open email client">
+      Mail
+    </a>
+    <button type="button" class="cdp-btn-sec" (click)="editLead.emit({ lead })"
+      title="Edit contact & buyer identifiers (E)">
+      Edit
+    </button>
+  </div>
+
+  <!-- Sub-Navigation Tabs -->
+  <nav class="cdp-subtabs" aria-label="Dossier views">
+    <button type="button" class="cdp-subtab" [class.active]="activeTab === 'overview'" (click)="activeTab = 'overview'">
+      Overview
+    </button>
+    <button type="button" class="cdp-subtab" [class.active]="activeTab === 'deals'" (click)="activeTab = 'deals'">
+      Deals <span class="cdp-subtab-cnt">{{ deals.length }}</span>
+    </button>
+    <button type="button" class="cdp-subtab" [class.active]="activeTab === 'kyb'" (click)="activeTab = 'kyb'">
+      KYB &amp; Audit
+    </button>
+  </nav>
+
+  <!-- Main Scrollable Inspector Body -->
+  <div class="cdp-body">
+    <!-- OVERVIEW TAB -->
+    <ng-container *ngIf="activeTab === 'overview'">
+      <!-- 4-Segment Compliance Readiness Strip -->
+      <section class="cdp-readiness-strip">
+        <div class="cdp-strip-head">
+          <span class="cdp-sec-label">COMPLIANCE READINESS <strong>{{ readiness.score }}/{{ readiness.total
+              }}</strong></span>
+          <button type="button" class="cdp-rescreen-link" [class.is-active]="isRescreening" [disabled]="isRescreening" (click)="rescreen.emit(lead)" title="Run fresh OFAC & OSINT screening">
+            <svg class="cdp-rescreen-ico" [class.spinning]="isRescreening" width="12" height="12" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="23 4 23 10 17 10"></polyline>
+              <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+            </svg>
+            <span>{{ isRescreening ? 'Checking…' : 'Rescreen' }}</span>
+          </button>
+        </div>
+
+        <div class="cdp-segments-grid">
+          <button type="button" *ngFor="let seg of readiness.segments" class="cdp-segment-pill" [ngClass]="seg.tone"
+            (click)="onSegmentClick(seg)"
+            [title]="seg.focusField ? 'Click to complete ' + seg.label : 'View KYB breakdown'">
+            {{ seg.label }}
+          </button>
+        </div>
+      </section>
+
+      <!-- Borderless Hairline Contact & Identifier Spec Rows -->
+      <section class="cdp-spec-list">
+        <!-- Email -->
+        <div class="cdp-spec-row" [class.interactive]="!!lead.email">
+          <div class="cdp-spec-key">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+              <polyline points="22,6 12,13 2,6"></polyline>
+            </svg>
+            <span>EMAIL</span>
+          </div>
+          <div class="cdp-spec-val">
+            <ng-container *ngIf="lead.email; else addEmailRow">
+              <span class="cdp-spec-text" [title]="lead.email">{{ lead.email }}</span>
+              <button type="button" class="cdp-copy-btn" [class.done]="copiedKey === 'email'"
+                (click)="onCopy('email', 'Email', lead.email)" title="Copy email">
+                <svg *ngIf="copiedKey !== 'email'" width="13" height="13" viewBox="0 0 24 24" fill="none"
+                  stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                </svg>
+                <svg *ngIf="copiedKey === 'email'" width="13" height="13" viewBox="0 0 24 24" fill="none"
+                  stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </button>
+            </ng-container>
+            <ng-template #addEmailRow>
+              <button type="button" class="cdp-inline-action" (click)="editLead.emit({ lead })">+ Add corporate
+                email</button>
+            </ng-template>
+          </div>
+        </div>
+
+        <!-- Phone -->
+        <div class="cdp-spec-row">
+          <div class="cdp-spec-key">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path
+                d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z">
+              </path>
+            </svg>
+            <span>PHONE · {{ lead.contact_name || 'PRIMARY' }}</span>
+          </div>
+          <div class="cdp-spec-val">
+            <ng-container *ngIf="lead.mobile_no || lead.phone_no; else addPhoneRow">
+              <span class="cdp-spec-text mono">{{ lead.mobile_no || lead.phone_no }}</span>
+              <button type="button" class="cdp-copy-btn" [class.done]="copiedKey === 'phone'"
+                (click)="onCopy('phone', 'Phone', lead.mobile_no || lead.phone_no)" title="Copy phone">
+                <svg *ngIf="copiedKey !== 'phone'" width="13" height="13" viewBox="0 0 24 24" fill="none"
+                  stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                </svg>
+                <svg *ngIf="copiedKey === 'phone'" width="13" height="13" viewBox="0 0 24 24" fill="none"
+                  stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </button>
+            </ng-container>
+            <ng-template #addPhoneRow>
+              <button type="button" class="cdp-inline-action" (click)="editLead.emit({ lead })">+ Add phone /
+                WhatsApp</button>
+            </ng-template>
+          </div>
+        </div>
+
+        <!-- TRN / Tax ID -->
+        <div class="cdp-spec-row">
+          <div class="cdp-spec-key">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            </svg>
+            <span>{{ taxLabel }}</span>
+          </div>
+          <div class="cdp-spec-val">
+            <ng-container *ngIf="lead.tax_id; else addTaxRow">
+              <span class="cdp-spec-text mono">{{ lead.tax_id }}</span>
+              <button type="button" class="cdp-copy-btn" [class.done]="copiedKey === 'tax'"
+                (click)="onCopy('tax', taxLabel, lead.tax_id)" title="Copy tax ID">
+                <svg *ngIf="copiedKey !== 'tax'" width="13" height="13" viewBox="0 0 24 24" fill="none"
+                  stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                </svg>
+                <svg *ngIf="copiedKey === 'tax'" width="13" height="13" viewBox="0 0 24 24" fill="none"
+                  stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </button>
+            </ng-container>
+            <ng-template #addTaxRow>
+              <div class="cdp-inline-missing">
+                <button type="button" class="cdp-inline-action warn"
+                  (click)="editLead.emit({ lead, focusField: 'tax_id' })">+ Add {{ taxLabel }}</button>
+                <span class="cdp-missing-note">Commercial Invoice blocker</span>
+              </div>
+            </ng-template>
+          </div>
+        </div>
+
+        <!-- Consignee Address -->
+        <div class="cdp-spec-row">
+          <div class="cdp-spec-key">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+              <circle cx="12" cy="10" r="3"></circle>
+            </svg>
+            <span>CONSIGNEE ADDRESS</span>
+          </div>
+          <div class="cdp-spec-val">
+            <ng-container *ngIf="lead.buyer_address; else addAddrRow">
+              <span class="cdp-spec-text clamp" [title]="lead.buyer_address">{{ lead.buyer_address }}</span>
+              <button type="button" class="cdp-copy-btn" [class.done]="copiedKey === 'addr'"
+                (click)="onCopy('addr', 'Consignee Address', lead.buyer_address)" title="Copy consignee address">
+                <svg *ngIf="copiedKey !== 'addr'" width="13" height="13" viewBox="0 0 24 24" fill="none"
+                  stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                </svg>
+                <svg *ngIf="copiedKey === 'addr'" width="13" height="13" viewBox="0 0 24 24" fill="none"
+                  stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </button>
+            </ng-container>
+            <ng-template #addAddrRow>
+              <div class="cdp-inline-missing">
+                <button type="button" class="cdp-inline-action warn"
+                  (click)="editLead.emit({ lead, focusField: 'buyer_address' })">+ Add Consignee Address</button>
+                <span class="cdp-missing-note">B/L &amp; Packing List</span>
+              </div>
+            </ng-template>
+          </div>
+        </div>
+      </section>
+
+      <!-- Active Deals Preview (Excludes completed/closed deals cleanly) -->
+      <section class="cdp-block">
+        <div class="cdp-block-head">
+          <span class="cdp-sec-label">ACTIVE DEALS ({{ activeDeals.length }})</span>
+          <button *ngIf="activeDeals.length > 3 || closedDeals.length > 0"
+                  type="button"
+                  class="cdp-deals-switch-pill"
+                  (click)="activeTab = 'deals'"
+                  title="Open full deals & completed history">
+            <span *ngIf="closedDeals.length > 0" class="cdp-pill-completed">
+              <span class="cdp-pill-dot"></span>
+              {{ closedDeals.length }} Completed
+            </span>
+            <span class="cdp-pill-all">
+              All {{ deals.length }}
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            </span>
+          </button>
+        </div>
+
+        <div class="cdp-deals-list" *ngIf="activeDeals.length > 0">
+          <button type="button" class="cdp-deal-row" *ngFor="let d of previewActiveDeals"
+            (click)="openDeal.emit({ lead, deal: d })">
+            <div class="cdp-deal-left">
+              <span class="cdp-deal-code">{{ dealCode(d) }}</span>
+              <div class="cdp-deal-copy">
+                <span class="cdp-deal-name">{{ d.product_name }}</span>
+                <span class="cdp-deal-meta">
+                  <ng-container *ngIf="d.estimated_qty">{{ d.estimated_qty | number }} {{ d.estimated_qty_unit || 'Units' }}</ng-container>
+                  <ng-container *ngIf="d.estimated_qty && d.incoterm"> · </ng-container>
+                  <ng-container *ngIf="d.incoterm">{{ d.incoterm }}</ng-container>
+                  <ng-container *ngIf="d.health_score"> · <strong [class.ok]="(d.health_score || 0) >= 80">{{ d.health_score }}%</strong></ng-container>
+                </span>
+              </div>
+            </div>
+            <span class="cdp-deal-arrow-chip" aria-hidden="true">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+            </span>
+          </button>
+        </div>
+
+        <div class="cdp-empty-quiet" *ngIf="activeDeals.length === 0">
+          <span>
+            <ng-container *ngIf="closedDeals.length > 0; else noDealsMsgTpl">
+              No active deals · {{ closedDeals.length }} completed.
+            </ng-container>
+            <ng-template #noDealsMsgTpl>
+              {{ trustMeta.isFlagged ? 'Deals blocked while sanctions review is active.' : 'No active deals yet.' }}
+            </ng-template>
+          </span>
+          <div class="cdp-empty-links">
+            <button *ngIf="closedDeals.length > 0" type="button" class="cdp-cta-pill ghost" (click)="activeTab = 'deals'">
+              <span>History</span>
+              <svg class="cdp-cta-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            </button>
+            <button *ngIf="!trustMeta.isFlagged" type="button" class="cdp-cta-pill primary" (click)="newDeal.emit(lead)">
+              <svg class="cdp-cta-plus" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+              <span>Add Deal</span>
+              <svg class="cdp-cta-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Buyer Playbook & Pinned Rules -->
+      <section class="cdp-block">
+        <div class="cdp-block-head">
+          <span class="cdp-sec-label">BUYER PLAYBOOK</span>
+          <button type="button" class="cdp-cta-pill pin" [class.active]="showRuleComposer" (click)="showRuleComposer = !showRuleComposer">
+            <svg *ngIf="!showRuleComposer" class="cdp-pin-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="17" x2="12" y2="22"></line><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"></path></svg>
+            <span>{{ showRuleComposer ? 'Cancel' : 'Pin Rule' }}</span>
+          </button>
+        </div>
+
+        <form *ngIf="showRuleComposer" class="cdp-rule-form" (ngSubmit)="submitRule()">
+          <input type="text" name="ruleDraft" [(ngModel)]="ruleDraft"
+            placeholder="e.g. Always require SGS inspection & 30% L/C sight" class="cdp-rule-input" autofocus>
+          <button type="submit" class="cdp-rule-save" [disabled]="!ruleDraft.trim() || isSavingRule">
+            {{ isSavingRule ? 'Saving…' : 'Pin' }}
+          </button>
+        </form>
+
+        <div class="cdp-rules-list" *ngIf="pinnedRules.length > 0">
+          <div class="cdp-rule-item" *ngFor="let r of pinnedRules">
+            <span class="cdp-rule-dot"></span>
+            <span class="cdp-rule-body">{{ r.body }}</span>
+          </div>
+        </div>
+
+        <p class="cdp-playbook-hint" *ngIf="pinnedRules.length === 0 && !showRuleComposer">
+          Pin packaging, inspection, or payment rules so every new deal inherits them automatically.
+        </p>
+      </section>
+    </ng-container>
+
+    <!-- DEALS TAB (Split clearly into Active vs Completed) -->
+    <ng-container *ngIf="activeTab === 'deals'">
+      <div class="cdp-tab-intro">
+        <span class="cdp-sec-label">ACTIVE DEALS ({{ activeDeals.length }})</span>
+        <button *ngIf="!trustMeta.isFlagged" type="button" class="cdp-cta-pill primary" (click)="newDeal.emit(lead)">
+          <svg class="cdp-cta-plus" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+          <span>Add Deal</span>
+        </button>
+      </div>
+
+      <div class="cdp-deals-list full" *ngIf="activeDeals.length > 0">
+        <button type="button" class="cdp-deal-row" *ngFor="let d of activeDeals" (click)="openDeal.emit({ lead, deal: d })">
+          <div class="cdp-deal-left">
+            <span class="cdp-deal-code">{{ dealCode(d) }}</span>
+            <div class="cdp-deal-copy">
+              <span class="cdp-deal-name">{{ d.product_name }}</span>
+              <span class="cdp-deal-meta">
+                <ng-container *ngIf="d.estimated_qty">{{ d.estimated_qty | number }} {{ d.estimated_qty_unit || 'Units' }}</ng-container>
+                <ng-container *ngIf="d.incoterm"> · {{ d.incoterm }}</ng-container>
+                <ng-container *ngIf="d.destination_country"> · → {{ d.destination_country }}</ng-container>
+                <ng-container *ngIf="d.health_score"> · <strong [class.ok]="(d.health_score || 0) >= 80">{{ d.health_score }}%</strong></ng-container>
+              </span>
+            </div>
+          </div>
+          <span class="cdp-deal-arrow-chip with-lbl" aria-hidden="true">
+            <span>Open</span>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+          </span>
+        </button>
+      </div>
+
+      <ng-container *ngIf="closedDeals.length > 0">
+        <div class="cdp-tab-intro cdp-closed-head">
+          <span class="cdp-sec-label">COMPLETED / CLOSED ({{ closedDeals.length }})</span>
+        </div>
+        <div class="cdp-deals-list full">
+          <button type="button" class="cdp-deal-row closed" *ngFor="let d of closedDeals" (click)="openDeal.emit({ lead, deal: d })">
+            <div class="cdp-deal-left">
+              <span class="cdp-deal-code">{{ dealCode(d) }}</span>
+              <div class="cdp-deal-copy">
+                <span class="cdp-deal-name">{{ d.product_name }}</span>
+                <span class="cdp-deal-meta">
+                  <ng-container *ngIf="d.estimated_qty">{{ d.estimated_qty | number }} {{ d.estimated_qty_unit || 'Units' }}</ng-container>
+                  <ng-container *ngIf="d.incoterm"> · {{ d.incoterm }}</ng-container>
+                  <span class="cdp-closed-pill">Completed ✓</span>
+                </span>
+              </div>
+            </div>
+            <span class="cdp-deal-arrow-chip with-lbl" aria-hidden="true">
+              <span>View</span>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+            </span>
+          </button>
+        </div>
+      </ng-container>
+
+      <div class="cdp-empty-quiet" *ngIf="deals.length === 0">
+        <span>{{ trustMeta.isFlagged ? 'Deals disabled on flagged counterparties.' : 'No deals opened for ' +
+          lead.organization_name + ' yet.' }}</span>
+        <button *ngIf="!trustMeta.isFlagged" type="button" class="cdp-cta-pill primary" (click)="newDeal.emit(lead)">
+          <svg class="cdp-cta-plus" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+          <span>Add Deal</span>
+          <svg class="cdp-cta-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+        </button>
+      </div>
+    </ng-container>
+
+    <!-- KYB & AUDIT TAB -->
+    <ng-container *ngIf="activeTab === 'kyb'">
+      <div class="cdp-tab-intro">
+        <span class="cdp-sec-label">KYB &amp; AUDIT INTELLIGENCE</span>
+        <button type="button" class="cdp-rescreen-link" [class.is-active]="isRescreening" [disabled]="isRescreening" (click)="rescreen.emit(lead)" title="Run fresh OFAC & OSINT screening">
+          <svg class="cdp-rescreen-ico" [class.spinning]="isRescreening" width="12" height="12" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+          </svg>
+          <span>{{ isRescreening ? 'Checking…' : 'Rescreen Now' }}</span>
+        </button>
+      </div>
+
+      <div class="cdp-kyb-tier-bar">
+        <span class="cdp-kyb-tier-pill" [ngClass]="kybAudit.tierTone">{{ kybAudit.tierLabel }}</span>
+        <span class="cdp-kyb-screened">
+          {{ kybAudit.screenedAt ? ('Screened ' + (kybAudit.screenedAt | date:'mediumDate')) : 'Awaiting fresh scan' }}
+        </span>
+      </div>
+
+      <div class="cdp-kyb-reasons" *ngIf="kybAudit.tierReasons.length > 0">
+        <div class="cdp-kyb-reason-title">EDD Triggers</div>
+        <div class="cdp-kyb-reason-item" *ngFor="let reason of kybAudit.tierReasons">• {{ reason }}</div>
+      </div>
+
+      <div class="cdp-kyb-list">
+        <div class="cdp-kyb-row" *ngFor="let row of kybAuditRows">
+          <div class="cdp-kyb-row-head">
+            <span class="cdp-kyb-row-title">{{ row.title }}</span>
+            <span class="cdp-kyb-badge" [ngClass]="row.tone">{{ row.badge }}</span>
+          </div>
+          <p class="cdp-kyb-row-detail">{{ row.detail }}</p>
+          <div class="cdp-kyb-row-actions" *ngIf="row.focusField || row.linkUrl">
+            <button
+              *ngIf="row.focusField"
+              type="button"
+              class="cdp-kyb-action-btn"
+              (click)="editLead.emit({ lead, focusField: row.focusField })"
+            >
+              {{ row.actionLabel || ('+ Add ' + (row.focusField === 'tax_id' ? 'Tax ID / TRN' : 'Address')) }}
+            </button>
+            <a
+              *ngIf="row.linkUrl"
+              class="cdp-kyb-ext-link"
+              [href]="row.linkUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {{ row.linkLabel || 'Verify on Official Registry' }} ↗
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <div class="cdp-kyb-comp-card">
+        <div class="cdp-kyb-comp-head">
+          <span class="cdp-kyb-row-title">PROFILE COMPLETENESS</span>
+          <strong class="cdp-tone-txt" [ngClass]="kybAudit.completenessPct === 100 ? 'ok' : 'warn'">
+            {{ kybAudit.completenessPct }}% ({{ kybAudit.metCount }}/4 Checks)
+          </strong>
+        </div>
+        <div class="cdp-kyb-progress-track">
+          <div
+            class="cdp-kyb-progress-fill"
+            [class.complete]="kybAudit.completenessPct === 100"
+            [style.width.%]="kybAudit.completenessPct"
+          ></div>
+        </div>
+        <div class="cdp-kyb-checklist">
+          <ng-container *ngFor="let item of kybAudit.checklist">
+            <button
+              *ngIf="!item.met && item.focusField"
+              type="button"
+              class="cdp-kyb-check-chip missing interactive"
+              (click)="editLead.emit({ lead, focusField: item.focusField })"
+            >
+              + Add {{ item.label }}
+            </button>
+            <span
+              *ngIf="item.met || !item.focusField"
+              class="cdp-kyb-check-chip"
+              [class.met]="item.met"
+              [class.missing]="!item.met"
+            >
+              {{ item.met ? '✓' : '!' }} {{ item.label }}
+            </span>
+          </ng-container>
+        </div>
+      </div>
+
+      <button type="button" class="cdp-full-kyb-btn" (click)="openProfile.emit(lead)">
+        Open Full KYB Vault &amp; Document Checklist ↗
+      </button>
+    </ng-container>
+  </div>
+
+  <!-- Quiet Bottom Keyboard Bar -->
+  <footer class="cdp-kbd-footer">
+    <span><kbd>↑</kbd><kbd>↓</kbd> Navigate</span>
+    <span><kbd>↵</kbd> Open</span>
+    <span><kbd>E</kbd> Edit</span>
+    <span><kbd>N</kbd> New Deal</span>
+    <span><kbd>Esc</kbd> Close</span>
+  </footer>
+</aside>

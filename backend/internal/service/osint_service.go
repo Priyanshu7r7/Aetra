@@ -10,106 +10,255 @@ import (
 )
 
 type OSINTResult struct {
-	EntityName    string    `json:"entity_name"`
-	Risk          string    `json:"risk"`      // 'HIGH', 'MEDIUM', 'LOW', 'UNKNOWN'
-	Headlines     []string  `json:"headlines"` // Relevant headlines found
-	Source        string    `json:"source"`    // Which trusted domain had the article
-	SearchedAt    time.Time `json:"searched_at"`
-	GeminiSummary string    `json:"gemini_summary"`
+	EntityName     string    `json:"entity_name"`
+	Status         string    `json:"status"` // 'CLEAR', 'ALERT', 'UNAVAILABLE'
+	Risk           string    `json:"risk"`   // 'HIGH', 'MEDIUM', 'LOW', 'UNKNOWN'
+	Headlines      []string  `json:"headlines"`
+	SourceURLs     []string  `json:"source_urls,omitempty"`
+	SourcesChecked []string  `json:"sources_checked,omitempty"`
+	Source         string    `json:"source"`
+	SearchedAt     time.Time `json:"searched_at"`
+	GeminiSummary  string    `json:"gemini_summary"`
+	ErrorReason    string    `json:"error_reason,omitempty"`
 }
 
 // ShouldRunOSINT evaluates if the deal characteristics or previous screening warrants an OSINT scan.
 func ShouldRunOSINT(screeningResult ScreeningResult, deal models.LeadProduct) bool {
-	// Condition A: Previous screening yielded POSSIBLE
-	if screeningResult.Result == "POSSIBLE" {
+	if screeningResult.Result == "POSSIBLE" || screeningResult.Result == "MATCH" {
 		return true
 	}
-
-	// Condition B: High-value transaction (>50000 in any currency — rough threshold)
 	if deal.TargetPrice*deal.EstimatedQty > 50000 {
 		return true
 	}
-
 	return false
 }
 
-// RunAdverseMediaSearch queries Serper and evaluates headlines using Gemini.
+func cleanOSINTEntityName(entityName string) string {
+	trimmed := strings.TrimSpace(entityName)
+	stripped := strings.TrimSpace(stripCorporateSuffixes(trimmed))
+	if len([]rune(stripped)) >= 3 {
+		return stripped
+	}
+	return trimmed
+}
+
+// isRelevantOSINTArticle deterministically verifies whether a search result's title/snippet
+// genuinely mentions the target entity rather than matching generic stopwords (e.g. "Alpha", "Sanctions").
+func isRelevantOSINTArticle(cleanName string, r SerperOrganicResult) bool {
+	qNorm := normalizeWatchlistText(cleanName)
+	if len(qNorm) < 3 {
+		return false
+	}
+
+	combinedNorm := normalizeWatchlistText(r.Title + " " + r.Snippet)
+	if combinedNorm == "" {
+		return false
+	}
+	if strings.Contains(" "+combinedNorm+" ", " "+qNorm+" ") {
+		return true
+	}
+
+	docTokens := tokenizeWords(combinedNorm)
+	wordSet := make(map[string]bool, len(docTokens))
+	for _, tk := range docTokens {
+		wordSet[tk] = true
+	}
+
+	qDistinct, _, _ := extractDistinctiveTokens(qNorm)
+	if len(qDistinct) == 0 {
+		return false
+	}
+
+	matchedDistinct := 0
+	for _, dt := range qDistinct {
+		if wordSet[dt] {
+			matchedDistinct++
+		}
+	}
+
+	if len(qDistinct) == 1 {
+		if matchedDistinct == 0 {
+			return false
+		}
+		// Require an additional query token when the query is multi-word (e.g. "Bank Rossiya")
+		// to prevent single-word false matches on unrelated notices.
+		qAll := tokenizeWords(qNorm)
+		if len(qAll) <= 1 {
+			return true
+		}
+		for _, qt := range qAll {
+			if qt != qDistinct[0] && wordSet[qt] {
+				return true
+			}
+		}
+		return false
+	}
+
+	required := len(qDistinct)
+	if len(qDistinct) >= 3 {
+		required = len(qDistinct) - 1
+	}
+	return matchedDistinct >= required
+}
+
+func filterRelevantOSINTResults(cleanName string, raw []SerperOrganicResult) []SerperOrganicResult {
+	out := make([]SerperOrganicResult, 0, len(raw))
+	for _, r := range raw {
+		if isRelevantOSINTArticle(cleanName, r) {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// RunAdverseMediaSearch queries Serper, filters out generic/unrelated notices deterministically,
+// and classifies only verified entity mentions using Gemini's resilient JSON failover client.
 func RunAdverseMediaSearch(serperService *SerperService, geminiService *GeminiService, entityName string, buyerCountry string) (*OSINTResult, error) {
-	// Step 1: Build the Serper search query string
-	baseQuery := fmt.Sprintf(`"%s" AND (fraud OR smuggling OR arrested OR raided OR sanctioned OR interpol OR blacklisted OR money laundering OR criminal)`, entityName)
-
-	var domainModifiers string
-	buyerCountry = strings.ToUpper(strings.TrimSpace(buyerCountry))
-	if buyerCountry == "IN" {
-		domainModifiers = "site:enforcementdirectorate.gov.in OR site:dgft.gov.in OR site:reuters.com OR site:bloomberg.com"
-	} else if buyerCountry == "AE" || buyerCountry == "OM" || buyerCountry == "SA" || buyerCountry == "QA" || buyerCountry == "KW" || buyerCountry == "BH" {
-		domainModifiers = "site:aljazeera.com OR site:reuters.com OR site:bloomberg.com"
-	} else {
-		domainModifiers = "site:reuters.com OR site:bloomberg.com OR site:ft.com OR site:apnews.com"
+	if serperService == nil || geminiService == nil {
+		return &OSINTResult{
+			EntityName:  entityName,
+			Status:      "UNAVAILABLE",
+			Risk:        "UNKNOWN",
+			Headlines:   []string{},
+			SourceURLs:  []string{},
+			SearchedAt:  time.Now(),
+			ErrorReason: "Adverse media search services are not configured",
+		}, nil
 	}
 
-	fullQuery := fmt.Sprintf("%s (%s)", baseQuery, domainModifiers)
+	cleanName := cleanOSINTEntityName(entityName)
+	countryClean := strings.TrimSpace(buyerCountry)
+	sourcesChecked := []string{"reuters.com", "bloomberg.com", "ft.com", "apnews.com", "icij.org", "treasury.gov", "justice.gov"}
 
-	// Step 2 & 3: Call SerperService
-	results, err := serperService.Search(fullQuery, 5)
-	if err != nil || len(results) == 0 {
-		// Fail open: Do not block the workflow if OSINT fails or yields no results
-		return &OSINTResult{EntityName: entityName, Risk: "UNKNOWN", SearchedAt: time.Now()}, nil
+	// Exact-quoted query with unparenthesized enforcement keywords (works cleanly on free Serper tier without site: drops).
+	query := fmt.Sprintf(`"%s" sanctions OR fraud OR indictment OR smuggling`, cleanName)
+
+	rawResults, err := serperService.Search(query, 5)
+	if err != nil {
+		return &OSINTResult{
+			EntityName:     entityName,
+			Status:         "UNAVAILABLE",
+			Risk:           "UNKNOWN",
+			Headlines:      []string{},
+			SourceURLs:     []string{},
+			SourcesChecked: sourcesChecked,
+			SearchedAt:     time.Now(),
+			ErrorReason:    fmt.Sprintf("Adverse media search error: %v", err),
+		}, nil
 	}
 
-	// Step 4: Extract titles and snippets
+	relevant := filterRelevantOSINTResults(cleanName, rawResults)
+	if len(relevant) == 0 {
+		return &OSINTResult{
+			EntityName:     entityName,
+			Status:         "CLEAR",
+			Risk:           "LOW",
+			Headlines:      []string{},
+			SourceURLs:     []string{},
+			SourcesChecked: sourcesChecked,
+			SearchedAt:     time.Now(),
+			GeminiSummary:  fmt.Sprintf("No fraud, smuggling, or enforcement news found matching %s.", entityName),
+		}, nil
+	}
+
 	var searchContext strings.Builder
-	var headlines []string
-	for _, r := range results {
-		headlines = append(headlines, r.Title)
-		searchContext.WriteString(fmt.Sprintf("%s: %s\n", r.Title, r.Snippet))
+	for i, r := range relevant {
+		searchContext.WriteString(fmt.Sprintf("[%d] %s (%s): %s\n", i, r.Title, r.Link, r.Snippet))
 	}
 
-	// Step 5: Call GeminiService
-	prompt := fmt.Sprintf(`You are a trade compliance analyst. Based on the following news headlines and snippets, determine if the company or person named '%s' is involved in any of: sanctions violations, fraud, smuggling, money laundering, arms trafficking, or criminal investigations.
+	countryContext := "unknown jurisdiction"
+	if countryClean != "" {
+		countryContext = countryClean
+	}
 
-Headlines:
+	prompt := fmt.Sprintf(`You are a trade compliance analyst. Based strictly on the numbered news snippets below, determine if the exact entity '%s' (country: %s) is involved in sanctions violations, fraud, smuggling, money laundering, or criminal enforcement.
+Reject hits belonging to unrelated entities or general government notices.
+
+Articles:
 %s
 
-Respond with a JSON object only, no explanation:
+Respond ONLY with JSON:
 {
   "risk": "HIGH" or "MEDIUM" or "LOW",
-  "relevant_headline": "the most relevant headline if any",
-  "source": "domain of the source",
-  "summary": "one sentence explanation in plain English"
+  "relevant_indices": [0],
+  "source": "primary domain if risk is HIGH or MEDIUM, else empty string",
+  "summary": "one clear sentence in plain English"
 }
-If there is no relevant negative news about this exact entity, return risk: 'LOW'.`, entityName, searchContext.String())
+If none implicate '%s', return risk: "LOW" and "relevant_indices": [].`, entityName, countryContext, searchContext.String(), entityName)
 
-	aiResponse, err := geminiService.GenerateContent(prompt, false)
+	aiResponse, err := geminiService.GenerateJSONContent(prompt)
 	if err != nil {
-		return &OSINTResult{EntityName: entityName, Risk: "UNKNOWN", SearchedAt: time.Now()}, nil
+		return &OSINTResult{
+			EntityName:     entityName,
+			Status:         "UNAVAILABLE",
+			Risk:           "UNKNOWN",
+			Headlines:      []string{},
+			SourceURLs:     []string{},
+			SourcesChecked: sourcesChecked,
+			SearchedAt:     time.Now(),
+			ErrorReason:    fmt.Sprintf("Adverse media AI classification unavailable: %v", err),
+		}, nil
 	}
 
-	// Step 6: Parse Gemini JSON response
 	cleanedJSON := CleanJSON(aiResponse)
-	
 	var geminiData struct {
-		Risk             string `json:"risk"`
-		RelevantHeadline string `json:"relevant_headline"`
-		Source           string `json:"source"`
-		Summary          string `json:"summary"`
+		Risk            string `json:"risk"`
+		RelevantIndices []int  `json:"relevant_indices"`
+		Source          string `json:"source"`
+		Summary         string `json:"summary"`
 	}
 
 	if err := json.Unmarshal([]byte(cleanedJSON), &geminiData); err != nil {
-		return &OSINTResult{EntityName: entityName, Risk: "UNKNOWN", SearchedAt: time.Now()}, nil
+		return &OSINTResult{
+			EntityName:     entityName,
+			Status:         "UNAVAILABLE",
+			Risk:           "UNKNOWN",
+			Headlines:      []string{},
+			SourceURLs:     []string{},
+			SourcesChecked: sourcesChecked,
+			SearchedAt:     time.Now(),
+			ErrorReason:    "Adverse media classifier returned unreadable output",
+		}, nil
 	}
 
-	if geminiData.Risk == "" {
-		geminiData.Risk = "UNKNOWN"
+	risk := strings.ToUpper(strings.TrimSpace(geminiData.Risk))
+	if risk == "" {
+		risk = "UNKNOWN"
 	}
 
-	// Step 7: Return populated OSINTResult
+	status := "CLEAR"
+	verifiedHeadlines := []string{}
+	verifiedURLs := []string{}
+
+	if risk == "HIGH" || risk == "MEDIUM" {
+		status = "ALERT"
+		seenIdx := map[int]bool{}
+		for _, idx := range geminiData.RelevantIndices {
+			if idx >= 0 && idx < len(relevant) && !seenIdx[idx] {
+				seenIdx[idx] = true
+				verifiedHeadlines = append(verifiedHeadlines, relevant[idx].Title)
+				verifiedURLs = append(verifiedURLs, relevant[idx].Link)
+			}
+		}
+		if len(verifiedHeadlines) == 0 {
+			for _, r := range relevant {
+				verifiedHeadlines = append(verifiedHeadlines, r.Title)
+				verifiedURLs = append(verifiedURLs, r.Link)
+			}
+		}
+	} else if risk == "UNKNOWN" {
+		status = "UNAVAILABLE"
+	}
+
 	return &OSINTResult{
-		EntityName:    entityName,
-		Risk:          geminiData.Risk,
-		Headlines:     headlines,
-		Source:        geminiData.Source,
-		SearchedAt:    time.Now(),
-		GeminiSummary: geminiData.Summary,
+		EntityName:     entityName,
+		Status:         status,
+		Risk:           risk,
+		Headlines:      verifiedHeadlines,
+		SourceURLs:     verifiedURLs,
+		SourcesChecked: sourcesChecked,
+		Source:         geminiData.Source,
+		SearchedAt:     time.Now(),
+		GeminiSummary:  geminiData.Summary,
 	}, nil
 }

@@ -192,7 +192,7 @@ func MapToDatabaseModels(parsed *ParsedShipment, firmID uint, productID *uint, b
 
 		for _, pe := range pc.Events {
 			eventCode, eventLabel, isException := MapTerminal49EventCode(pe.Attributes.EventCode)
-			
+
 			occAt := time.Now() // default
 			if pe.Attributes.CreatedAt != "" {
 				if parsedAt, err := time.Parse(time.RFC3339, pe.Attributes.CreatedAt); err == nil {

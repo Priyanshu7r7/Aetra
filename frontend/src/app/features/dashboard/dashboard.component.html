@@ -16,8 +16,6 @@
 
     <!-- Action Group -->
     <div class="page-header-right">
-      <app-notification-bell></app-notification-bell>
-      
       <button class="btn-secondary header-btn-export" (click)="openActionCentre()" style="position: relative;">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 6px;">
           <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
@@ -157,15 +155,15 @@
       
       <div class="super-kpi-mid">
         <div class="super-kpi-val profit-val" 
-             [style.color]="analytics.portfolio_pl?.gross_profit > 0 ? '#27C97E' : (analytics.portfolio_pl?.gross_profit < 0 ? '#F05454' : 'var(--text-tertiary)')">
-          {{ analytics.portfolio_pl?.gross_profit | number:'1.0-0' }}
+             [style.color]="analytics.portfolio_pl?.costs_restricted ? 'var(--text-tertiary)' : (analytics.portfolio_pl?.gross_profit > 0 ? '#27C97E' : (analytics.portfolio_pl?.gross_profit < 0 ? '#F05454' : 'var(--text-tertiary)'))">
+          {{ analytics.portfolio_pl?.costs_restricted ? 'Restricted' : (analytics.portfolio_pl?.gross_profit | number:'1.0-0') }}
         </div>
-        <div class="super-kpi-sub">total profit</div>
+        <div class="super-kpi-sub">{{ analytics.portfolio_pl?.costs_restricted ? 'cost privacy enabled' : 'total profit' }}</div>
       </div>
       
       <div class="super-kpi-bot">
         <div class="super-kpi-mini">
-          <span class="mini-val">{{ analytics.portfolio_pl?.average_margin_percent | number:'1.2-2' }}%</span>
+          <span class="mini-val">{{ analytics.portfolio_pl?.costs_restricted ? '—' : ((analytics.portfolio_pl?.average_margin_percentage | number:'1.2-2') + '%') }}</span>
           <span class="mini-label">avg margin</span>
         </div>
         <div class="super-kpi-divider"></div>
@@ -243,18 +241,18 @@
         </div>
         <div class="finance-row">
           <span class="f-label">Total costs tracked</span>
-          <span class="f-val">${{ analytics.portfolio_pl?.total_costs | number:'1.2-2' }}</span>
+          <span class="f-val">{{ analytics.portfolio_pl?.costs_restricted ? 'Restricted' : ('$' + (analytics.portfolio_pl?.total_costs | number:'1.2-2')) }}</span>
         </div>
         <div class="finance-row">
           <span class="f-label">Gross profit</span>
-          <span class="f-val" [style.color]="analytics.portfolio_pl?.gross_profit > 0 ? '#27C97E' : (analytics.portfolio_pl?.gross_profit < 0 ? '#F05454' : 'rgba(255,255,255,0.4)')">
-            ${{ analytics.portfolio_pl?.gross_profit | number:'1.2-2' }}
+          <span class="f-val" [style.color]="analytics.portfolio_pl?.costs_restricted ? 'var(--text-tertiary)' : (analytics.portfolio_pl?.gross_profit > 0 ? '#27C97E' : (analytics.portfolio_pl?.gross_profit < 0 ? '#F05454' : 'rgba(255,255,255,0.4)'))">
+            {{ analytics.portfolio_pl?.costs_restricted ? 'Restricted' : ('$' + (analytics.portfolio_pl?.gross_profit | number:'1.2-2')) }}
           </span>
         </div>
         <div class="finance-row">
           <span class="f-label">Average margin</span>
-          <span class="f-val" [style.color]="analytics.portfolio_pl?.average_margin_percent > 15 ? '#27C97E' : (analytics.portfolio_pl?.average_margin_percent >= 5 ? '#F6A623' : '#F05454')">
-            {{ analytics.portfolio_pl?.average_margin_percent | number:'1.2-2' }}%
+          <span class="f-val" [style.color]="analytics.portfolio_pl?.costs_restricted ? 'var(--text-tertiary)' : (analytics.portfolio_pl?.average_margin_percentage > 15 ? '#27C97E' : (analytics.portfolio_pl?.average_margin_percentage >= 5 ? '#F6A623' : '#F05454'))">
+            {{ analytics.portfolio_pl?.costs_restricted ? 'Restricted' : ((analytics.portfolio_pl?.average_margin_percentage | number:'1.2-2') + '%') }}
           </span>
         </div>
         <div class="finance-row" style="border-bottom: none;">
@@ -417,7 +415,19 @@
         <p>Your pipeline is healthy. No actions are currently required.</p>
       </div>
 
-      <div class="ac-grid premium-grid" *ngIf="analytics.pending_actions?.length > 0">
+      <div class="ac-owner-filter" *ngIf="actionOwnerOptions.length > 1">
+        <label class="ac-owner-label" for="acOwnerSelect">Filter by owner:</label>
+        <select id="acOwnerSelect" class="ac-owner-select" [(ngModel)]="actionOwnerFilter">
+          <option value="">All Owners</option>
+          <option *ngFor="let o of actionOwnerOptions" [value]="o.id">{{ o.name }}</option>
+        </select>
+      </div>
+
+      <div *ngIf="analytics.pending_actions?.length > 0 && pendingActions.length === 0" class="ac-empty-state">
+        <p>No pending actions for the selected owner.</p>
+      </div>
+
+      <div class="ac-grid premium-grid" *ngIf="pendingActions.length > 0">
         <div *ngFor="let alert of pendingActions" class="ac-card premium-ac-card" [ngClass]="alert.action_type">
           
           <div class="premium-icon-wrapper">
@@ -437,9 +447,9 @@
           
           <div class="premium-content">
              <div class="premium-header">
-               <h4 class="premium-title">{{ alert.product_name }}</h4>
+               <h4 class="premium-title">{{ alert.product_name }} · {{ dealCode(alert) }}</h4>
                <span class="premium-badge">
-                 {{ alert.action_type === 'stage_stuck' ? 'Stuck' : 'Idle' }}
+                 {{ formatPendingBadge(alert) }}
                </span>
              </div>
              <p class="premium-desc">{{ alert.message }}</p>
@@ -447,11 +457,12 @@
              <div class="premium-meta">
                <div class="meta-avatar">{{ alert.lead_name ? alert.lead_name.charAt(0) : '?' }}</div>
                <span class="meta-name">{{ alert.lead_name || 'Unknown Contact' }}</span>
+               <span *ngIf="alert.owner_name" class="ac-owner-pill">{{ alert.owner_name }}</span>
              </div>
           </div>
 
           <div class="premium-action">
-             <button class="premium-btn" (click)="navigateToDeal(alert.product_id, alert.lead_id)">
+             <button class="premium-btn" (click)="navigateToDeal(alert.product_public_id || alert.product_id, alert.lead_public_id || alert.lead_id, alert.commitment_id ? 'activity' : undefined)">
                <span>Resolve Issue</span>
                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
              </button>
@@ -486,7 +497,7 @@
         <div class="compliance-row" *ngFor="let deal of indiaCompliance.pending_declarations" 
              style="background: #1e293b; border-radius: 8px; border: 1px solid #334155; padding: 1rem; display: flex; align-items: center; justify-content: space-between;">
           <div style="flex: 1;">
-            <div style="color: #e2e8f0; font-weight: 500; font-size: 1rem; margin-bottom: 0.25rem;">{{ deal.buyer_name }} &mdash; {{ deal.product_name }}</div>
+            <div style="color: #e2e8f0; font-weight: 500; font-size: 1rem; margin-bottom: 0.25rem;">{{ deal.buyer_name }} · {{ dealCode(deal) }} — {{ deal.product_name }}</div>
             <div style="color: #94a3b8; font-size: 0.85rem; display: flex; gap: 1rem;">
               <span><strong>Value:</strong> {{ deal.total_value | currency:deal.target_currency || 'USD' }}</span>
               <span style="color: #ef4444; font-weight: 500;"><strong>Overdue by:</strong> {{ deal.days_since_payment }} days</span>
@@ -494,7 +505,7 @@
           </div>
           
           <div style="display: flex; gap: 0.5rem;">
-            <button class="btn-secondary" style="padding: 0.5rem 1rem;" (click)="navigateToDeal(deal.product_id, deal.lead_id)">Open Deal</button>
+            <button class="btn-secondary" style="padding: 0.5rem 1rem;" (click)="navigateToDeal(deal.product_public_id || deal.product_id, deal.lead_public_id || deal.lead_id)">Open Deal</button>
             <button class="btn-elite" style="background: #ef4444; color: white; padding: 0.5rem 1rem; border: none;" (click)="resolveCompliance(deal.product_id)">
               <span *ngIf="resolvingDealId !== deal.product_id">Mark as Submitted</span>
               <span *ngIf="resolvingDealId === deal.product_id">Submitting...</span>

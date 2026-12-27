@@ -27,16 +27,13 @@ export class RoleRedirectComponent implements OnInit {
         this.router.navigate(['/firm']);
         break;
       case 'manager':
-        this.router.navigate(['/manager']);
-        break;
       case 'employee':
-        this.router.navigate(['/employee']);
-        break;
       case 'individual':
-        this.router.navigate(['/individual']);
+        this.router.navigate(['/firm']);
         break;
       default:
-        this.router.navigate(['/auth']);
+        this.authService.logout();
+        break;
     }
   }
 }

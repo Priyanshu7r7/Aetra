@@ -14,4 +14,6 @@ export interface ProductDocument {
   expires_at?: string;
   created_at: string;
   updated_at: string;
+  extracted_data?: any;
+  shipment_id?: number | null;
 }

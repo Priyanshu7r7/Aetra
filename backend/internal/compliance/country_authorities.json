@@ -1,0 +1,407 @@
+{
+  "AF": {
+    "food": "AFDA / MAIL Food & Agri Export License",
+    "vet": "MAIL Veterinary & Quarantine Facility ID",
+    "pharma": "AFDA (Afghanistan Food & Drug Authority) License",
+    "chemical": "NEPA / ANSA Chemical & Hazmat Export Permit",
+    "minerals": "MoMP (Ministry of Mines & Petroleum) Export License",
+    "precious": "MoMP / ACCI Gemstones & Precious Metals Permit",
+    "forestry": "MAIL Forestry & Timber Export Clearance",
+    "general": "MoIC / ACCI Manufacturing & Export Registration"
+  },
+  "IN": {
+    "chemical": "CIBRC / SPCB Chemical Manufacturing & Export Reg No.",
+    "polymer": "CIPET / BIS Polymer & EPR Export Registration",
+    "leather": "CLE (Council for Leather Exports) / Tannery Reg",
+    "forestry": "MoEFCC / CAPEXIL Timber & ISPM-15 Facility ID",
+    "paper": "CAPEXIL / BIS Paper & Pulp Export Registration",
+    "textiles": "Ministry of Textiles / AEPC / TEXPROCIL RCMC No.",
+    "ceramics": "CAPEXIL / BIS Ceramics & Glass Export Reg No.",
+    "precious": "GJEPC / BIS Hallmarking Export Registration No.",
+    "minerals": "IBM (Indian Bureau of Mines) / DGH Export License",
+    "metals": "Ministry of Steel / BIS Mill Quality Reg No.",
+    "oem": "DGFT / BIS / EEPC Engineering & OEM Mfg License",
+    "defense": "DGFT SCOMET / DDP Defense Export License No.",
+    "general": "DGFT / FIEO Export Sector Registration No."
+  },
+  "PK": {
+    "food": "PSQCA / Provincial Food Authority Export License",
+    "vet": "AQD (Animal Quarantine Dept.) Facility ID",
+    "pharma": "DRAP (Drug Regulatory Authority of Pakistan) License",
+    "chemical": "PSQCA / EPA Chemical Export Registration No.",
+    "textiles": "TDAP / APTMA Textile Exporter Registration No.",
+    "minerals": "Ministry of Energy (Petroleum) / Mines Concession ID",
+    "general": "TDAP / PSQCA Export Manufacturing License"
+  },
+  "BD": {
+    "food": "BFSA / BSTI Food & Agri Export License No.",
+    "vet": "DLS Veterinary & Quarantine Establishment ID",
+    "pharma": "DGDA (Directorate General of Drug Admin) License",
+    "textiles": "EPB / BGMEA Textile & Apparel Export Reg No.",
+    "leather": "LFMEAB / EPB Leather Export Registration No.",
+    "general": "EPB / BSTI Sector Export License No."
+  },
+  "LK": {
+    "food": "SLS / Ministry of Health Food Export License",
+    "vet": "DAPH (Dept. of Animal Production & Health) Vet ID",
+    "pharma": "NMRA (National Medicines Regulatory Authority) License",
+    "precious": "NGJA (National Gem & Jewellery Authority) License",
+    "general": "SLSI / EDB Sector Export Registration No."
+  },
+  "NP": {
+    "food": "DFTQC (Dept. of Food Tech & Quality Control) License",
+    "vet": "DLS Animal Quarantine Establishment ID",
+    "pharma": "DDA (Dept. of Drug Administration) Mfg License",
+    "general": "DoC / TEPC Export Industry Registration No."
+  },
+  "AE": {
+    "food": "Dubai Municipality / ADAFSA Food Export Reg No.",
+    "vet": "MOCCAE Veterinary & Quarantine Establishment ID",
+    "pharma": "MOHAP / EDE Pharma & Medical Device License",
+    "chemical": "MOCCAE / Civil Defense Chemical & Hazmat Permit",
+    "precious": "DMCC / Dubai Gold & Kimberley Authority License",
+    "minerals": "ADNOC / Ministry of Energy Export Authorization",
+    "general": "MoIAT / ESMA Industrial & Quality Export License"
+  },
+  "SA": {
+    "food": "SFDA (Saudi Food & Drug Authority) Export Reg No.",
+    "vet": "MEWA Veterinary & Quarantine Facility ID",
+    "pharma": "SFDA Drug / Medical Device Establishment License",
+    "chemical": "SFDA / SASO Chemical & Industrial Registration",
+    "minerals": "MIM (Ministry of Industry & Mineral Resources) License",
+    "general": "SASO / MIM Industrial Export License No."
+  },
+  "QA": {
+    "food": "MoPH Food Safety Export Establishment ID",
+    "vet": "MME Animal Resources Quarantine Facility ID",
+    "pharma": "MoPH Pharmacy & Drug Control Mfg License",
+    "general": "MOCI / QS Qatar Standards Export Registration"
+  },
+  "KW": {
+    "food": "PAFN (Public Authority for Food & Nutrition) Reg No.",
+    "vet": "PAAF Animal Quarantine & Livestock Export ID",
+    "pharma": "MoH Kuwait Drug & Food Control License",
+    "general": "PAI (Public Authority for Industry) Export Reg No."
+  },
+  "OM": {
+    "food": "FSQC / MAFWR Food Safety Export License No.",
+    "vet": "MAFWR Veterinary Quarantine Facility ID",
+    "pharma": "MoH DGPA&DC Pharma Mfg / Export License",
+    "general": "DGSM / MoCIIP Industrial Export Registration"
+  },
+  "BH": {
+    "food": "MoH Food Control / Municipalities Export Reg No.",
+    "vet": "Works & Municipalities Animal Quarantine ID",
+    "pharma": "NHRA (National Health Regulatory Authority) License",
+    "general": "MOIC / BSMD Industrial Export License No."
+  },
+  "EG": {
+    "food": "NFSA (National Food Safety Authority) Whitelist ID",
+    "vet": "GOVS (General Org for Veterinary Services) Facility ID",
+    "pharma": "EDA (Egyptian Drug Authority) Mfg / Export License",
+    "general": "GOEIC / EOS Export Factory Registration No."
+  },
+  "TR": {
+    "food": "MoAF (Tarım ve Orman) Food Business Reg No.",
+    "vet": "MoAF Veterinary & Livestock Establishment ID",
+    "pharma": "TITCK (Turkish Medicines & Medical Devices) License",
+    "textiles": "ITKIB / Exporters' Assembly Textile Registration",
+    "general": "TSE / Ministry of Trade Industrial Export License"
+  },
+  "IR": {
+    "food": "IFDA / ISIRI Food & Agri Export License No.",
+    "vet": "IVO (Iran Veterinary Organization) Quarantine ID",
+    "pharma": "IFDA Pharma & Medical Device Mfg License",
+    "general": "INSO / MIMT Industrial Export Registration No."
+  },
+  "IQ": {
+    "food": "COSQC / MoH Food Control Export Registration",
+    "vet": "Ministry of Agriculture Veterinary Facility ID",
+    "pharma": "MoH / KIMADIA Pharma Export License No.",
+    "minerals": "Ministry of Oil / Mines Export Authorization",
+    "general": "COSQC / Federation of Industries Export Reg No."
+  },
+  "IL": {
+    "food": "MoH National Food Service Export License",
+    "vet": "IVSAH Veterinary Services Export Facility ID",
+    "pharma": "MoH Pharmaceutical Division Mfg / AMAR License",
+    "precious": "Ministry of Economy Diamond Controller License",
+    "general": "SII (Standards Institution of Israel) Export Reg"
+  },
+  "JO": {
+    "food": "JFDA (Jordan Food & Drug Admin) Food Export Reg No.",
+    "vet": "MoA Veterinary Department Quarantine Facility ID",
+    "pharma": "JFDA Pharma & Medical Device Export License",
+    "general": "JSMO / JEC Sector Export Registration No."
+  },
+  "MA": {
+    "food": "ONSSA Food Safety & Sanitary Export Approval No.",
+    "vet": "ONSSA Veterinary & Animal Quarantine ID",
+    "pharma": "DMP (Directorate of Medicines & Pharmacy) License",
+    "general": "IMANOR / Ministry of Industry Export Reg No."
+  },
+  "TN": {
+    "food": "INSSPA / MoA Sanitary Food Export Approval",
+    "vet": "DGSV Veterinary & Quarantine Establishment ID",
+    "pharma": "DPM (Direction de la Pharmacie) Export License",
+    "general": "INNORPI / CEPEX Industrial Export License"
+  },
+  "NG": {
+    "food": "NAFDAC Food & Agri Export Registration No.",
+    "vet": "FDVPCS Federal Veterinary Quarantine Facility ID",
+    "pharma": "NAFDAC / PCN Pharma & Device Export License",
+    "minerals": "FMMSD / NUPRC Mining & Petroleum Export License",
+    "general": "SON (Standards Org of Nigeria) / NEPC Export Reg"
+  },
+  "KE": {
+    "food": "KEPHIS / KEBS Agri & Food Export License No.",
+    "vet": "DVS (Directorate of Veterinary Services) Facility ID",
+    "pharma": "PPB (Pharmacy & Poisons Board) Mfg License",
+    "general": "KEBS / KAM Sector Export Registration No."
+  },
+  "ZA": {
+    "food": "DALRRD / PPECB Food & Agri Export Reg No.",
+    "vet": "DALRRD State Veterinary Establishment ID",
+    "pharma": "SAHPRA (SA Health Products Regulatory Auth) License",
+    "precious": "SADPMR Precious Metals & Kimberley Permit",
+    "minerals": "DMRE Mineral & Energy Export Permit No.",
+    "general": "NRCS / SABS Industrial Export Registration No."
+  },
+  "GH": {
+    "food": "Ghana FDA / PPRSD Food & Agri Export License",
+    "vet": "VSD (Veterinary Services Directorate) Facility ID",
+    "pharma": "Ghana FDA Pharma & Medical Mfg License",
+    "precious": "PMMC / Minerals Commission Gold & Diamond Permit",
+    "general": "GSA / GEPA Sector Export Registration No."
+  },
+  "ET": {
+    "food": "EFDA / EAA Food & Agri Export License No.",
+    "vet": "MoA Veterinary Quarantine Facility ID",
+    "pharma": "EFDA (Ethiopian Food & Drug Authority) License",
+    "general": "IES / Ministry of Trade Export Registration"
+  },
+  "TZ": {
+    "food": "TMDA / TPRI Food & Agri Export Permit No.",
+    "vet": "Ministry of Livestock Veterinary Facility ID",
+    "pharma": "TMDA Pharma & Medical Device Export License",
+    "general": "TBS / TanTrade Sector Export Registration No."
+  },
+  "UG": {
+    "food": "UNBS / MAAIF Food & Agri Export Permit No.",
+    "vet": "MAAIF Animal Health Quarantine Facility ID",
+    "pharma": "NDA (National Drug Authority) Export License",
+    "general": "UNBS / UEPB Sector Export Registration No."
+  },
+  "US": {
+    "vet": "USDA APHIS Veterinary Export Establishment ID",
+    "forestry": "USDA APHIS / Timber Export Facility ID",
+    "precious": "US Kimberley Process / FinCEN Precious Metals ID",
+    "minerals": "US DOE / BIS Energy & Mineral Export Auth",
+    "metals": "US Steel Mill / ISO 9001 Quality Registration",
+    "oem": "US OEM / FCC / DOT Manufacturer WMI Code",
+    "defense": "US DDTC (ITAR) / ATF Defense Export License",
+    "general": "US CPSC / BIS Commercial Exporter Registration"
+  },
+  "CA": {
+    "vet": "CFIA Terrestrial Animal Health Establishment ID",
+    "pharma": "Health Canada DEL (Drug Establishment License)",
+    "chemical": "ECCC / WHMIS Chemical Exporter Registration",
+    "forestry": "CFIA Timber / ISPM-15 Kiln Facility ID",
+    "general": "CFIA / GAC Industrial Export Permit No."
+  },
+  "MX": {
+    "food": "SENASICA / COFEPRIS Food Export Reg No.",
+    "vet": "SENASICA Animal Health Export Establishment ID",
+    "pharma": "COFEPRIS Pharma & Medical Device License",
+    "general": "Secretaría de Economía / NOM Export Reg No."
+  },
+  "BR": {
+    "vet": "MAPA / SIF Veterinary & Livestock Export ID",
+    "pharma": "ANVISA Pharma & Medical Device Mfg License",
+    "chemical": "IBAMA / ANVISA Chemical Export Registration",
+    "forestry": "IBAMA DOF Timber & Forest Export Permit",
+    "minerals": "ANM (National Mining Agency) / ANP Export Auth",
+    "general": "INMETRO / SECEX Sector Export Registration"
+  },
+  "AR": {
+    "food": "SENASA / ANMAT Food Export Establishment ID",
+    "vet": "SENASA Veterinary Quarantine Facility ID",
+    "pharma": "ANMAT Pharma & Medical Device Export License",
+    "general": "IRAM / Secretaría de Comercio Export Reg No."
+  },
+  "CL": {
+    "food": "SAG / ISP Food & Agri Export Registration No.",
+    "vet": "SAG Livestock & Aquaculture Export Facility ID",
+    "pharma": "ISP (Instituto de Salud Pública) Export License",
+    "minerals": "COCHILCO / SERNAGEOMIN Mining Export Auth",
+    "general": "INN / DIRECON Sector Export Registration"
+  },
+  "CO": {
+    "food": "INVIMA / ICA Food & Agri Export Reg No.",
+    "vet": "ICA Veterinary Quarantine Facility ID",
+    "pharma": "INVIMA Pharma & Medical Device Export License",
+    "precious": "ANM / Kimberley Emerald & Gold Export Auth",
+    "general": "ICONTEC / MinCIT Sector Export Registration"
+  },
+  "PE": {
+    "food": "SENASA / DIGESA Food & Agri Export Reg No.",
+    "vet": "SENASA Animal Health Export Facility ID",
+    "pharma": "DIGEMID Pharma & Medical Device License",
+    "minerals": "MINEM / SUNAT Mining Export Authorization",
+    "general": "INACAL / MINCETUR Sector Export Registration"
+  },
+  "GB": {
+    "vet": "APHA / DEFRA Animal Quarantine Export ID",
+    "chemical": "HSE / UK REACH Chemical Registration No.",
+    "forestry": "Forestry Commission / UK ISPM-15 Facility ID",
+    "defense": "UK ECJU (Export Control Joint Unit) License",
+    "general": "UK OPSS / UKCA Manufacturer Registration No."
+  },
+  "DE": {
+    "food": "BVL / EU Approved Food Establishment ID",
+    "vet": "BMEL / TRACES Veterinary Export Facility ID",
+    "pharma": "BfArM / PEI / EUDAMED Actor Registration ID",
+    "defense": "BAFA Defense & Dual-Use Export License No.",
+    "general": "DIN / BAFA Manufacturer Export Registration"
+  },
+  "FR": {
+    "food": "DGAL / EU Approved Food Establishment ID",
+    "vet": "DGAL / TRACES Veterinary Quarantine ID",
+    "pharma": "ANSM / EUDAMED Pharma & Device Registration",
+    "defense": "DGA / SBDU Defense Export License No.",
+    "general": "AFNOR / DGDDI Sector Export Registration"
+  },
+  "IT": {
+    "food": "ASL / EU Approved Food Establishment ID",
+    "vet": "Ministry of Health / TRACES Veterinary ID",
+    "pharma": "AIFA / EUDAMED Pharma & Device Registration",
+    "general": "UNI / UAMA Industrial Export Registration"
+  },
+  "ES": {
+    "food": "AESAN / EU Approved Food Establishment ID",
+    "vet": "MAPA / TRACES Veterinary Export Facility ID",
+    "pharma": "AEMPS / EUDAMED Pharma & Device Registration",
+    "general": "UNE / MINCOTUR Industrial Export License"
+  },
+  "NL": {
+    "food": "NVWA / EU Approved Food Establishment ID",
+    "vet": "NVWA / TRACES Veterinary Quarantine ID",
+    "pharma": "CBG-MEB / IGJ / EUDAMED Actor Registration",
+    "general": "NEN / CDIU Sector Export Registration No."
+  },
+  "CH": {
+    "food": "FSVO (BLV) Approved Food Establishment ID",
+    "vet": "FSVO Veterinary & Quarantine Facility ID",
+    "pharma": "Swissmedic Pharma & Medical Device License",
+    "precious": "Swiss Central Office for Precious Metals Reg",
+    "general": "SECO Dual-Use / Industrial Export Registration"
+  },
+  "NO": {
+    "food": "Mattilsynet Approved Food Establishment ID",
+    "vet": "Mattilsynet Veterinary Export Facility ID",
+    "pharma": "NOMA (Norwegian Medical Products Agency) ID",
+    "minerals": "Norwegian Offshore Directorate Export License",
+    "general": "Ministry of Foreign Affairs Sector Export Reg"
+  },
+  "RU": {
+    "food": "Rosselkhoznadzor / Rospotrebnadzor Food Reg",
+    "vet": "Rosselkhoznadzor Veterinary Establishment ID",
+    "pharma": "Roszdravnadzor Pharma & Device Mfg License",
+    "general": "FSTEC / EAEU TR CU Manufacturer Reg No."
+  },
+  "KZ": {
+    "food": "KVK / MoH Sanitary Food Export License",
+    "vet": "CVKN Veterinary & Quarantine Facility ID",
+    "pharma": "NDDA Pharma & Medical Export License No.",
+    "minerals": "MIID / MoE Subsoil & Energy Export Auth",
+    "general": "QazTrade / EAEU Manufacturer Reg No."
+  },
+  "UA": {
+    "food": "SSUFSCP Food Safety Export Approval No.",
+    "vet": "SSUFSCP Veterinary Quarantine Facility ID",
+    "pharma": "SMDC (State Service of Ukraine on Medicines) ID",
+    "general": "DSTU / Ministry of Economy Export License"
+  },
+  "CN": {
+    "vet": "GACC Animal Quarantine Export Facility ID",
+    "chemical": "MEE / MEM China Hazardous Chemical Reg No.",
+    "general": "SAMR / CNCA Industrial Export Registration"
+  },
+  "JP": {
+    "vet": "MAFF Animal Quarantine Service Export ID",
+    "pharma": "PMDA / MHLW Pharma & Medical Mfg License",
+    "chemical": "METI / NITE CSCL Chemical Export Notification",
+    "general": "METI / JIS Industrial Export Registration"
+  },
+  "KR": {
+    "vet": "APQA Animal & Plant Quarantine Facility ID",
+    "pharma": "MFDS Pharma & Medical Device Mfg License",
+    "chemical": "MOE K-REACH Chemical Export Registration",
+    "general": "MOTIE / KATS Industrial Export Registration"
+  },
+  "TW": {
+    "food": "TFDA Food Business Registration No.",
+    "vet": "APHIA Veterinary Quarantine Facility ID",
+    "pharma": "TFDA Pharmaceutical & Medical Device License",
+    "general": "BSMI / BOFT Industrial Export Registration"
+  },
+  "HK": {
+    "food": "CFS Food Exporter / Importer Registration No.",
+    "vet": "AFCD Veterinary & Quarantine Permit ID",
+    "pharma": "PPBHK / DoH Pharma & Medical Export License",
+    "general": "TID Strategic / Trade Sector Registration"
+  },
+  "AU": {
+    "vet": "DAFF Livestock Export Licence / Registered Premises",
+    "pharma": "TGA (Therapeutic Goods Admin) ARTG / GMP ID",
+    "chemical": "AICIS Industrial Chemical Registration No.",
+    "minerals": "DISR Mineral & LNG Export Authorization",
+    "general": "DAFF / Standards Australia Export Reg No."
+  },
+  "NZ": {
+    "food": "MPI (Ministry for Primary Industries) RMP / Exporter ID",
+    "vet": "MPI Animal Welfare & Veterinary Export ID",
+    "pharma": "Medsafe GMP / Medical Export License No.",
+    "forestry": "MPI Timber / ISPM-15 Quarantine Facility ID",
+    "general": "MFAT / MBIE Sector Export Registration No."
+  },
+  "ID": {
+    "vet": "Kementan PKH Veterinary Export Facility ID",
+    "pharma": "BPOM CPOB / CDAKB Pharma & Device License",
+    "forestry": "KLHK SVLK (Timber Legality Assurance) Reg No.",
+    "minerals": "ESDM Mining & Mineral Export Permit (SPE)",
+    "general": "Kemendag / SNI Sector Export Registration"
+  },
+  "VN": {
+    "food": "NAFIQAD / VFA Food & Seafood Export Approval",
+    "vet": "DAH (Dept. of Animal Health) Facility ID",
+    "pharma": "DAV (Drug Admin of Vietnam) / DMEC License",
+    "forestry": "VNFOREST / FLEGT Timber Facility Reg No.",
+    "general": "MOIT / VCCI Sector Export Registration No."
+  },
+  "TH": {
+    "food": "Thai FDA / ACFS Food & Agri Export License",
+    "vet": "DLD (Dept. of Livestock Development) Export ID",
+    "pharma": "Thai FDA Drug / Medical Device Mfg License",
+    "general": "TISI / DFT Industrial Export Registration No."
+  },
+  "MY": {
+    "food": "KKM (FoSIM) / MAQIS Food Export License No.",
+    "vet": "DVS (Dept. of Veterinary Services) Facility ID",
+    "pharma": "NPRA / MDA Pharma & Medical Export License",
+    "general": "SIRIM / MITI Industrial Export Registration"
+  },
+  "SG": {
+    "food": "SFA (Singapore Food Agency) Establishment ID",
+    "vet": "NParks / AVS Animal & Veterinary License No.",
+    "pharma": "HSA (Health Sciences Authority) Mfg License",
+    "general": "EnterpriseSG / Singapore Customs Sector Reg"
+  },
+  "PH": {
+    "food": "FDA Philippines LTO / BPI Food Export License",
+    "vet": "BAI (Bureau of Animal Industry) Facility ID",
+    "pharma": "FDA Philippines CDRR / CDRRHR Mfg License",
+    "minerals": "MGB (Mines & Geosciences Bureau) Export Permit",
+    "general": "DTI / BPS Industrial Export Registration No."
+  }
+}

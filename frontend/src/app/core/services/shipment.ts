@@ -24,6 +24,10 @@ export interface ShipmentContainer {
 
 export interface Shipment {
   id: number;
+  product_id?: number;
+  shipment_seq?: number;
+  shipment_code?: string;
+  shipment_qty?: number | string;
   public_id: string;
   bl_number: string;
   carrier_scac: string;

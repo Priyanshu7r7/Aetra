@@ -1,0 +1,233 @@
+<div class="ai-page">
+  <header class="ai-header">
+    <div>
+      <h1>Approval Inbox</h1>
+      <p class="ai-sub">Four-Eyes Maker-Checker reviews, field diffs, port cut-offs &amp; immutable audit trail.</p>
+    </div>
+    <button type="button" class="ai-btn-sec" (click)="loadRequests()" [disabled]="loading">↻ Refresh</button>
+  </header>
+
+  <section class="ai-locked-card" *ngIf="entitlementsLoaded && !hasMakerChecker">
+    <div class="ai-locked-icon">🔒</div>
+    <div>
+      <h2>Approval Inbox &amp; Four-Eyes Governance · Team 10</h2>
+      <p>Upgrade to Team 10 or Enterprise to enable Maker-Checker approvals, Functional Desks, OOO Delegation, and Bank-Change Hold protection.</p>
+    </div>
+    <button type="button" class="ai-btn-pri" [disabled]="upgradeRequesting || upgradeDone" (click)="requestInboxUpgrade()">
+      {{ upgradeDone ? 'Request Sent ✓' : (upgradeRequesting ? 'Sending…' : (isOwner ? 'Request Upgrade' : 'Ask Owner to Upgrade')) }}
+    </button>
+  </section>
+
+  <div class="ai-toolbar">
+    <div class="ai-tabs">
+      <button
+        *ngFor="let t of statusTabs"
+        type="button"
+        class="ai-tab"
+        [class.active]="statusFilter === t.key"
+        (click)="setStatusFilter(t.key)"
+      >
+        {{ t.label }}
+      </button>
+    </div>
+    <select class="ai-select" [(ngModel)]="entityFilter" (ngModelChange)="loadRequests()">
+      <option value="">All Request Types</option>
+      <option value="generated_doc">Generated Docs</option>
+      <option value="product_doc">Deal Documents</option>
+      <option value="sanctions_override">Sanctions Overrides</option>
+      <option value="bank_change">Bank Details</option>
+    </select>
+  </div>
+
+  <div class="ai-error" *ngIf="error">{{ error }}</div>
+
+  <div class="ai-workspace" *ngIf="!loading && requests.length > 0">
+    <aside class="ai-list">
+      <button
+        *ngFor="let r of requests"
+        type="button"
+        class="ai-item"
+        [class.active]="selected?.id === r.id"
+        [class.urgent]="isCutOffUrgent(r)"
+        (click)="selectRequest(r)"
+      >
+        <div class="ai-item-top">
+          <span class="ai-type-badge">{{ entityLabel(r.entity_type) }}</span>
+          <span class="ai-status-pill" [ngClass]="r.status.toLowerCase()">{{ r.status }}</span>
+        </div>
+        <div class="ai-item-title">{{ r.summary || (entityLabel(r.entity_type) + ' #' + r.entity_id) }}</div>
+        <div class="ai-item-meta">
+          <span>Maker: {{ r.maker_name || ('User #' + r.maker_user_id) }}</span>
+          <span *ngIf="r.escalation_level > 0" class="ai-esc-pill">L{{ r.escalation_level }}</span>
+          <span *ngIf="isCutOffUrgent(r)" class="ai-cutoff-pill">Cut-Off &lt;24h</span>
+        </div>
+      </button>
+    </aside>
+
+    <section class="ai-detail" *ngIf="selected as req">
+      <div class="ai-detail-head">
+        <div>
+          <div class="ai-detail-badges">
+            <span class="ai-type-badge">{{ entityLabel(req.entity_type) }}</span>
+            <span class="ai-status-pill" [ngClass]="req.status.toLowerCase()">{{ req.status }}</span>
+            <span class="ai-esc-pill" *ngIf="req.escalation_level > 0">Escalated L{{ req.escalation_level }}</span>
+            <span class="ai-cutoff-pill" *ngIf="isCutOffUrgent(req)">Urgent Cut-Off &lt;24h</span>
+          </div>
+          <h2>{{ req.summary || (entityLabel(req.entity_type) + ' #' + req.entity_id) }}</h2>
+          <p class="ai-meta-line">
+            Maker: <strong>{{ req.maker_name || ('User #' + req.maker_user_id) }}</strong>
+            <span *ngIf="req.checker_name"> · Assigned Checker: <strong>{{ req.checker_name }}</strong></span>
+            <span *ngIf="req.delegated_from_user_id"> · <em>(Delegated from User #{{ req.delegated_from_user_id }})</em></span>
+            <span *ngIf="req.cut_off_at"> · Cut-Off: <strong>{{ req.cut_off_at | date:'medium' }}</strong></span>
+          </p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button
+            type="button"
+            class="ai-btn-pri"
+            *ngIf="canResubmit(req)"
+            [disabled]="acting"
+            (click)="resubmitRequest(req)"
+          >
+            ↻ Re-submit with Changes
+          </button>
+          <button
+            type="button"
+            class="ai-btn-sec"
+            *ngIf="req.entity_type === 'bank_change' || req.lead_id"
+            (click)="openRelatedEntity(req)"
+          >
+            Open &amp; Fix ↗
+          </button>
+        </div>
+      </div>
+
+      <div class="ai-reason-box" *ngIf="req.reason">
+        <span class="ai-lbl">Maker Note</span>
+        <p>{{ req.reason }}</p>
+      </div>
+
+      <div class="ai-reason-box decision" *ngIf="req.decision_reason">
+        <span class="ai-lbl">Decision / Return Comment</span>
+        <p>{{ req.decision_reason }}</p>
+      </div>
+
+      <!-- Red / Green Field Diff -->
+      <div class="ai-section" *ngIf="req.diff_json && req.diff_json.length > 0">
+        <h3>Proposed Changes (Masked Diff)</h3>
+        <div class="ai-diff-table">
+          <div class="ai-diff-row" *ngFor="let d of req.diff_json">
+            <span class="ai-diff-field">{{ d.field }}</span>
+            <span class="ai-diff-old">− {{ d.old || '(empty)' }}</span>
+            <span class="ai-diff-new">+ {{ d.new || '(empty)' }}</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Fallback Proposed Payload Preview (masked by backend) -->
+      <div class="ai-section" *ngIf="(!req.diff_json || req.diff_json.length === 0) && objectEntries(req.proposed_json).length > 0">
+        <h3>Submitted Payload</h3>
+        <div class="ai-kv-grid">
+          <div class="ai-kv" *ngFor="let kv of objectEntries(req.proposed_json)">
+            <span>{{ kv.key }}</span>
+            <strong>{{ kv.value }}</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Decision Controls -->
+      <div class="ai-section ai-actions-card" *ngIf="req.status === 'PENDING'">
+        <div class="ai-sod-warn" *ngIf="isMakerOrTouched(req)">
+          ⚠️ Four-Eyes rule: you created or previously edited this record, so you cannot approve it yourself.
+        </div>
+
+        <textarea
+          class="ai-textarea"
+          [(ngModel)]="decisionReason"
+          rows="2"
+          placeholder="Optional note for Approve · Mandatory reason for Return or Reject…"
+        ></textarea>
+
+        <div class="ai-btn-row">
+          <button
+            type="button"
+            class="ai-btn-approve"
+            [disabled]="acting || isMakerOrTouched(req)"
+            (click)="decide('APPROVE')"
+          >
+            ✓ Approve
+          </button>
+          <button type="button" class="ai-btn-return" [disabled]="acting || req.maker_user_id === currentUserId" (click)="decide('RETURN')">
+            ↩ Return to Maker
+          </button>
+          <button type="button" class="ai-btn-reject" [disabled]="acting || req.maker_user_id === currentUserId" (click)="decide('REJECT')">
+            ✕ Reject
+          </button>
+          <button
+            type="button"
+            class="ai-btn-sec"
+            *ngIf="req.maker_user_id === currentUserId"
+            [disabled]="acting"
+            (click)="decide('CANCEL')"
+          >
+            Cancel Request
+          </button>
+          <button
+            type="button"
+            class="ai-btn-breakglass"
+            *ngIf="isOwner"
+            (click)="showBreakGlass = !showBreakGlass"
+          >
+            🚨 Break-Glass Override
+          </button>
+        </div>
+
+        <div class="ai-bg-panel" *ngIf="showBreakGlass">
+          <p><strong>Emergency Override:</strong> Logs immutably to the audit trail and sends a CRITICAL alert to all other active checkers.</p>
+          <input
+            type="text"
+            class="ai-input"
+            [(ngModel)]="breakGlassPhrase"
+            placeholder="Type exact phrase: BREAK_GLASS_OVERRIDE"
+          />
+          <textarea
+            class="ai-textarea"
+            [(ngModel)]="breakGlassReason"
+            rows="2"
+            placeholder="Mandatory emergency justification…"
+          ></textarea>
+          <div class="ai-btn-row">
+            <button type="button" class="ai-btn-reject" [disabled]="acting || breakGlassPhrase.trim() !== 'BREAK_GLASS_OVERRIDE' || !breakGlassReason.trim()" (click)="submitBreakGlass()">
+              Confirm Emergency Override
+            </button>
+            <button type="button" class="ai-btn-sec" (click)="showBreakGlass = false">Cancel</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Immutable Audit Timeline -->
+      <div class="ai-section">
+        <h3>Audit Timeline</h3>
+        <div *ngIf="detailLoading" class="ai-muted">Loading events…</div>
+        <div class="ai-timeline" *ngIf="!detailLoading && events.length > 0">
+          <div class="ai-ev" *ngFor="let ev of events">
+            <div class="ai-ev-dot"></div>
+            <div>
+              <div class="ai-ev-top">
+                <strong>{{ ev.event_type }}</strong>
+                <span class="ai-muted">by {{ ev.actor_role || 'system' }}{{ ev.actor_user_id ? ' (#' + ev.actor_user_id + ')' : '' }}</span>
+                <span class="ai-muted">· {{ ev.created_at | date:'short' }}</span>
+              </div>
+              <div class="ai-ev-reason" *ngIf="ev.reason">{{ ev.reason }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="ai-empty" *ngIf="!loading && requests.length === 0">
+    <h3>No {{ statusFilter ? statusFilter.toLowerCase() : '' }} approvals</h3>
+    <p>When Four-Eyes requests are submitted, they appear here with masked diffs and real port cut-offs.</p>
+  </div>
+</div>

@@ -1,7 +1,10 @@
 <div class="archive-container">
   <div class="archive-header">
     <h1>Archive Bin</h1>
-    <p>Items here have been soft-deleted and can be restored at any time. Generated documents are not shown here; check the version history panel for document recovery.</p>
+    <p>
+      Items here have been soft-deleted with an audit trail and can be restored anytime.
+      <span *ngIf="!canPermanentDelete"> Only the Firm Owner can permanently delete archived records.</span>
+    </p>
   </div>
 
   <div *ngIf="isLoading" class="loading-state">
@@ -25,6 +28,8 @@
         <tr>
           <th>Entity Type</th>
           <th>Name</th>
+          <th>Deleted By</th>
+          <th>Reason</th>
           <th>Date Deleted</th>
           <th>Action</th>
         </tr>
@@ -37,11 +42,18 @@
             </span>
           </td>
           <td class="item-name">{{ item.name }}</td>
+          <td class="item-meta">{{ item.deleted_by_name || '—' }}</td>
+          <td class="item-reason">{{ item.delete_reason || '—' }}</td>
           <td class="item-date">{{ item.deleted_at | date:'medium' }}</td>
           <td>
-            <button class="restore-btn" (click)="restoreItem(item)">
-              <span class="icon">↺</span> Restore
-            </button>
+            <div class="action-buttons">
+              <button class="restore-btn" (click)="restoreItem(item)" title="Restore">
+                <span class="icon">↺</span> Restore
+              </button>
+              <button *ngIf="canPermanentDelete" class="delete-btn" (click)="deleteItem(item)" title="Permanent Delete">
+                <span class="icon">🗑️</span> Delete
+              </button>
+            </div>
           </td>
         </tr>
       </tbody>

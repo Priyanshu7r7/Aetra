@@ -10,20 +10,20 @@ import (
 
 // Config holds all application configuration.
 type Config struct {
-	Port       string
-	DBUser     string
-	DBPassword string
-	DBName     string
-	DBHost     string
-	DBPort     string
-	UploadDir      string
-	JWTSecret      string
+	Port            string
+	DBUser          string
+	DBPassword      string
+	DBName          string
+	DBHost          string
+	DBPort          string
+	UploadDir       string
+	JWTSecret       string
 	Terminal49Keys  []string
 	UseSimulator    bool
 	AISStreamAPIKey string
 	AirLabsAPIKey   string
 	RedisURL        string
-	
+
 	// Cloudflare R2
 	R2AccountID  string
 	R2AccessKey  string
@@ -59,25 +59,25 @@ func Load() *Config {
 	}
 
 	cfg := &Config{
-		Port:           getEnv("PORT", "8080"),
-		DBUser:         getEnv("DB_USER", "postgres"),
-		DBPassword:     getEnv("DB_PASSWORD", ""),
-		DBName:         getEnv("DB_NAME", "exim"),
-		DBHost:         getEnv("DB_HOST", "localhost"),
-		DBPort:         getEnv("DB_PORT", "5432"),
-		UploadDir:      uploadDir,
-		JWTSecret:      getEnv("JWT_SECRET", "super-secret-key-2060"),
-		Terminal49Keys: t49Keys,
-		UseSimulator:   getEnv("USE_SIMULATOR", "true") == "true",
+		Port:            getEnv("PORT", "8080"),
+		DBUser:          getEnv("DB_USER", "postgres"),
+		DBPassword:      getEnv("DB_PASSWORD", ""),
+		DBName:          getEnv("DB_NAME", "exim"),
+		DBHost:          getEnv("DB_HOST", "localhost"),
+		DBPort:          getEnv("DB_PORT", "5432"),
+		UploadDir:       uploadDir,
+		JWTSecret:       getEnv("JWT_SECRET", "super-secret-key-2060"),
+		Terminal49Keys:  t49Keys,
+		UseSimulator:    getEnv("USE_SIMULATOR", "true") == "true",
 		AISStreamAPIKey: getEnv("AISSTREAM_API_KEY", ""),
 		AirLabsAPIKey:   getEnv("AIRLABS_API_KEY", ""),
 		RedisURL:        getEnv("REDIS_URL", ""),
-		
-		R2AccountID:  getEnv("R2_ACCOUNT_ID", ""),
-		R2AccessKey:  getEnv("R2_ACCESS_KEY_ID", ""),
-		R2SecretKey:  getEnv("R2_SECRET_ACCESS_KEY", ""),
-		R2BucketName: getEnv("R2_BUCKET_NAME", "revoxim-tracks"),
-		R2PublicURL:  getEnv("R2_PUBLIC_URL", "https://pub-c78248578c7c42efa40a82cbfaab553a.r2.dev"),
+
+		R2AccountID:   getEnv("R2_ACCOUNT_ID", ""),
+		R2AccessKey:   getEnv("R2_ACCESS_KEY_ID", ""),
+		R2SecretKey:   getEnv("R2_SECRET_ACCESS_KEY", ""),
+		R2BucketName:  getEnv("R2_BUCKET_NAME", "revoxim-tracks"),
+		R2PublicURL:   getEnv("R2_PUBLIC_URL", "https://pub-c78248578c7c42efa40a82cbfaab553a.r2.dev"),
 		UseAsyncQueue: getEnv("USE_ASYNC_QUEUE", "false") == "true",
 	}
 	log.Printf("Config loaded: Port=%s, UploadDir=%s (Relative to CWD: %s)", cfg.Port, cfg.UploadDir, cwd)

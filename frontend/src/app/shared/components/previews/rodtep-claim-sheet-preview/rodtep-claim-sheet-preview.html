@@ -1,0 +1,270 @@
+<div class="rodtep-preview-wrapper">
+  <div class="a4-container" [class.watermarked]="isDraft()">
+    <div>
+      <!-- Top Authority Ribbon (Indian National Tricolor) -->
+      <div class="tricolor-stripe">
+        <div class="stripe-saffron"></div>
+        <div class="stripe-white"></div>
+        <div class="stripe-green"></div>
+      </div>
+
+      <!-- Header Section -->
+      <div class="header-bar">
+        <div class="header-left">
+          <img *ngIf="parsedData?.firm_logo_path || parsedData?.seller_logo"
+            [src]="getImageUrl(parsedData?.firm_logo_path || parsedData?.seller_logo)" class="firm-logo-img" alt="Logo"
+            (error)="$any($event.target).style.display='none'">
+          <div class="firm-name">{{ getValue('firm_company_name', getValue('seller_name', getValue('exporter_name', 'EXPORT ENTERPRISE'))) }}</div>
+          <div class="firm-address">{{ getValue('firm_company_address', getValue('seller_address', getValue('exporter_address', '—'))) }}</div>
+          <div class="firm-contacts">
+            <span *ngIf="parsedData?.firm_phone || parsedData?.seller_phone">Tel: {{ getValue('firm_phone', getValue('seller_phone', '')) }} &nbsp;|&nbsp; </span>
+            <span *ngIf="parsedData?.firm_email || parsedData?.seller_email">Email: {{ getValue('firm_email', getValue('seller_email', '')) }}</span>
+          </div>
+        </div>
+        <div class="header-right">
+          <div class="doc-title-main">{{ parsedData?.doc_title || 'RODTEP BENEFIT CLAIM & COMPUTATION SHEET' }}</div>
+          <div class="doc-subtitle">{{ parsedData?.doc_subtitle || 'Statement of Export & Rebate Ledger Declaration • Chapter 4 of FTP 2023' }}</div>
+          <div class="doc-statute">{{ parsedData?.statutory_authority || 'Customs Notification No. 76/2021-Customs (N.T.) • DGFT Public Notice No. 19/2021-2026' }}</div>
+          <div class="meta-pills-grid">
+            <div class="meta-item meta-item-full">
+              <strong>Filing Reference:</strong> <span class="meta-ref-badge">{{ doc?.doc_number || parsedData?.doc_number || 'PENDING' }}</span>
+            </div>
+            <div class="meta-item"><strong>Claim Date:</strong> <span>{{ parsedData?.date || '—' }}</span></div>
+            <div class="meta-item"><strong>Status:</strong> <span style="color:#0284c7;">{{ (doc?.status || 'DRAFT') | uppercase }}</span></div>
+            <div class="meta-item"><strong>Port of Export (POL):</strong> <span>{{ getValue('port_of_loading', 'INNSA1 (Nhava Sheva)') }}</span></div>
+            <div class="meta-item"><strong>Destination:</strong> <span>{{ getValue('destination_country', getValue('country_of_destination', '—')) }}</span></div>
+            <div class="meta-item"><strong>EDI Scheme Code:</strong> <span style="color:#15803d; font-weight:800;">INFO: DTY / RDT (RODEPY)</span></div>
+            <div class="meta-item"><strong>Declaration Code:</strong> <span style="color:#0284c7; font-weight:800;">STATEMENT: RD001</span></div>
+            <div class="meta-item meta-item-full" *ngIf="parsedData?.partial_shipment_label"
+              style="border-bottom: none; border-top: 1px dotted #cbd5e1; padding-top: 2px; margin-top: 1px; margin-bottom: 0;">
+              <strong>Shipment Schedule:</strong> <span style="color:#b91c1c; font-weight:800;">{{ parsedData.partial_shipment_label }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Statutory Customs Notice Box -->
+      <div class="advisory-box">
+        <strong>⚠️ Statutory Customs &amp; DGFT Notice:</strong>
+        This statement and computation schedule is prepared pursuant to Appendix 4R of the Foreign Trade Policy for electronic credit ledger disbursement under the RoDTEP Scheme. Remission scrip entitlement is verified against the Let Export Order (LEO) on the declared Shipping Bill and realized through the electronic ledger account on ICEGATE.
+      </div>
+
+      <!-- Section 1: Exporter & Statutory Registration Particulars -->
+      <div class="section-block">
+        <div class="section-header">
+          <span>1. Exporter &amp; Statutory Registration Particulars</span>
+          <span class="section-tag">Customs Header Profile</span>
+        </div>
+        <table class="customs-table">
+          <tr>
+            <td class="lbl">IEC Number</td>
+            <td class="val val-highlight">{{ getValue('iec_code', parsedData?.identity_block?.identity_slot1_value || parsedData?.firm_tax_id_1 || '—') }}</td>
+            <td class="lbl">Exporter PAN</td>
+            <td class="val val-highlight">{{ getValue('exporter_pan', parsedData?.identity_block?.identity_slot2_value || parsedData?.firm_tax_id_2 || '—') }}</td>
+          </tr>
+          <tr>
+            <td class="lbl">GSTIN (15-Digit)</td>
+            <td class="val val-hsn">{{ getValue('gstin', '—') }}</td>
+            <td class="lbl">ICEGATE AD Code</td>
+            <td class="val val-hsn">{{ getValue('ad_code', parsedData?.identity_block?.identity_slot3_value || parsedData?.firm_tax_id_3 || '—') }}</td>
+          </tr>
+          <tr>
+            <td class="lbl">Exporter Legal Name</td>
+            <td class="val val-bold" colspan="3">
+              {{ getValue('seller_name', getValue('exporter_name', '—')) }}
+              <span style="color:#64748b; font-weight:normal;">&nbsp;(Merchant / Manufacturer Exporter • State/Region: {{ parsedData?.state_name || 'Origin Jurisdiction, India' }})</span>
+            </td>
+          </tr>
+          <tr>
+            <td class="lbl">Registered Office</td>
+            <td class="val" colspan="3">{{ getValue('seller_address', getValue('exporter_address', '—')) }}</td>
+          </tr>
+          <tr>
+            <td class="lbl">RoDTEP Credit Bank</td>
+            <td class="val" colspan="3">
+              <strong>{{ getValue('seller_bank_name', getValue('bank_name', '—')) }}</strong>
+              <span *ngIf="parsedData?.seller_bank_branch || parsedData?.bank_branch">&nbsp;•&nbsp; Branch: {{ parsedData?.seller_bank_branch || parsedData?.bank_branch }}</span>
+              <span *ngIf="parsedData?.seller_bank_account_no || parsedData?.bank_account_no">&nbsp;•&nbsp; A/C: {{ parsedData?.seller_bank_account_no || parsedData?.bank_account_no }}</span>
+              <span *ngIf="parsedData?.ifsc_code || parsedData?.bank_swift">&nbsp;•&nbsp; IFSC / AD: {{ parsedData?.ifsc_code || parsedData?.bank_swift }}</span>
+            </td>
+          </tr>
+        </table>
+      </div>
+
+      <!-- Section 2: Export Shipment & Customs Valuation Particulars -->
+      <div class="section-block">
+        <div class="section-header">
+          <span>2. Export Shipment &amp; Customs Valuation Particulars</span>
+          <span class="section-tag">FOB Determination Under Customs Act</span>
+        </div>
+        <table class="customs-table">
+          <tr>
+            <td class="lbl">Shipping Bill No.</td>
+            <td class="val val-highlight">{{ parsedData?.shipping_bill_number || parsedData?.user_must_fill?.shipping_bill_number || 'To be updated post-filing' }}</td>
+            <td class="lbl">Shipping Bill Date</td>
+            <td class="val">{{ parsedData?.shipping_bill_date || parsedData?.user_must_fill?.shipping_bill_date || '—' }}</td>
+          </tr>
+          <tr>
+            <td class="lbl">Let Export Order (LEO)</td>
+            <td class="val">{{ parsedData?.let_export_order_date || parsedData?.user_must_fill?.let_export_order_date || 'Pending LEO Issuance' }}</td>
+            <td class="lbl">Port of Loading (POL)</td>
+            <td class="val">{{ getValue('port_of_loading', 'INNSA1 (Nhava Sheva)') }}</td>
+          </tr>
+          <tr>
+            <td class="lbl">Destination Country</td>
+            <td class="val">{{ getValue('destination_country', getValue('country_of_destination', '—')) }}</td>
+            <td class="lbl">Port of Discharge (POD)</td>
+            <td class="val">{{ getValue('port_of_discharge', getValue('destination_port', '—')) }}</td>
+          </tr>
+          <tr>
+            <td class="lbl">Commercial Invoice Ref</td>
+            <td class="val">{{ parsedData?.invoice_reference || parsedData?.doc_number || 'CI-EXP-2026-001' }}</td>
+            <td class="lbl">Contract Incoterm</td>
+            <td class="val val-bold">{{ getValue('incoterm', 'FOB') }}</td>
+          </tr>
+          <tr>
+            <td class="lbl">Total Invoice Value (FC)</td>
+            <td class="val">{{ parsedData?.invoice_value || parsedData?.fob_value || '—' }}</td>
+            <td class="lbl">Statutory Deductions</td>
+            <td class="val">
+              <span *ngIf="parsedData?.has_deductions" style="color:#b91c1c;">Freight: {{ parsedData?.freight_deducted }} &bull; Ins: {{ parsedData?.insurance_deducted }}</span>
+              <span *ngIf="!parsedData?.has_deductions" style="color:#15803d;">Nil (Contract on pure FOB basis)</span>
+            </td>
+          </tr>
+          <tr>
+            <td class="lbl">Customs Assessed FOB (FC)</td>
+            <td class="val val-bold">{{ parsedData?.fob_value || '—' }}</td>
+            <td class="lbl">Customs Exchange Rate</td>
+            <td class="val val-hsn">{{ parsedData?.fx_rate_label || '1 USD = 84.15 INR' }}</td>
+          </tr>
+          <tr>
+            <td class="lbl" style="background:#f0fdf4; color:#166534;">Customs Assessed FOB (INR)</td>
+            <td class="val val-bold" colspan="3" style="background:#f0fdf4; color:#15803d; font-size:7.5pt;">
+              {{ parsedData?.fob_value_inr || '—' }}
+              <span *ngIf="parsedData?.customs_valuation_note" style="font-size:6.3pt; color:#475569; font-weight:normal; margin-left:8px;">
+                ({{ parsedData.customs_valuation_note }})
+              </span>
+            </td>
+          </tr>
+        </table>
+      </div>
+
+      <!-- Section 3: Tariff Itemization & RoDTEP Benefit Assessment Schedule -->
+      <div class="section-block">
+        <div class="section-header">
+          <span>3. Tariff Itemization &amp; RoDTEP Benefit Assessment Schedule</span>
+          <span class="section-tag">ITC-HS Notification 76/2021-Customs</span>
+        </div>
+        <table class="item-table">
+          <thead>
+            <tr>
+              <th style="width: 4%; text-align: center;">Item</th>
+              <th style="width: 12%;">ITC-HS Code</th>
+              <th style="width: 28%;">Description of Export Merchandise</th>
+              <th style="width: 11%; text-align: right;">Export Qty</th>
+              <th style="width: 15%; text-align: right;">Assessed FOB (INR)</th>
+              <th style="width: 10%; text-align: center;">RoDTEP Rate</th>
+              <th style="width: 20%; text-align: right;">Eligible Benefit (INR)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="text-align: center; font-weight: 800;">1</td>
+              <td class="val-hsn">{{ parsedData?.hs_code }}</td>
+              <td>
+                <div style="font-weight: 800; color: #0f172a;">{{ parsedData?.product_name }}</div>
+                <div *ngIf="parsedData?.product_description" style="font-size: 6.2pt; color: #64748b; margin-top: 1px;">
+                  {{ parsedData.product_description }}
+                </div>
+              </td>
+              <td style="text-align: right; font-weight: 700;">{{ getValue('net_weight', getValue('quantity_str', '—')) }}</td>
+              <td style="text-align: right; font-family: monospace; font-weight: 700;">{{ parsedData?.fob_value_inr || '—' }}</td>
+              <td style="text-align: center;">
+                <span class="val-rate">{{ parsedData?.rodtep_rate || '0.00%' }}</span>
+                <div *ngIf="parsedData?.rodtep_cap_label" style="font-size: 5.8pt; color: #64748b; margin-top: 1px;">
+                  {{ parsedData.rodtep_cap_label }}
+                </div>
+              </td>
+              <td style="text-align: right;">
+                <div class="total-green-val">{{ parsedData?.claimable_amount_inr || '₹ 0.00 INR' }}</div>
+                <div *ngIf="parsedData?.claimable_amount" style="font-size: 6.2pt; color: #64748b;">
+                  ({{ parsedData.claimable_amount }} eq.)
+                </div>
+              </td>
+            </tr>
+            <tr class="item-total-row">
+              <td colspan="4" style="text-align: left; padding-left: 8px;">
+                <span style="font-weight: 900; color: #1e3a8a; text-transform: uppercase;">Total Eligible RoDTEP Remission Entitlement:</span>
+                <span style="font-size: 6.2pt; color: #475569; font-weight: normal; margin-left: 6px;">Credit disbursed to ICEGATE Electronic Duty Credit Ledger</span>
+              </td>
+              <td style="text-align: right; font-family: monospace;">{{ parsedData?.fob_value_inr || '—' }}</td>
+              <td style="text-align: center; font-weight: 800; color: #0284c7;">{{ parsedData?.rodtep_rate || '0.00%' }}</td>
+              <td style="text-align: right;">
+                <span class="total-green-val">{{ parsedData?.claimable_amount_inr || '₹ 0.00 INR' }}</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <div *ngIf="parsedData?.rodtep_status_note" style="font-size: 6.2pt; color: #475569; margin-top: 2px; font-style: italic;">
+          * Note: {{ parsedData.rodtep_status_note }}
+        </div>
+      </div>
+
+      <!-- Section 4: Mandatory Legal Undertaking & Exporter Declaration (RD001) -->
+      <div class="section-block">
+        <div class="section-header">
+          <span>4. Mandatory Statutory Declarations &amp; Exporter Undertaking</span>
+          <span class="section-tag">Statement Code RD001 Compliance</span>
+        </div>
+        <div class="legal-declaration-box">
+          <strong>I / We, on behalf of the exporting entity, hereby solemnize and declare that:</strong>
+          <ol>
+            <li>I/We undertake to abide by the provisions and conditions of the Remission of Duties and Taxes on Exported Products (RoDTEP) Scheme notified by the Government of India / DGFT and CBIC Customs Notification No. 76/2021-Customs (N.T.).</li>
+            <li>I/We declare that the values, description, quantities, and 8-digit ITC-HS Code mentioned in this claim statement strictly conform to the actual export consignment covered under the declared Shipping Bill.</li>
+            <li>I/We undertake that the duties, taxes, and levies remitted under this scheme have not been and will not be claimed as an exemption, refund, or rebate under any other concurrent statutory scheme prohibited under FTP guidelines.</li>
+            <li>I/We undertake to preserve and produce all original commercial invoices, shipping bills, and bank realization documents (e-BRC / FIRC) for a minimum period of 5 years, and agree to refund any excess or ineligible credit disbursed along with applicable statutory interest upon demand.</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section 5: Exporter Signatory & Corporate Verification Card -->
+    <div class="signatures-grid">
+      <div class="signature-card">
+        <div class="sig-card-title">
+          <span>Exporter Profile &amp; Verification</span>
+          <span style="color:#15803d; font-weight:800;">ICEGATE ELIGIBLE</span>
+        </div>
+        <div class="sig-meta">
+          <div><strong>Exporter:</strong> {{ getValue('seller_name', getValue('exporter_name', '—')) }}</div>
+          <div><strong>IEC:</strong> {{ getValue('iec_code', '—') }} &nbsp;|&nbsp; <strong>PAN:</strong> {{ getValue('exporter_pan', '—') }}</div>
+          <div><strong>Filing Place:</strong> Origin Jurisdiction, India &nbsp;|&nbsp; <strong>Date:</strong> {{ parsedData?.date || '—' }}</div>
+          <div style="color:#0284c7; font-weight:700; margin-top:1px;">Submitted for Electronic Duty Credit Scrip Generation</div>
+        </div>
+      </div>
+
+      <div class="signature-card">
+        <div class="sig-card-title">
+          <span>Authorized Signatory &amp; Company Seal</span>
+          <span>For {{ getValue('seller_name', getValue('exporter_name', 'EXPORTER')) | uppercase }}</span>
+        </div>
+        <div class="sig-body">
+          <div style="flex: 1; display: flex; align-items: center; justify-content: center; height: 36px; border: 1px dashed #cbd5e1; border-radius: 3px; background: #fafafa;">
+            <img *ngIf="parsedData?.firm_signature_path" [src]="getImageUrl(parsedData?.firm_signature_path)" class="sig-img" alt="Signature"
+              (error)="$any($event.target).style.display='none'">
+            <img *ngIf="parsedData?.firm_stamp_path" [src]="getImageUrl(parsedData?.firm_stamp_path)" class="stamp-img" alt="Stamp"
+              (error)="$any($event.target).style.display='none'">
+            <span *ngIf="!parsedData?.firm_signature_path && !parsedData?.firm_stamp_path" style="font-size: 6.2pt; color: #94a3b8; font-style: italic;">
+              [Official Digital Signature &amp; Seal]
+            </span>
+          </div>
+          <div style="text-align: right; min-width: 120px;">
+            <div style="font-weight: 900; font-size: 7.2pt; color: #0f172a;">Authorized Signatory</div>
+            <div style="font-size: 6.2pt; color: #475569;">Designated Officer / Attorney-in-Fact</div>
+            <div style="font-size: 6.2pt; color: #1e3a8a; font-weight: 700;">IEC: {{ getValue('iec_code', '—') }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

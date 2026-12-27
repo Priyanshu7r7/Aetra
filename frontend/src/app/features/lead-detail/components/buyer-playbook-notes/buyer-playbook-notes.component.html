@@ -1,0 +1,128 @@
+<section class="bp-card" id="buyer-playbook-section">
+  <div class="bp-head">
+    <div class="bp-head-left">
+      <div class="bp-title-row">
+        <h2 class="bp-title">Buyer Playbook &amp; Team Notes</h2>
+        <span class="bp-count-pill" *ngIf="notes.length > 0">{{ notes.length }}</span>
+        <span class="bp-pin-summary" *ngIf="pinnedCount > 0">
+          📌 {{ pinnedCount }} pinned across future deals
+        </span>
+      </div>
+      <p class="bp-sub" *ngIf="notes.length === 0 && !showComposer">
+        Add permanent buyer rules (e.g. payment delays, inspection demands) — pinned rules appear in + New Deal &amp; every active deal.
+      </p>
+    </div>
+
+    <button type="button"
+            class="bp-add-btn"
+            (click)="showComposer ? (showComposer = false) : openComposer()">
+      {{ showComposer ? 'Cancel' : '+ Add Buyer Rule / Note' }}
+    </button>
+  </div>
+
+  <!-- Composer (Collapsed until clicked when empty, or toggled cleanly) -->
+  <div class="bp-composer" *ngIf="showComposer">
+    <div class="bp-cat-row">
+      <button type="button"
+              *ngFor="let c of categories"
+              class="bp-cat-pill"
+              [class.active]="draftCategory === c.key"
+              (click)="onSelectCategory(c.key)">
+        {{ c.label }}
+      </button>
+    </div>
+
+    <textarea class="bp-textarea"
+              [(ngModel)]="draftBody"
+              maxlength="2000"
+              placeholder="Write a permanent note about {{ buyerName || 'this buyer' }} (e.g. Delayed balance wire on Deal #1 — hold BL until cleared)…"></textarea>
+
+    <div class="bp-composer-foot">
+      <label class="bp-pin-toggle">
+        <input type="checkbox" [(ngModel)]="draftPinned">
+        <span>📌 Pin across all future deals &amp; workspace</span>
+      </label>
+
+      <div class="bp-composer-actions">
+        <span class="bp-char-count">{{ draftBody.length || 0 }} / 2000</span>
+        <button type="button"
+                class="bp-save-btn"
+                [disabled]="isSaving || !draftBody.trim()"
+                (click)="submitNote()">
+          {{ isSaving ? 'Saving…' : 'Save Note' }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading -->
+  <div class="bp-loading" *ngIf="isLoading && notes.length === 0">Loading buyer playbook…</div>
+
+  <!-- Timestamped Author-Stamped List -->
+  <div class="bp-list" *ngIf="notes.length > 0">
+    <article class="bp-entry"
+             *ngFor="let n of notes"
+             [class.is-pinned]="n.is_pinned">
+
+      <ng-container *ngIf="editingId !== n.id; else editModeTpl">
+        <div class="bp-entry-top">
+          <div class="bp-entry-badges">
+            <span class="bp-cat-badge" [ngClass]="categoryTone(n.category)">
+              {{ categoryLabel(n.category) }}
+            </span>
+            <span class="bp-pinned-badge" *ngIf="n.is_pinned">📌 Pinned Rule</span>
+          </div>
+
+          <div class="bp-entry-actions">
+            <button type="button"
+                    class="bp-mini-btn"
+                    [title]="n.is_pinned ? 'Unpin from deals' : 'Pin across all deals'"
+                    (click)="togglePin(n)">
+              {{ n.is_pinned ? 'Unpin' : 'Pin' }}
+            </button>
+            <button type="button" class="bp-mini-btn" (click)="startEdit(n)">Edit</button>
+            <button type="button" class="bp-mini-btn danger" (click)="deleteNote.emit(n)">Delete</button>
+          </div>
+        </div>
+
+        <p class="bp-entry-body">{{ n.body }}</p>
+
+        <div class="bp-entry-meta">
+          <strong>{{ n.author_name || 'Team Member' }}</strong>
+          <span *ngIf="formatRole(n.author_role) as roleText"> ({{ roleText }})</span>
+          <span> · {{ n.created_at | date:'d MMM y, h:mm a' }}</span>
+        </div>
+      </ng-container>
+
+      <ng-template #editModeTpl>
+        <div class="bp-edit-box">
+          <div class="bp-cat-row">
+            <button type="button"
+                    *ngFor="let c of categories"
+                    class="bp-cat-pill"
+                    [class.active]="editCategory === c.key"
+                    (click)="editCategory = c.key">
+              {{ c.label }}
+            </button>
+          </div>
+          <textarea class="bp-textarea" [(ngModel)]="editBody" maxlength="2000"></textarea>
+          <div class="bp-composer-foot">
+            <label class="bp-pin-toggle">
+              <input type="checkbox" [(ngModel)]="editPinned">
+              <span>📌 Pinned across deals</span>
+            </label>
+            <div class="bp-composer-actions">
+              <button type="button" class="bp-mini-btn" (click)="cancelEdit()">Cancel</button>
+              <button type="button"
+                      class="bp-save-btn"
+                      [disabled]="isSaving || !editBody.trim()"
+                      (click)="saveEdit(n)">
+                Save
+              </button>
+            </div>
+          </div>
+        </div>
+      </ng-template>
+    </article>
+  </div>
+</section>

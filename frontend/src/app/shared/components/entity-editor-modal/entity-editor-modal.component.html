@@ -1,0 +1,203 @@
+<div *ngIf="isOpen" class="eem-overlay" (click)="close()">
+  <div class="eem-card" role="dialog" aria-modal="true" [attr.aria-label]="isEditMode ? 'Edit Entity Profile' : 'New Trade Contact'" (click)="$event.stopPropagation()">
+    <div class="eem-head">
+      <div class="eem-head-title-wrap">
+        <div class="eem-head-icon" aria-hidden="true">
+          <svg *ngIf="!isEditMode" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+            <circle cx="8.5" cy="7" r="4"></circle>
+            <line x1="20" y1="8" x2="20" y2="14"></line>
+            <line x1="23" y1="11" x2="17" y2="11"></line>
+          </svg>
+          <svg *ngIf="isEditMode" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+          </svg>
+        </div>
+        <div>
+          <h2>{{ isEditMode ? 'Edit Entity Profile' : 'New Trade Contact' }}</h2>
+          <p>
+            {{
+              isEditMode
+                ? 'Changes sync across Proforma Invoices, Commercial Invoices, Bills of Lading & Sanctions screening.'
+                : 'Register a new buyer, supplier, or trade partner into your pipeline.'
+            }}
+          </p>
+        </div>
+      </div>
+      <button type="button" class="eem-close" (click)="close()" aria-label="Close modal">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+
+    <form (ngSubmit)="save()" class="eem-body">
+      <div class="eem-error" *ngIf="formErrorMessage">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"></circle>
+          <line x1="12" y1="8" x2="12" y2="12"></line>
+          <line x1="12" y1="16" x2="12.01" y2="16"></line>
+        </svg>
+        <span>{{ formErrorMessage }}</span>
+      </div>
+
+      <div class="eem-grid">
+        <div class="eem-field" [class.has-error]="formErrorField === 'organization_name'">
+          <label>Company / Organization Name <span class="req">*</span></label>
+          <input
+            type="text"
+            name="organizationName"
+            [(ngModel)]="organizationName"
+            appNormalizeInput="entity"
+            placeholder="e.g. Alpha Grain Exporters LLC"
+            required
+          />
+        </div>
+
+        <div class="eem-field" [class.has-error]="formErrorField === 'contact_name'">
+          <label>Key Contact / Signatory <span class="req">*</span></label>
+          <input
+            type="text"
+            name="contactName"
+            [(ngModel)]="contactName"
+            appNormalizeInput="title"
+            placeholder="e.g. Robert Chen"
+            required
+          />
+        </div>
+
+        <div class="eem-field">
+          <label>Corporate Email</label>
+          <input
+            type="email"
+            name="email"
+            [(ngModel)]="email"
+            appNormalizeInput="email"
+            placeholder="buyer@company.com"
+          />
+        </div>
+
+        <div class="eem-field">
+          <label>Trade Role</label>
+          <select name="leadRole" [(ngModel)]="leadRole">
+            <option *ngFor="let role of availableRoleOptions" [value]="role">{{ role }}</option>
+          </select>
+        </div>
+
+        <div class="eem-field" [class.has-error]="formErrorField === 'mobile_no'">
+          <label>Mobile Number / WhatsApp</label>
+          <div class="eem-phone-group">
+            <select
+              name="mobileCountry"
+              [(ngModel)]="selectedMobileCountry"
+              (ngModelChange)="onMobileCountryCodeChange()"
+              class="eem-dial-select"
+              aria-label="Mobile dial code"
+            >
+              <option *ngFor="let dial of dialCodes" [value]="dial.code">
+                {{ dial.flag }} {{ dial.dialCode }} ({{ dial.code === 'GB' ? 'UK' : dial.code }})
+              </option>
+            </select>
+            <input
+              type="tel"
+              name="mobileNo"
+              [(ngModel)]="mobileNo"
+              (input)="onMobileNumberType()"
+              placeholder="98765 43210"
+              class="eem-phone-input"
+            />
+          </div>
+        </div>
+
+        <div class="eem-field" [class.has-error]="formErrorField === 'phone_no'">
+          <label>Phone Number <span class="opt">(Optional)</span></label>
+          <div class="eem-phone-group">
+            <select
+              name="phoneCountry"
+              [(ngModel)]="selectedPhoneCountry"
+              (ngModelChange)="onPhoneCountryCodeChange()"
+              class="eem-dial-select"
+              aria-label="Phone dial code"
+            >
+              <option *ngFor="let dial of dialCodes" [value]="dial.code">
+                {{ dial.flag }} {{ dial.dialCode }} ({{ dial.code === 'GB' ? 'UK' : dial.code }})
+              </option>
+            </select>
+            <input
+              type="tel"
+              name="phoneNo"
+              [(ngModel)]="phoneNo"
+              (input)="onPhoneNumberType()"
+              placeholder="Office / Landline"
+              class="eem-phone-input"
+            />
+          </div>
+        </div>
+
+        <div class="eem-field">
+          <label>Country</label>
+          <select name="buyerCountry" [(ngModel)]="buyerCountry" (ngModelChange)="onBuyerCountryChange()">
+            <option value="">Select Country…</option>
+            <option *ngFor="let country of tradeCountries" [value]="country.code">
+              {{ country.flag }} {{ country.name }} ({{ country.tax }})
+            </option>
+          </select>
+        </div>
+
+        <div class="eem-field">
+          <label>Tax / VAT / TRN ID</label>
+          <input
+            #taxIdInput
+            type="text"
+            name="taxId"
+            [(ngModel)]="taxId"
+            appNormalizeInput="code"
+            style="text-transform: uppercase;"
+            placeholder="e.g. 100234567800003"
+          />
+        </div>
+
+        <div class="eem-field full">
+          <label>Consignee Registered Street Address</label>
+          <input
+            #addressInput
+            type="text"
+            name="buyerAddress"
+            [(ngModel)]="buyerAddress"
+            appNormalizeInput="sentence"
+            placeholder="Street, suite, city, postal code for Commercial Invoice & B/L"
+          />
+        </div>
+
+        <div class="eem-field full">
+          <label>Lead Source / Discovery Platform</label>
+          <input
+            type="text"
+            name="currentPlatform"
+            [(ngModel)]="currentPlatform"
+            appNormalizeInput="title"
+            placeholder="e.g. Direct, LinkedIn, Trade Fair, Car Trade"
+          />
+        </div>
+
+        <div class="eem-field full" *ngIf="canAssignOwner && assignableOwners.length > 1">
+          <label>Assign To (Optional)</label>
+          <select name="assignedOwnerUserId" [(ngModel)]="assignedOwnerUserId">
+            <option *ngFor="let u of assignableOwners" [ngValue]="u.id">
+              {{ u.name }} ({{ formatOwnerRole(u.role) }})
+            </option>
+          </select>
+        </div>
+      </div>
+
+      <div class="eem-foot">
+        <button type="button" class="eem-btn sec" (click)="close()" [disabled]="isSaving">Cancel</button>
+        <button type="submit" class="eem-btn pri" [disabled]="isSaving">
+          {{ isSaving ? 'Saving…' : (isEditMode ? 'Save Changes' : 'Create Contact') }}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>

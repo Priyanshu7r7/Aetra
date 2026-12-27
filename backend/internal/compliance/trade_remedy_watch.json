@@ -1,0 +1,95 @@
+{
+  "anti_dumping_watch": [
+    {
+      "hs_prefixes": ["72", "73"],
+      "label": "Iron & Steel Products",
+      "reason": "Steel & iron products frequently face anti-dumping, countervailing, and safeguard duties (e.g., US Section 232, EU Steel Safeguard, UK TRA measures). Confirm latest official notice before binding DDP quote."
+    },
+    {
+      "hs_prefixes": ["76"],
+      "label": "Aluminum Products",
+      "reason": "Aluminum frequently carries anti-dumping or national-security tariffs (e.g., US Section 232 / EU trade remedies). Verify origin-specific remedy status with your customs broker."
+    },
+    {
+      "hs_prefixes": ["854142", "854143", "854140"],
+      "label": "Solar Cells & Modules",
+      "reason": "Solar PV cells and modules are subject to frequent anti-dumping, CVD, and anti-circumvention orders across major markets. Verify exact manufacturer-level rate."
+    },
+    {
+      "hs_prefixes": ["6907", "6908"],
+      "label": "Ceramic Tiles",
+      "reason": "Ceramic tiles face active anti-dumping duties in several destination markets depending on exporter/origin. Verify before quoting landed cost."
+    },
+    {
+      "hs_prefixes": ["3907", "3904", "2905", "2917", "2815", "2836"],
+      "label": "Industrial Chemicals & Polymers",
+      "reason": "Bulk chemicals and resins frequently face origin-specific anti-dumping or safeguard investigations. Confirm current customs remedy order."
+    },
+    {
+      "hs_prefixes": ["4011"],
+      "label": "Pneumatic Tyres",
+      "reason": "Rubber tyres commonly trigger anti-dumping/CVD measures on specific origins and sizes. Verify exact HS10 line before quoting."
+    },
+    {
+      "hs_prefixes": ["8711", "8712"],
+      "label": "Bicycles & E-Bikes",
+      "reason": "Bicycles and e-bikes are subject to longstanding anti-dumping/CVD orders in EU/UK/North America for select origins."
+    }
+  ],
+  "export_restriction_watch": [
+    {
+      "origins": ["IN"],
+      "hs_prefixes": ["1006"],
+      "label": "India Rice Export Controls",
+      "reason": "India periodically adjusts MEP, export duty, or bans on non-basmati/parboiled rice (DGFT notifications). Confirm active export notification before loading."
+    },
+    {
+      "origins": ["IN"],
+      "hs_prefixes": ["070310"],
+      "label": "India Onion Export Controls",
+      "reason": "India periodically applies export duties, MEP, or bans on onions via DGFT. Confirm current status before confirming shipment date."
+    },
+    {
+      "origins": ["IN"],
+      "hs_prefixes": ["1701"],
+      "label": "India Sugar Export Quotas",
+      "reason": "India frequently enforces DGFT export quotas/restrictions on raw and refined sugar. Verify valid export quota allocation."
+    },
+    {
+      "origins": ["IN"],
+      "hs_prefixes": ["1001"],
+      "label": "India Wheat Export Controls",
+      "reason": "India maintains strict export authorization rules on wheat under DGFT notifications. Confirm current eligibility before booking."
+    },
+    {
+      "origins": ["IN"],
+      "hs_prefixes": ["2601"],
+      "label": "India Iron Ore Export Duty",
+      "reason": "Iron ore concentrates/lumps from India have historically been subject to export duties — confirm current customs notification."
+    },
+    {
+      "origins": ["ID"],
+      "hs_prefixes": ["1511"],
+      "label": "Indonesia Palm Oil Export Rules",
+      "reason": "Indonesia frequently adjusts DMO quotas, export duties, and levies on CPO/palm oil derivatives. Confirm current export levy schedule."
+    },
+    {
+      "origins": ["AR"],
+      "hs_prefixes": ["1001", "1005", "1201", "1507"],
+      "label": "Argentina Grain & Oilseed Export Taxes",
+      "reason": "Argentina imposes export duties (retenciones) on major grains, soybeans, and oils — verify current rate before pricing."
+    },
+    {
+      "origins": ["RU", "BY"],
+      "hs_prefixes": ["*"],
+      "label": "Broad Sanctions & Export Restrictions",
+      "reason": "Shipments originating from RU/BY face broad export/import restrictions, retaliatory tariffs, and sanctions controls in major markets."
+    },
+    {
+      "origins": ["*"],
+      "hs_prefixes": ["27", "8401", "8542", "93"],
+      "label": "Strategic / Dual-Use Export Watch",
+      "reason": "Energy, nuclear, advanced semiconductors, and arms-related HS lines frequently require export licenses or face destination-specific bans."
+    }
+  ]
+}

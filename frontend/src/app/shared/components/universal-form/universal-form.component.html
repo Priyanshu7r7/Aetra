@@ -1,17 +1,29 @@
 <div class="universal-form-container">
   <form [formGroup]="form" (ngSubmit)="onSubmit()" *ngIf="schema">
     <div class="form-grid">
-      <div *ngFor="let field of fields" class="form-group">
-        <label [for]="field.key" class="form-label">{{ field.config.label }}</label>
+      <div *ngFor="let field of fields; trackBy: trackByKey" class="form-group" [class.boolean-group]="field.config.type === 'boolean'">
+        <div *ngIf="field.config.type !== 'boolean'" class="uf-label-row">
+          <label [for]="field.key" class="form-label" style="margin-bottom: 0;">{{ field.config.label }}</label>
+          <div class="uf-badges">
+            <span *ngIf="getFieldScopeBadge(field) as badge" class="uf-scope-pill" [ngClass]="badge.cssClass">{{ badge.text }}</span>
+            <span *ngIf="isAutoFilled(field.key)" class="uf-prefill-pill" title="Pre-filled from your Firm Profile saved licenses">From Firm Profile</span>
+          </div>
+        </div>
 
         <!-- String Input -->
         <ng-container *ngIf="field.config.type === 'string'">
-          <input type="text" [id]="field.key" [formControlName]="field.key" class="form-control" />
+          <input type="text" [id]="field.key" [formControlName]="field.key" [appNormalizeInput]="getNormalizeMode(field)" class="form-control" [placeholder]="field.config.placeholder || ('Enter ' + (field.config.label | lowercase))" />
         </ng-container>
+
+        <!-- Default Firm License Sync Toggle (only shown when user enters/edits a Seller license) -->
+        <label *ngIf="shouldShowSyncToggle(field)" class="uf-sync-check">
+          <input type="checkbox" [checked]="isSyncChecked(field.key)" (change)="onSyncToggle(field.key, $event)" />
+          <span>{{ hasExistingFirmDefault(field.key) ? 'Update Firm Profile default for future deals' : 'Save to Firm Profile for future matching deals' }}</span>
+        </label>
 
         <!-- Number Input -->
         <ng-container *ngIf="field.config.type === 'number'">
-          <input type="number" [id]="field.key" [formControlName]="field.key" class="form-control" />
+          <input type="number" [id]="field.key" [formControlName]="field.key" class="form-control" placeholder="0" />
         </ng-container>
 
         <!-- Date Input -->
@@ -21,7 +33,13 @@
 
         <!-- Boolean / Checkbox Input -->
         <ng-container *ngIf="field.config.type === 'boolean'">
-          <input type="checkbox" [id]="field.key" [formControlName]="field.key" class="form-checkbox" />
+          <div class="toggle-wrapper">
+            <span class="toggle-label-text">{{ field.config.label }}</span>
+            <label class="toggle-switch" [for]="field.key">
+              <input type="checkbox" [id]="field.key" [formControlName]="field.key" />
+              <span class="slider"></span>
+            </label>
+          </div>
         </ng-container>
 
         <!-- Select Input -->

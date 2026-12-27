@@ -1,0 +1,39 @@
+<div class="doc-style-1">
+    <div class="doc-style-2">
+      <div>
+        <strong>BILL OF EXCHANGE</strong>
+      </div>
+      <div>
+        <strong>No:</strong> {{ doc?.doc_number }}
+      </div>
+    </div>
+
+    <div class="doc-style-3">
+      <div>
+        <strong>For:</strong> <span class="doc-style-4"><span [class.field-empty]="isDraft() && (getValue('amount_figures')) === '—'">{{ getValue('amount_figures') }}</span></span>
+      </div>
+      <div>
+        <strong>Date:</strong> <span [class.field-empty]="isDraft() && (getValue('date')) === '—'">{{ getValue('date') }}</span>
+      </div>
+    </div>
+
+    <p class="doc-style-5">
+      <strong>{{ getValue('tenor', 'AT SIGHT') | uppercase }}</strong> of this First Bill of Exchange 
+      (Second of the same tenor and date being unpaid), pay to the order of 
+      <strong><span [class.field-empty]="isDraft() && (getValue('payable_at_bank')) === '—'">{{ getValue('payable_at_bank') }}</span></strong> the sum of 
+      <strong>{{ getValue('amount_words') | uppercase }}</strong> for value received, and charge the same to the account of:
+    </p>
+
+    <div class="doc-style-6">
+      <div>
+        <span class="doc-style-7">TO (Drawee):</span>
+        <strong><span [class.field-empty]="isDraft() && (getValue('buyer_name')) === '—'">{{ getValue('buyer_name') }}</span></strong><br>
+        <span [class.waiting-field]="isFieldWaiting('buyer_address')"><span [class.field-empty]="isDraft() && (getValue('buyer_address')) === '—'">{{ getValue('buyer_address') }}</span></span><br>
+        <span [class.waiting-field]="isFieldWaiting('buyer_country')"><span [class.field-empty]="isDraft() && (getValue('buyer_country')) === '—'">{{ getValue('buyer_country') }}</span></span>
+      </div>
+      <div class="doc-style-8">
+        <span class="doc-style-9">DRAWER / SELLER:</span>
+        <strong><span [class.field-empty]="isDraft() && (getValue('drawer_name', getValue('seller_name'))) === '—'">{{ getValue('drawer_name', getValue('seller_name')) }}</span></strong>
+      </div>
+    </div>
+  </div>

@@ -1,0 +1,252 @@
+<div class="weight-cert-wrapper">
+  <div class="a4-sheet" [class.watermarked]="isDraft()">
+    <!-- Top Content Area -->
+    <div>
+      <!-- Letterhead -->
+      <div class="letterhead-bar">
+        <div class="shipper-logo-wrapper">
+          <img *ngIf="parsedData?.firm_logo_path || parsedData?.seller_logo"
+            [src]="getImageUrl(parsedData?.firm_logo_path || parsedData?.seller_logo)" class="shipper-logo"
+            alt="Logo" />
+          <div *ngIf="!parsedData?.firm_logo_path && !parsedData?.seller_logo" class="shipper-text-logo">
+            {{ parsedData?.shipper_name || parsedData?.seller_name || 'REVOXIM' }}
+          </div>
+        </div>
+        <div class="shipper-details">
+          <div class="shipper-name">{{ getValue('shipper_name', getValue('seller_name')) }}</div>
+          <div>{{ getValue('shipper_address', getValue('seller_address')) }}</div>
+          <div>
+            Phone: {{ getValue('shipper_phone', getValue('seller_phone', '—')) }} | Email: {{ getValue('shipper_email', getValue('seller_email', '—')) }}
+          </div>
+          <div *ngIf="parsedData?.shipper_tax_id || parsedData?.seller_tax_id">
+            Tax / Registration No: <strong>{{ parsedData.shipper_tax_id || parsedData.seller_tax_id }}</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Document Title & Meta Block -->
+      <div class="doc-title-block">
+        <div class="doc-title-main">
+          <div class="doc-title">CERTIFICATE OF WEIGHT AND MEASUREMENT</div>
+          <div class="doc-subtitle">Shipper's Statutory Weight List & Volumetric Cargo Manifest &bull; ICC UCP 600 / ISBP 745 Compliant</div>
+        </div>
+        <div class="doc-meta-badge">
+          <div>DOC NO: <span class="doc-meta-num">{{ getValue('doc_number') }}</span></div>
+          <div>DATE: {{ getValue('date', getValue('doc_date', getValue('today_str', '—'))) }}</div>
+        </div>
+      </div>
+
+      <!-- Addressee Block (Bank / Customs & Consignee) -->
+      <div class="addressee-grid">
+        <div class="addr-col">
+          <div class="addr-tag">TO: DOCUMENTARY CREDIT ISSUING BANK / PORT CUSTOMS:</div>
+          <div class="addr-name">{{ getValue('issuing_bank', 'Documentary Credit Department / Port Customs') }}</div>
+          <div>{{ getValue('port_of_discharge', 'Port of Discharge Division') }}</div>
+          <div *ngIf="parsedData?.lc_number">Letter of Credit / PO Ref: <strong>{{ parsedData.lc_number }}</strong></div>
+        </div>
+        <div class="addr-col">
+          <div class="addr-tag">CONSIGNEE / IMPORTER OF RECORD:</div>
+          <div class="addr-name">{{ getValue('consignee_name', getValue('buyer_name', '—')) }}</div>
+          <div>{{ getValue('consignee_address', getValue('buyer_address', '—')) }}</div>
+          <div *ngIf="parsedData?.consignee_country || parsedData?.buyer_country">Country: <strong>{{ getValue('consignee_country', getValue('buyer_country')) }}</strong></div>
+        </div>
+      </div>
+
+      <!-- Shipment & Voyage Reference Grid -->
+      <div class="info-grid">
+        <div class="info-cell">
+          <div class="info-label">Bill of Lading No.</div>
+          <div class="info-val"><strong>{{ getValue('bl_number', '—') }}</strong></div>
+        </div>
+        <div class="info-cell">
+          <div class="info-label">Commercial Invoice No.</div>
+          <div class="info-val">{{ getValue('invoice_number', '—') }}</div>
+        </div>
+        <div class="info-cell">
+          <div class="info-label">Vessel & Voyage</div>
+          <div class="info-val">
+            {{ getValue('vessel_name', '—') }}
+            <span *ngIf="parsedData?.voyage_number"> / {{ parsedData.voyage_number }}</span>
+          </div>
+        </div>
+        <div class="info-cell">
+          <div class="info-label">Commodity Description</div>
+          <div class="info-val">{{ getValue('product_name', 'Export Goods') }}</div>
+        </div>
+        <div class="info-cell">
+          <div class="info-label">Port of Loading (POL)</div>
+          <div class="info-val">{{ getValue('port_of_loading', '—') }}</div>
+        </div>
+        <div class="info-cell">
+          <div class="info-label">Port of Discharge (POD)</div>
+          <div class="info-val">{{ getValue('port_of_discharge', '—') }}</div>
+        </div>
+        <div class="info-cell">
+          <div class="info-label">Declared Packaging Type</div>
+          <div class="info-val">{{ getValue('package_type', 'Standard Packaging') }}</div>
+        </div>
+        <div class="info-cell">
+          <div class="info-label">HS Tariff Code</div>
+          <div class="info-val">{{ getValue('hs_code', '1006.30.20') }}</div>
+        </div>
+      </div>
+
+      <!-- Weight & Measurement Summary Strip (Key Highlights) -->
+      <div class="summary-strip">
+        <div class="summary-card highlight">
+          <div class="sum-label">Verified Net Weight</div>
+          <div class="sum-val">{{ parsedData?.net_weight_kg }} KG</div>
+          <div class="sum-sub">{{ parsedData?.net_weight_lbs }} LBS / {{ parsedData?.net_weight_mt }} MT</div>
+        </div>
+        <div class="summary-card tare">
+          <div class="sum-label">Packaging & Dunnage Tare</div>
+          <div class="sum-val">{{ parsedData?.tare_weight_kg }} KG</div>
+          <div class="sum-sub">{{ parsedData?.tare_weight_lbs }} LBS</div>
+        </div>
+        <div class="summary-card highlight">
+          <div class="sum-label">Verified Gross Weight</div>
+          <div class="sum-val">{{ parsedData?.gross_weight_kg }} KG</div>
+          <div class="sum-sub">{{ parsedData?.gross_weight_lbs }} LBS / {{ parsedData?.gross_weight_mt }} MT</div>
+        </div>
+        <div class="summary-card vol">
+          <div class="sum-label">Volumetric Measurement</div>
+          <div class="sum-val">{{ parsedData?.cbm }} CBM</div>
+          <div class="sum-sub">{{ parsedData?.cft }} CFT &bull; {{ parsedData?.total_packages || 0 }} Pkgs</div>
+        </div>
+      </div>
+
+      <!-- Shipping Marks & Scale Reference Bar -->
+      <div class="marks-bar">
+        <div class="marks-col">
+          <div class="marks-label">Shipping Marks & Container Identification:</div>
+          <div class="marks-val">{{ getValue('marks_and_numbers', getValue('shipping_marks', 'ALPHA / DUBAI / 1-1000')) }}</div>
+        </div>
+        <div class="marks-col" style="border-left: 1px solid #cbd5e1; padding-left: 8px;">
+          <div class="marks-label">Metrology Scale Calibration Reference:</div>
+          <div class="marks-val">{{ getValue('scale_certification_no', 'CAL-ISO-17025-2026') }} &bull; Weighbridge Accuracy &plusmn;0.1% Verified</div>
+        </div>
+      </div>
+
+      <!-- Container & Cargo Schedule Table -->
+      <table class="manifest-table">
+        <thead>
+          <tr>
+            <th style="width: 20px;">#</th>
+            <th>Container Number</th>
+            <th>Seal Number</th>
+            <th>Equipment Type</th>
+            <th style="text-align: right;">Packages</th>
+            <th style="text-align: right;">Net Wt (KG)</th>
+            <th style="text-align: right;">Tare (KG)</th>
+            <th style="text-align: right;">Gross Wt (KG)</th>
+            <th style="text-align: right;">Gross Wt (LBS)</th>
+            <th style="text-align: right;">Volume (CBM)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let c of containers; let i = index">
+            <td>{{ i + 1 }}</td>
+            <td><strong>{{ getContainerNo(c) }}</strong></td>
+            <td>{{ getSealNo(c) }}</td>
+            <td>{{ getEquipmentType(c) }}</td>
+            <td style="text-align: right;">{{ getPackageCount(c) }}</td>
+            <td style="text-align: right;">{{ getNetKg(c) }}</td>
+            <td style="text-align: right;">{{ getTareKg(c) }}</td>
+            <td style="text-align: right;"><strong>{{ getGrossKg(c) }}</strong></td>
+            <td style="text-align: right;">{{ getGrossLbs(c) }}</td>
+            <td style="text-align: right;">{{ getCbm(c) }}</td>
+          </tr>
+          <tr class="total-row">
+            <td colspan="4" style="text-align: right;">CONSOLIDATED SHIPMENT TOTAL:</td>
+            <td style="text-align: right;"><strong>{{ parsedData?.total_packages || 0 }}</strong></td>
+            <td style="text-align: right;"><strong>{{ parsedData?.net_weight_kg }}</strong></td>
+            <td style="text-align: right;"><strong>{{ parsedData?.tare_weight_kg }}</strong></td>
+            <td style="text-align: right; color: #0284c7;"><strong>{{ parsedData?.gross_weight_kg }}</strong></td>
+            <td style="text-align: right;"><strong>{{ parsedData?.gross_weight_lbs }}</strong></td>
+            <td style="text-align: right;"><strong>{{ parsedData?.cbm }}</strong></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <!-- Official Weight in Words Attestation (UCP 600 / ISBP 745 Banking Compliance) -->
+      <div class="words-box">
+        <div class="words-row">
+          <span class="words-tag">Certified Net Weight in Words:</span>
+          <span class="words-text">{{ getValue('net_weight_in_words', getValue('net_weight_str')) }}</span>
+        </div>
+        <div class="words-row">
+          <span class="words-tag">Certified Gross Weight in Words:</span>
+          <span class="words-text">{{ getValue('gross_weight_in_words', getValue('gross_weight_str')) }}</span>
+        </div>
+      </div>
+
+      <!-- Weighing Methodology Box -->
+      <div class="weigh-method-box">
+        <div class="method-info">
+          <div class="method-title">Certified Weighing & Measurement Methodology:</div>
+          <div>{{ getValue('weighing_method', 'Method 1: Calibrated Static Weighbridge Gross/Tare Slips') }} &bull; Calibration Certificate No: <strong>{{ getValue('scale_certification_no', 'CAL-ISO-17025-2026') }}</strong></div>
+        </div>
+        <div class="method-badge">ISO/IEC 17025 VERIFIED</div>
+      </div>
+
+      <!-- Metrology & Survey Verification Box -->
+      <div class="weigh-method-box">
+        <div class="method-info">
+          <div class="method-title">Metrology Calibration & Cargo Condition Certification:</div>
+          <div>Gross, tare, and net weights determined in full compliance with National Legal Metrology standards and commercial invoice specifications. Tare deduction verified for container/packaging materials. Goods inspected sound, dry, and in export seaworthy condition.</div>
+        </div>
+        <div class="method-badge" style="background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0;">ACCURACY &plusmn;0.1% CERTIFIED</div>
+      </div>
+
+      <!-- International Regulatory Conventions Reference -->
+      <div class="framework-grid">
+        <div class="fw-item">
+          <div class="fw-title">ICC UCP 600 (Art. 14 & 18)</div>
+          <div>Standard banking examination practice for commercial invoices and weight certificates presented under documentary credits.</div>
+        </div>
+        <div class="fw-item">
+          <div class="fw-title">ICC ISBP 745 (Paras L1-L4)</div>
+          <div>International Standard Banking Practice governing weight list certifications and gross/net tolerance thresholds.</div>
+        </div>
+        <div class="fw-item">
+          <div class="fw-title">WCO Harmonized Standard</div>
+          <div>World Customs Organization standardized reporting conventions for net commodity weights and packaging tare weights.</div>
+        </div>
+        <div class="fw-item">
+          <div class="fw-title">ISO 80000-1 Measurement</div>
+          <div>International standard for certified quantities, calibrated metric weighing systems, and volumetric cubic capacity.</div>
+        </div>
+      </div>
+
+      <!-- Statutory Warranty -->
+      <div class="warranty-box">
+        <strong>STATUTORY SHIPPER WARRANTY & WEIGHT CERTIFICATION:</strong><br>
+        {{ getValue('warranty_statement', 'We hereby solemnly declare, certify, and warrant under penalty of law that the goods and shipping containers described above were accurately weighed and measured prior to / upon loading in strict accordance with the contract terms, commercial invoice, and international commercial practice. All net, tare, and gross weights and volumetric measurements stated herein are true, exact, and complete.') }}
+      </div>
+    </div>
+
+    <!-- Signatory Block -->
+    <div class="sign-bar">
+      <div class="sign-meta">
+        <div>Place of Execution: <strong>{{ getValue('port_of_loading', 'Shipper Head Office') }}</strong></div>
+        <div>Date of Execution: <strong>{{ getValue('signature_date', getValue('date')) }}</strong></div>
+        <div class="gov-note">Governing Convention: ICC UCP 600 &bull; ISBP 745 Compliant</div>
+      </div>
+      <div class="sign-box">
+        <div class="sign-org">FOR AND ON BEHALF OF: {{ getValue('shipper_name', getValue('seller_name')) }}</div>
+        <div class="sign-stamp-area">
+          <img *ngIf="parsedData?.firm_signature_path || parsedData?.seller_signature"
+            [src]="getImageUrl(parsedData?.firm_signature_path || parsedData?.seller_signature)"
+            class="sign-img" alt="Signature" />
+          <img *ngIf="parsedData?.firm_stamp_path || parsedData?.seller_stamp"
+            [src]="getImageUrl(parsedData?.firm_stamp_path || parsedData?.seller_stamp)"
+            class="stamp-img" alt="Stamp" />
+        </div>
+        <div *ngIf="!parsedData?.firm_signature_path && !parsedData?.seller_signature" class="sign-line"></div>
+        <div class="sign-name">{{ getValue('signatory_name', 'AUTHORIZED SIGNATORY') }}</div>
+        <div class="sign-title">{{ getValue('signatory_title', 'Export Logistics & Compliance Manager') }}</div>
+        <div class="sign-role">Authorized Signatory for Shipper</div>
+      </div>
+    </div>
+  </div>
+</div>

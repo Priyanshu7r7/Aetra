@@ -16,8 +16,15 @@ export class MatchIntelligenceCardComponent {
 
   private datasetMapping: { [key: string]: string } = {
     'us_ofac_sdn': 'US OFAC Specially Designated Nationals (SDN) List',
+    'us_trade_csl': 'US Trade Consolidated Screening List (BIS Entity / DPL / UVL / MEU / SSI)',
+    'uk_fcdo_sanctions': 'UK FCDO Sanctions List',
+    'eu_fsf_sanctions': 'European Union Financial Sanctions (FSF)',
     'eu_fsf': 'European Union Financial Sanctions',
-    'un_sc_sanctions': 'United Nations Security Council Sanctions'
+    'un_sc_consolidated': 'United Nations Security Council Consolidated List',
+    'un_sc_sanctions': 'United Nations Security Council Sanctions',
+    'ca_sema_sanctions': 'Canada Autonomous Sanctions List (SEMA)',
+    'ch_seco_sanctions': 'Switzerland SECO Sanctions List',
+    'au_dfat_sanctions': 'Australia DFAT Consolidated Sanctions List'
   };
 
   private programMapping: { [key: string]: string } = {

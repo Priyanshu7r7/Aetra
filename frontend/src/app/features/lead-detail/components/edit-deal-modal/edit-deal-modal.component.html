@@ -1,155 +1,481 @@
 <div class="modal-overlay-2060 backdrop-blur animate-fadein" (click)="onOverlayClick($event)">
-  <div class="modal-card-2060 glass-morph shadow-glow" style="max-width: 800px; width: 90%; max-height: 90vh; display: flex; flex-direction: column;">
-    
-    <!-- Header -->
-    <div class="m-header" style="flex-shrink: 0; padding: 1.5rem 2rem; border-bottom: 1px solid rgba(255, 255, 255, 0.05); display: flex; align-items: center; justify-content: space-between;">
-      <div style="display: flex; align-items: center; gap: 1rem;">
-        <div style="background: rgba(99, 102, 241, 0.1); color: #818cf8; width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; border: 1px solid rgba(99, 102, 241, 0.2);">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 20h9"></path>
-            <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+  <div class="edm-modal glass-morph shadow-glow" role="dialog" aria-modal="true" aria-labelledby="edmTitle">
+
+    <!-- STICKY COMMAND HEADER -->
+    <header class="edm-header">
+      <div class="edm-header-top">
+        <div class="edm-title-group">
+          <div class="edm-icon-badge" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 20h9"></path>
+              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+            </svg>
+          </div>
+          <div class="edm-title-copy">
+            <div class="edm-title-row">
+              <h2 id="edmTitle" class="edm-title">Edit Deal Configuration</h2>
+              <span class="edm-code-pill" *ngIf="dealCodeLabel">{{ dealCodeLabel }}</span>
+              <span class="edm-corridor-pill" *ngIf="corridorSummary">{{ corridorSummary }}</span>
+            </div>
+            <p class="edm-subtitle">Configure commodity specs, dynamic HS regulatory schema, logistics &amp; deal economics.</p>
+          </div>
+        </div>
+
+        <button type="button" class="modal-close" (click)="close.emit()" title="Close (Esc)" aria-label="Close modal">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
           </svg>
-        </div>
-        <div>
-          <h2 style="font-size: 1.4rem; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 0.25rem;">Edit Deal Configuration</h2>
-          <p style="font-size: 0.85rem; color: #94a3b8; margin: 0;">Update product details, logistics, and pricing.</p>
-        </div>
+        </button>
       </div>
-      <button class="modal-close" (click)="close.emit()" title="Close">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-          <line x1="18" y1="6" x2="6" y2="18"></line>
-          <line x1="6" y1="6" x2="18" y2="18"></line>
-        </svg>
-      </button>
-    </div>
 
-    <!-- Scrollable Form Area -->
-    <div class="m-body custom-scrollbar" style="flex-grow: 1; overflow-y: auto; padding: 2rem;">
-      <form #editForm="ngForm">
-        
-        <!-- SECTION: PRODUCT DETAILS -->
-        <h3 class="section-title">Product Details</h3>
-        <div class="form-grid">
-          <div class="form-group">
-            <label>Product Name <span class="req">*</span></label>
-            <input type="text" class="input-premium" name="product_name" [(ngModel)]="formData.product_name" required placeholder="e.g. Non-Basmati White Rice">
-          </div>
-          <div class="form-group">
-            <label>HS Code</label>
-            <input type="text" class="input-premium" name="hs_code" [ngModel]="formData.hs_code" (ngModelChange)="onHsCodeChange($event)" placeholder="e.g. 1006.30">
-          </div>
-          
-          <!-- Godmode dynamic fields -->
-          <div class="form-group full-width animate-fadein" *ngIf="isLoadingSchema || productSchema" style="background: rgba(99, 102, 241, 0.03); border: 1px solid rgba(99, 102, 241, 0.1); border-radius: 12px; padding: 1.25rem;">
-            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem;">
-              <h4 style="font-size: 0.9rem; font-weight: 600; color: #818cf8; margin: 0; display: flex; align-items: center; gap: 0.5rem;">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
-                Category Requirements
-              </h4>
-              <span *ngIf="isLoadingSchema" class="spinner-inline" style="border-top-color: #818cf8;"></span>
+      <!-- QUICK SECTION JUMP TABS -->
+      <nav class="edm-jump-tabs" aria-label="Configuration sections">
+        <button type="button" class="edm-jump-tab" [class.active]="activeNavTab === 'all'" (click)="jumpToSection('all')">
+          All Sections
+        </button>
+        <button type="button" class="edm-jump-tab" *ngIf="isLoadingSchema || hasProperties(productSchema)" [class.active]="activeNavTab === 'schema'" (click)="jumpToSection('schema')">
+          Product &amp; HS Schema
+          <span class="edm-tab-count" *ngIf="schemaTotalCount > 0">({{ schemaTotalCount }})</span>
+        </button>
+        <button type="button" class="edm-jump-tab" [class.active]="activeNavTab === 'logistics'" (click)="jumpToSection('logistics')">
+          Route &amp; Logistics
+        </button>
+        <button type="button" class="edm-jump-tab" [class.active]="activeNavTab === 'pricing'" (click)="jumpToSection('pricing')">
+          Pricing &amp; Margin
+        </button>
+      </nav>
+    </header>
+
+    <!-- 2-COLUMN SPLIT WORKSPACE -->
+    <div class="edm-body custom-scrollbar">
+      <form id="editDealForm" #editForm="ngForm" (ngSubmit)="saveChanges()" class="edm-workspace-grid">
+
+        <!-- LEFT COLUMN: PRODUCT, DYNAMIC HS SCHEMA, LOGISTICS -->
+        <div class="edm-col-main">
+
+          <!-- CARD 1: PRODUCT & CLASSIFICATION -->
+          <section class="edm-card" id="edm-sec-product">
+            <div class="edm-card-head">
+              <h3 class="edm-card-title">Product &amp; Classification</h3>
+              <span class="edm-hs-status-chip ok" *ngIf="!isLoadingSchema && hasProperties(productSchema)">
+                <span class="edm-dot"></span> HS Verified
+              </span>
+              <span class="edm-hs-status-chip loading" *ngIf="isLoadingSchema">
+                Checking HS…
+              </span>
             </div>
-            <p *ngIf="!isLoadingSchema" style="font-size: 0.75rem; color: #94a3b8; margin-bottom: 1rem; line-height: 1.5;">
-              These fields are dynamically required based on the HS Code ({{ formData.hs_code }}) <span *ngIf="formData.destination_country">and destination {{ formData.destination_country }}</span>.
-            </p>
-            <app-universal-form 
-              *ngIf="productSchema && !isLoadingSchema"
-              [schema]="productSchema"
-              [initialData]="formData.category_data"
-              (formChange)="onCategoryDataChange($event)">
-            </app-universal-form>
-          </div>
-          
-          <div class="form-group">
-            <label>Category</label>
-            <app-custom-select name="category" [(ngModel)]="formData.category" [options]="CATEGORY_OPTIONS" placeholder="Select Category" (ngModelChange)="onCategoryChange()"></app-custom-select>
-          </div>
-          <div class="form-group">
-            <label>Origin Country</label>
-            <app-premium-country-select name="origin_country" [(ngModel)]="formData.origin_country"></app-premium-country-select>
-          </div>
-          <div class="form-group">
-            <label>Sub-Category</label>
-            <app-custom-select name="sub_category" [(ngModel)]="formData.sub_category" [options]="subCategoryOptions" placeholder="Select Sub-Category" [disabled]="!formData.category"></app-custom-select>
-          </div>
-          <div class="form-group full-width">
-            <label>Specifications</label>
-            <textarea class="input-premium" name="specifications" [(ngModel)]="formData.specifications" rows="2" placeholder="Quality parameters, grades, etc."></textarea>
-          </div>
+
+            <div class="form-grid">
+              <div class="form-group">
+                <label>Product Name <span class="req">*</span></label>
+                <input type="text" class="input-premium" name="product_name" [(ngModel)]="formData.product_name" appNormalizeInput="title" required placeholder="e.g. Non-Basmati White Rice">
+              </div>
+
+              <div class="form-group">
+                <label>HS Code</label>
+                <input type="text" class="input-premium mono" name="hs_code" [ngModel]="formData.hs_code" (ngModelChange)="onHsCodeChange($event)" placeholder="e.g. 100630">
+              </div>
+
+              <div class="form-group">
+                <label>Category</label>
+                <app-custom-select name="category" [(ngModel)]="formData.category" [options]="CATEGORY_OPTIONS" placeholder="Select Category" (ngModelChange)="onCategoryChange()"></app-custom-select>
+              </div>
+
+              <div class="form-group">
+                <label>Sub-Category</label>
+                <app-custom-select name="sub_category" [(ngModel)]="formData.sub_category" [options]="subCategoryOptions" placeholder="Select Sub-Category" [disabled]="!formData.category"></app-custom-select>
+              </div>
+
+              <div class="form-group full-width">
+                <label>Specifications</label>
+                <textarea class="input-premium" name="specifications" [(ngModel)]="formData.specifications" appNormalizeInput="sentence" rows="2" placeholder="Quality parameters, grades, quarantine, certifications…"></textarea>
+              </div>
+            </div>
+          </section>
+
+          <!-- CARD 2: DYNAMIC HS CODE COMPLIANCE SCHEMA (Preserved 100%) -->
+          <section class="edm-card edm-schema-card animate-fadein" id="edm-sec-schema" *ngIf="isLoadingSchema || hasProperties(productSchema)">
+            <div class="edm-schema-head" (click)="!isLoadingSchema && (schemaCollapsed = !schemaCollapsed)">
+              <div class="edm-schema-title-wrap">
+                <span class="edm-schema-ico" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
+                </span>
+                <div>
+                  <h4 class="edm-schema-title">
+                    Category Requirements
+                    <span class="edm-schema-hs" *ngIf="formData.hs_code">· HS {{ formData.hs_code }}</span>
+                  </h4>
+                  <p class="edm-schema-sub" *ngIf="!isLoadingSchema && hasProperties(productSchema)">
+                    Auto-required compliance &amp; technical identifiers for <strong>{{ formData.hs_code }}</strong><ng-container *ngIf="formData.origin_country"> made in <strong>{{ formData.origin_country }}</strong></ng-container><ng-container *ngIf="formData.dispatch_country && formData.dispatch_country !== formData.origin_country"> · shipped from <strong>{{ formData.dispatch_country }}</strong></ng-container><ng-container *ngIf="formData.destination_country"> entering <strong>{{ formData.destination_country }}</strong></ng-container>.
+                  </p>
+                </div>
+              </div>
+
+              <div class="edm-schema-badges">
+                <span class="edm-corridor-mini" *ngIf="formData.origin_country || formData.destination_country">
+                  {{ formData.origin_country || '?' }} → {{ formData.destination_country || '?' }}
+                </span>
+
+                <span *ngIf="isLoadingSchema" class="edm-schema-pill loading">
+                  <span class="spinner-inline"></span>
+                  <span>Fetching schema…</span>
+                </span>
+
+                <span *ngIf="!isLoadingSchema && hasProperties(productSchema)" class="edm-schema-pill active">
+                  Active Schema · {{ schemaFilledCount }}/{{ schemaTotalCount }} filled
+                </span>
+
+                <button type="button"
+                        *ngIf="!isLoadingSchema && hasProperties(productSchema)"
+                        class="edm-collapse-btn"
+                        [title]="schemaCollapsed ? 'Expand regulatory fields' : 'Collapse regulatory fields'"
+                        (click)="$event.stopPropagation(); schemaCollapsed = !schemaCollapsed">
+                  {{ schemaCollapsed ? '▾' : '▴' }}
+                </button>
+              </div>
+            </div>
+
+            <!-- Keep app-universal-form mounted with [hidden] so form controls never reset on collapse -->
+            <div class="edm-schema-body" [hidden]="schemaCollapsed || isLoadingSchema">
+              <app-universal-form
+                *ngIf="hasProperties(productSchema) && !isLoadingSchema"
+                [schema]="productSchema"
+                [initialData]="categoryData"
+                [firmDefaults]="firmDefaults"
+                [firmCountry]="effectiveFirmCountry"
+                [autoFilledKeys]="autoFilledSchemaKeys"
+                [userSyncToggles]="userSyncToggles"
+                (formChange)="onCategoryDataChange($event)"
+                (syncKeysChange)="onSyncKeysChange($event)"
+                (syncTogglesChange)="userSyncToggles = $event">
+              </app-universal-form>
+            </div>
+          </section>
+
+          <!-- CARD 3: ROUTE, LOGISTICS & PACKAGING -->
+          <section class="edm-card" id="edm-sec-logistics">
+            <div class="edm-card-head edm-route-head">
+              <div class="edm-route-title-wrap">
+                <h3 class="edm-card-title">Route, Logistics &amp; Packaging</h3>
+                <span class="edm-reexport-chip" *ngIf="isReexportActive">
+                  Re-Export Corridor Active
+                </span>
+              </div>
+
+              <div class="edm-dispatch-mode-toggle" role="group" aria-label="Shipment dispatch mode">
+                <button type="button"
+                        class="edm-mode-btn"
+                        [class.active]="!showDispatchField && !isReexportActive"
+                        (click)="disableReexportMode()">
+                  Direct Export
+                </button>
+                <button type="button"
+                        class="edm-mode-btn"
+                        [class.active]="showDispatchField || isReexportActive"
+                        (click)="enableReexportMode()">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="17 1 21 5 17 9"></polyline>
+                    <path d="M3 11V9a4 4 0 0 1 4-4h14"></path>
+                    <polyline points="7 23 3 19 7 15"></polyline>
+                    <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
+                  </svg>
+                  Re-Export / Transit
+                </button>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <div class="form-group">
+                <label>Origin Country <span class="edm-label-sub">(Manufactured / Grown)</span></label>
+                <app-premium-country-select
+                  name="origin_country"
+                  [ngModel]="formData.origin_country"
+                  (ngModelChange)="onOriginChange($event)">
+                </app-premium-country-select>
+              </div>
+
+              <div class="form-group">
+                <label>Destination Country</label>
+                <app-premium-country-select
+                  name="destination_country"
+                  [ngModel]="formData.destination_country"
+                  (ngModelChange)="onDestinationChange($event)">
+                </app-premium-country-select>
+              </div>
+            </div>
+
+            <!-- CLEAN FULL-WIDTH RE-EXPORT / CUSTOMS EXIT PANEL -->
+            <div class="edm-dispatch-panel" *ngIf="showDispatchField || isReexportActive">
+              <div class="edm-dispatch-panel-head">
+                <div class="edm-dispatch-title-row">
+                  <span class="edm-dispatch-ico" aria-hidden="true">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                      <circle cx="12" cy="10" r="3"></circle>
+                    </svg>
+                  </span>
+                  <div>
+                    <div class="edm-dispatch-title">Customs Exit / Shipped From Country</div>
+                    <div class="edm-dispatch-sub">
+                      Drives export customs filing &amp; re-exporter permits. Product Origin remains unchanged on Certificate of Origin.
+                    </div>
+                  </div>
+                </div>
+                <button type="button" class="edm-reset-origin-btn" *ngIf="formData.dispatch_country" (click)="disableReexportMode()">
+                  Reset to Direct Export
+                </button>
+              </div>
+
+              <div class="edm-dispatch-grid">
+                <div class="form-group">
+                  <app-premium-country-select
+                    name="dispatch_country"
+                    [ngModel]="formData.dispatch_country"
+                    (ngModelChange)="onDispatchChange($event)"
+                    label="Select customs exit country"
+                    placeholder="Select country goods ship from...">
+                  </app-premium-country-select>
+                </div>
+
+                <div class="edm-dispatch-flow" aria-label="Trade route flow">
+                  <span class="edm-flow-node origin">{{ formData.origin_country || '?' }} <small>Origin</small></span>
+                  <span class="edm-flow-arrow">→</span>
+                  <span class="edm-flow-node exit">{{ formData.dispatch_country || formData.origin_country || '?' }} <small>Exit</small></span>
+                  <span class="edm-flow-arrow">→</span>
+                  <span class="edm-flow-node dest">{{ formData.destination_country || '?' }} <small>Buyer</small></span>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-grid three-col mt-1">
+              <div class="form-group">
+                <label>Port of Loading</label>
+                <input type="text" class="input-premium" name="loading_port" [(ngModel)]="formData.loading_port" appNormalizeInput="port" placeholder="e.g. INNSA, USLAX">
+                <div *ngIf="portCountryWarning as warn" class="edm-port-alert">
+                  <div class="edm-port-alert-text">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                      <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                      <line x1="12" y1="9" x2="12" y2="13"></line>
+                      <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                    </svg>
+                    <span>Port code indicates <strong>{{ warn.portCountry }}</strong> (exit set to {{ warn.effectiveDispatch }}).</span>
+                  </div>
+                  <button type="button" class="edm-port-alert-btn" (click)="applyPortDispatchCountry(warn.portCountry)">
+                    Use {{ warn.portCountry }}
+                  </button>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label>Port of Discharge</label>
+                <input type="text" class="input-premium" name="destination_port" [(ngModel)]="formData.destination_port" appNormalizeInput="port" placeholder="e.g. AEJEA">
+              </div>
+
+              <div class="form-group">
+                <label>Incoterm</label>
+                <app-custom-select name="incoterm" [(ngModel)]="formData.incoterm" [options]="INCOTERM_OPTIONS" placeholder="Select Incoterm"></app-custom-select>
+              </div>
+            </div>
+
+            <div class="form-grid mt-1">
+              <div class="form-group" [class.full-width]="formData.packaging_type !== 'Custom'">
+                <label>Packaging Type</label>
+                <app-custom-select name="packaging_type" [(ngModel)]="formData.packaging_type" [options]="PACKAGING_OPTIONS" placeholder="Select Packaging"></app-custom-select>
+              </div>
+
+              <div class="form-group" *ngIf="formData.packaging_type === 'Custom'">
+                <label class="warn-label">Unit Tare Weight (KG)</label>
+                <input type="number" class="input-premium warn-border" name="custom_tare_kg" [(ngModel)]="formData.custom_tare_kg" placeholder="e.g. 45 (kg tare)">
+              </div>
+
+              <div class="form-group full-width" *ngIf="formData.packaging_type">
+                <label>Commercial Packaging Notes <span class="muted-hint">(Optional trade description)</span></label>
+                <input type="text" class="input-premium" name="packaging_description" [(ngModel)]="formData.packaging_description" appNormalizeInput="sentence" placeholder="e.g. 8 x Ventilated Pens with non-slip bedding (25 goats/pen)">
+              </div>
+
+              <div class="form-group full-width">
+                <label>Compliance &amp; Packaging Flags</label>
+                <div class="edm-flags-grid">
+                  <label class="edm-flag-card" [class.active]="formData.is_sample">
+                    <input type="checkbox" class="edm-flag-sr" name="is_sample" [(ngModel)]="formData.is_sample">
+                    <span class="edm-flag-ico" aria-hidden="true">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
+                        <line x1="7" y1="7" x2="7.01" y2="7"></line>
+                      </svg>
+                    </span>
+                    <span class="edm-flag-copy">
+                      <span class="edm-flag-title">Sample / Non-Commercial Order</span>
+                      <span class="edm-flag-sub">No customs resale value; adjusts low-value AES exemptions</span>
+                    </span>
+                    <span class="edm-switch-track" aria-hidden="true">
+                      <span class="edm-switch-thumb"></span>
+                    </span>
+                  </label>
+
+                  <label class="edm-flag-card" [class.active]="!!formData.has_wood_packaging">
+                    <input type="checkbox" class="edm-flag-sr" name="has_wood_packaging" [ngModel]="!!formData.has_wood_packaging" (ngModelChange)="formData.has_wood_packaging = $event">
+                    <span class="edm-flag-ico wood" aria-hidden="true">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                        <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+                        <line x1="12" y1="22.08" x2="12" y2="12"></line>
+                      </svg>
+                    </span>
+                    <span class="edm-flag-copy">
+                      <span class="edm-flag-title">Solid Wood Pallets / Crates (ISPM-15)</span>
+                      <span class="edm-flag-sub">Requires heat-treated timber &amp; IPPC phytosanitary mark</span>
+                    </span>
+                    <span class="edm-switch-track" aria-hidden="true">
+                      <span class="edm-switch-thumb"></span>
+                    </span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </section>
+
         </div>
 
-        <!-- SECTION: LOGISTICS -->
-        <h3 class="section-title mt-2">Logistics & Shipping</h3>
-        <div class="form-grid">
-          <div class="form-group">
-            <label>Destination Country</label>
-            <app-premium-country-select 
-              name="destination_country" 
-              [ngModel]="formData.destination_country"
-              (ngModelChange)="onDestinationChange($event)">
-            </app-premium-country-select>
-          </div>
-          <div class="form-group">
-            <label>Port of Loading</label>
-            <input type="text" class="input-premium" name="loading_port" [(ngModel)]="formData.loading_port" placeholder="e.g. Mundra Port">
-          </div>
-          <div class="form-group">
-            <label>Port of Discharge</label>
-            <input type="text" class="input-premium" name="destination_port" [(ngModel)]="formData.destination_port" placeholder="e.g. Jebel Ali">
-          </div>
-          <div class="form-group">
-            <label>Incoterm</label>
-            <app-custom-select name="incoterm" [(ngModel)]="formData.incoterm" [options]="INCOTERM_OPTIONS" placeholder="Select Incoterm"></app-custom-select>
-          </div>
-          <div class="form-group">
-            <label>Packaging Type</label>
-            <input type="text" class="input-premium" name="packaging_type" [(ngModel)]="formData.packaging_type" placeholder="e.g. 50kg PP Bags">
-          </div>
-        </div>
+        <!-- RIGHT STICKY RAIL: DEAL ECONOMICS & LIVE MARGIN PREVIEW -->
+        <aside class="edm-col-rail" id="edm-sec-pricing">
+          <div class="edm-rail-sticky">
 
-        <!-- SECTION: FINANCIALS -->
-        <h3 class="section-title mt-2">Financials & Quantities</h3>
-        <div class="form-grid">
-          <div class="form-group">
-            <label>Target Price</label>
-            <div class="input-with-currency">
-              <input type="number" class="input-premium" name="target_price" [(ngModel)]="formData.target_price" min="0" step="0.01" placeholder="0.00">
-              <app-custom-select width="140px" name="target_currency" [(ngModel)]="formData.target_currency" [options]="CURRENCIES" placeholder="Currency"></app-custom-select>
-            </div>
-          </div>
-          <div class="form-group">
-            <label>Estimated Quantity</label>
-            <div class="input-with-unit">
-              <input type="number" class="input-premium" name="estimated_qty" [(ngModel)]="formData.estimated_qty" min="0" placeholder="0">
-              <app-custom-select width="140px" name="estimated_qty_unit" [(ngModel)]="formData.estimated_qty_unit" [options]="QTY_UNITS" placeholder="Unit"></app-custom-select>
-            </div>
-          </div>
-          <div class="form-group">
-            <label>Payment Method</label>
-            <app-custom-select name="payment_method" [(ngModel)]="formData.payment_method" [options]="PAYMENT_METHODS" placeholder="Select Method"></app-custom-select>
-          </div>
-          <div class="form-group">
-            <label>Validity Period</label>
-            <input type="text" class="input-premium" name="validity_period" [(ngModel)]="formData.validity_period" placeholder="e.g. 15 Days">
-          </div>
-        </div>
+            <section class="edm-card edm-rail-card">
+              <div class="edm-card-head">
+                <h3 class="edm-card-title">Deal Economics &amp; Quantity</h3>
+              </div>
 
-        <div *ngIf="submitError" class="error-banner" style="margin-top: 1.5rem;">
+              <div class="form-group">
+                <label class="edm-inline-label">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12h4l2-9 5 18 3-10h6"></path></svg>
+                  Trade Mode
+                </label>
+                <div class="edm-trade-mode-group">
+                  <button type="button" class="btn-toggle" [class.active]="formData.trade_mode === 'weight'" (click)="setTradeMode('weight')">
+                    <strong>By Weight</strong>
+                    <span>MT, KG, LBS</span>
+                  </button>
+                  <button type="button" class="btn-toggle" [class.active]="formData.trade_mode === 'unit'" (click)="setTradeMode('unit')">
+                    <strong>By Unit</strong>
+                    <span>Pieces, Pallets, Units</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="form-group mt-1">
+                <label>Master Deal Quantity</label>
+                <div class="input-with-unit">
+                  <input type="number" class="input-premium" name="estimated_qty" [(ngModel)]="formData.estimated_qty" min="0" placeholder="0">
+                  <app-custom-select width="122px" name="estimated_qty_unit" [(ngModel)]="formData.estimated_qty_unit" [options]="currentQtyUnits" placeholder="Unit"></app-custom-select>
+                </div>
+              </div>
+
+              <div class="form-group mt-1">
+                <label>
+                  <ng-container *ngIf="formData.trade_mode === 'weight'">Target Selling Rate (per {{ formData.estimated_qty_unit || 'MT' }})</ng-container>
+                  <ng-container *ngIf="formData.trade_mode !== 'weight'">Target Unit Price</ng-container>
+                </label>
+                <div class="input-with-currency">
+                  <input type="number" class="input-premium" name="target_price" [(ngModel)]="formData.target_price" min="0" step="0.01" placeholder="0.00">
+                  <app-custom-select width="110px" name="target_currency" [(ngModel)]="formData.target_currency" [options]="CURRENCIES" placeholder="Currency"></app-custom-select>
+                </div>
+              </div>
+
+              <div class="form-group mt-1">
+                <label>
+                  <ng-container *ngIf="formData.trade_mode === 'weight'">Est. Procurement Rate (per {{ formData.estimated_qty_unit || 'MT' }})</ng-container>
+                  <ng-container *ngIf="formData.trade_mode !== 'weight'">Est. Unit Cost</ng-container>
+                </label>
+                <div class="input-with-currency">
+                  <input type="number" class="input-premium" name="estimated_unit_cost" [(ngModel)]="formData.estimated_unit_cost" min="0" step="0.01" placeholder="0.00">
+                  <app-custom-select width="110px" name="unit_cost_currency" [(ngModel)]="formData.unit_cost_currency" [options]="CURRENCIES" placeholder="Currency"></app-custom-select>
+                </div>
+              </div>
+
+              <div class="form-grid mt-1" *ngIf="formData.trade_mode === 'weight'">
+                <div class="form-group">
+                  <label>Gross Weight ({{ formData.estimated_qty_unit || 'MT' }})</label>
+                  <input type="number" class="input-premium" name="gross_weight" [(ngModel)]="formData.gross_weight" min="0" placeholder="0">
+                </div>
+                <div class="form-group">
+                  <label>Net Weight ({{ formData.estimated_qty_unit || 'MT' }})</label>
+                  <input type="number" class="input-premium" name="net_weight" [(ngModel)]="formData.net_weight" min="0" placeholder="0">
+                </div>
+              </div>
+
+              <div class="form-group mt-1">
+                <label>Payment Method</label>
+                <app-custom-select name="payment_method" [(ngModel)]="formData.payment_method" [options]="PAYMENT_METHODS" placeholder="Select Method"></app-custom-select>
+              </div>
+            </section>
+
+            <!-- LIVE DEAL MARGIN PREVIEW -->
+            <section class="edm-margin-card" [class.negative]="liveGrossProfit < 0">
+              <div class="edm-margin-head">
+                <span>Live Deal Margin Preview</span>
+                <span class="edm-live-tag">LIVE</span>
+              </div>
+
+              <div class="edm-margin-row">
+                <span class="lbl">Total Selling Value</span>
+                <strong class="val sell">{{ liveSellingTotal | number:'1.0-2' }} {{ formData.target_currency || 'USD' }}</strong>
+              </div>
+
+              <div class="edm-margin-row">
+                <span class="lbl">Total Procurement Cost</span>
+                <strong class="val cost">{{ liveCostTotal | number:'1.0-2' }} {{ formData.unit_cost_currency || formData.target_currency || 'USD' }}</strong>
+              </div>
+
+              <div class="edm-margin-divider"></div>
+
+              <div class="edm-margin-profit-row">
+                <span class="lbl">Est. Gross Profit</span>
+                <div class="profit-right">
+                  <strong class="profit-val" [class.neg]="liveGrossProfit < 0">
+                    {{ liveGrossProfit >= 0 ? '+' : '' }}{{ liveGrossProfit | number:'1.0-2' }} {{ formData.target_currency || 'USD' }}
+                  </strong>
+                  <span class="edm-margin-pill" *ngIf="liveMarginPct !== null" [class.neg]="liveMarginPct < 0">
+                    {{ liveMarginPct >= 0 ? '+' : '' }}{{ liveMarginPct | number:'1.1-1' }}% Margin
+                  </span>
+                </div>
+              </div>
+
+              <div class="edm-margin-bar-track">
+                <div class="edm-margin-bar-fill" [class.neg]="liveGrossProfit < 0" [style.width.%]="liveMarginBarPct"></div>
+              </div>
+            </section>
+
+          </div>
+        </aside>
+
+        <div *ngIf="submitError" class="error-banner full-span">
           {{ submitError }}
         </div>
       </form>
     </div>
 
-    <!-- Footer -->
-    <div class="m-footer" style="flex-shrink: 0; padding: 1.25rem 2rem; border-top: 1px solid rgba(255, 255, 255, 0.05); display: flex; justify-content: space-between; align-items: center; gap: 1rem; background: rgba(0,0,0,0.2);">
-      <span style="font-size: 0.75rem; color: rgba(255,255,255,0.4);">Review your changes before saving.</span>
-      <div style="display: flex; gap: 0.75rem;">
-        <button class="btn-cancel" (click)="close.emit()" [disabled]="isSubmitting">Cancel</button>
-        <button class="btn-save" (click)="saveChanges()" [disabled]="isSubmitting || !formData.product_name">
+    <!-- STICKY FOOTER BAR -->
+    <footer class="edm-footer">
+      <div class="edm-footer-status">
+        <span class="edm-footer-dot" [class.active]="hasProperties(productSchema)"></span>
+        <span *ngIf="hasProperties(productSchema)">
+          HS {{ formData.hs_code }} schema active · {{ schemaFilledCount }}/{{ schemaTotalCount }} regulatory fields tracked
+        </span>
+        <span *ngIf="!hasProperties(productSchema)">
+          Review your deal configuration before saving.
+        </span>
+      </div>
+
+      <div class="edm-footer-actions">
+        <button type="button" class="btn-cancel" (click)="close.emit()" [disabled]="isSubmitting">Cancel</button>
+        <button type="submit" form="editDealForm" class="btn-save" [disabled]="isSubmitting || !formData.product_name">
           <span *ngIf="!isSubmitting">Save Changes</span>
-          <span *ngIf="isSubmitting" style="width: 18px; height: 18px; border: 2px solid rgba(255,255,255,0.25); border-top-color: #fff; border-radius: 50%; display: inline-block; animation: spin 0.75s linear infinite;"></span>
+          <span *ngIf="isSubmitting" class="edm-btn-spinner"></span>
         </button>
       </div>
-    </div>
+    </footer>
 
   </div>
 </div>

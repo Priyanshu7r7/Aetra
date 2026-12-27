@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Statutory Declaration of Nil Asbestos Content</title>
+<style>
+  @page { size: A4 portrait; margin: 0; }
+  @media print {
+    html, body { width: 210mm; height: 297mm; margin: 0; padding: 0; }
+    .a4-container { page-break-inside: avoid; }
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: #0f172a;
+    font-size: 7.2pt;
+    line-height: 1.3;
+    background: #ffffff;
+    -webkit-font-smoothing: antialiased;
+  }
+  
+  .a4-container {
+    width: 210mm;
+    min-height: 297mm;
+    max-height: 297mm;
+    margin: 0 auto;
+    background: #ffffff; 
+    position: relative; 
+    box-sizing: border-box; 
+    padding: 8mm 12mm 7mm 12mm;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  
+  .watermarked::after {
+    content: "DRAFT";
+    position: absolute; 
+    top: 50%; 
+    left: 50%; 
+    transform: translate(-50%, -50%) rotate(-45deg); 
+    font-size: 13rem; 
+    font-weight: 950; 
+    color: rgba(0, 0, 0, 0.035); 
+    pointer-events: none; 
+    white-space: nowrap; 
+    letter-spacing: 0.1em; 
+    z-index: 100;
+  }
+
+  /* Header & Letterhead */
+  .letterhead-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 2px solid #0f172a;
+    padding-bottom: 5px;
+    margin-bottom: 5px;
+  }
+  .firm-logo {
+    max-height: 40px;
+    max-width: 140px;
+    object-fit: contain;
+  }
+  .firm-meta {
+    text-align: right;
+  }
+  .firm-name {
+    font-size: 11pt;
+    font-weight: 800;
+    color: #0f172a;
+    letter-spacing: -0.02em;
+    text-transform: uppercase;
+  }
+  .firm-sub {
+    font-size: 6.8pt;
+    color: #475569;
+  }
+
+  /* Document Title & Meta Box */
+  .doc-title-box {
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-left: 4px solid #047857;
+    padding: 6px 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+  .doc-heading-title {
+    font-size: 9.5pt;
+    font-weight: 900;
+    color: #065f46;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+  .doc-heading-sub {
+    font-size: 6.5pt;
+    color: #334155;
+    margin-top: 1px;
+  }
+  .doc-meta-right {
+    text-align: right;
+  }
+  .doc-meta-badge {
+    display: inline-block;
+    padding: 2px 7px;
+    background: #047857;
+    color: #ffffff;
+    font-weight: 800;
+    font-size: 6.5pt;
+    border-radius: 3px;
+    letter-spacing: 0.05em;
+  }
+  .doc-meta-num {
+    font-size: 7.2pt;
+    font-weight: 700;
+    color: #0f172a;
+    margin-top: 2px;
+  }
+
+  /* Two-column Party Box */
+  .party-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .party-card {
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    padding: 5px 8px;
+    border-radius: 2px;
+  }
+  .party-label {
+    font-size: 6.2pt;
+    font-weight: 800;
+    color: #475569;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    border-bottom: 1px solid #e2e8f0;
+    padding-bottom: 2px;
+    margin-bottom: 3px;
+  }
+  .party-name {
+    font-size: 8pt;
+    font-weight: 800;
+    color: #0f172a;
+  }
+  .party-address {
+    font-size: 6.8pt;
+    color: #334155;
+    margin-top: 2px;
+    line-height: 1.25;
+  }
+
+  /* 4-column Consignment Particulars Grid */
+  .details-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    padding: 5px 8px;
+    margin-bottom: 6px;
+    border-radius: 2px;
+  }
+  .detail-item {
+    font-size: 6.5pt;
+  }
+  .detail-label {
+    color: #64748b;
+    font-size: 5.8pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+  .detail-val {
+    color: #0f172a;
+    font-weight: 700;
+    font-size: 7pt;
+  }
+
+  /* Prohibited Minerals Schedule Table */
+  .minerals-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 6px;
+    font-size: 6.5pt;
+  }
+  .minerals-table th {
+    background: #f1f5f9;
+    color: #334155;
+    font-weight: 800;
+    text-align: left;
+    padding: 3px 6px;
+    border: 1px solid #cbd5e1;
+    font-size: 6pt;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .minerals-table td {
+    padding: 2.5px 6px;
+    border: 1px solid #e2e8f0;
+    color: #0f172a;
+  }
+  .minerals-table tr:nth-child(even) {
+    background: #fafafa;
+  }
+  .status-badge-nil {
+    display: inline-block;
+    padding: 1px 5px;
+    background: #dcfce7;
+    color: #15803d;
+    font-weight: 800;
+    border-radius: 2px;
+    font-size: 6pt;
+    border: 1px solid #86efac;
+  }
+
+  /* Statutory Declaration Clauses Box */
+  .statutory-box {
+    border: 1px solid #059669;
+    background: #f0fdf4;
+    padding: 6px 10px;
+    border-radius: 3px;
+    margin-bottom: 6px;
+  }
+  .statutory-heading {
+    font-size: 7.2pt;
+    font-weight: 800;
+    color: #065f46;
+    margin-bottom: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .statutory-clause {
+    font-size: 6.5pt;
+    line-height: 1.35;
+    color: #064e3b;
+    margin-bottom: 3px;
+  }
+  .statutory-clause strong {
+    color: #047857;
+  }
+
+  /* Container Table */
+  .containers-box {
+    margin-bottom: 6px;
+  }
+  .section-label {
+    font-size: 6.2pt;
+    font-weight: 800;
+    color: #475569;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 2px;
+  }
+  .container-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 6.5pt;
+  }
+  .container-table th {
+    background: #f8fafc;
+    color: #475569;
+    font-weight: 800;
+    text-align: left;
+    padding: 3px 6px;
+    border: 1px solid #cbd5e1;
+    font-size: 5.8pt;
+    text-transform: uppercase;
+  }
+  .container-table td {
+    padding: 2.5px 6px;
+    border: 1px solid #cbd5e1;
+    color: #0f172a;
+  }
+
+  /* Signature & Execution Footer */
+  .footer-grid {
+    display: grid;
+    grid-template-columns: 1.2fr 0.8fr;
+    gap: 10px;
+    border-top: 1px solid #cbd5e1;
+    padding-top: 6px;
+  }
+  .legal-disclaimer {
+    font-size: 5.8pt;
+    color: #64748b;
+    line-height: 1.25;
+  }
+  .signature-box {
+    border: 1px dashed #cbd5e1;
+    padding: 6px 10px;
+    background: #ffffff;
+    text-align: right;
+    position: relative;
+    border-radius: 2px;
+  }
+  .gate-auth-media {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    min-height: 36px;
+    margin-bottom: 4px;
+  }
+  .sig-img {
+    max-height: 30px;
+    max-width: 110px;
+    object-fit: contain;
+    display: block;
+  }
+  .stamp-img {
+    max-height: 36px;
+    max-width: 72px;
+    opacity: 0.88;
+    object-fit: contain;
+  }
+  .sig-title {
+    font-size: 6.5pt;
+    font-weight: 800;
+    color: #0f172a;
+    border-top: 1px solid #e2e8f0;
+    padding-top: 2px;
+  }
+  .sig-sub {
+    font-size: 5.8pt;
+    color: #64748b;
+  }
+</style>
+</head>
+<body>
+
+<div class="a4-container {{if eq .Status "DRAFT"}}watermarked{{end}}">
+
+  <div>
+    <!-- 1. Exporter Letterhead -->
+    <div class="letterhead-bar">
+      <div>
+        {{if .D.firm_logo_path}}
+          <img src="{{.D.firm_logo_path}}" class="firm-logo" alt="Logo" />
+        {{else}}
+          <div class="firm-name">{{.D.shipper_name}}</div>
+          <div class="firm-sub">{{.D.shipper_address}}</div>
+        {{end}}
+      </div>
+      <div class="firm-meta">
+        <div class="firm-name">{{.D.shipper_name}}</div>
+        <div class="firm-sub">{{.D.shipper_address}}</div>
+        {{if .D.shipper_tax_id}}<div class="firm-sub">Tax ID / IEC: <strong>{{.D.shipper_tax_id}}</strong></div>{{end}}
+        {{if .D.shipper_phone}}<div class="firm-sub">Tel: {{.D.shipper_phone}} | {{.D.shipper_email}}</div>{{end}}
+      </div>
+    </div>
+
+    <!-- 2. Document Title Banner -->
+    <div class="doc-title-box">
+      <div>
+        <div class="doc-heading-title">{{.D.doc_title}}</div>
+        <div class="doc-heading-sub">{{.D.doc_subtitle}}</div>
+      </div>
+      <div class="doc-meta-right">
+        <span class="doc-meta-badge">{{if .D.badge_label}}{{.D.badge_label}}{{else}}ABF REG 4C COMPLIANT{{end}}</span>
+        <div class="doc-meta-num">{{.DocNumber}}</div>
+        <div style="font-size: 6pt; color: #64748b;">Date: {{.D.date}}</div>
+      </div>
+    </div>
+
+    <!-- 3. Consignor & Consignee Grid -->
+    <div class="party-grid">
+      <div class="party-card">
+        <div class="party-label">Declarant / Exporter / Manufacturer</div>
+        <div class="party-name">{{.D.shipper_name}}</div>
+        <div class="party-address">{{.D.shipper_address}}</div>
+        <div style="font-size: 6pt; color: #475569; margin-top: 3px;">
+          Role: <strong>{{.D.declarant_role}}</strong>
+        </div>
+      </div>
+      <div class="party-card">
+        <div class="party-label">Consignee / Importer / Notify Party</div>
+        <div class="party-name">{{.D.consignee_name}}</div>
+        <div class="party-address">{{.D.consignee_address}}</div>
+        <div style="font-size: 6pt; color: #475569; margin-top: 3px;">
+          Destination: <strong>{{.D.destination_country}}</strong>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. Consignment & Logistics Particulars -->
+    <div class="details-grid">
+      <div class="detail-item">
+        <div class="detail-label">Commercial Invoice Ref</div>
+        <div class="detail-val">{{.D.invoice_number}}</div>
+      </div>
+      <div class="detail-item">
+        <div class="detail-label">Bill of Lading / AWB No</div>
+        <div class="detail-val">{{.D.bl_number}}</div>
+      </div>
+      <div class="detail-item">
+        <div class="detail-label">Vessel / Aircraft & Voyage</div>
+        <div class="detail-val">{{.D.vessel_name}} {{if .D.voyage_number}}/ {{.D.voyage_number}}{{end}}</div>
+      </div>
+      <div class="detail-item">
+        <div class="detail-label">Port of Loading</div>
+        <div class="detail-val">{{.D.port_of_loading}}</div>
+      </div>
+      <div class="detail-item">
+        <div class="detail-label">Port of Discharge</div>
+        <div class="detail-val">{{.D.port_of_discharge}}</div>
+      </div>
+      <div class="detail-item">
+        <div class="detail-label">Commodity & Description</div>
+        <div class="detail-val">{{.D.product_name}}</div>
+      </div>
+      <div class="detail-item">
+        <div class="detail-label">Harmonized Tariff (HS Code)</div>
+        <div class="detail-val">{{.D.hs_code}}</div>
+      </div>
+      <div class="detail-item">
+        <div class="detail-label">Total Packages & Weights</div>
+        <div class="detail-val">{{.D.total_packages}} Pkgs | GW: {{.D.gross_weight}}</div>
+      </div>
+    </div>
+
+    <!-- 5. Statutory Declaration Box -->
+    <div class="statutory-box">
+      <div class="statutory-heading">
+        <span>Statutory Declaration of Nil Asbestos Content</span>
+        <span style="font-size: 6pt; font-weight: 700; color: #047857;">{{if .D.zero_badge}}{{.D.zero_badge}}{{else}}ZERO TOLERANCE (0.00%) ENFORCED{{end}}</span>
+      </div>
+      <div class="statutory-clause">
+        {{if .D.clause_1_text}}{{.D.clause_1_text}}{{else}}<strong>1. NORM OF ZERO TOLERANCE:</strong> We, <strong>{{.D.shipper_name}}</strong>, hereby certify under penalty of perjury and international trade law that the goods itemized above, including all raw materials, components, gaskets, friction materials, spare parts, thermal insulation, and securing materials, contain <strong>ZERO (0.00%) ASBESTOS</strong> or Asbestos-Containing Materials (ACM).{{end}}
+      </div>
+      <div class="statutory-clause">
+        {{if .D.clause_2_text}}{{.D.clause_2_text}}{{else}}<strong>2. EXCLUSION OF PROHIBITED SILICATES:</strong> The consignment has been manufactured, assembled, and packed strictly without the use of any of the six prohibited mineral fiber types listed in the Schedule below, pursuant to Regulation 4C of the Australian Customs (Prohibited Imports) Regulations 1956 and equivalent international environmental directives.{{end}}
+      </div>
+      <div class="statutory-clause">
+        {{if .D.clause_3_text}}{{.D.clause_3_text}}{{else}}<strong>3. PACKAGING &amp; DUNNAGE WARRANTY:</strong> We further warrant that all crates, wooden pallets, plastic wrapping, thermal dunnage, and lining materials used in this consignment are 100% free from synthetic mineral fibers and asbestos contamination.{{end}}
+      </div>
+      <div class="statutory-clause">
+        {{if .D.clause_4_text}}{{.D.clause_4_text}}{{else}}<strong>4. BORDER INTERVENTION ACCEPTANCE:</strong> We acknowledge that destination border authorities (including the {{.D.customs_authority}}) enforce zero-tolerance border inspections and that this consignment is subject to random sample testing at our or the importer's expense.{{end}}
+      </div>
+    </div>
+
+    <!-- 6. Prohibited Minerals Schedule -->
+    <div style="margin-bottom: 6px;">
+      <div class="section-label">{{if .D.schedule_title}}{{.D.schedule_title}}{{else}}Statutory Schedule of Prohibited Asbestos Minerals (ABF Reg 4C){{end}}</div>
+      <table class="minerals-table">
+        <thead>
+          <tr>
+            <th style="width: 28%;">Mineral Silicate Classification</th>
+            <th style="width: 28%;">Common Industrial Name</th>
+            <th style="width: 26%;">Chemical Abstracts Service (CAS)</th>
+            <th style="width: 18%; text-align: center;">Verified Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .D.prohibited_minerals}}
+          <tr>
+            <td><strong>{{.Name}}</strong></td>
+            <td>{{.Common}}</td>
+            <td><code>{{.CasNumber}}</code></td>
+            <td style="text-align: center;"><span class="status-badge-nil">{{if .Status}}{{.Status}}{{else}}NIL (0.00%){{end}}</span></td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- 7. Container Identification -->
+    <div class="containers-box">
+      <div class="section-label">Container & Cargo Securing Identification</div>
+      <table class="container-table">
+        <thead>
+          <tr>
+            <th style="width: 8%;">Item</th>
+            <th style="width: 28%;">Container Number</th>
+            <th style="width: 24%;">Seal Number</th>
+            <th style="width: 25%;">Container / Equipment Type</th>
+            <th style="width: 15%; text-align: right;">Packages</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .D.containers}}
+          <tr>
+            <td>{{.Index}}</td>
+            <td><strong>{{.ContainerNumber}}</strong></td>
+            <td>{{.SealNumber}}</td>
+            <td>{{.ContainerType}}</td>
+            <td style="text-align: right;">{{.PackageCount}} {{.PackageType}}</td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- 8. Testing / Due Diligence Reference -->
+    <div style="background: #f8fafc; border: 1px solid #cbd5e1; padding: 4px 8px; border-radius: 2px; margin-bottom: 6px; font-size: 6.2pt; color: #475569;">
+      <strong>Testing / Due Diligence Verification:</strong> {{.D.test_report_number}} | Quality System: <strong>{{.D.testing_laboratory}}</strong>
+    </div>
+
+  </div>
+
+  <!-- 9. Execution & Signatory Footer -->
+  <div class="footer-grid">
+    <div class="legal-disclaimer">
+      <strong>STATUTORY JURISDICTION & GOVERNING LAW:</strong><br>
+      This document constitutes a binding statutory declaration for international customs clearance and banking negotiation under ICC UCP 600 Art. 14. Any false, misleading, or fraudulent declaration of asbestos content constitutes a federal offense under the Customs Act 1901 (Cth) Section 233 and international maritime commercial codes.
+      <div style="margin-top: 3px; font-size: 5.5pt; color: #94a3b8;">
+        Document Ref: {{.DocNumber}} • System Verification Hash: <code>{{.D.verification_hash}}</code> • Revoxim Trade OS
+      </div>
+    </div>
+    <div class="signature-box">
+      <div class="gate-auth-media">
+        <div>{{if .D.firm_signature_path}}<img src="{{.D.firm_signature_path}}" class="sig-img" alt="Signature" />{{end}}</div>
+        <div>{{if .D.firm_stamp_path}}<img src="{{.D.firm_stamp_path}}" class="stamp-img" alt="Stamp" />{{end}}</div>
+      </div>
+      <div class="sig-title">{{.D.signatory_name}}</div>
+      <div class="sig-sub">{{.D.signatory_title}}</div>
+      <div class="sig-sub">For and on behalf of <strong>{{.D.firm_name}}</strong></div>
+      <div class="sig-sub">Date of Execution: {{.D.signature_date}}</div>
+    </div>
+  </div>
+
+</div>
+
+</body>
+</html>

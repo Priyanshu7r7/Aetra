@@ -1,0 +1,2 @@
+ALTER TABLE firm_profiles ADD COLUMN email VARCHAR(255) DEFAULT '';
+ALTER TABLE firm_profiles ADD COLUMN phone VARCHAR(255) DEFAULT '';

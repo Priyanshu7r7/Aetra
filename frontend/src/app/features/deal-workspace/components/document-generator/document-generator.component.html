@@ -18,10 +18,17 @@
   </header>
 
   <main class="page-content">
-    
+    <div *ngIf="firmProfile?.has_pending_bank_change" style="margin-bottom: 1rem; padding: 10px 14px; border-radius: 10px; background: rgba(99,102,241,0.12); border: 1px solid rgba(99,102,241,0.35); color: var(--text-primary); display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; font-size:0.82rem;">
+      <span>⏳ <strong>Pending Bank Update:</strong> PDFs continue using your verified bank account until the pending change is approved.</span>
+      <a routerLink="/firm/approvals" style="color:#818cf8;font-weight:700;text-decoration:none;">Review in Approvals →</a>
+    </div>
+    <div *ngIf="firmProfile?.bank_changed_unacked" style="margin-bottom: 1rem; padding: 10px 14px; border-radius: 10px; background: rgba(245,158,11,0.14); border: 1px solid rgba(245,158,11,0.45); color: #f59e0b; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; font-size:0.82rem;">
+      <span>⚠️ <strong>Bank Details Recently Changed:</strong> Verify bank coordinates on PDF previews. Outbound document emailing is paused until acknowledged or reverted in Firm Profile.</span>
+      <a routerLink="/firm/profile" style="color:#fbbf24;font-weight:700;text-decoration:none;">Open Firm Profile →</a>
+    </div>
 
     <!-- Filter Segmented Control -->
-    <div class="studio-filters-row" style="margin-top: 1rem;">
+    <div class="studio-filters-row" style="margin-bottom: 2rem;">
       <div class="studio-segmented-control">
         <button class="filter-tab" [class.active]="currentFilter === 'all'" (click)="setFilter('all')">All</button>
         <button class="filter-tab" [class.active]="currentFilter === 'generated'" (click)="setFilter('generated')">Generated</button>
@@ -30,14 +37,261 @@
       </div>
     </div>
 
-    <div class="vault-grid">
-      <div *ngFor="let docDef of getFilteredDocsForPhase()" class="doc-card new-redesign">
+    <!-- HIERARCHICAL VAULT -->
+    
+    <!-- MASTER DEAL DOCUMENTS SECTION -->
+    <div class="shipment-vault-section" *ngIf="masterDocs.length > 0">
+      <div class="shipment-vault-header">
+        <h2 class="shipment-vault-title">MASTER DEAL DOCUMENTS</h2>
+        <p class="shipment-vault-subtitle">Documents that govern the entire trade lifecycle</p>
+      </div>
+      
+      <ng-container *ngFor="let phaseId of getMasterPhaseIds()">
+        <ng-container *ngIf="getMasterDocsForPhase(phaseId) as phaseDocs">
+          <div class="phase-swimlane" [id]="'phase-swimlane-' + phaseId" *ngIf="phaseDocs.length > 0 || shouldShowPhase2Urc(phaseId) || isPhase7DirectHandover(phaseId) || isPhase7SplitTt(phaseId)">
+            <div class="phase-swimlane-header">
+              <div class="swimlane-title-row">
+                <div class="swimlane-phase-badge">Phase {{ phaseId }}</div>
+                <h3 class="swimlane-title">{{ getPhaseName(phaseId) }}</h3>
+                <span class="swimlane-status" [ngClass]="calculatePhaseStatus(phaseId)">
+                  {{ getPhaseStatusText(phaseId) }}
+                </span>
+              </div>
+              <p class="swimlane-guidance">{{ getPhaseGuidance(phaseId) }}</p>
+            </div>
+
+            <!-- Phase 5 Seller Title Alert Banner for Split TT -->
+            <div class="seller-title-alert-banner" *ngIf="phaseId === 5 && isSplitTtDeal()" style="margin: 0 0 16px 0;">
+              <div class="alert-icon">🛡️</div>
+              <div class="alert-content">
+                <span class="alert-title">SELLER TITLE PROTECTION (Split TT Deal — {{ 100 - (product.payment_deposit_percent ?? 100) }}% Balance Due)</span>
+                <p class="alert-desc">
+                  Under international maritime law (Hague-Visby / Pomerene Act), ocean carriers deliver cargo against the original negotiable Bill of Lading. 
+                  <strong>Do NOT surrender the original negotiable B/L or authorize Telex Release yet!</strong> 
+                  Send ONLY a watermarked <em>"NON-NEGOTIABLE COPY"</em> to the buyer. Hold the original B/L as payment collateral until the remaining {{ 100 - (product.payment_deposit_percent ?? 100) }}% balance wire is confirmed in Phase 7.
+                </p>
+              </div>
+            </div>
+
+            <div class="vault-grid" *ngIf="phaseDocs.length > 0">
+              <ng-container *ngFor="let docDef of phaseDocs; trackBy: trackByDocDefKey">
+                <ng-container *ngTemplateOutlet="docCardTemplate; context:{docDef: docDef}"></ng-container>
+              </ng-container>
+            </div>
+
+            <!-- ICC URC 522 Compliance & Collecting Bank Card in Document Studio -->
+            <div class="urc522-studio-card" *ngIf="shouldShowPhase2Urc(phaseId)">
+              <div class="urc-top-row">
+                <div class="urc-badge-pill">
+                  <span class="urc-icon">⚖️</span>
+                  <span class="urc-label">ICC URC 522 Standard</span>
+                </div>
+                <div class="urc-quick-links">
+                  <button type="button" class="btn-text-action" (click)="goToDealStage(2)">
+                    Open in Deal Workspace ↗
+                  </button>
+                </div>
+              </div>
+
+              <div class="urc-content-block">
+                <h4 class="urc-heading">No Pre-Shipment Bank Documents Required for {{ product.payment_method }}</h4>
+                <p class="urc-explanation">
+                  Under ICC Uniform Rules for Collections (URC 522), collection orders and Bills of Exchange are submitted to the bank 
+                  <strong>after shipment</strong> alongside original transport documents (Bill of Lading). In Phase 2, sales terms 
+                  are agreed upon and the buyer's destination collecting bank is nominated.
+                </p>
+
+                <!-- Collecting Bank Recorded State -->
+                <div class="collecting-bank-showcase" *ngIf="product.bank_name; else emptyBankPrompt">
+                  <div class="bank-card-header">
+                    <div class="bank-title-area">
+                      <span class="bank-chip">🏛️ Nominated Destination Bank</span>
+                      <h5 class="bank-display-name">
+                        {{ product.bank_name }}
+                        <span class="bank-branch" *ngIf="product.collecting_bank_branch">({{ product.collecting_bank_branch }})</span>
+                      </h5>
+                    </div>
+                    <button class="btn-studio-edit-bank" (click)="openCollectingBankModal()">
+                      ✏️ Edit Bank Details
+                    </button>
+                  </div>
+
+                  <div class="bank-meta-grid">
+                    <div class="meta-item">
+                      <span class="meta-label">SWIFT / BIC</span>
+                      <span class="meta-val mono">{{ product.bank_swift || '—' }}</span>
+                    </div>
+                    <div class="meta-item">
+                      <span class="meta-label">Payment Tenor</span>
+                      <span class="meta-val">{{ product.payment_tenor || (product.payment_method === 'DA' ? 'Usance Credit' : 'At Sight') }}</span>
+                    </div>
+                    <div class="meta-item full-width" *ngIf="product.collecting_bank_address">
+                      <span class="meta-label">Bank Address / Destination City</span>
+                      <span class="meta-val">{{ product.collecting_bank_address }}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Empty Collecting Bank Prompt State -->
+                <ng-template #emptyBankPrompt>
+                  <div class="collecting-bank-empty-banner">
+                    <div class="empty-banner-info">
+                      <div class="empty-icon-circle">🏛️</div>
+                      <div>
+                        <div class="empty-title">Buyer Collecting Bank Not Recorded</div>
+                        <div class="empty-desc">To submit collection orders under URC 522 in Phase 7, record the buyer's destination bank.</div>
+                      </div>
+                    </div>
+                    <button class="btn-studio-add-bank" (click)="openCollectingBankModal()">
+                      + Enter Collecting Bank Details
+                    </button>
+                  </div>
+                </ng-template>
+
+                <!-- Phase 7 Upcoming Pipeline Indicator -->
+                <div class="phase7-preview-box">
+                  <div class="preview-text">
+                    <span class="preview-tag">Phase 7 Pipeline</span>
+                    <span>When shipment is completed, <strong>Bank Collection Order (Cover Letter)</strong> and <strong>{{ product.payment_method === 'DP' ? 'Sight Bill of Exchange' : 'Usance Bill of Exchange' }}</strong> will be auto-generated in Phase 7.</span>
+                  </div>
+                  <button type="button" class="btn-jump-phase" (click)="scrollToPhase(7)">
+                    Jump to Phase 7 Collection Docs ↓
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Direct Courier Handover for Phase 7 TT Advance in Document Studio (100% Advance) -->
+            <div class="urc522-studio-card tt-courier-card" *ngIf="isPhase7DirectHandover(phaseId)">
+              <div class="urc-top-row">
+                <div class="urc-badge-pill courier">
+                  <span class="urc-icon">📦</span>
+                  <span class="urc-label">Direct Handover (100% TT Advance)</span>
+                </div>
+              </div>
+              <div class="urc-content-block">
+                <h4 class="urc-heading">Direct Courier Handover to Buyer</h4>
+                <p class="urc-explanation">
+                  Since 100% advance wire payment was settled in Phase 2, commercial documents and original Bill of Lading are dispatched directly to the buyer via international courier (DHL/FedEx) without banking collection fees.
+                </p>
+              </div>
+            </div>
+
+            <!-- Split TT Title Shield & Balance Settlement Card in Document Studio -->
+            <div class="urc522-studio-card split-tt-card" *ngIf="isPhase7SplitTt(phaseId)" style="border-color: rgba(245, 158, 11, 0.35);">
+              <div class="urc-top-row">
+                <div class="urc-badge-pill title-protection-badge">
+                  <span class="urc-icon">🛡️</span>
+                  <span class="urc-label">Split TT Title Shield ({{ 100 - (product.payment_deposit_percent ?? 100) }}% Balance Due)</span>
+                </div>
+                <div class="urc-quick-links">
+                  <button type="button" class="btn-text-action" (click)="goToDealStage(7)">
+                    Open in Deal Workspace ↗
+                  </button>
+                </div>
+              </div>
+              <div class="urc-content-block">
+                <h4 class="urc-heading">Part 2 Balance Settlement & Title Release</h4>
+                <p class="urc-explanation">
+                  Initial {{ product.payment_deposit_percent }}% advance deposit was verified in Phase 2. The remaining <strong>{{ 100 - (product.payment_deposit_percent ?? 100) }}% balance</strong> is payable against the non-negotiable B/L copy.
+                  Upload the buyer's <strong>Balance Wire Receipt (MT103)</strong> below for AI verification. Retain original Bill of Lading / Telex Release until payment is confirmed in your bank account.
+                </p>
+              </div>
+            </div>
+          </div>
+        </ng-container>
+      </ng-container>
+    </div>
+
+    <!-- SHIPMENT SUB-VAULTS TABS -->
+    <div *ngIf="shipmentDocSets.length > 0" class="shipment-tabs-container" style="margin-top: 3rem; margin-bottom: 1rem; border-bottom: 1px solid rgba(255, 255, 255, 0.1); display: flex; gap: 1rem;">
+      <button *ngFor="let set of shipmentDocSets; let i = index" 
+              (click)="onSelectShipmentTab(set.shipment.id)"
+              [style.color]="selectedShipmentTab === set.shipment.id ? '#60a5fa' : '#94a3b8'"
+              [style.border-bottom]="selectedShipmentTab === set.shipment.id ? '2px solid #60a5fa' : '2px solid transparent'"
+              style="padding: 0.75rem 1.5rem; background: none; border: none; font-weight: 500; cursor: pointer; transition: all 0.2s; font-size: 0.9rem;">
+        📦 SHIPMENT {{ i + 1 }}
+      </button>
+    </div>
+
+    <!-- SHIPMENT SUB-VAULTS SECTION -->
+    <ng-container *ngFor="let set of shipmentDocSets; let i = index">
+      <div class="shipment-vault-section" *ngIf="selectedShipmentTab === set.shipment.id">
+        <div class="shipment-vault-header shipment-tier">
+          <h2 class="shipment-vault-title">📦 SHIPMENT {{ i + 1 }}</h2>
+          <p class="shipment-vault-subtitle">{{ set.shipment.quantity | number }} {{ set.shipment.unit }} — Vessel: {{ set.shipment.vessel_name || 'TBA' }}</p>
+        </div>
+
+      <ng-container *ngFor="let phaseId of getShipmentPhaseIds()">
+        <ng-container *ngIf="getShipmentDocsForPhase(set.docs, phaseId) as phaseDocs">
+          <div class="phase-swimlane" [id]="'phase-swimlane-' + phaseId + '-ship-' + set.shipment.id" *ngIf="phaseDocs.length > 0 || isPhase7DirectHandover(phaseId) || isPhase7SplitTt(phaseId)">
+            <div class="phase-swimlane-header">
+              <div class="swimlane-title-row">
+                <div class="swimlane-phase-badge">Phase {{ phaseId }}</div>
+                <h3 class="swimlane-title">{{ getPhaseName(phaseId) }}</h3>
+                <span class="swimlane-status" [ngClass]="calculatePhaseStatus(phaseId)">
+                  {{ getPhaseStatusText(phaseId) }}
+                </span>
+              </div>
+            </div>
+            <div class="vault-grid" *ngIf="phaseDocs.length > 0">
+              <ng-container *ngFor="let docDef of phaseDocs; trackBy: trackByDocDefKey">
+                <ng-container *ngTemplateOutlet="docCardTemplate; context:{docDef: docDef}"></ng-container>
+              </ng-container>
+            </div>
+
+            <!-- Direct Courier Handover for Phase 7 TT Advance in Shipment Vault -->
+            <div class="urc522-studio-card tt-courier-card" *ngIf="isPhase7DirectHandover(phaseId)">
+              <div class="urc-top-row">
+                <div class="urc-badge-pill courier">
+                  <span class="urc-icon">📦</span>
+                  <span class="urc-label">Direct Handover (TT Advance)</span>
+                </div>
+              </div>
+              <div class="urc-content-block">
+                <h4 class="urc-heading">Direct Courier Handover to Buyer</h4>
+                <p class="urc-explanation">
+                  Since 100% advance wire payment was settled in Phase 2, commercial documents and original Bill of Lading are dispatched directly to the buyer via international courier (DHL/FedEx) without banking collection fees.
+                </p>
+              </div>
+            </div>
+
+            <!-- Split TT Title Shield & Balance Settlement Card in Shipment Vault -->
+            <div class="urc522-studio-card split-tt-card" *ngIf="isPhase7SplitTt(phaseId)" style="border-color: rgba(245, 158, 11, 0.35);">
+              <div class="urc-top-row">
+                <div class="urc-badge-pill title-protection-badge">
+                  <span class="urc-icon">🛡️</span>
+                  <span class="urc-label">Split TT Title Shield ({{ 100 - (product.payment_deposit_percent ?? 100) }}% Balance Due)</span>
+                </div>
+                <div class="urc-quick-links">
+                  <button type="button" class="btn-text-action" (click)="goToDealStage(7)">
+                    Open in Deal Workspace ↗
+                  </button>
+                </div>
+              </div>
+              <div class="urc-content-block">
+                <h4 class="urc-heading">Part 2 Balance Settlement &amp; Title Release</h4>
+                <p class="urc-explanation">
+                  Initial {{ product.payment_deposit_percent }}% advance deposit was verified in Phase 2. The remaining <strong>{{ 100 - (product.payment_deposit_percent ?? 100) }}% balance</strong> is payable against the non-negotiable B/L copy.
+                  Upload the buyer's <strong>Balance Wire Receipt (MT103)</strong> below for AI verification. Retain original Bill of Lading / Telex Release until payment is confirmed in your bank account.
+                </p>
+              </div>
+            </div>
+          </div>
+        </ng-container>
+      </ng-container>
+    </div>
+    </ng-container>
+
+    <!-- DOC CARD TEMPLATE (REUSABLE) -->
+    <ng-template #docCardTemplate let-docDef="docDef">
+      <div class="doc-card new-redesign" [class.ai-scanning-mode]="docDef.vaultDoc?.id && isExtracting[docDef.vaultDoc.id]">
         <div class="doc-card-top-row">
           <div class="doc-icon" [innerHTML]="getDocSvg(docDef)"></div>
           <div style="display: flex; gap: 0.75rem; align-items: center; margin-left: auto;">
-            <div class="readiness-badge" *ngIf="docDef.type === 'generated' && readinessScores[docDef.docType]" style="display: flex; align-items: center; gap: 0.3rem; font-size: 0.75rem; color: #64748b; font-weight: 500; background: #f1f5f9; padding: 2px 8px; border-radius: 12px;">
-              <div [style.background-color]="getScoreColor(docDef.docType)" style="width: 8px; height: 8px; border-radius: 50%;"></div>
-              {{ getScore(docDef.docType) }}% ready
+            <div class="readiness-badge clickable-badge" *ngIf="docDef.type === 'generated' && hasReadinessScore(docDef.docType, docDef._shipmentId)" (click)="openReadinessModal(docDef.docType, docDef._shipmentId); $event.stopPropagation()" style="display: flex; align-items: center; gap: 0.3rem; font-size: 0.75rem; color: #64748b; font-weight: 500; background: #f1f5f9; padding: 2px 8px; border-radius: 12px; cursor: pointer;" title="Click to view Document Readiness details">
+              <div [style.background-color]="getScoreColor(docDef.docType, docDef._shipmentId)" style="width: 8px; height: 8px; border-radius: 50%;"></div>
+              {{ getScore(docDef.docType, docDef._shipmentId) }}% ready
             </div>
             <div class="doc-badge" [ngClass]="docDef.uiStatus?.class">{{ docDef.uiStatus?.text }}</div>
           </div>
@@ -55,11 +309,23 @@
               </div>
             </div>
           </div>
-          <div class="doc-number" *ngIf="docDef.statusInfo?.doc?.doc_number" style="display: flex; align-items: center; gap: 0.5rem;">
-            {{ docDef.statusInfo.doc.doc_number }}
-            <span *ngIf="docDef.statusInfo.doc.status === 'draft' || !docDef.statusInfo.doc.status" class="version-pill draft">v{{ docDef.statusInfo.doc.version || 1 }}</span>
-            <span *ngIf="(docDef.statusInfo.doc.status || '').toLowerCase() === 'finalized' || (docDef.statusInfo.doc.status || '').toLowerCase() === 'final'" class="version-pill finalized">v{{ docDef.statusInfo.doc.version || 1 }}</span>
-            <span *ngIf="docDef.statusInfo.doc.status === 'superseded'" class="version-text superseded">v{{ docDef.statusInfo.doc.version || 1 }}</span>
+          <div class="doc-number" *ngIf="docDef.statusInfo?.doc?.doc_number || ['pending', 'returned', 'rejected', 'voided_stale'].includes((docDef.statusInfo?.doc?.approval_status || '').toLowerCase())" style="display: flex; align-items: center; flex-wrap: wrap; gap: 0.45rem;">
+            <ng-container *ngIf="docDef.statusInfo?.doc?.doc_number">
+              {{ docDef.statusInfo.doc.doc_number }}
+              <span *ngIf="docDef.statusInfo.doc.status === 'draft' || !docDef.statusInfo.doc.status" class="version-pill draft">v{{ docDef.statusInfo.doc.version || 1 }}</span>
+              <span *ngIf="(docDef.statusInfo.doc.status || '').toLowerCase() === 'finalized' || (docDef.statusInfo.doc.status || '').toLowerCase() === 'final'" class="version-pill finalized">v{{ docDef.statusInfo.doc.version || 1 }}</span>
+              <span *ngIf="docDef.statusInfo.doc.status === 'superseded'" class="version-text superseded">v{{ docDef.statusInfo.doc.version || 1 }}</span>
+            </ng-container>
+            <a *ngIf="['pending', 'returned', 'rejected', 'voided_stale'].includes((docDef.statusInfo?.doc?.approval_status || '').toLowerCase())"
+               routerLink="/firm/approvals"
+               class="approval-pill"
+               [ngClass]="'ap-' + (docDef.statusInfo.doc.approval_status || '').toLowerCase()"
+               (click)="$event.stopPropagation()">
+              {{ (docDef.statusInfo.doc.approval_status || '').toLowerCase() === 'pending' ? 'Pending Approval'
+                : (docDef.statusInfo.doc.approval_status || '').toLowerCase() === 'returned' ? 'Returned'
+                : (docDef.statusInfo.doc.approval_status || '').toLowerCase() === 'rejected' ? 'Rejected'
+                : 'Stale — Re-submit' }}
+            </a>
           </div>
           <div class="doc-number" *ngIf="docDef.vaultDoc?.doc_number">{{ docDef.vaultDoc.doc_number }}</div>
         </div>
@@ -71,34 +337,276 @@
           <span class="pill-req" [class.required]="docDef.required">{{ docDef.required ? 'Required' : 'Optional' }}</span>
         </div>
 
+        <div class="studio-statute-pill" *ngIf="docDef.statute" [title]="docDef.statute">
+          📜 {{ docDef.statute }}
+        </div>
+
         <!-- GENERATED DOCUMENT ACTIONS -->
         <ng-container *ngIf="docDef.type === 'generated'">
           <!-- Inline Generation Form -->
-          <div *ngIf="generatingDocType === docDef.docType" class="doc-gen-inline-form">
+          <div *ngIf="isCurrentlyGenerating(docDef)" class="doc-gen-inline-form">
             <!-- Validation Errors -->
             <div *ngIf="validationErrors.length > 0" class="validation-error-box redesign">
-              <div class="validation-error-title">Missing required information</div>
+              <div class="validation-error-title">{{ validationErrors[0]?.fix_location === 'Cross-Document Check' ? 'Document Consistency Check' : 'Missing required information' }}</div>
               <ol class="validation-error-ol">
                 <li *ngFor="let err of validationErrors; let i = index">
-                  <strong>{{ err.field_name }}</strong> — Add in 
-                  <a [routerLink]="getFixLink(err.fix_location)" class="fix-link">{{ getFixLocationName(err.fix_location) }}</a>
+                  <ng-container *ngIf="err.message && err.fix_location === 'Cross-Document Check'; else standardErr">
+                    <span style="display: block; line-height: 1.4; font-size: 0.8rem;">{{ err.message }}</span>
+                  </ng-container>
+                  <ng-template #standardErr>
+                    <strong>{{ err.field_name }}</strong> — Add in 
+                    <a [routerLink]="getFixLink(err.fix_location)" class="fix-link">{{ getFixLocationName(err.fix_location) }}</a>
+                  </ng-template>
                 </li>
               </ol>
             </div>
             <div class="form-instruction" *ngIf="requiredFields.length > 0">Additional data required:</div>
             <div *ngFor="let field of requiredFields" class="inline-form-group">
-              <label>{{ field.label || (field.key.replace('_', ' ') | uppercase) }}</label>
-              <input *ngIf="!field.type || field.type === 'text'" type="text" class="form-input compact-input" [(ngModel)]="generationForm[field.key]" />
-              <select *ngIf="field.type === 'select'" class="form-input compact-input" [(ngModel)]="generationForm[field.key]">
-                <option *ngFor="let opt of field.options" [value]="opt">{{ opt }}</option>
+              <label>{{ field.key === 'buyer_tax_id' ? getDynamicTaxLabel() : (field.label || (field.key.replace('_', ' ') | uppercase)) }}</label>
+              <input *ngIf="!field.type || field.type === 'text'" type="text" class="form-input compact-input" [(ngModel)]="generationForm[field.key]" [appNormalizeInput]="getGenFieldNormalizeMode(field.key)" />
+              <input *ngIf="field.type === 'date'" type="date" class="form-input compact-input date-input-premium" [(ngModel)]="generationForm[field.key]" />
+              <select *ngIf="field.type === 'select'" class="form-input compact-input" [(ngModel)]="generationForm[field.key]" (ngModelChange)="onFormFieldChange(field.key)">
+                <ng-container *ngIf="field.options">
+                  <option *ngFor="let opt of field.options" [value]="opt">{{ opt }}</option>
+                </ng-container>
+                <ng-container *ngIf="field.optionObjects">
+                  <option *ngFor="let opt of field.optionObjects" [value]="opt.value">{{ opt.label }}</option>
+                </ng-container>
               </select>
               <input *ngIf="field.type === 'select' && generationForm[field.key] === 'Custom'" 
                      type="text" class="form-input compact-input" 
                      placeholder="Specify custom value..." 
                      [(ngModel)]="generationForm[field.key + '_custom']" 
                      style="margin-top: 0.5rem;" />
+
+              <!-- Freight Terms Incoterm Conflict Warning Banner (Inline) -->
+              <div *ngIf="field.key === 'freight_terms' && getFreightIncotermWarning()" 
+                   style="margin-top: 0.5rem; padding: 0.6rem 0.75rem; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 6px; display: flex; align-items: flex-start; gap: 0.5rem;">
+                <span style="font-size: 0.95rem; line-height: 1.2;">⚠️</span>
+                <div style="font-size: 0.76rem; color: #fbbf24; line-height: 1.35;">
+                  {{ getFreightIncotermWarning() }}
+                </div>
+              </div>
+
+              <!-- Insured Value USD Input (Dynamic when Cargo Insurance is 'Yes') -->
+              <div *ngIf="field.key === 'cargo_insurance' && generationForm['cargo_insurance'] === 'Yes'" 
+                   style="margin-top: 0.5rem; padding: 0.6rem 0.75rem; background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(59, 130, 246, 0.25); border-radius: 6px;">
+                <label style="font-size: 0.72rem; font-weight: 600; color: #93c5fd; display: block; margin-bottom: 0.35rem;">INSURED VALUE (USD / CIF + 10%)</label>
+                <input type="text" class="form-input compact-input" [(ngModel)]="generationForm['insured_value_usd']" placeholder="e.g. 25000.00" />
+                <span style="font-size: 0.68rem; color: var(--text-secondary); margin-top: 0.25rem; display: block;">Standard maritime convention is CIF invoice value + 10%.</span>
+              </div>
+
             </div>
-            <div style="display: flex; gap: 0.5rem; margin-top: 1rem;">
+
+            <!-- Optional Packaging Details Accordion (Proforma Invoice ONLY) -->
+            <div *ngIf="docDef.docType === 'ProformaInvoice'" class="optional-accordion-container" style="margin-top: 1.5rem; margin-bottom: 0.5rem;">
+              <button class="accordion-header" (click)="showPiPackaging = !showPiPackaging" 
+                style="width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 1rem; background: rgba(59, 130, 246, 0.05); border: 1px dashed rgba(59, 130, 246, 0.4); border-radius: 6px; cursor: pointer; transition: all 0.2s ease;"
+                onmouseover="this.style.background='rgba(59, 130, 246, 0.1)'" onmouseout="this.style.background='rgba(59, 130, 246, 0.05)'">
+                <div style="display: flex; align-items: center; gap: 0.75rem;">
+                  <div style="padding: 6px; background: rgba(59, 130, 246, 0.15); border-radius: 4px; display: flex; align-items: center; justify-content: center;">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+                  </div>
+                  <span style="font-size: 0.85rem; font-weight: 500; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem;">
+                    Add Estimated Packaging Details 
+                    <span style="font-size: 0.65rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; background: rgba(255, 255, 255, 0.05); padding: 2px 6px; border-radius: 12px; color: var(--text-secondary); border: 1px solid var(--border-color);">Optional</span>
+                  </span>
+                </div>
+                <svg [style.transform]="showPiPackaging ? 'rotate(180deg)' : 'rotate(0)'" style="transition: transform 0.2s; color: var(--text-secondary);" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+              </button>
+              
+              <div *ngIf="showPiPackaging" class="accordion-body" style="padding: 1rem; background: var(--bg-surface-elevated); border-top: 1px solid var(--border-color);">
+                <div style="font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 1rem; display: flex; gap: 0.5rem;">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; margin-top: 2px;"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+                  These will appear on the PI as "Estimated" and can be updated later on the Commercial Invoice.
+                </div>
+                
+                <div class="inline-form-group">
+                  <label>GROSS WEIGHT (EST.) KG</label>
+                  <input type="number" class="form-input compact-input" [(ngModel)]="generationForm['gross_weight_kg']" />
+                </div>
+                <div class="inline-form-group">
+                  <label>NET WEIGHT (EST.) KG</label>
+                  <input type="number" class="form-input compact-input" [(ngModel)]="generationForm['net_weight_kg']" />
+                </div>
+                <div class="inline-form-group">
+                  <label>PACKAGING TYPE</label>
+                  <input type="text" class="form-input compact-input" [(ngModel)]="generationForm['package_type']" appNormalizeInput="title" placeholder="e.g. Cartons, Pallets" />
+                </div>
+                <div class="inline-form-group">
+                  <label>TOTAL PACKAGES</label>
+                  <input type="number" class="form-input compact-input" [(ngModel)]="generationForm['number_of_packages']" />
+                </div>
+                <div class="inline-form-group">
+                  <label>MARKS & NUMBERS</label>
+                  <input type="text" class="form-input compact-input" [(ngModel)]="generationForm['shipping_marks']" appNormalizeInput="code" style="text-transform: uppercase;" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Optional Statutory & Customs Controls Accordion (SLI ONLY) -->
+            <div *ngIf="docDef.docType === 'SLI'" class="optional-accordion-container" style="margin-top: 1rem; margin-bottom: 0.5rem;">
+              <button type="button" class="accordion-header" (click)="showSliAdvanced = !showSliAdvanced" 
+                style="width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 0.65rem 0.85rem; background: rgba(59, 130, 246, 0.05); border: 1px dashed rgba(59, 130, 246, 0.4); border-radius: 6px; cursor: pointer; transition: all 0.2s ease;"
+                onmouseover="this.style.background='rgba(59, 130, 246, 0.1)'" onmouseout="this.style.background='rgba(59, 130, 246, 0.05)'">
+                <div style="display: flex; align-items: center; gap: 0.6rem;">
+                  <div style="padding: 4px; background: rgba(59, 130, 246, 0.15); border-radius: 4px; display: flex; align-items: center; justify-content: center;">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                  </div>
+                  <span style="font-size: 0.82rem; font-weight: 500; color: var(--text-primary); display: flex; align-items: center; gap: 0.4rem;">
+                    Statutory &amp; Customs Controls
+                    <span style="font-size: 0.62rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; background: rgba(255, 255, 255, 0.05); padding: 2px 6px; border-radius: 12px; color: var(--text-secondary); border: 1px solid var(--border-color);">Optional</span>
+                  </span>
+                </div>
+                <svg [style.transform]="showSliAdvanced ? 'rotate(180deg)' : 'rotate(0)'" style="transition: transform 0.2s; color: var(--text-secondary);" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+              </button>
+              
+              <div *ngIf="showSliAdvanced" class="accordion-body" style="padding: 0.85rem; background: var(--bg-surface-elevated); border: 1px solid var(--border-color); border-top: none; border-radius: 0 0 6px 6px;">
+                <div style="font-size: 0.72rem; color: var(--text-secondary); margin-bottom: 0.75rem; display: flex; gap: 0.4rem;">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; margin-top: 2px;"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+                  Pre-filled with trade defaults. Customize if required for customs or routed forwarder filings.
+                </div>
+                
+                <div class="inline-form-group">
+                  <label>ROUTED EXPORT TRANSACTION?</label>
+                  <select class="form-input compact-input" [(ngModel)]="generationForm['routed_export']">
+                    <option value="No">No — Standard Seller Arranged</option>
+                    <option value="Yes">Yes — Foreign Principal Arranged (Routed)</option>
+                  </select>
+                </div>
+
+                <div class="inline-form-group">
+                  <label>PARTIES RELATED?</label>
+                  <select class="form-input compact-input" [(ngModel)]="generationForm['related_parties']">
+                    <option value="No">No — Independent / Arm's Length</option>
+                    <option value="Yes">Yes — Related Parties (&ge;10% common ownership)</option>
+                  </select>
+                </div>
+
+                <div class="inline-form-group">
+                  <label>ULTIMATE CONSIGNEE TYPE</label>
+                  <select class="form-input compact-input" [(ngModel)]="generationForm['consignee_type']">
+                    <option value="Direct Consumer">Direct Consumer / End User</option>
+                    <option value="Government Entity">Government Entity</option>
+                    <option value="Reseller">Reseller / Distributor</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+
+                <div class="inline-form-group">
+                  <label>ORIGIN OF GOODS</label>
+                  <select class="form-input compact-input" [(ngModel)]="generationForm['origin_indicator']">
+                    <option value="D - Domestic">D - Domestic (Manufactured in origin country)</option>
+                    <option value="F - Foreign">F - Foreign (Re-export / Transit)</option>
+                  </select>
+                </div>
+
+                <div class="inline-form-group">
+                  <label>EXPORT CONTROL (ECCN / CLASSIFICATION)</label>
+                  <input type="text" class="form-input compact-input" [(ngModel)]="generationForm['eccn']" appNormalizeInput="code" style="text-transform: uppercase;" placeholder="EAR99" />
+                </div>
+
+                <div class="inline-form-group">
+                  <label>CUSTOMS LICENSE EXEMPTION</label>
+                  <select class="form-input compact-input" [(ngModel)]="generationForm['license_type']">
+                    <option value="NLR">NLR — No License Required</option>
+                    <option value="C33 - General License">C33 — General License / Standard Authorisation</option>
+                    <option value="Specific License">Specific Export License Attached</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- Optional FTA Preferential Origin Declaration Accordion (Commercial Invoice ONLY) -->
+            <div *ngIf="docDef.docType === 'CommercialInvoice'" class="optional-accordion-container" style="margin-top: 1rem; margin-bottom: 0.5rem;">
+              <button class="accordion-header" (click)="showFtaOriginAccordion = !showFtaOriginAccordion" 
+                style="width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 1rem; background: rgba(16, 185, 129, 0.05); border: 1px dashed rgba(16, 185, 129, 0.4); border-radius: 6px; cursor: pointer; transition: all 0.2s ease;"
+                onmouseover="this.style.background='rgba(16, 185, 129, 0.1)'" onmouseout="this.style.background='rgba(16, 185, 129, 0.05)'">
+                <div style="display: flex; align-items: center; gap: 0.75rem;">
+                  <div style="padding: 6px; background: rgba(16, 185, 129, 0.15); border-radius: 4px; display: flex; align-items: center; justify-content: center;">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg>
+                  </div>
+                  <span style="font-size: 0.85rem; font-weight: 500; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem;">
+                    FTA Preferential Origin Declaration (0% Duty Claim)
+                    <span style="font-size: 0.65rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; background: rgba(16, 185, 129, 0.1); padding: 2px 6px; border-radius: 12px; color: #10b981; border: 1px solid rgba(16, 185, 129, 0.3);">Tariff Preference</span>
+                  </span>
+                </div>
+                <svg [style.transform]="showFtaOriginAccordion ? 'rotate(180deg)' : 'rotate(0)'" style="transition: transform 0.2s; color: var(--text-secondary);" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+              </button>
+              
+              <div *ngIf="showFtaOriginAccordion" class="accordion-body" style="padding: 1rem; background: var(--bg-surface-elevated); border-top: 1px solid var(--border-color);">
+                <div style="font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 1rem; display: flex; gap: 0.5rem;">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; margin-top: 2px;"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+                  <span>Print an official statutory origin statement directly onto this invoice to give your foreign buyer 0% or reduced customs duties under applicable Free Trade Agreements.</span>
+                </div>
+
+                <div class="inline-form-group" style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem;">
+                  <input type="checkbox" id="apply_fta_dec_cb" style="width: 16px; height: 16px; cursor: pointer; accent-color: #10b981;" [(ngModel)]="generationForm['apply_fta_declaration']" />
+                  <label for="apply_fta_dec_cb" style="margin: 0; cursor: pointer; font-size: 0.85rem; font-weight: 600; color: var(--text-primary);">
+                    Apply Free Trade Agreement (FTA) Statement onto Invoice
+                  </label>
+                </div>
+
+                <ng-container *ngIf="generationForm['apply_fta_declaration']">
+                  <div class="inline-form-group">
+                    <label>GOVERNING TRADE AGREEMENT / SCHEME</label>
+                    <select class="form-input compact-input" [(ngModel)]="generationForm['fta_treaty']">
+                      <option value="USMCA">USMCA — United States-Mexico-Canada Agreement (Self-Certified)</option>
+                      <option value="EU_REX">EU REX — European Union Registered Exporter / GSP (Self-Certified)</option>
+                      <option value="UK_TCA">UK-EU TCA — Trade and Cooperation Agreement (Self-Certified)</option>
+                      <option value="RCEP">RCEP — Regional Comprehensive Economic Partnership (Approved Exporter)</option>
+                      <option value="INDIA_UAE_CEPA">India-UAE CEPA (Approved Exporter Scheme Only — Govt e-CoO for SMEs)</option>
+                      <option value="CUSTOM">Custom Statutory Declaration</option>
+                    </select>
+                  </div>
+
+                  <!-- Statutory Notice based on treaty -->
+                  <div *ngIf="generationForm['fta_treaty'] === 'INDIA_UAE_CEPA'" 
+                       style="margin-bottom: 1rem; padding: 0.6rem 0.75rem; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 6px; font-size: 0.75rem; color: #fbbf24; line-height: 1.4;">
+                    ⚠️ <strong>Compliance Notice:</strong> UAE Customs mandates an official electronic Certificate of Origin (DGFT e-CoO with QR code) for non-status holders. Only designated DGFT Approved Exporters may self-certify on the invoice.
+                  </div>
+                  <div *ngIf="['USMCA', 'EU_REX', 'UK_TCA'].includes(generationForm['fta_treaty'])" 
+                       style="margin-bottom: 1rem; padding: 0.6rem 0.75rem; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 6px; font-size: 0.75rem; color: #34d399; line-height: 1.4;">
+                    ✓ <strong>Self-Certification Active:</strong> No Chamber of Commerce stamp is required under {{ generationForm['fta_treaty'] }}. Destination customs accepts this invoice statement directly.
+                  </div>
+
+                  <div class="inline-form-group">
+                    <label>EXPORTER REGISTRATION / AUTHORIZATION NO (REX / EORI / AEO / IEC)</label>
+                    <input type="text" class="form-input compact-input" [(ngModel)]="generationForm['fta_auth_number']" placeholder="e.g. INREX12345678 or GB123456789000" />
+                  </div>
+
+                  <div class="inline-form-group">
+                    <label>ORIGIN CRITERION</label>
+                    <select class="form-input compact-input" [(ngModel)]="generationForm['fta_origin_criterion']">
+                      <option value="Criterion B - Substantial Transformation / Value Addition">Criterion B — Substantial Transformation / Value Addition (Manufactured)</option>
+                      <option value="WO - Wholly Obtained">WO — Wholly Obtained (Natural / Agricultural / Mined Goods)</option>
+                      <option value="Criterion A - Originating Goods">Criterion A — Wholly produced in territory of one or more parties</option>
+                      <option value="Criterion C - Produced entirely from originating materials">Criterion C — Produced exclusively from originating materials</option>
+                      <option value="Regional Value Content (RVC 40%+) / CTH">RVC — Regional Value Content (40%+) / Change in Tariff Heading</option>
+                    </select>
+                  </div>
+
+                  <div class="inline-form-group" *ngIf="generationForm['fta_treaty'] === 'CUSTOM'">
+                    <label>CUSTOM STATUTORY ORIGIN STATEMENT</label>
+                    <textarea class="form-input compact-input" rows="2" [(ngModel)]="generationForm['fta_custom_text']" placeholder="Type custom legal origin declaration..."></textarea>
+                  </div>
+                </ng-container>
+              </div>
+            </div>
+
+            <!-- Optional Identification / Ear-Tag / Serial Continuation Sheets (Commercial Invoice ONLY) -->
+            <div *ngIf="docDef.docType === 'CommercialInvoice' && hasActiveShipmentTraceability(docDef._shipmentId)"
+                 style="margin-top: 0.75rem; padding: 0.75rem 1rem; background: rgba(99, 102, 241, 0.06); border: 1px dashed rgba(99, 102, 241, 0.35); border-radius: 6px; display: flex; align-items: flex-start; gap: 0.65rem;">
+              <input type="checkbox" id="ci_include_annex_cb" style="width: 16px; height: 16px; margin-top: 2px; cursor: pointer; accent-color: #6366f1;" [(ngModel)]="generationForm['include_traceability_annex']" />
+              <label for="ci_include_annex_cb" style="margin: 0; cursor: pointer; font-size: 0.8rem; color: var(--text-primary); line-height: 1.35;">
+                <strong>Include All Continuation Sheets / Attached Annex (Page 2+)</strong>
+                <div style="font-size: 0.72rem; color: var(--text-secondary); margin-top: 2px;">
+                  Reads directly from this shipment's SSOT schedule ({{ getActiveTraceabilitySummary(docDef._shipmentId) }}) per UCP 600 / ISBP.
+                </div>
+              </label>
+            </div>
+
+            <div style="display: flex; flex-direction: column; gap: 0.5rem; margin-top: 1rem;">
               
               <!-- Compliance POSSIBLE Confirmation (Amber) -->
               <div *ngIf="isGatedDoc(docDef.docType) && complianceStatus?.overall_status === 'POSSIBLE' && confirmingComplianceDocType === docDef.docType" 
@@ -110,8 +618,27 @@
                 </div>
               </div>
 
+              <!-- Freight Terms Incoterm Conflict Confirmation (Tier 2 Pre-Generation Guardrail) -->
+              <div *ngIf="confirmingFreightConflictDocType === docDef.docType" 
+                   style="background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.4); padding: 0.75rem 1rem; border-radius: 6px; width: 100%; margin-bottom: 0.5rem;">
+                <div style="color: #fbbf24; font-size: 0.84rem; font-weight: 600; margin-bottom: 0.35rem; display: flex; align-items: center; gap: 0.4rem;">
+                  <span>⚠️</span> Confirm Incoterm Override ({{ generationForm['freight_terms'] }})
+                </div>
+                <div style="color: #e5e7eb; font-size: 0.78rem; line-height: 1.4; margin-bottom: 0.75rem;">
+                  {{ getFreightConflictConfirmationMessage() }}
+                </div>
+                <div style="display: flex; gap: 0.5rem; justify-content: flex-end; flex-wrap: wrap;">
+                  <button class="btn-secondary" style="padding: 0.25rem 0.65rem; font-size: 0.78rem;" (click)="revertFreightTerms()">
+                    Switch to {{ getExpectedFreightTerm() }}
+                  </button>
+                  <button class="btn-elite" style="padding: 0.25rem 0.65rem; font-size: 0.78rem; background: #d97706; border-color: #f59e0b;" (click)="confirmGeneration(false, true)">
+                    Yes, proceed with {{ generationForm['freight_terms'] }}
+                  </button>
+                </div>
+              </div>
+
               <!-- Main Buttons -->
-              <div style="display: flex; gap: 0.5rem; width: 100%;" *ngIf="confirmingComplianceDocType !== docDef.docType">
+              <div style="display: flex; gap: 0.5rem; width: 100%;" *ngIf="confirmingComplianceDocType !== docDef.docType && confirmingFreightConflictDocType !== docDef.docType">
                 <button class="btn-elite" style="flex: 1; justify-content: center;" (click)="confirmGeneration()" [disabled]="isGeneratingDoc || (isGatedDoc(docDef.docType) && complianceStatus?.overall_status === 'MATCH' && complianceStatus?.has_unresolved_match)">
                   <span *ngIf="isGeneratingDoc" class="btn-spinner"></span>
                   Generate document
@@ -144,25 +671,36 @@
           </div>
 
           <!-- State 1: Not Generated -->
-          <ng-container *ngIf="docDef.uiStatus?.state === 1 && generatingDocType !== docDef.docType">
+          <ng-container *ngIf="docDef.uiStatus?.state === 1 && !isCurrentlyGenerating(docDef)">
             <!-- Generate Button -->
             <div class="doc-action-row">
-              <button class="btn-elite" (click)="initiateGeneration(docDef.docType)">{{ getScore(docDef.docType) < 50 ? 'Generate (incomplete)' : 'Generate' }}</button>
+              <button class="btn-elite" (click)="docDef._shipmentId ? initiateGenerationForShipment(docDef.docType, docDef._shipmentId) : initiateGeneration(docDef.docType)">
+                {{ getScore(docDef.docType, docDef._shipmentId) < 50 ? 'Generate (incomplete)' : 'Generate' }}
+              </button>
+              <button *ngIf="docDef.legacyGeneratedDoc && docDef._shipmentId" class="btn-secondary" (click)="assignLegacyDoc(docDef)" title="An older version of this document was generated before splitting shipments. Assign it to this shipment.">
+                📎 Assign existing v{{ docDef.legacyGeneratedDoc.version || 1 }}
+              </button>
+            </div>
+            <label *ngIf="docDef.docType === 'PackingList' && hasActiveShipmentTraceability(docDef._shipmentId)"
+                   style="display: flex; align-items: center; gap: 6px; margin-top: 0.55rem; font-size: 0.74rem; color: var(--text-secondary); cursor: pointer;">
+              <input type="checkbox" [(ngModel)]="includePackingListAnnex" style="accent-color: #6366f1; cursor: pointer;" />
+              <span>Include Continuation Sheets / Annex ({{ getActiveTraceabilitySummary(docDef._shipmentId) }})</span>
+            </label>
+            <div class="studio-statutory-risk" *ngIf="docDef.required && docDef.consequence">
+              <strong>⚠️ Statutory Risk</strong>
+              {{ docDef.consequence }}
             </div>
           </ng-container>
 
           <!-- State 2 & 3: Draft or Final -->
-          <ng-container *ngIf="(docDef.uiStatus?.state === 2 || docDef.uiStatus?.state === 3) && generatingDocType !== docDef.docType">
+          <ng-container *ngIf="(docDef.uiStatus?.state === 2 || docDef.uiStatus?.state === 3) && !isCurrentlyGenerating(docDef)">
             <div class="doc-action-row" *ngIf="confirmRegenerateDocId !== docDef.statusInfo?.doc?.id">
-              <button class="btn-secondary" (click)="viewGeneratedDoc(docDef.statusInfo.doc)">Preview</button>
-              <button class="btn-secondary" (click)="downloadPDF(docDef.statusInfo.doc.id, docDef.statusInfo.doc.doc_number, docDef.docType)" [disabled]="downloadingDocId === docDef.statusInfo.doc.id">
-                 {{ downloadingDocId === docDef.statusInfo.doc.id ? '...' : 'Download PDF' }}
-              </button>
+              <button class="btn-secondary" (click)="viewGeneratedDoc(docDef.statusInfo.doc)">Preview & Download</button>
 
               <button class="btn-tactical" *ngIf="docDef.uiStatus?.state === 2" (click)="finalizeDoc(docDef.statusInfo.doc.id)">Finalise</button>
               
               <button class="btn-secondary btn-blue" *ngIf="docDef.uiStatus?.state === 3" (click)="openSendPanel(docDef.statusInfo.doc)">Send to buyer</button>
-              <button class="btn-secondary" *ngIf="docDef.uiStatus?.state === 2 || docDef.uiStatus?.state === 3" (click)="initiateRegenerate(docDef.statusInfo.doc)">
+              <button class="btn-secondary" *ngIf="docDef.uiStatus?.state === 2 || docDef.uiStatus?.state === 3" (click)="initiateRegenerate(docDef.statusInfo.doc, docDef._shipmentId)">
                 {{ (docDef.statusInfo.doc.status || '').toLowerCase() === 'finalized' || (docDef.statusInfo.doc.status || '').toLowerCase() === 'final' ? 'Create new version' : 'Re-generate' }}
               </button>
               <button class="btn-secondary" (click)="openCopyModal(docDef.docType)" title="Copy shipment details to another deal">Copy to deal</button>
@@ -172,6 +710,11 @@
               <span>Last generated: {{ docDef.statusInfo.doc.generated_at || docDef.statusInfo.doc.created_at | date:'d MMM yyyy · h:mm a' }}</span>
               <a href="javascript:void(0)" class="version-history-link" (click)="openVersionHistory(docDef.statusInfo.doc.id, docDef.docType)">Version history</a>
             </div>
+            <label *ngIf="docDef.docType === 'PackingList' && hasActiveShipmentTraceability(docDef._shipmentId)"
+                   style="display: flex; align-items: center; gap: 6px; margin-top: 0.45rem; font-size: 0.72rem; color: var(--text-secondary); cursor: pointer;">
+              <input type="checkbox" [(ngModel)]="includePackingListAnnex" style="accent-color: #6366f1; cursor: pointer;" />
+              <span>Include Continuation Sheets / Annex on regenerate ({{ getActiveTraceabilitySummary(docDef._shipmentId) }})</span>
+            </label>
 
             <!-- Confirm Re-generate inline -->
             <div class="warning-box sm" *ngIf="confirmRegenerateDocId === docDef.statusInfo?.doc?.id" style="margin-top: 1rem;">
@@ -179,7 +722,7 @@
                 This will archive v{{ docDef.statusInfo.doc.version || 1 }} and create v{{ (docDef.statusInfo.doc.version || 1) + 1 }}. Continue?
               </div>
               <div style="display: flex; gap: 0.5rem;">
-                <button class="btn-elite btn-danger" style="font-size: 0.7rem; padding: 0.4rem 0.8rem;" (click)="confirmRegenerate(docDef.docType)">Confirm</button>
+                <button class="btn-elite btn-danger" style="font-size: 0.7rem; padding: 0.4rem 0.8rem;" (click)="confirmRegenerate(docDef.docType, docDef._shipmentId)">Confirm</button>
                 <button class="btn-secondary" style="font-size: 0.7rem; padding: 0.4rem 0.8rem;" (click)="cancelRegenerate()">Cancel</button>
               </div>
             </div>
@@ -213,10 +756,17 @@
           </ng-container>
 
           <!-- Inline Send Form (If state 3 and sendingDocId matches) -->
-           <div *ngIf="sendingDocId === docDef.statusInfo?.doc?.id" class="doc-gen-inline-form" style="margin-top: 1rem;">
+           <div *ngIf="sendingDocId && sendingDocId === docDef.statusInfo?.doc?.id" class="doc-gen-inline-form" style="margin-top: 1rem;">
             <!-- Send Form Content -->
               <div class="form-instruction">Send {{ docDef.label }} to Buyer</div>
               
+              <!-- Email 409 Bank Change Hold Error (Amber) -->
+              <div *ngIf="emailErrorStatus === 409" class="warning-box sm" style="display:flex; flex-direction:column; gap:0.5rem; margin-bottom:1rem;">
+                <div style="font-weight:600;">Outbound emails paused — bank details changed.</div>
+                <div>{{ emailErrorMessage }}</div>
+                <a routerLink="/firm/profile" class="btn-secondary" style="align-self:flex-start; margin-top:0.25rem; font-size:0.7rem; padding:0.4rem 0.8rem; text-decoration:none;">Review in Firm Profile</a>
+              </div>
+
               <!-- Email 503 Error (Amber) -->
               <div *ngIf="emailErrorStatus === 503" class="warning-box sm" style="display:flex; flex-direction:column; gap:0.5rem; margin-bottom:1rem;">
                 <div style="font-weight:600;">Email not configured on this server.</div>
@@ -262,6 +812,13 @@
                 <button class="btn-secondary" style="flex: 0 0 auto;" (click)="cancelSend()">Cancel</button>
               </div>
            </div>
+           
+          <!-- Inline LC Compliance (Special) -->
+          <div *ngIf="docDef.key === 'lc_compliance_report'" class="lc-utility" style="margin-top: 1.5rem; padding-top: 1rem; border-top: 1px dashed var(--border-color);">
+            <button class="btn-tactical" style="width: 100%; justify-content: center;" (click)="openComplianceModal()">
+              ⚖️ LC COMPLIANCE GATEKEEPER
+            </button>
+          </div>
         </ng-container>
 
         <!-- UPLOAD DOCUMENT ACTIONS -->
@@ -269,29 +826,46 @@
           <!-- State 1: Not Uploaded -->
           <ng-container *ngIf="docDef.uiStatus?.state === 1">
             <label class="upload-dropzone" [class.req-border]="docDef.required">
-              <input type="file" style="display:none" accept=".pdf,.jpg,.jpeg,.png" (change)="uploadVaultDocument($event, docDef.key, docDef.phaseId)">
+              <input type="file" style="display:none" [attr.accept]="(docDef.key === 'id_manifest' || docDef.key === 'health_cert') ? '.pdf,.csv,.tsv,.xlsx,.xls,.jpg,.jpeg,.png' : '.pdf,.jpg,.jpeg,.png'" (change)="uploadVaultDocument($event, docDef.key, docDef.phaseId, docDef._shipmentId, docDef.scope)">
               <div class="upload-icon-wrapper">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
               </div>
               <div class="upload-text">Drop file here or click to browse</div>
               <div class="upload-subtext">Max size: 10MB (PDF, JPG, PNG)</div>
             </label>
+            <div *ngIf="docDef.legacyVaultDoc && docDef._shipmentId" style="margin-top: 0.65rem;">
+              <button type="button" class="btn-secondary" style="width: 100%; font-size: 0.75rem;" (click)="assignLegacyDoc(docDef)">
+                📎 Attach previously uploaded "{{ docDef.legacyVaultDoc.file_name || 'file' }}" to this Shipment
+              </button>
+            </div>
+            <div class="studio-statutory-risk" *ngIf="docDef.required && docDef.consequence">
+              <strong>⚠️ Statutory Risk:</strong> {{ docDef.consequence }}
+            </div>
           </ng-container>
 
           <!-- State 2: Uploaded (Unverified) -->
           <ng-container *ngIf="docDef.uiStatus?.state === 2">
             <div class="uploaded-file-row">
               <span class="file-icon">📄</span>
-              <span class="file-name">{{ docDef.vaultDoc.doc_number || 'document.pdf' }}</span>
+              <span class="file-name">{{ docDef.vaultDoc.file_name || docDef.vaultDoc.doc_number || 'document.pdf' }}</span>
               <span class="file-date">{{ docDef.vaultDoc.created_at | date:'MMM d, y' }}</span>
             </div>
             <div class="doc-action-row" style="margin-top: 1rem;">
               <button class="btn-secondary" (click)="viewUploadedDoc(docDef.vaultDoc)">View</button>
-              <label class="btn-secondary" style="cursor:pointer; margin:0; display:flex; align-items:center; justify-content:center;">
-                Replace
-                <input type="file" style="display:none" accept=".pdf,.jpg,.jpeg,.png" (change)="uploadVaultDocument($event, docDef.key, docDef.phaseId)">
+              <label class="btn-animated-replace">
+                <svg class="replace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                <span>Replace</span>
+                <input type="file" style="display:none" [attr.accept]="(docDef.key === 'id_manifest' || docDef.key === 'health_cert') ? '.pdf,.csv,.tsv,.xlsx,.xls,.jpg,.jpeg,.png' : '.pdf,.jpg,.jpeg,.png'" (change)="uploadVaultDocument($event, docDef.key, docDef.phaseId, docDef._shipmentId, docDef.scope)">
               </label>
-              <button class="btn-tactical" (click)="verifyUploadedDoc(docDef.vaultDoc.id)">Mark Verified</button>
+              <button class="btn-tactical ai-extract-btn" [disabled]="isExtracting[docDef.vaultDoc.id]" (click)="verifyUploadedDoc(docDef.vaultDoc.id, docDef.key, docDef.label || docDef.name)" *ngIf="docDef.key === 'bill_of_lading' || docDef.key === 'bl_draft' || docDef.key === 'lc' || docDef.key === 'tt_receipt'" style="background: var(--success); color: white; border-color: var(--success);">
+                <span *ngIf="!isExtracting[docDef.vaultDoc.id]">✨ Start AI Extract</span>
+                <span *ngIf="isExtracting[docDef.vaultDoc.id]" style="display: flex; align-items: center; gap: 6px;">
+                  <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true" style="width: 14px; height: 14px;"></span>
+                  🧠 AI Analyzing...
+                </span>
+              </button>
+              <button class="btn-secondary" (click)="verifyUploadedDoc(docDef.vaultDoc.id, docDef.key, docDef.label || docDef.name, true)" *ngIf="docDef.key === 'bill_of_lading' || docDef.key === 'bl_draft' || docDef.key === 'lc' || docDef.key === 'tt_receipt'" title="Direct manual verification without AI extraction">Verify</button>
+              <button class="btn-tactical" (click)="verifyUploadedDoc(docDef.vaultDoc.id, docDef.key, docDef.label || docDef.name)" *ngIf="docDef.key !== 'bill_of_lading' && docDef.key !== 'bl_draft' && docDef.key !== 'lc' && docDef.key !== 'tt_receipt'">Mark Verified</button>
             </div>
           </ng-container>
 
@@ -299,34 +873,58 @@
           <ng-container *ngIf="docDef.uiStatus?.state === 3">
             <div class="uploaded-file-row verified-row">
               <span class="file-icon">📄</span>
-              <span class="file-name">{{ docDef.vaultDoc.doc_number || 'document.pdf' }}</span>
+              <span class="file-name">{{ docDef.vaultDoc.file_name || docDef.vaultDoc.doc_number || 'document.pdf' }}</span>
               <span class="verified-badge">✓ Verified {{ docDef.vaultDoc.updated_at | date:'MMM d' }}</span>
             </div>
             <div class="doc-action-row" style="margin-top: 1rem;">
               <button class="btn-secondary" (click)="viewUploadedDoc(docDef.vaultDoc)">View</button>
-              <label class="link-btn" style="cursor:pointer; font-size: 0.8rem; color: var(--text-tertiary); margin-left: auto;">
-                Replace file
-                <input type="file" style="display:none" accept=".pdf,.jpg,.jpeg,.png" (change)="uploadVaultDocument($event, docDef.key, docDef.phaseId)">
+              <button class="btn-tactical ai-extract-btn" *ngIf="docDef.vaultDoc.extracted_data && (docDef.key === 'lc' || docDef.key === 'tt_receipt')" (click)="showExistingAiReport(docDef)" style="margin-left: 0.5rem; background: var(--bg-surface-elevated); color: #c084fc; border-color: rgba(192, 132, 252, 0.4);">
+                ✨ AI Report
+              </button>
+              <label class="btn-animated-replace" style="margin-left: auto;">
+                <svg class="replace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                <span>Replace file</span>
+                <input type="file" style="display:none" [attr.accept]="(docDef.key === 'id_manifest' || docDef.key === 'health_cert') ? '.pdf,.csv,.tsv,.xlsx,.xls,.jpg,.jpeg,.png' : '.pdf,.jpg,.jpeg,.png'" (change)="uploadVaultDocument($event, docDef.key, docDef.phaseId, docDef._shipmentId, docDef.scope)">
               </label>
             </div>
           </ng-container>
 
-          <!-- Inline LC Compliance (Special) -->
-          <div *ngIf="docDef.key === 'lc' && docDef.uiStatus?.state !== 1" class="lc-utility" style="margin-top: 1.5rem; padding-top: 1rem; border-top: 1px dashed var(--border-color);">
-            <button class="btn-tactical" style="width: 100%; justify-content: center;" (click)="openComplianceModal()">
-              ⚖️ LC COMPLIANCE GATEKEEPER
-            </button>
-          </div>
+          <!-- State 4: Rejected (with Manual Override) -->
+          <ng-container *ngIf="docDef.uiStatus?.state === 4">
+            <div class="uploaded-file-row" style="background: rgba(255, 71, 87, 0.05); border: 1px dashed var(--accent-red);">
+              <span class="file-icon" style="color: var(--accent-red);">❌</span>
+              <span class="file-name" style="color: var(--accent-red);">{{ docDef.vaultDoc.doc_number || 'document.pdf' }}</span>
+              <span class="file-date">{{ docDef.vaultDoc.updated_at | date:'MMM d, y' }}</span>
+            </div>
+            <div style="margin-top: 0.5rem; font-size: 0.8rem; color: var(--accent-red); padding: 0.5rem; background: rgba(255,0,0,0.1); border-radius: 4px;">
+              {{ docDef.vaultDoc.notes }}
+            </div>
+            <div class="doc-action-row" style="margin-top: 1rem;">
+              <button class="btn-secondary" (click)="viewUploadedDoc(docDef.vaultDoc)">View</button>
+              <label class="btn-animated-replace">
+                <svg class="replace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                <span>Replace</span>
+                <input type="file" style="display:none" [attr.accept]="(docDef.key === 'id_manifest' || docDef.key === 'health_cert') ? '.pdf,.csv,.tsv,.xlsx,.xls,.jpg,.jpeg,.png' : '.pdf,.jpg,.jpeg,.png'" (change)="uploadVaultDocument($event, docDef.key, docDef.phaseId, docDef._shipmentId)">
+              </label>
+              <button class="btn-tactical" style="background: var(--bg-surface-elevated); color: var(--accent-blue); border-color: var(--accent-blue);" (click)="overrideUploadedDoc(docDef.vaultDoc.id)">Manual Override</button>
+            </div>
+          </ng-container>
+
         </ng-container>
       </div>
-    </div>
+    </ng-template>
+
   </main>
 </div>
 
 <app-a4-document-preview 
     *ngIf="viewingGenDoc" 
-    [doc]="viewingGenDoc" 
-    [parsedData]="parsedDocData" 
+    [doc]="viewingGenDoc"
+    [leadId]="leadId"
+    [parsedData]="parsedDocData"
+    [bankChangedUnacked]="!!firmProfile?.bank_changed_unacked"
+    [hasPendingBankChange]="!!firmProfile?.has_pending_bank_change"
+    (docUpdated)="onDocInlineUpdated($event)"
     (close)="viewingGenDoc = null" 
     (download)="downloadPDF($event.id, $event.doc_number)">
 </app-a4-document-preview>
@@ -375,6 +973,8 @@
   [leadId]="leadId"
   [lead]="lead"
   [firmProfile]="firmProfile"
+  [shipmentId]="selectedShipmentIdForGeneration"
+  (fieldSaved)="onReadinessFieldSaved()"
   (close)="isReadinessModalOpen = false; loadReadinessScores()"
   (proceed)="onReadinessProceed()"
   (jumpToSection)="onJumpToSection($event)">
@@ -392,7 +992,7 @@
       <div class="vh-item" *ngFor="let v of documentVersions">
         <div class="vh-item-header">
           <div class="vh-version">v{{ v.version }}</div>
-          <div class="vh-status-badge" [ngClass]="v.status">{{ v.status || 'draft' }}</div>
+          <div class="vh-status-badge" [ngClass]="v.status">{{ v.status === 'superseded_draft' ? 'archived draft' : (v.status || 'draft') }}</div>
         </div>
         <div class="vh-doc-number">{{ v.doc_number }}</div>
         <div class="vh-dates">
@@ -403,7 +1003,15 @@
         <button class="btn-secondary vh-view-btn" (click)="viewVersion(v)">View Document</button>
       </div>
       
-      <div *ngIf="documentVersions.length === 0" class="vh-empty">
+      <div *ngIf="isVersionHistoryLoading" class="vh-empty">
+        <app-ship-loader size="sm" message="Loading versions..."></app-ship-loader>
+      </div>
+
+      <div *ngIf="!isVersionHistoryLoading && versionHistoryError" class="vh-empty" style="color: #f87171;">
+        {{ versionHistoryError }}
+      </div>
+
+      <div *ngIf="!isVersionHistoryLoading && !versionHistoryError && documentVersions.length === 0" class="vh-empty">
         No version history found.
       </div>
     </div>
@@ -416,3 +1024,283 @@
   [vaultDocuments]="cachedAvailableDocs"
   (close)="closeComplianceModal()">
 </app-compliance-verification-modal>
+
+<!-- AI Extraction Review & Confirm Modal (HITL) -->
+<div class="modal-backdrop" *ngIf="pendingExtractedData" style="position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.7); backdrop-filter: blur(4px);">
+  <div class="modal-surface" style="width: 550px; max-width: 90vw; background: #1e293b; border-radius: 12px; padding: 1.5rem; border: 1px solid var(--border-color); box-shadow: 0 20px 40px rgba(0,0,0,0.4);">
+    
+    <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem; border-bottom: 1px solid var(--border-color); padding-bottom: 1rem;">
+      <div style="background: rgba(168, 85, 247, 0.1); color: var(--accent-purple); padding: 0.5rem; border-radius: 6px; display: flex;">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+      </div>
+      <div>
+        <h3 style="margin: 0; font-size: 1.1rem; color: var(--text-primary); font-weight: 600;">Data Extraction Found</h3>
+        <p style="margin: 0.25rem 0 0; font-size: 0.8rem; color: var(--text-tertiary);">Gemini found the following fields in your Bill of Lading. Review before applying.</p>
+      </div>
+    </div>
+
+    <!-- Data Comparison Table -->
+    <div style="background: var(--bg-body); border-radius: 6px; overflow: hidden; border: 1px solid var(--border-color); margin-bottom: 1.5rem;">
+      <!-- Header -->
+      <div style="display: grid; grid-template-columns: 1fr 1.2fr 1.2fr; gap: 1rem; align-items: center; background: rgba(255,255,255,0.05); padding: 0.75rem 1rem; border-bottom: 1px solid var(--border-color); font-size: 0.75rem; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.05em;">
+        <div>Field</div>
+        <div>Current Deal Data</div>
+        <div style="color: var(--accent-purple);">Extracted Data</div>
+      </div>
+      
+      <!-- Container Number -->
+      <div style="display: grid; grid-template-columns: 1fr 1.2fr 1.2fr; gap: 1rem; align-items: center; padding: 0.75rem 1rem; border-bottom: 1px solid var(--border-color); font-size: 0.85rem;" *ngIf="pendingExtractedData.container_number !== undefined">
+        <div style="color: var(--text-secondary); font-weight: 500;">Container No.</div>
+        <div style="color: var(--text-tertiary);">{{ product?.container_number || '(Empty)' }}</div>
+        <div style="color: var(--text-primary); font-family: monospace; background: rgba(168, 85, 247, 0.05); padding: 0.15rem 0.4rem; border-radius: 4px; width: fit-content; border: 1px dashed rgba(168, 85, 247, 0.3);">
+          {{ pendingExtractedData.container_number || '(Not found)' }}
+        </div>
+      </div>
+      
+      <!-- Vessel Name -->
+      <div style="display: grid; grid-template-columns: 1fr 1.2fr 1.2fr; gap: 1rem; align-items: center; padding: 0.75rem 1rem; border-bottom: 1px solid var(--border-color); font-size: 0.85rem;" *ngIf="pendingExtractedData.vessel_name !== undefined">
+        <div style="color: var(--text-secondary); font-weight: 500;">Vessel Name</div>
+        <div style="color: var(--text-tertiary);">{{ product?.vessel_name || '(Empty)' }}</div>
+        <div style="color: var(--text-primary); font-family: monospace; background: rgba(168, 85, 247, 0.05); padding: 0.15rem 0.4rem; border-radius: 4px; width: fit-content; border: 1px dashed rgba(168, 85, 247, 0.3);">
+          {{ pendingExtractedData.vessel_name || '(Not found)' }}
+        </div>
+      </div>
+      
+      <!-- Gross Weight -->
+      <div style="display: grid; grid-template-columns: 1fr 1.2fr 1.2fr; gap: 1rem; align-items: center; padding: 0.75rem 1rem; font-size: 0.85rem;" *ngIf="pendingExtractedData.gross_weight !== undefined">
+        <div style="color: var(--text-secondary); font-weight: 500;">Gross Weight</div>
+        <div style="color: var(--text-tertiary);">{{ product?.gross_weight ? (product?.gross_weight + ' kg') : '(Empty)' }}</div>
+        <div style="color: var(--text-primary); font-family: monospace; background: rgba(168, 85, 247, 0.05); padding: 0.15rem 0.4rem; border-radius: 4px; width: fit-content; border: 1px dashed rgba(168, 85, 247, 0.3);">
+          {{ pendingExtractedData.gross_weight || '(Not found)' }}
+        </div>
+      </div>
+    </div>
+
+    <!-- Warning / Disclaimer -->
+    <div style="display: flex; gap: 0.5rem; background: rgba(59, 130, 246, 0.1); padding: 0.75rem; border-radius: 6px; margin-bottom: 1.5rem; align-items: flex-start; border: 1px solid rgba(59, 130, 246, 0.2);">
+      <svg style="color: var(--accent-blue); flex-shrink: 0;" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+      <div style="font-size: 0.75rem; color: var(--accent-blue); line-height: 1.4;">
+        <strong>AI Extraction:</strong> Review the values carefully. Once applied, these values will be used to auto-generate all downstream documents like your Commercial Invoice and Bank Cover Letter.
+      </div>
+    </div>
+
+    <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
+      <button class="btn-secondary" (click)="cancelExtraction()">Discard</button>
+      <button class="btn-elite" (click)="applyExtractedData()" [disabled]="isApplyingExtraction">
+        <span *ngIf="isApplyingExtraction" class="btn-spinner"></span>
+        {{ isApplyingExtraction ? 'Applying...' : 'Confirm & Apply Data' }}
+      </button>
+    </div>
+
+  </div>
+</div>
+
+<!-- 10x AI Extraction Overlay -->
+<app-ai-extraction-overlay 
+  [isOpen]="showAiOverlay" 
+  [documentName]="aiOverlayDocName"
+  [backendComplete]="aiBackendComplete"
+  (complete)="onAiOverlayComplete()">
+</app-ai-extraction-overlay>
+
+<!-- ✨ LC Data Comparison Modal -->
+<div class="modal-backdrop" *ngIf="lcComparisonData" style="position: fixed; inset: 0; z-index: 1100; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.75); backdrop-filter: blur(6px);">
+  <div style="width: 680px; max-width: 95vw; max-height: 90vh; overflow-y: auto; background: #0f172a; border-radius: 14px; border: 1px solid rgba(139,92,246,0.3); box-shadow: 0 25px 60px rgba(0,0,0,0.6);">
+
+    <!-- Header -->
+    <div style="display: flex; align-items: center; justify-content: space-between; padding: 1.25rem 1.5rem; border-bottom: 1px solid rgba(255,255,255,0.07);">
+      <div style="display: flex; align-items: center; gap: 0.75rem;">
+        <div style="background: linear-gradient(135deg, rgba(139,92,246,0.2), rgba(59,130,246,0.2)); padding: 0.5rem; border-radius: 8px; border: 1px solid rgba(139,92,246,0.3);">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+        </div>
+        <div>
+          <h3 style="margin:0; font-size: 1.05rem; color: #f1f5f9; font-weight: 700;">
+            {{ lcComparisonData.utr_number ? '✨ Wire Transfer Receipt Report' : '✨ LC Data Comparison Report' }}
+          </h3>
+          <p style="margin: 2px 0 0; font-size: 0.75rem; color: #94a3b8;">
+            <span *ngIf="lcComparisonData.lc_number" style="font-family: monospace; color: #a78bfa;">LC No: {{ lcComparisonData.lc_number }} &nbsp;|&nbsp; </span>
+            <span *ngIf="lcComparisonData.utr_number" style="font-family: monospace; color: #10b981;">UTR / Ref: {{ lcComparisonData.utr_number }} &nbsp;|&nbsp; </span>
+            <span *ngIf="lcComparisonData.deposit_percent !== undefined" style="display: inline-block; padding: 1px 6px; border-radius: 4px; font-weight: 600; font-size: 0.7rem; margin-right: 6px;"
+                  [style.background]="lcComparisonData.deposit_percent >= 98 ? 'rgba(34,197,94,0.15)' : 'rgba(59,130,246,0.15)'"
+                  [style.color]="lcComparisonData.deposit_percent >= 98 ? '#4ade80' : '#60a5fa'">
+              {{ lcComparisonData.deposit_percent >= 98 ? '100% Full Payment' : lcComparisonData.deposit_percent + '% Advance Deposit' }}
+            </span>
+            Gemini verified this payment document against your deal data.
+          </p>
+        </div>
+      </div>
+      <button (click)="closeLcComparison()" style="background: none; border: none; color: #64748b; cursor: pointer; padding: 0.25rem; font-size: 1.2rem;">✕</button>
+    </div>
+
+    <!-- Summary Banner -->
+    <ng-container *ngIf="lcComparisonData.comparison">
+      <div style="padding: 0.75rem 1.5rem; border-bottom: 1px solid rgba(255,255,255,0.05);">
+        <ng-container *ngTemplateOutlet="lcSummary; context: {items: lcComparisonData.comparison}"></ng-container>
+      </div>
+    </ng-container>
+
+    <!-- Field-by-Field Comparison Table -->
+    <div style="padding: 1rem 1.5rem;">
+      <div style="background: #0a0f1e; border-radius: 8px; overflow: hidden; border: 1px solid rgba(255,255,255,0.07);">
+        
+        <!-- Table Header -->
+        <div style="display: grid; grid-template-columns: 1.4fr 1.6fr 1.6fr 90px; gap: 0; background: rgba(255,255,255,0.04); padding: 0.6rem 1rem; border-bottom: 1px solid rgba(255,255,255,0.08);">
+          <div style="font-size: 0.7rem; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.08em;">Field</div>
+          <div style="font-size: 0.7rem; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.08em;">Deal Data (System)</div>
+          <div style="font-size: 0.7rem; font-weight: 700; color: #a78bfa; text-transform: uppercase; letter-spacing: 0.08em;">Document Value</div>
+          <div style="font-size: 0.7rem; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.08em; text-align: center;">Status</div>
+        </div>
+
+        <!-- Rows -->
+        <div *ngFor="let row of lcComparisonData.comparison; let last = last"
+             [style.border-bottom]="last ? 'none' : '1px solid rgba(255,255,255,0.05)'"
+             style="display: grid; grid-template-columns: 1.4fr 1.6fr 1.6fr 90px; gap: 0; padding: 0.75rem 1rem; align-items: center; transition: background 0.15s;"
+             [style.background]="row.match ? 'rgba(34,197,94,0.02)' : 'rgba(239,68,68,0.04)'">
+
+          <!-- Field Name -->
+          <div style="font-size: 0.8rem; color: #cbd5e1; font-weight: 600;">{{ row.field }}</div>
+
+          <!-- Deal Value -->
+          <div style="font-size: 0.8rem; color: #94a3b8; font-family: monospace;">
+            <span *ngIf="row.deal_value; else emptyDeal">{{ row.deal_value }}</span>
+            <ng-template #emptyDeal><span style="color: #475569; font-style: italic;">Not set in deal</span></ng-template>
+          </div>
+
+          <!-- LC / Document Value -->
+          <div style="font-size: 0.8rem; font-family: monospace;"
+               [style.color]="row.match ? '#86efac' : ((row.lc_value || row.doc_value) ? '#fca5a5' : '#475569')">
+            <span *ngIf="row.lc_value || row.doc_value; else emptyVal">{{ row.lc_value || row.doc_value }}</span>
+            <ng-template #emptyVal><span style="font-style: italic;">Not found in document</span></ng-template>
+          </div>
+
+          <!-- Status Badge -->
+          <div style="text-align: center;">
+            <span *ngIf="row.match" style="display: inline-flex; align-items: center; gap: 3px; background: rgba(34,197,94,0.15); color: #4ade80; border: 1px solid rgba(34,197,94,0.3); border-radius: 20px; padding: 2px 8px; font-size: 0.65rem; font-weight: 700; letter-spacing: 0.05em;">
+              ✓ MATCH
+            </span>
+            <span *ngIf="!row.match" style="display: inline-flex; align-items: center; gap: 3px; background: rgba(239,68,68,0.15); color: #f87171; border: 1px solid rgba(239,68,68,0.3); border-radius: 20px; padding: 2px 8px; font-size: 0.65rem; font-weight: 700; letter-spacing: 0.05em;">
+              ✗ MISMATCH
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div style="padding: 1rem 1.5rem; border-top: 1px solid rgba(255,255,255,0.07); display: flex; justify-content: space-between; align-items: center;">
+      <p style="margin: 0; font-size: 0.72rem; color: #475569; line-height: 1.5;">
+        <svg style="vertical-align: middle; color: #a78bfa;" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+        &nbsp;This is an AI-powered analysis. Mismatches should be reviewed before proceeding.
+      </p>
+      <button (click)="closeLcComparison()" class="btn-secondary" style="min-width: 100px;">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Template for LC summary banner -->
+<ng-template #lcSummary let-items="items">
+  <ng-container *ngIf="items">
+    <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+      <ng-container *ngFor="let item of items">
+        <span *ngIf="!item.match" style="display: inline-flex; align-items: center; gap: 4px; font-size: 0.72rem; background: rgba(239,68,68,0.12); color: #f87171; border: 1px solid rgba(239,68,68,0.25); border-radius: 6px; padding: 3px 8px;">
+          ✗ {{ item.field }}
+        </span>
+      </ng-container>
+      <span *ngIf="lcMismatchCount === 0" style="font-size: 0.8rem; color: #4ade80;">✓ All {{ items.length }} fields verified and matched!</span>
+      <span *ngIf="lcMismatchCount > 0" style="font-size: 0.72rem; color: #94a3b8; margin-left: auto;">
+        {{ items.length - lcMismatchCount }} / {{ items.length }} fields matched
+      </span>
+    </div>
+  </ng-container>
+</ng-template>
+
+<!-- Shipment Selector Modal -->
+<div class="modal-backdrop" *ngIf="isShipmentSelectorModalOpen" style="position: fixed; inset: 0; z-index: 1100; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.75); backdrop-filter: blur(6px);">
+  <div style="width: 500px; max-width: 95vw; background: #0f172a; border-radius: 14px; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 25px 60px rgba(0,0,0,0.6);">
+    <div style="padding: 1.5rem; border-bottom: 1px solid rgba(255,255,255,0.05);">
+      <h3 style="margin: 0; font-size: 1.25rem; font-weight: 700; color: #f8fafc;">Generate for which shipment?</h3>
+      <p style="margin: 0.5rem 0 0; font-size: 0.85rem; color: #94a3b8;">
+        This deal has been split into multiple shipments. Please select which shipment you want to generate this {{shipmentSelectorDocType}} for.
+      </p>
+    </div>
+    <div style="padding: 1.5rem; display: flex; flex-direction: column; gap: 0.75rem;">
+      <button *ngFor="let shipment of shipments; let i = index" 
+              (click)="onShipmentSelected(shipment.id)"
+              style="display: flex; align-items: center; justify-content: space-between; padding: 1rem; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; cursor: pointer; transition: all 0.2s;"
+              onmouseover="this.style.background='rgba(59,130,246,0.1)'; this.style.borderColor='rgba(59,130,246,0.3)'"
+              onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.borderColor='rgba(255,255,255,0.08)'">
+        <div style="display: flex; flex-direction: column; align-items: flex-start;">
+          <span style="font-weight: 600; color: #f1f5f9; font-size: 0.9rem;">Shipment {{ shipment.shipment_code || (i + 1) }}</span>
+          <span style="font-size: 0.75rem; color: #94a3b8; margin-top: 0.25rem;">
+            Vessel: {{ shipment.vessel_name || '(Not assigned)' }} &nbsp;|&nbsp; 
+            B/L: {{ shipment.bl_number || 'Pending' }} &nbsp;|&nbsp; 
+            Qty: {{ shipment.shipment_qty | number:'1.0-3' }} {{ product?.estimated_qty_unit }}
+          </span>
+        </div>
+        <div style="font-size: 0.8rem; color: #3b82f6;">Select →</div>
+      </button>
+    </div>
+    <div style="padding: 1rem 1.5rem; border-top: 1px solid rgba(255,255,255,0.05); display: flex; justify-content: flex-end;">
+      <button (click)="cancelShipmentSelection()" class="btn-secondary">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- Collecting Bank Modal in Document Studio -->
+<div class="modal-backdrop" *ngIf="isCollectingBankModalOpen" (click)="closeCollectingBankModal()" style="position: fixed; inset: 0; z-index: 1200; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.75); backdrop-filter: blur(6px);">
+  <div class="modal-surface collecting-bank-modal-studio" (click)="$event.stopPropagation()" style="width: 520px; max-width: 92vw; background: #13141c; border-radius: 16px; border: 1px solid rgba(255,255,255,0.12); padding: 1.5rem 1.75rem; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);">
+    <div class="modal-header" style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1rem;">
+      <div>
+        <span style="display: inline-block; font-size: 10px; font-weight: 700; color: #10b981; background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.3); padding: 2px 8px; border-radius: 12px; text-transform: uppercase;">ICC URC 522</span>
+        <h3 style="font-size: 1.2rem; font-weight: 700; color: #fff; margin: 4px 0 0 0;">Buyer Nominated Collecting Bank</h3>
+      </div>
+      <button (click)="closeCollectingBankModal()" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); color: #94a3b8; border-radius: 50%; width: 28px; height: 28px; cursor: pointer; display: flex; align-items: center; justify-content: center;">✕</button>
+    </div>
+
+    <p style="font-size: 0.82rem; color: #94a3b8; line-height: 1.5; margin-bottom: 1.25rem;">
+      Under ICC URC 522 rules, commercial and transport documents are remitted to the buyer's nominated bank in their destination country.
+    </p>
+
+    <div style="display: flex; flex-direction: column; gap: 0.85rem;">
+      <div>
+        <label style="display: block; font-size: 0.75rem; font-weight: 600; color: #cbd5e1; margin-bottom: 4px;">Collecting Bank Name <span style="color: #ef4444;">*</span></label>
+        <input type="text" [(ngModel)]="collectingBankForm.bank_name" appNormalizeInput="entity" placeholder="e.g. Emirates NBD, Deutsche Bank AG, First Abu Dhabi Bank" style="width: 100%; box-sizing: border-box; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; padding: 0.6rem 0.85rem; color: #fff; font-size: 0.85rem;" />
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+        <div>
+          <label style="display: block; font-size: 0.75rem; font-weight: 600; color: #cbd5e1; margin-bottom: 4px;">SWIFT / BIC Code</label>
+          <input type="text" [(ngModel)]="collectingBankForm.bank_swift" appNormalizeInput="compact_code" placeholder="e.g. EBILAEADXXX" maxlength="11" style="width: 100%; box-sizing: border-box; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; padding: 0.6rem 0.85rem; color: #fff; font-size: 0.85rem; font-family: monospace; text-transform: uppercase;" />
+        </div>
+        <div>
+          <label style="display: block; font-size: 0.75rem; font-weight: 600; color: #cbd5e1; margin-bottom: 4px;">Branch Name / Code</label>
+          <input type="text" [(ngModel)]="collectingBankForm.collecting_bank_branch" appNormalizeInput="title" placeholder="e.g. Deira Main Branch" style="width: 100%; box-sizing: border-box; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; padding: 0.6rem 0.85rem; color: #fff; font-size: 0.85rem;" />
+        </div>
+      </div>
+
+      <div>
+        <label style="display: block; font-size: 0.75rem; font-weight: 600; color: #cbd5e1; margin-bottom: 4px;">Bank Address / City / Country</label>
+        <input type="text" [(ngModel)]="collectingBankForm.collecting_bank_address" appNormalizeInput="sentence" placeholder="e.g. Baniyas Road, Deira, Dubai, UAE" style="width: 100%; box-sizing: border-box; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; padding: 0.6rem 0.85rem; color: #fff; font-size: 0.85rem;" />
+      </div>
+
+      <div *ngIf="product?.payment_method === 'DA'">
+        <label style="display: block; font-size: 0.75rem; font-weight: 600; color: #cbd5e1; margin-bottom: 4px;">Agreed Usance Credit Tenor <span style="color: #ef4444;">*</span></label>
+        <input type="text" [(ngModel)]="collectingBankForm.payment_tenor" placeholder="e.g. 60 Days from B/L date" style="width: 100%; box-sizing: border-box; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; padding: 0.6rem 0.85rem; color: #fff; font-size: 0.85rem;" />
+        <span style="font-size: 0.7rem; color: #64748b; margin-top: 3px; display: block;">Documents released upon buyer signing acceptance of this tenor.</span>
+      </div>
+
+      <div *ngIf="product?.payment_method === 'DP'">
+        <label style="display: block; font-size: 0.75rem; font-weight: 600; color: #cbd5e1; margin-bottom: 4px;">Payment Tenor</label>
+        <input type="text" [(ngModel)]="collectingBankForm.payment_tenor" placeholder="At Sight (Documents released against payment)" style="width: 100%; box-sizing: border-box; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; padding: 0.6rem 0.85rem; color: #fff; font-size: 0.85rem;" />
+      </div>
+    </div>
+
+    <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid rgba(255,255,255,0.08);">
+      <button (click)="closeCollectingBankModal()" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #cbd5e1; padding: 0.5rem 1rem; border-radius: 8px; font-size: 0.85rem; cursor: pointer;">Cancel</button>
+      <button [disabled]="!collectingBankForm.bank_name || isSavingCollectingBank" (click)="saveCollectingBank()" style="background: #10b981; border: none; color: #000; font-weight: 700; padding: 0.5rem 1.25rem; border-radius: 8px; font-size: 0.85rem; cursor: pointer; display: flex; align-items: center; gap: 6px;">
+        <span *ngIf="isSavingCollectingBank" class="btn-spinner-sm"></span>
+        <span>{{ isSavingCollectingBank ? 'Saving...' : 'Save Bank Details' }}</span>
+      </button>
+    </div>
+  </div>
+</div>

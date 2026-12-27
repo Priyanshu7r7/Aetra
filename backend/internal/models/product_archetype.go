@@ -17,6 +17,8 @@ type ProductArchetype struct {
 	UISchema           datatypes.JSON `gorm:"type:jsonb" json:"ui_schema"`                           // JSON Schema defining the Angular UI inputs needed
 	AdvisoryNotes      datatypes.JSON `gorm:"type:jsonb" json:"advisory_notes"`                      // JSON Array of strings
 	SpecialWarning     string         `gorm:"type:text" json:"special_warning"`
+	ReviewStatus       string         `gorm:"type:varchar(24);default:'approved';index" json:"review_status"`
+	SourceAuthority    string         `gorm:"type:varchar(120)" json:"source_authority"`
 
 	Parent   *ProductArchetype  `gorm:"foreignKey:ParentID" json:"parent,omitempty"`
 	Children []ProductArchetype `gorm:"foreignKey:ParentID" json:"children,omitempty"`
