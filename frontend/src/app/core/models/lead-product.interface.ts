@@ -50,6 +50,9 @@ export interface LeadProduct {
   public_id?: string;
   lead_id: number;
   owner_user_id?: number;
+  owner_name?: string;
+  owner_role?: string;
+  owner_manager_name?: string;
   lead_public_id?: string;
   buyer_name?: string;
   deal_number?: number;
@@ -141,6 +144,17 @@ export interface LeadProduct {
   has_wood_packaging?: boolean | null;
   custom_doc_slots?: string[];
   dismissed_advisories?: string[];
+  costs?: {
+    id?: number;
+    cost_of_goods?: number;
+    freight_cost?: number;
+    insurance_cost?: number;
+    inspection_fees?: number;
+    customs_fees?: number;
+    bank_charges?: number;
+    other_costs?: number;
+    currency?: string;
+  } | null;
   share_token?: string;
   data_pack_token?: string;
   created_at?: string;

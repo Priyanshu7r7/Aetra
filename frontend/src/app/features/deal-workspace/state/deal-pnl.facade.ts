@@ -453,7 +453,7 @@ export class DealPnlFacade {
         const newFx = (rawFx !== undefined && rawFx !== null && String(rawFx) !== '') ? Number(rawFx) : null;
         const oldFx = product.manual_fx_rate || null;
         if (newFx !== oldFx) {
-          this.api.updateLeadProduct(product.id, { ...product, manual_fx_rate: newFx }).subscribe({
+          this.api.updateLeadProduct(product.id, { manual_fx_rate: newFx }).subscribe({
             next: () => {
               product.manual_fx_rate = newFx === null ? undefined : newFx;
               this.finishSave(savedCosts, product, firmProfile, onUpdate);

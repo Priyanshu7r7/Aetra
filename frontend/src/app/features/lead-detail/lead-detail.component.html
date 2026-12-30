@@ -25,6 +25,20 @@
           <span class="bch-platform-badge" *ngIf="lead.current_platform">
             {{ lead.current_platform }}
           </span>
+          <button
+            type="button"
+            class="bch-owner-badge"
+            [class.clickable]="canReassignLead"
+            [disabled]="!canReassignLead"
+            (click)="canReassignLead && openReassignLeadModal()"
+            [title]="canReassignLead ? 'Click to reassign buyer lead' : 'Assigned buyer lead owner'"
+          >
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+              <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+            <span>Assigned: <strong>{{ assignedOwnerLabel }}</strong></span>
+          </button>
         </div>
 
         <div class="bch-title-row">

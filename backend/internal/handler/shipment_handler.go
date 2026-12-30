@@ -114,10 +114,7 @@ func (h *ShipmentHandler) GetDealShipment(c *gin.Context) {
 func (h *ShipmentHandler) GetGlobalShipments(c *gin.Context) {
 	firmID := getTargetFirmID(c)
 	scope, hasScope := middleware.GetAccessScope(c)
-	if !hasScope {
-		scope = authz.SystemScope(firmID)
-	}
-	if scope.IsDenied() {
+	if !hasScope || scope.IsDenied() {
 		c.JSON(http.StatusOK, []dto.ShipmentDTO{})
 		return
 	}
@@ -126,31 +123,70 @@ func (h *ShipmentHandler) GetGlobalShipments(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
-	if !scope.Unrestricted && !scope.IsSuperAdmin && h.db != nil && len(shipments) > 0 {
-		var allowedIDs []uint
+	if len(shipments) == 0 {
+		c.JSON(http.StatusOK, []dto.ShipmentDTO{})
+		return
+	}
+	if h.db == nil && !scope.Unrestricted && !scope.IsSuperAdmin {
+		c.JSON(http.StatusOK, []dto.ShipmentDTO{})
+		return
+	}
+
+	type shipmentMeta struct {
+		ShipmentID      uint   `gorm:"column:shipment_id"`
+		ProductName     string `gorm:"column:product_name"`
+		ProductPublicID string `gorm:"column:product_public_id"`
+		LeadID          uint   `gorm:"column:lead_id"`
+		LeadPublicID    string `gorm:"column:lead_public_id"`
+		LoadingPort     string `gorm:"column:loading_port"`
+		DestinationPort string `gorm:"column:destination_port"`
+	}
+	metaMap := make(map[uint]shipmentMeta, len(shipments))
+	if h.db != nil {
+		var rows []shipmentMeta
 		q := h.db.Table("shipments s").
-			Select("s.id").
+			Select(`s.id AS shipment_id, lp.product_name, lp.public_id AS product_public_id,
+			        l.id AS lead_id, l.public_id AS lead_public_id,
+			        lp.loading_port, lp.destination_port`).
 			Joins("JOIN lead_products lp ON lp.id = s.product_id AND lp.deleted_at IS NULL").
 			Joins("JOIN leads l ON l.id = lp.lead_id AND l.deleted_at IS NULL").
 			Where("s.firm_id = ?", scope.FirmID)
 		q = authz.ApplyDealScope(q, scope, "l", "lp")
-		if err := q.Pluck("s.id", &allowedIDs).Error; err != nil {
+		if err := q.Scan(&rows).Error; err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 			return
 		}
-		allowedSet := make(map[uint]struct{}, len(allowedIDs))
-		for _, id := range allowedIDs {
-			allowedSet[id] = struct{}{}
+		for _, r := range rows {
+			metaMap[r.ShipmentID] = r
 		}
+	}
+
+	if !scope.Unrestricted && !scope.IsSuperAdmin && h.db != nil {
 		filtered := shipments[:0]
 		for _, sh := range shipments {
-			if _, ok := allowedSet[sh.ID]; ok {
+			if _, ok := metaMap[sh.ID]; ok {
 				filtered = append(filtered, sh)
 			}
 		}
 		shipments = filtered
 	}
-	c.JSON(http.StatusOK, dto.ToShipmentDTOs(shipments))
+
+	out := dto.ToShipmentDTOs(shipments)
+	for i, sh := range shipments {
+		if m, ok := metaMap[sh.ID]; ok {
+			out[i].ProductName = m.ProductName
+			out[i].ProductPublicID = m.ProductPublicID
+			out[i].LeadID = m.LeadID
+			out[i].LeadPublicID = m.LeadPublicID
+			if out[i].PortOfLoading == "" {
+				out[i].PortOfLoading = m.LoadingPort
+			}
+			if out[i].PortOfDischarge == "" {
+				out[i].PortOfDischarge = m.DestinationPort
+			}
+		}
+	}
+	c.JSON(http.StatusOK, out)
 }
 
 func (h *ShipmentHandler) UpdateMMSI(c *gin.Context) {

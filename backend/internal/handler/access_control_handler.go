@@ -358,10 +358,13 @@ func (h *AccessControlHandler) ReassignDealOwner(c *gin.Context) {
 		return
 	}
 
+	_, newRole, newManagerName := resolveLeadOwnerMeta(h.db, req.OwnerUserID)
 	c.JSON(http.StatusOK, gin.H{
-		"deal_id":       deal.ID,
-		"owner_user_id": req.OwnerUserID,
-		"owner_name":    newName,
-		"previous_name": prevName,
+		"deal_id":            deal.ID,
+		"owner_user_id":      req.OwnerUserID,
+		"owner_name":         newName,
+		"owner_role":         newRole,
+		"owner_manager_name": newManagerName,
+		"previous_name":      prevName,
 	})
 }

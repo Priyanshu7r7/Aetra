@@ -615,6 +615,12 @@ func effectiveEntityStatus(db *gorm.DB, log models.SanctionsScreeningLog) (strin
 // to lead.Status (promoting CLEAR -> verified while preserving explicit 'scam' flags) and
 // refreshes compliance status + Deal Health on every active deal for that buyer.
 func SyncLeadAndDealsFromBuyerScreening(db *gorm.DB, leadID uint) error {
+	return SyncLeadAndDealsFromBuyerScreeningWithActor(db, leadID, ledger.ActorContext{SourceEngine: ledger.SourceSanctionsEngine})
+}
+
+// SyncLeadAndDealsFromBuyerScreeningWithActor attributes any resulting deal compliance status changes
+// to a real user when triggered manually from the UI, while keeping background syncs system-attributed.
+func SyncLeadAndDealsFromBuyerScreeningWithActor(db *gorm.DB, leadID uint, actor ledger.ActorContext) error {
 	var lead models.Lead
 	if err := db.First(&lead, leadID).Error; err != nil {
 		return err
@@ -649,7 +655,7 @@ func SyncLeadAndDealsFromBuyerScreening(db *gorm.DB, leadID uint) error {
 	var activeDeals []models.LeadProduct
 	if err := db.Select("id").Where("lead_id = ? AND deleted_at IS NULL", leadID).Find(&activeDeals).Error; err == nil {
 		for _, d := range activeDeals {
-			_ = RecalculateOverallComplianceStatus(db, d.ID)
+			_ = RecalculateOverallComplianceStatusWithActor(db, d.ID, actor)
 		}
 	}
 	return nil
@@ -749,13 +755,24 @@ func ScreenLeadBuyer(
 		go TraverseOwnershipAsync(osClient, buyerRes.MatchedID, buyerLog.ID, db)
 	}
 
-	_ = SyncLeadAndDealsFromBuyerScreening(db, lead.ID)
+	if strings.EqualFold(strings.TrimSpace(triggerEvent), "MANUAL") && userID > 0 {
+		actor := ledger.ResolveActorFromDB(db, userID, lead.FirmID, "", ledger.SourceUserUI, "")
+		_ = SyncLeadAndDealsFromBuyerScreeningWithActor(db, lead.ID, actor)
+	} else {
+		_ = SyncLeadAndDealsFromBuyerScreening(db, lead.ID)
+	}
 	return buyerLog, nil
 }
 
 // RecalculateOverallComplianceStatus updates the overall_compliance_status for a deal,
 // taking into account any approved FALSE_POSITIVE overrides.
 func RecalculateOverallComplianceStatus(db *gorm.DB, dealID uint) error {
+	return RecalculateOverallComplianceStatusWithActor(db, dealID, ledger.ActorContext{SourceEngine: ledger.SourceSanctionsEngine})
+}
+
+// RecalculateOverallComplianceStatusWithActor updates overall_compliance_status and attributes
+// ledger changes strictly to the human actor when called from a manual UI action.
+func RecalculateOverallComplianceStatusWithActor(db *gorm.DB, dealID uint, actor ledger.ActorContext) error {
 	var deal models.LeadProduct
 	if err := db.First(&deal, dealID).Error; err != nil {
 		return err
@@ -798,18 +815,28 @@ func RecalculateOverallComplianceStatus(db *gorm.DB, dealID uint) error {
 			Old:   oldStatus,
 			New:   worstStatus,
 		}})
+		isManualHuman := actor.UserID > 0 && strings.EqualFold(strings.TrimSpace(actor.SourceEngine), ledger.SourceUserUI)
+		activityType := "Sanctions Screening"
+		resolvedActor := ledger.ResolveActorFromDB(db, 0, 0, "system", ledger.SourceSanctionsEngine, "")
+		if isManualHuman {
+			activityType = "Manual Screening"
+			resolvedActor = actor
+			if resolvedActor.Name == "" {
+				resolvedActor = ledger.ResolveActorFromDB(db, actor.UserID, lead.FirmID, actor.Role, ledger.SourceUserUI, actor.ClientIP)
+			}
+		}
 		_, _ = NewDealLedgerService(db).AppendEvent(AppendLedgerEventInput{
 			ProductID:    dealID,
 			StageID:      deal.PipelineStage,
 			EventClass:   models.EventClassComplianceAudit,
 			Visibility:   models.VisibilityComplianceLocked,
 			Platform:     "System Audit",
-			ActivityType: "Sanctions Screening",
+			ActivityType: activityType,
 			Direction:    "INTERNAL",
 			Outcome:      worstStatus,
 			Summary:      fmt.Sprintf("Sanctions compliance status updated from %s to %s", oldStatus, worstStatus),
 			DiffJSON:     string(diffJSON),
-			Actor:        ledger.ResolveActorFromDB(db, 0, 0, "system", ledger.SourceSanctionsEngine, ""),
+			Actor:        resolvedActor,
 		})
 	} else {
 		_ = RecalculateDealHealthDB(db, dealID)

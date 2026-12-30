@@ -229,18 +229,10 @@ export class DocumentReadinessModalComponent implements OnInit, OnChanges {
       if (this.shipmentId) {
         updateObs = this.api.updateProductShipment(this.leadId, this.productId, this.shipmentId, payload);
       } else {
-        const updatedProduct = { ...this.product, ...payload };
-        if (!updatedProduct.product_name || updatedProduct.product_name.trim() === '') {
-          updatedProduct.product_name = 'Export Deal';
-        }
-        updateObs = this.api.updateLeadProduct(this.productId, updatedProduct);
+        updateObs = this.api.updateLeadProduct(this.productId, { ...payload });
       }
     } else if (field.source === 'deal' || field.source === 'system') {
-      const updatedProduct = { ...this.product, ...payload };
-      if (!updatedProduct.product_name || updatedProduct.product_name.trim() === '') {
-        updatedProduct.product_name = 'Export Deal'; // Safety fallback for corrupted data or missing @Input
-      }
-      updateObs = this.api.updateLeadProduct(this.productId, updatedProduct);
+      updateObs = this.api.updateLeadProduct(this.productId, { ...payload });
     } else if (field.source === 'lead') {
       const updatedLead = { ...this.lead, ...payload };
       updateObs = this.api.updateLead(this.leadId, updatedLead);
@@ -248,11 +240,7 @@ export class DocumentReadinessModalComponent implements OnInit, OnChanges {
       const updatedFirm = { ...this.firmProfile, ...payload };
       updateObs = this.api.saveFirmProfile(updatedFirm);
     } else {
-      const updatedProduct = { ...this.product, ...payload };
-      if (!updatedProduct.product_name || updatedProduct.product_name.trim() === '') {
-        updatedProduct.product_name = 'Export Deal';
-      }
-      updateObs = this.api.updateLeadProduct(this.productId, updatedProduct);
+      updateObs = this.api.updateLeadProduct(this.productId, { ...payload });
     }
 
     updateObs.subscribe({

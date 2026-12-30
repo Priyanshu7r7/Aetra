@@ -35,9 +35,14 @@ type CommitmentAlertItem struct {
 	Status           string    `json:"status"`
 	UrgencyTier      string    `json:"urgency_tier"`
 	RemainingSeconds int64     `json:"remaining_seconds"`
-	AssignedToName   string    `json:"assigned_to_name"`
-	OwnerUserID      uint      `json:"owner_user_id,omitempty"`
-	OwnerName        string    `json:"owner_name,omitempty"`
+	AssignedToUserID      *uint     `json:"assigned_to_user_id,omitempty"`
+	AssignedToName        string    `json:"assigned_to_name"`
+	AssignedToRole        string    `json:"assigned_to_role,omitempty"`
+	AssignedToManagerName string    `json:"assigned_to_manager_name,omitempty"`
+	OwnerUserID           uint      `json:"owner_user_id,omitempty"`
+	OwnerName             string    `json:"owner_name,omitempty"`
+	OwnerRole             string    `json:"owner_role,omitempty"`
+	OwnerManagerName      string    `json:"owner_manager_name,omitempty"`
 }
 
 // ClassifyCommitmentUrgency categorizes an open commitment into 4 escalating urgency tiers.
@@ -205,12 +210,13 @@ func (s *DealCommitmentsService) ListGlobalCommitmentAlertsScoped(scope authz.Ac
 		Title           string    `gorm:"column:title"`
 		DueAt           time.Time `gorm:"column:due_at"`
 		Status          string    `gorm:"column:status"`
-		AssignedToName  string    `gorm:"column:assigned_to_name"`
-		OwnerUserID     uint      `gorm:"column:owner_user_id"`
+		AssignedToUserID *uint     `gorm:"column:assigned_to_user_id"`
+		AssignedToName   string    `gorm:"column:assigned_to_name"`
+		OwnerUserID      uint      `gorm:"column:owner_user_id"`
 	}
 
 	q := s.db.Table("deal_commitments c").
-		Select("c.id, c.product_id, lp.public_id AS product_public_id, lp.deal_number, lp.product_name, lp.lead_id, l.public_id AS lead_public_id, l.contact_name AS lead_name, c.title, c.due_at, c.status, c.assigned_to_name, COALESCE(lp.owner_user_id, l.user_id) AS owner_user_id").
+		Select("c.id, c.product_id, lp.public_id AS product_public_id, lp.deal_number, lp.product_name, lp.lead_id, l.public_id AS lead_public_id, l.contact_name AS lead_name, c.title, c.due_at, c.status, c.assigned_to_user_id, c.assigned_to_name, COALESCE(lp.owner_user_id, l.user_id) AS owner_user_id").
 		Joins("JOIN lead_products lp ON lp.id = c.product_id AND lp.deleted_at IS NULL").
 		Joins("JOIN leads l ON l.id = lp.lead_id AND l.deleted_at IS NULL").
 		Where("c.status = ? AND lp.pipeline_stage BETWEEN 1 AND 7", models.CommitmentOpen)
@@ -222,25 +228,70 @@ func (s *DealCommitmentsService) ListGlobalCommitmentAlertsScoped(scope authz.Ac
 	}
 
 	ownerNameMap := make(map[uint]string, len(rows))
+	ownerRoleMap := make(map[uint]string, len(rows))
+	ownerManagerMap := make(map[uint]string, len(rows))
 	ownerIDs := make([]uint, 0, len(rows))
 	ownerSeen := make(map[uint]struct{}, len(rows))
-	for _, r := range rows {
-		if r.OwnerUserID == 0 {
-			continue
+	addUserID := func(uid uint) {
+		if uid == 0 {
+			return
 		}
-		if _, seen := ownerSeen[r.OwnerUserID]; !seen {
-			ownerSeen[r.OwnerUserID] = struct{}{}
-			ownerIDs = append(ownerIDs, r.OwnerUserID)
+		if _, seen := ownerSeen[uid]; !seen {
+			ownerSeen[uid] = struct{}{}
+			ownerIDs = append(ownerIDs, uid)
+		}
+	}
+	for _, r := range rows {
+		addUserID(r.OwnerUserID)
+		if r.AssignedToUserID != nil {
+			addUserID(*r.AssignedToUserID)
 		}
 	}
 	if len(ownerIDs) > 0 {
-		var users []struct {
-			ID   uint   `gorm:"column:id"`
-			Name string `gorm:"column:name"`
+		type userMetaRow struct {
+			ID          uint   `gorm:"column:id"`
+			Name        string `gorm:"column:name"`
+			Role        string `gorm:"column:role"`
+			FirmID      *uint  `gorm:"column:firm_id"`
+			CreatedByID *uint  `gorm:"column:created_by_id"`
 		}
-		if err := s.db.Table("users").Select("id, name").Where("id IN ?", ownerIDs).Scan(&users).Error; err == nil {
+		var users []userMetaRow
+		if err := s.db.Table("users").Select("id, name, role, firm_id, created_by_id").Where("id IN ? AND deleted_at IS NULL", ownerIDs).Scan(&users).Error; err == nil {
+			mgrIDs := make([]uint, 0)
+			mgrSeen := make(map[uint]struct{})
 			for _, u := range users {
 				ownerNameMap[u.ID] = u.Name
+				ownerRoleMap[u.ID] = u.Role
+				if strings.ToLower(strings.TrimSpace(u.Role)) == "employee" && u.CreatedByID != nil && *u.CreatedByID > 0 {
+					if _, seen := mgrSeen[*u.CreatedByID]; !seen {
+						mgrSeen[*u.CreatedByID] = struct{}{}
+						mgrIDs = append(mgrIDs, *u.CreatedByID)
+					}
+				}
+			}
+			if len(mgrIDs) > 0 {
+				var mgrs []userMetaRow
+				if err := s.db.Table("users").Select("id, name, role, firm_id").Where("id IN ? AND deleted_at IS NULL", mgrIDs).Scan(&mgrs).Error; err == nil {
+					mgrMap := make(map[uint]userMetaRow, len(mgrs))
+					for _, m := range mgrs {
+						mgrMap[m.ID] = m
+					}
+					for _, u := range users {
+						if strings.ToLower(strings.TrimSpace(u.Role)) != "employee" || u.CreatedByID == nil || *u.CreatedByID == 0 {
+							continue
+						}
+						mgr, ok := mgrMap[*u.CreatedByID]
+						if !ok || strings.ToLower(strings.TrimSpace(mgr.Role)) != "manager" {
+							continue
+						}
+						if u.FirmID != nil && *u.FirmID > 0 {
+							if mgr.ID != *u.FirmID && (mgr.FirmID == nil || *mgr.FirmID != *u.FirmID) {
+								continue
+							}
+						}
+						ownerManagerMap[u.ID] = mgr.Name
+					}
+				}
 			}
 		}
 	}
@@ -249,23 +300,38 @@ func (s *DealCommitmentsService) ListGlobalCommitmentAlertsScoped(scope authz.Ac
 	out := make([]CommitmentAlertItem, 0, len(rows))
 	for _, r := range rows {
 		tier, rem := ClassifyCommitmentUrgency(r.DueAt, now)
+		assignedRole := ""
+		assignedManager := ""
+		if r.AssignedToUserID != nil && *r.AssignedToUserID > 0 {
+			assignedRole = ownerRoleMap[*r.AssignedToUserID]
+			assignedManager = ownerManagerMap[*r.AssignedToUserID]
+		}
+		assignedName := r.AssignedToName
+		if assignedName == "" && r.AssignedToUserID != nil && *r.AssignedToUserID > 0 {
+			assignedName = ownerNameMap[*r.AssignedToUserID]
+		}
 		out = append(out, CommitmentAlertItem{
-			ID:               r.ID,
-			ProductID:        r.ProductID,
-			ProductPublicID:  r.ProductPublicID,
-			DealNumber:       r.DealNumber,
-			ProductName:      r.ProductName,
-			LeadID:           r.LeadID,
-			LeadPublicID:     r.LeadPublicID,
-			LeadName:         r.LeadName,
-			Title:            r.Title,
-			DueAt:            r.DueAt.UTC(),
-			Status:           r.Status,
-			UrgencyTier:      tier,
-			RemainingSeconds: rem,
-			AssignedToName:   r.AssignedToName,
-			OwnerUserID:      r.OwnerUserID,
-			OwnerName:        ownerNameMap[r.OwnerUserID],
+			ID:                    r.ID,
+			ProductID:             r.ProductID,
+			ProductPublicID:       r.ProductPublicID,
+			DealNumber:            r.DealNumber,
+			ProductName:           r.ProductName,
+			LeadID:                r.LeadID,
+			LeadPublicID:          r.LeadPublicID,
+			LeadName:              r.LeadName,
+			Title:                 r.Title,
+			DueAt:                 r.DueAt.UTC(),
+			Status:                r.Status,
+			UrgencyTier:           tier,
+			RemainingSeconds:      rem,
+			AssignedToUserID:      r.AssignedToUserID,
+			AssignedToName:        assignedName,
+			AssignedToRole:        assignedRole,
+			AssignedToManagerName: assignedManager,
+			OwnerUserID:           r.OwnerUserID,
+			OwnerName:             ownerNameMap[r.OwnerUserID],
+			OwnerRole:             ownerRoleMap[r.OwnerUserID],
+			OwnerManagerName:      ownerManagerMap[r.OwnerUserID],
 		})
 	}
 	return out, nil
@@ -300,22 +366,40 @@ func (s *DealCommitmentsService) AppendCommitmentPendingActionsScoped(scope auth
 			// Keep CALM (>24h) reminders out of urgent Dashboard pending_actions counters.
 			continue
 		}
+		ownerID := a.OwnerUserID
+		ownerName := a.OwnerName
+		ownerRole := a.OwnerRole
+		ownerManager := a.OwnerManagerName
+		if a.AssignedToUserID != nil && *a.AssignedToUserID > 0 {
+			ownerID = *a.AssignedToUserID
+			if strings.TrimSpace(a.AssignedToName) != "" {
+				ownerName = a.AssignedToName
+			}
+			ownerRole = a.AssignedToRole
+			ownerManager = a.AssignedToManagerName
+		} else if strings.TrimSpace(a.AssignedToName) != "" {
+			ownerName = a.AssignedToName
+			ownerRole = ""
+			ownerManager = ""
+		}
 		urgent = append(urgent, map[string]interface{}{
-			"commitment_id":     a.ID,
-			"product_id":        a.ProductID,
-			"product_public_id": a.ProductPublicID,
-			"deal_number":       a.DealNumber,
-			"product_name":      a.ProductName,
-			"lead_id":           a.LeadID,
-			"lead_public_id":    a.LeadPublicID,
-			"lead_name":         a.LeadName,
-			"owner_user_id":     a.OwnerUserID,
-			"owner_name":        a.OwnerName,
-			"action_type":       actionType,
-			"urgency_tier":      a.UrgencyTier,
-			"due_at":            a.DueAt,
-			"remaining_seconds": a.RemainingSeconds,
-			"message":           prefix + a.Title,
+			"commitment_id":      a.ID,
+			"product_id":         a.ProductID,
+			"product_public_id":  a.ProductPublicID,
+			"deal_number":        a.DealNumber,
+			"product_name":       a.ProductName,
+			"lead_id":            a.LeadID,
+			"lead_public_id":     a.LeadPublicID,
+			"lead_name":          a.LeadName,
+			"owner_user_id":      ownerID,
+			"owner_name":         ownerName,
+			"owner_role":         ownerRole,
+			"owner_manager_name": ownerManager,
+			"action_type":        actionType,
+			"urgency_tier":       a.UrgencyTier,
+			"due_at":             a.DueAt,
+			"remaining_seconds":  a.RemainingSeconds,
+			"message":            prefix + a.Title,
 		})
 	}
 	return append(urgent, existing...)

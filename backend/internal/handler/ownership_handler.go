@@ -154,6 +154,137 @@ func (h *OwnershipHandler) GetMyTeamSummary(c *gin.Context) {
 	c.JSON(http.StatusOK, out)
 }
 
+// resolveLeadOwnerMeta looks up a user's name, role, and (for employees) their reporting manager name within the same firm.
+func resolveLeadOwnerMeta(db *gorm.DB, ownerUserID uint) (name, role, managerName string) {
+	meta := resolveOwnerMetaBatch(db, []uint{ownerUserID})
+	if m, ok := meta[ownerUserID]; ok {
+		return m.name, m.role, m.managerName
+	}
+	return "", "", ""
+}
+
+type resolvedOwnerMeta struct {
+	name        string
+	role        string
+	managerName string
+}
+
+// resolveOwnerMetaBatch resolves name, role, and reporting manager name (for employees) in at most 2 batched queries.
+func resolveOwnerMetaBatch(db *gorm.DB, ids []uint) map[uint]resolvedOwnerMeta {
+	out := make(map[uint]resolvedOwnerMeta, len(ids))
+	if db == nil || len(ids) == 0 {
+		return out
+	}
+	seen := make(map[uint]struct{}, len(ids))
+	unique := make([]uint, 0, len(ids))
+	for _, id := range ids {
+		if id == 0 {
+			continue
+		}
+		if _, ok := seen[id]; !ok {
+			seen[id] = struct{}{}
+			unique = append(unique, id)
+		}
+	}
+	if len(unique) == 0 {
+		return out
+	}
+
+	type userRow struct {
+		ID          uint   `gorm:"column:id"`
+		Name        string `gorm:"column:name"`
+		Role        string `gorm:"column:role"`
+		FirmID      *uint  `gorm:"column:firm_id"`
+		CreatedByID *uint  `gorm:"column:created_by_id"`
+	}
+	var users []userRow
+	if err := db.Table("users").
+		Select("id, name, role, firm_id, created_by_id").
+		Where("id IN ? AND deleted_at IS NULL", unique).
+		Scan(&users).Error; err != nil {
+		return out
+	}
+
+	mgrIDs := make([]uint, 0)
+	mgrSeen := make(map[uint]struct{})
+	for _, u := range users {
+		out[u.ID] = resolvedOwnerMeta{name: u.Name, role: u.Role}
+		if strings.ToLower(strings.TrimSpace(u.Role)) == "employee" && u.CreatedByID != nil && *u.CreatedByID > 0 {
+			if _, ok := mgrSeen[*u.CreatedByID]; !ok {
+				mgrSeen[*u.CreatedByID] = struct{}{}
+				mgrIDs = append(mgrIDs, *u.CreatedByID)
+			}
+		}
+	}
+	if len(mgrIDs) == 0 {
+		return out
+	}
+
+	var mgrs []userRow
+	if err := db.Table("users").
+		Select("id, name, role, firm_id").
+		Where("id IN ? AND deleted_at IS NULL", mgrIDs).
+		Scan(&mgrs).Error; err != nil {
+		return out
+	}
+	mgrMap := make(map[uint]userRow, len(mgrs))
+	for _, m := range mgrs {
+		mgrMap[m.ID] = m
+	}
+
+	for _, u := range users {
+		if strings.ToLower(strings.TrimSpace(u.Role)) != "employee" || u.CreatedByID == nil || *u.CreatedByID == 0 {
+			continue
+		}
+		mgr, ok := mgrMap[*u.CreatedByID]
+		if !ok || strings.ToLower(strings.TrimSpace(mgr.Role)) != "manager" {
+			continue
+		}
+		// Enforce same-firm match when employee has firm_id set.
+		if u.FirmID != nil && *u.FirmID > 0 {
+			sameFirm := mgr.ID == *u.FirmID || (mgr.FirmID != nil && *mgr.FirmID == *u.FirmID)
+			if !sameFirm {
+				continue
+			}
+		}
+		entry := out[u.ID]
+		entry.managerName = mgr.Name
+		out[u.ID] = entry
+	}
+	return out
+}
+
+// populateLeadAndDealsOwnerMeta fills OwnerName, OwnerRole, and OwnerManagerName on a lead and its preloaded deals.
+func populateLeadAndDealsOwnerMeta(db *gorm.DB, lead *models.Lead) {
+	if db == nil || lead == nil {
+		return
+	}
+	ids := make([]uint, 0, len(lead.Products)+1)
+	ids = append(ids, lead.UserID)
+	for i := range lead.Products {
+		if lead.Products[i].OwnerUserID != nil && *lead.Products[i].OwnerUserID > 0 {
+			ids = append(ids, *lead.Products[i].OwnerUserID)
+		}
+	}
+	meta := resolveOwnerMetaBatch(db, ids)
+	if lm, ok := meta[lead.UserID]; ok {
+		lead.OwnerName = lm.name
+		lead.OwnerRole = lm.role
+		lead.OwnerManagerName = lm.managerName
+	}
+	for i := range lead.Products {
+		oid := lead.UserID
+		if lead.Products[i].OwnerUserID != nil && *lead.Products[i].OwnerUserID > 0 {
+			oid = *lead.Products[i].OwnerUserID
+		}
+		if dm, ok := meta[oid]; ok {
+			lead.Products[i].OwnerName = dm.name
+			lead.Products[i].OwnerRole = dm.role
+			lead.Products[i].OwnerManagerName = dm.managerName
+		}
+	}
+}
+
 // ReassignLeadOwner handles PATCH /api/leads/:id/owner.
 func (h *OwnershipHandler) ReassignLeadOwner(c *gin.Context) {
 	firmID := getTargetFirmID(c)
@@ -211,9 +342,9 @@ func (h *OwnershipHandler) ReassignLeadOwner(c *gin.Context) {
 		return
 	}
 
-	var newName, actorName string
+	var actorName string
 	actorID := getTargetUserID(c)
-	_ = h.db.Table("users").Select("name").Where("id = ?", req.OwnerUserID).Take(&newName).Error
+	newName, newRole, newManagerName := resolveLeadOwnerMeta(h.db, req.OwnerUserID)
 	if actorID > 0 {
 		_ = h.db.Table("users").Select("name").Where("id = ?", actorID).Take(&actorName).Error
 	}
@@ -221,7 +352,14 @@ func (h *OwnershipHandler) ReassignLeadOwner(c *gin.Context) {
 		actorName = "a team manager"
 	}
 	if req.OwnerUserID == lead.UserID {
-		c.JSON(http.StatusOK, gin.H{"lead_id": lead.ID, "owner_user_id": lead.UserID, "owner_name": newName, "unchanged": true})
+		c.JSON(http.StatusOK, gin.H{
+			"lead_id":            lead.ID,
+			"owner_user_id":      lead.UserID,
+			"owner_name":         newName,
+			"owner_role":         newRole,
+			"owner_manager_name": newManagerName,
+			"unchanged":          true,
+		})
 		return
 	}
 
@@ -250,9 +388,11 @@ func (h *OwnershipHandler) ReassignLeadOwner(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"lead_id":       lead.ID,
-		"owner_user_id": req.OwnerUserID,
-		"owner_name":    newName,
+		"lead_id":            lead.ID,
+		"owner_user_id":      req.OwnerUserID,
+		"owner_name":         newName,
+		"owner_role":         newRole,
+		"owner_manager_name": newManagerName,
 	})
 }
 

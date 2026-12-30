@@ -36,6 +36,13 @@ export interface Shipment {
   vessel_mmsi?: string;
   transport_mode: string;
   current_milestone: string;
+  product_name?: string;
+  product_public_id?: string;
+  lead_id?: number;
+  lead_public_id?: string;
+  port_of_loading?: string;
+  port_of_discharge?: string;
+  estimated_arrival?: string;
   last_free_day: string;
   customs_status: string;
   current_lat: number;

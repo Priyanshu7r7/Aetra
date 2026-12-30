@@ -37,9 +37,9 @@
            <span class="nav-text">Trade Contacts</span>
            <span class="active-indicator"></span>
          </a>
-         <a routerLink="/firm/alerts" routerLinkActive="active" class="nav-item">
+         <a routerLink="/firm/action-centre" routerLinkActive="active" class="nav-item">
            <i class="nav-icon">🔔</i>
-           <span class="nav-text">Action Alerts</span>
+           <span class="nav-text">Action Centre</span>
            <span class="nav-alert-pill alarm" *ngIf="reminders.alarmingCount() > 0">{{ reminders.alarmingCount() }}</span>
            <span class="nav-alert-pill soon" *ngIf="reminders.alarmingCount() === 0 && reminders.dueSoonAlerts().length > 0">{{ reminders.dueSoonAlerts().length }}</span>
            <span class="active-indicator"></span>
@@ -207,7 +207,7 @@
           <div class="global-rem-popover" *ngIf="showRemindersDropdown">
             <div class="rem-pop-head">
               <strong>Follow-Up Reminders ({{ reminders.liveAlerts().length }})</strong>
-              <a routerLink="/firm/alerts" (click)="showRemindersDropdown = false">View all →</a>
+              <a routerLink="/firm/action-centre" (click)="showRemindersDropdown = false">View all →</a>
             </div>
             <div class="rem-pop-list">
               <div

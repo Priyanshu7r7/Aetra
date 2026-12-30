@@ -113,9 +113,14 @@ export interface CommitmentAlertItem {
   status: 'OPEN' | 'DONE' | 'CANCELLED';
   urgency_tier: CommitmentUrgencyTier;
   remaining_seconds: number;
+  assigned_to_user_id?: number;
   assigned_to_name: string;
+  assigned_to_role?: string;
+  assigned_to_manager_name?: string;
   owner_user_id?: number;
   owner_name?: string;
+  owner_role?: string;
+  owner_manager_name?: string;
 }
 
 export interface LedgerChainReport {

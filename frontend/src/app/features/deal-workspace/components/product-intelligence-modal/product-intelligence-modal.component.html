@@ -1,3 +1,4 @@
+<div class="pi-backdrop" (click)="close.emit()" aria-hidden="true"></div>
 <aside class="pi-drawer" [class.pi-drawer--expanded]="isExpanded" role="complementary"
   aria-label="Product Intelligence Drawer">
 
@@ -25,8 +26,8 @@
 
     <div class="pi-head-actions">
       <button type="button" class="pi-icon-btn" *ngIf="intelligence && !isLoading"
-        [disabled]="isRefreshing || refreshCooldownSec > 0" (click)="fetchIntelligence(true)"
-        [title]="refreshCooldownSec > 0 ? 'Wait ' + refreshCooldownSec + 's before refreshing again' : 'Refresh live tariffs & notices'">
+        [disabled]="isRefreshing || refreshCooldownSec > 0 || insufficientTokens" (click)="unlockIntelligence(true)"
+        [title]="refreshCooldownSec > 0 ? 'Wait ' + refreshCooldownSec + 's before refreshing again' : 'Refresh live tariffs & notices (' + tokenCost + ' token)'">
         <svg *ngIf="!isRefreshing" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
           stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <polyline points="23 4 23 10 17 10"></polyline>
@@ -100,6 +101,39 @@
       <p class="pi-state-title error">Could not load intelligence</p>
       <p class="pi-state-sub">{{ error }}</p>
       <button type="button" class="pi-btn primary" (click)="fetchIntelligence(false)">Retry</button>
+    </div>
+
+    <!-- Option 1 Explicit Unlock Gate (never silently deducts tokens on drawer open) -->
+    <div class="pi-unlock-gate" *ngIf="!isLoading && !error && !intelligence">
+      <div class="pi-unlock-badge">UNLOCK DEAL INTELLIGENCE</div>
+      <h3 class="pi-unlock-title">Route, duties, FTAs &amp; customs playbook</h3>
+      <p class="pi-unlock-desc">
+        Unlock once for this deal (<strong>{{ tokenCost }} token</strong>). Once unlocked, your Firm Owner, Managers, and Employees can reopen it <strong>free forever</strong> — even months later.
+      </p>
+      <div class="pi-unlock-meta" *ngIf="tokensBalance !== null">
+        <span>Available credits</span>
+        <strong [class.low]="insufficientTokens">{{ tokensBalance }} {{ tokensBalance === 1 ? 'token' : 'tokens' }}</strong>
+      </div>
+      <div class="pi-feedback error" *ngIf="actionError">{{ actionError }}</div>
+      <button type="button" class="pi-btn primary pi-unlock-btn"
+        [disabled]="isUnlocking || insufficientTokens"
+        (click)="unlockIntelligence(false)">
+        {{ isUnlocking ? 'Unlocking…' : (insufficientTokens ? 'Insufficient credits (' + (tokensBalance ?? 0) + ' left)' : 'Unlock Intelligence (' + tokenCost + ' token)') }}
+      </button>
+      <p class="pi-unlock-note">If a live scan fails, your token is automatically refunded.</p>
+    </div>
+
+    <!-- Stale Lane Banner (Route/HS changed since last unlock; previous snapshot remains free to view) -->
+    <div class="pi-stale-banner" *ngIf="!isLoading && intelligence && isStaleLane">
+      <div>
+        <strong>Route or HS code changed</strong>
+        <p>Your previous saved snapshot is still viewable free below. Re-scan to update for this new shipment profile.</p>
+      </div>
+      <button type="button" class="pi-btn primary"
+        [disabled]="isUnlocking || insufficientTokens"
+        (click)="unlockIntelligence(false)">
+        Re-scan ({{ tokenCost }} token)
+      </button>
     </div>
 
     <!-- Loaded Content -->
@@ -351,7 +385,7 @@
   <!-- Sticky Bottom Action Bar (Always Visible on All 3 Tabs) -->
   <footer class="pi-footer" *ngIf="!isLoading && intelligence">
     <div class="pi-feedback success" *ngIf="actionMessage">{{ actionMessage }}</div>
-    <div class="pi-feedback error" *ngIf="actionError">{{ actionError }}</div>
+    <div class="pi-feedback error" *ngIf="actionError && intelligence">{{ actionError }}</div>
     <p class="pi-lock-reason" *ngIf="mfnLockReason && !actionMessage && !actionError">{{ mfnLockReason }}</p>
 
     <div class="pi-footer-btns">

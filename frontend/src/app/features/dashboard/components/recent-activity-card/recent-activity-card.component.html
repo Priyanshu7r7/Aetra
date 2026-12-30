@@ -1,0 +1,100 @@
+<section class="ra-card" aria-label="Recent team activity">
+  <div class="ra-head">
+    <div class="ra-head-left">
+      <h2 class="ra-title">Recent Team Activity</h2>
+      <span class="ra-sub">Who edited, moved, reassigned, or approved deals — works in both Standard &amp; Four-Eyes mode</span>
+    </div>
+
+    <div class="ra-head-controls">
+      <select
+        *ngIf="actors.length > 1"
+        class="ra-select"
+        [ngModel]="selectedActorId"
+        (ngModelChange)="onActorChange($event)"
+        aria-label="Filter activity by team member"
+      >
+        <option value="">All Members</option>
+        <option *ngFor="let a of actors" [value]="a.id">{{ actorOptionLabel(a) }}</option>
+      </select>
+
+      <button type="button" class="ra-btn" (click)="refresh()" [disabled]="loading">
+        {{ loading ? 'Syncing…' : 'Refresh' }}
+      </button>
+    </div>
+  </div>
+
+  <div class="ra-tabs" role="tablist" aria-label="Filter activity type">
+    <button
+      *ngFor="let t of tabs"
+      type="button"
+      role="tab"
+      class="ra-tab"
+      [class.active]="category === t.key"
+      (click)="setCategory(t.key)"
+    >
+      {{ t.label }}
+    </button>
+  </div>
+
+  <div *ngIf="error" class="ra-error">{{ error }}</div>
+
+  <div *ngIf="loading" class="ra-loading">Loading activity trail…</div>
+
+  <div *ngIf="!loading && !error && items.length === 0 && !hasMore" class="ra-empty">
+    No recorded changes yet for this filter.
+  </div>
+
+  <div *ngIf="!loading && items.length > 0" class="ra-list">
+    <button
+      *ngFor="let item of items"
+      type="button"
+      class="ra-row"
+      (click)="openItem(item)"
+      [title]="item.summary"
+    >
+      <span class="ra-badge" [ngClass]="badgeClass(item)">{{ badgeText(item) }}</span>
+
+      <div class="ra-main">
+        <div class="ra-line1">
+          <!-- Four-Eyes dual attribution (Maker + Checker when distinct, clean single-actor on submit/cancel) -->
+          <ng-container *ngIf="item.four_eyes as fe; else stdActorTpl">
+            <ng-container *ngIf="fe.checker_name && fe.maker_user_id !== item.actor_user_id; else feSelfTpl">
+              <strong class="ra-actor">{{ actorDisplay(fe.maker_name, fe.maker_role) }}</strong>
+              <span class="ra-verb">→ {{ fe.decision | lowercase }} by</span>
+              <strong class="ra-actor">{{ actorDisplay(fe.checker_name, fe.checker_role) }}</strong>
+            </ng-container>
+            <ng-template #feSelfTpl>
+              <strong class="ra-actor">{{ actorDisplay(fe.maker_name || item.actor_name, fe.maker_role || item.actor_role) }}</strong>
+              <span class="ra-verb">{{ fe.decision | lowercase }}</span>
+            </ng-template>
+          </ng-container>
+          <ng-template #stdActorTpl>
+            <strong class="ra-actor">{{ actorDisplay(item.actor_name, item.actor_role) }}</strong>
+          </ng-template>
+
+          <span class="ra-deal">{{ item.product_name }}</span>
+          <span class="ra-code">{{ dealCode(item) }}</span>
+          <span class="ra-buyer" *ngIf="item.buyer_name">· {{ item.buyer_name }}</span>
+        </div>
+
+        <div class="ra-line2" *ngIf="item.diffs?.length; else summaryTpl">
+          <span *ngFor="let d of item.diffs" class="ra-diff-chip">
+            {{ d.label }}: <em>{{ d.old || '—' }}</em> → <strong>{{ d.new || '—' }}</strong>
+          </span>
+          <span *ngIf="item.extra_diffs_count" class="ra-more">+{{ item.extra_diffs_count }} more</span>
+        </div>
+        <ng-template #summaryTpl>
+          <div class="ra-line2 ra-summary">{{ item.summary }}</div>
+        </ng-template>
+      </div>
+
+      <span class="ra-time">{{ timeAgo(item.recorded_at) }}</span>
+    </button>
+  </div>
+
+  <div *ngIf="!loading && hasMore" class="ra-footer">
+    <button type="button" class="ra-btn" (click)="loadMore()" [disabled]="loadingMore">
+      {{ loadingMore ? 'Loading…' : 'Load more activity' }}
+    </button>
+  </div>
+</section>

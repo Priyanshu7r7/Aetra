@@ -1,7 +1,7 @@
 import { ChangeDetectorRef, Component, NgZone, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterModule } from '@angular/router';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import {
   ApprovalEvent,
   ApprovalRequest,
@@ -28,6 +28,7 @@ export class ApprovalInboxComponent implements OnInit {
 
   statusFilter = 'PENDING';
   entityFilter = '';
+  private pendingDeepLinkId = 0;
   loading = true;
   detailLoading = false;
   acting = false;
@@ -54,6 +55,7 @@ export class ApprovalInboxComponent implements OnInit {
     private billing: BillingService,
     private auth: AuthService,
     private toast: ToastService,
+    private route: ActivatedRoute,
     private router: Router,
     private cdr: ChangeDetectorRef,
     private zone: NgZone
@@ -99,6 +101,11 @@ export class ApprovalInboxComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    const qId = Number(this.route.snapshot.queryParamMap.get('id') || 0);
+    if (qId > 0) {
+      this.pendingDeepLinkId = qId;
+      this.statusFilter = '';
+    }
     this.billing.getEntitlements().subscribe({
       next: (ent) => {
         this.zone.run(() => {
@@ -133,6 +140,20 @@ export class ApprovalInboxComponent implements OnInit {
               this.gov.setPendingCount(this.requests.length);
             }
             this.loading = false;
+            if (this.pendingDeepLinkId > 0) {
+              const targetId = this.pendingDeepLinkId;
+              this.pendingDeepLinkId = 0;
+              const match = this.requests.find((r) => r.id === targetId);
+              if (match) {
+                this.selected = match;
+                this.loadDetail(match.id);
+              } else {
+                this.selected = null;
+                this.loadDetail(targetId);
+              }
+              this.cdr.detectChanges();
+              return;
+            }
             if (this.selected) {
               const updated = this.requests.find((r) => r.id === this.selected!.id);
               if (updated) {

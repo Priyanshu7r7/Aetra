@@ -69,12 +69,18 @@ func RenderComplianceCertificatePDFWithID(
 	pdf.SetAutoPageBreak(true, 15)
 	pdf.AliasNbPages("")
 
+	// Format user-facing deal code using firm-wide DealNumber (fallback to ID only if unset).
+	dealCode := fmt.Sprintf("DEAL-%03d", deal.DealNumber)
+	if deal.DealNumber <= 0 {
+		dealCode = fmt.Sprintf("DEAL-%d", deal.ID)
+	}
+
 	// ----- Header & Footer Setup -----
 	pdf.SetHeaderFunc(func() {
 		if pdf.PageNo() > 1 {
 			pdf.SetFont("Arial", "B", 8)
 			pdf.SetTextColor(100, 100, 100)
-			pdf.CellFormat(0, 10, fmt.Sprintf("AUDIT TRAIL - DEAL-%d", deal.ID), "", 0, "R", false, 0, "")
+			pdf.CellFormat(0, 10, fmt.Sprintf("AUDIT TRAIL - %s", dealCode), "", 0, "R", false, 0, "")
 			pdf.Ln(8)
 			pdf.SetDrawColor(200, 200, 200)
 			pdf.Line(15, 18, 195, 18)
@@ -227,7 +233,7 @@ func RenderComplianceCertificatePDFWithID(
 		dateRange = fmt.Sprintf("%s to %s", earliest.Format("02-Jan-2006"), latest.Format("02-Jan-2006"))
 	}
 
-	drawRow("Transaction Ref:", fmt.Sprintf("DEAL-%d", deal.ID), "Screening Period:", dateRange, false)
+	drawRow("Transaction Ref:", dealCode, "Screening Period:", dateRange, false)
 	drawRow("Buyer:", clean(lead.ContactName), "Total Screened:", fmt.Sprintf("%d entities", len(screeningLogs)), true)
 
 	exactMatches, possibleMatches := 0, 0

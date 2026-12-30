@@ -1,0 +1,305 @@
+<div class="ac-shell">
+  <!-- Compact Command Header -->
+  <header class="ac-header">
+    <div class="ac-header-left">
+      <h1 class="ac-title">Action Centre</h1>
+      <span class="ac-head-sep" aria-hidden="true">·</span>
+      <p class="ac-subtitle">Grouped by buyer lead — sanctions, {{ shortDocumentName }}, approvals &amp; follow-ups</p>
+    </div>
+
+    <div class="ac-header-actions">
+      <button type="button" class="ac-btn ac-btn-ghost ac-btn-sm" (click)="loadAll()" [disabled]="isLoading">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+          stroke-linecap="round" stroke-linejoin="round" [class.ac-spin]="isLoading" aria-hidden="true">
+          <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+          <polyline points="21 3 21 9 15 9"></polyline>
+        </svg>
+        <span>{{ isLoading ? 'Syncing…' : 'Refresh' }}</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Compact 4-Stat Strip (Zero Blue, Zero Green) -->
+  <section class="ac-kpi-strip" aria-label="Action Centre summary">
+    <button type="button" class="ac-kpi" [class.selected]="activeTab === 'all'" (click)="setTab('all')">
+      <span class="ac-kpi-dot dot-neutral"></span>
+      <span class="ac-kpi-label">Open</span>
+      <strong class="ac-kpi-val ac-mono">{{ searchedQueue.length }}</strong>
+      <span class="ac-kpi-meta ac-mono">{{ uniqueLeadCount }} leads · {{ compactUSD(totalValueAtRiskUsd) }}</span>
+    </button>
+
+    <button type="button" class="ac-kpi" [class.selected]="activeTab === 'compliance'" (click)="setTab('compliance')">
+      <span class="ac-kpi-dot" [class.dot-critical]="complianceQueue.length > 0"
+        [class.dot-neutral]="complianceQueue.length === 0"></span>
+      <span class="ac-kpi-label">Critical</span>
+      <strong class="ac-kpi-val ac-mono" [class.val-critical]="complianceQueue.length > 0">{{ complianceQueue.length
+        }}</strong>
+      <span class="ac-kpi-meta">Sanctions &amp; {{ shortDocumentName }}</span>
+    </button>
+
+    <button type="button" class="ac-kpi" [class.selected]="activeTab === 'approvals'" (click)="setTab('approvals')">
+      <span class="ac-kpi-dot" [class.dot-warn]="approvalsQueue.length > 0"
+        [class.dot-neutral]="approvalsQueue.length === 0"></span>
+      <span class="ac-kpi-label">Approvals</span>
+      <strong class="ac-kpi-val ac-mono" [class.val-warn]="approvalsQueue.length > 0">{{ approvalsQueue.length
+        }}</strong>
+      <span class="ac-kpi-meta">Four-eyes queue</span>
+    </button>
+
+    <button type="button" class="ac-kpi" [class.selected]="activeTab === 'followups'" (click)="setTab('followups')">
+      <span class="ac-kpi-dot" [class.dot-warn]="followupsQueue.length > 0"
+        [class.dot-neutral]="followupsQueue.length === 0"></span>
+      <span class="ac-kpi-label">Follow-Ups</span>
+      <strong class="ac-kpi-val ac-mono">{{ followupsQueue.length }}</strong>
+      <span class="ac-kpi-meta">+{{ calmScheduledReminders.length }} scheduled</span>
+    </button>
+  </section>
+
+  <!-- Single-Row Compact Toolbar -->
+  <section class="ac-toolbar">
+    <nav class="ac-tabs" aria-label="Filter queue by category">
+      <button type="button" class="ac-tab" [class.active]="activeTab === 'all'" (click)="setTab('all')">
+        All <span class="ac-tab-count">{{ searchedQueue.length }}</span>
+      </button>
+      <button type="button" class="ac-tab" [class.active]="activeTab === 'compliance'" (click)="setTab('compliance')">
+        Compliance <span class="ac-tab-count">{{ complianceQueue.length }}</span>
+      </button>
+      <button type="button" class="ac-tab" *ngIf="hasMakerChecker || approvalsQueue.length > 0"
+        [class.active]="activeTab === 'approvals'" (click)="setTab('approvals')">
+        Approvals <span class="ac-tab-count">{{ approvalsQueue.length }}</span>
+      </button>
+      <button type="button" class="ac-tab" [class.active]="activeTab === 'followups'" (click)="setTab('followups')">
+        Follow-Ups <span class="ac-tab-count">{{ followupsQueue.length + calmScheduledReminders.length }}</span>
+      </button>
+    </nav>
+
+    <div class="ac-filters">
+      <div class="ac-search-wrap">
+        <svg class="ac-search-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input type="text" class="ac-search" [(ngModel)]="searchQuery" placeholder="Search lead, deal, owner…"
+          aria-label="Search Action Centre" />
+        <button *ngIf="searchQuery" type="button" class="ac-search-clear" (click)="searchQuery = ''"
+          aria-label="Clear search">×</button>
+      </div>
+
+      <select *ngIf="ownerOptions.length > 1" class="ac-select" [(ngModel)]="ownerFilter" aria-label="Filter by owner">
+        <option value="">All Owners</option>
+        <option *ngFor="let o of ownerOptions" [value]="o.id">{{ o.name }}</option>
+      </select>
+
+      <div class="ac-segmented" role="group" aria-label="Layout mode">
+        <button type="button" [class.active]="viewMode === 'grouped'" (click)="setViewMode('grouped')">By Lead</button>
+        <button type="button" [class.active]="viewMode === 'flat'" (click)="setViewMode('flat')">Priority</button>
+      </div>
+
+      <button *ngIf="viewMode === 'grouped' && groupedQueue.length > 1" type="button"
+        class="ac-btn ac-btn-sm ac-collapse-btn" (click)="toggleAllGroups()"
+        [title]="allGroupsCollapsed ? 'Expand all lead groups' : 'Collapse all lead groups'">
+        <svg *ngIf="!allGroupsCollapsed" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="7 11 12 6 17 11"></polyline>
+          <polyline points="7 18 12 13 17 18"></polyline>
+        </svg>
+        <svg *ngIf="allGroupsCollapsed" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="7 6 12 11 17 6"></polyline>
+          <polyline points="7 13 12 18 17 13"></polyline>
+        </svg>
+        <span>{{ allGroupsCollapsed ? 'Expand all' : 'Collapse all' }}</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- Loading Skeleton -->
+  <div *ngIf="isLoading" class="ac-skeleton-wrap" aria-busy="true">
+    <div class="ac-skeleton-card" *ngFor="let _ of [1, 2, 3, 4]">
+      <div class="ac-skel-head"></div>
+      <div class="ac-skel-row"></div>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <ng-container *ngIf="!isLoading">
+    <div *ngIf="visibleQueue.length === 0 && !showCalmReminders" class="ac-empty">
+      <div class="ac-empty-icon" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+          stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="20 6 9 17 4 12"></polyline>
+        </svg>
+      </div>
+      <h3>All caught up</h3>
+      <p *ngIf="!ownerFilter && !searchQuery">Zero pending actions in this view.</p>
+      <p *ngIf="ownerFilter || searchQuery">No items match your filters.</p>
+      <button *ngIf="ownerFilter || searchQuery" type="button" class="ac-btn ac-btn-primary ac-btn-sm"
+        (click)="clearFilters()">
+        Reset Filters
+      </button>
+    </div>
+
+    <div *ngIf="visibleQueue.length === 0 && showCalmReminders" class="ac-calm-strip">
+      No urgent or due-soon items in the next 24h. Scheduled reminders are listed below.
+    </div>
+
+    <!-- VIEW 1: GROUPED BY BUYER LEAD (Each notification is its own separated micro-card) -->
+    <section *ngIf="visibleQueue.length > 0 && viewMode === 'grouped'" class="ac-groups">
+      <article *ngFor="let group of groupedQueue" class="ac-group-section">
+        <div class="ac-group-head" (click)="toggleGroup(group.key)" role="button" tabindex="0"
+          (keydown.enter)="toggleGroup(group.key)">
+          <div class="ac-group-left">
+            <span class="ac-chevron" [class.collapsed]="isGroupCollapsed(group.key)" aria-hidden="true">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </span>
+            <div class="ac-initials" [ngClass]="'init-' + group.highestSeverity">{{ group.initials }}</div>
+            <button *ngIf="group.leadRef" type="button" class="ac-lead-link" (click)="openLead(group.leadRef, $event)"
+              title="Open buyer lead profile">
+              {{ group.leadName }}<span class="ac-lead-arrow" aria-hidden="true">↗</span>
+            </button>
+            <span *ngIf="!group.leadRef" class="ac-lead-plain">{{ group.leadName }}</span>
+
+            <span class="ac-group-counts">
+              <ng-container *ngIf="!group.isGovernanceGroup">{{ group.dealCount }}d</ng-container>
+              <span *ngIf="!group.isGovernanceGroup" class="ac-dot-sep">·</span>
+              {{ group.items.length }} {{ group.items.length === 1 ? 'alert' : 'alerts' }}
+            </span>
+
+            <span *ngIf="group.criticalCount > 0" class="ac-count-chip chip-critical">{{ group.criticalCount }}
+              critical</span>
+            <span *ngIf="group.highCount > 0" class="ac-count-chip chip-warn">{{ group.highCount }} attention</span>
+          </div>
+
+          <div class="ac-group-right">
+            <span *ngIf="group.totalValueUsd > 0" class="ac-group-val ac-mono">{{ compactUSD(group.totalValueUsd)
+              }}</span>
+          </div>
+        </div>
+
+        <!-- Separated Notification Micro-Cards -->
+        <div class="ac-notif-stack" *ngIf="!isGroupCollapsed(group.key)">
+          <div *ngFor="let item of group.items" class="ac-notif-card" [ngClass]="'sev-' + item.severity">
+            <div class="ac-n-status">
+              <span class="ac-status-pill" [ngClass]="'pill-' + item.severity">
+                <span class="ac-status-dot"></span>
+                {{ item.badge }}
+              </span>
+            </div>
+
+            <div class="ac-n-main" [title]="item.title + ' — ' + item.message">
+              <span class="ac-deal-name">{{ itemDealHeading(item).name }}</span>
+              <span *ngIf="itemDealHeading(item).code" class="ac-deal-code ac-mono">{{ itemDealHeading(item).code
+                }}</span>
+              <span class="ac-n-dash" aria-hidden="true">—</span>
+              <span class="ac-n-msg">{{ item.message }}</span>
+              <span *ngIf="item.dueAt" class="ac-n-due ac-mono">· {{ item.dueAt | date:'d MMM, h:mm a' }}</span>
+            </div>
+
+            <span class="ac-owner-pill" [title]="ownerBadge(item)">{{ ownerBadge(item) }}</span>
+
+            <span class="ac-n-val ac-mono">{{ item.valueUsd > 0 ? compactUSD(item.valueUsd) : '—' }}</span>
+
+            <div class="ac-n-actions">
+              <ng-container *ngIf="item.commitmentId">
+                <button type="button" class="ac-btn ac-btn-xs" title="Mark done"
+                  [disabled]="reminders.busyId() === item.commitmentId"
+                  (click)="reminders.markDone(item.commitmentId!)">✓</button>
+                <button type="button" class="ac-btn ac-btn-xs ac-btn-ghost" title="Snooze 1 hour"
+                  [disabled]="reminders.busyId() === item.commitmentId"
+                  (click)="reminders.snooze(item.commitmentId!, 60)">1h</button>
+              </ng-container>
+              <button type="button" class="ac-btn ac-btn-xs ac-btn-primary ac-action-cta"
+                (click)="handleQueueItem(item)" [disabled]="resolvingDealId === item.declarationProductId">
+                {{ resolvingDealId === item.declarationProductId ? 'Saving…' : item.actionLabel }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- VIEW 2: FLAT PRIORITY QUEUE -->
+    <section *ngIf="visibleQueue.length > 0 && viewMode === 'flat'" class="ac-notif-stack ac-flat-stack">
+      <div *ngFor="let item of visibleQueue" class="ac-notif-card" [ngClass]="'sev-' + item.severity">
+        <div class="ac-n-status">
+          <span class="ac-status-pill" [ngClass]="'pill-' + item.severity">
+            <span class="ac-status-dot"></span>
+            {{ item.badge }}
+          </span>
+        </div>
+
+        <div class="ac-n-main" [title]="item.title + ' · ' + item.subtitle + ' — ' + item.message">
+          <span class="ac-deal-name">{{ itemDealHeading(item).name }}</span>
+          <span *ngIf="itemDealHeading(item).code" class="ac-deal-code ac-mono">{{ itemDealHeading(item).code }}</span>
+          <button *ngIf="item.leadRef" type="button" class="ac-inline-lead" (click)="openLead(item.leadRef, $event)">{{
+            item.subtitle }}</button>
+          <span *ngIf="!item.leadRef" class="ac-inline-lead plain">{{ item.subtitle }}</span>
+          <span class="ac-n-dash" aria-hidden="true">—</span>
+          <span class="ac-n-msg">{{ item.message }}</span>
+        </div>
+
+        <span class="ac-owner-pill" [title]="ownerBadge(item)">{{ ownerBadge(item) }}</span>
+
+        <span class="ac-n-val ac-mono">{{ item.valueUsd > 0 ? compactUSD(item.valueUsd) : '—' }}</span>
+
+        <div class="ac-n-actions">
+          <ng-container *ngIf="item.commitmentId">
+            <button type="button" class="ac-btn ac-btn-xs" title="Mark done"
+              [disabled]="reminders.busyId() === item.commitmentId"
+              (click)="reminders.markDone(item.commitmentId!)">✓</button>
+            <button type="button" class="ac-btn ac-btn-xs ac-btn-ghost" title="Snooze 1 hour"
+              [disabled]="reminders.busyId() === item.commitmentId"
+              (click)="reminders.snooze(item.commitmentId!, 60)">1h</button>
+          </ng-container>
+          <button type="button" class="ac-btn ac-btn-xs ac-btn-primary ac-action-cta" (click)="handleQueueItem(item)"
+            [disabled]="resolvingDealId === item.declarationProductId">
+            {{ resolvingDealId === item.declarationProductId ? 'Saving…' : item.actionLabel }}
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Scheduled Follow-Up Reminders (>24h) -->
+    <section *ngIf="showCalmReminders" class="ac-group-section ac-scheduled-section">
+      <div class="ac-group-head ac-head-static">
+        <div class="ac-group-left">
+          <div class="ac-initials init-medium">⏰</div>
+          <span class="ac-lead-plain">Scheduled Follow-Up Reminders (&gt; 24h)</span>
+          <span class="ac-group-counts">{{ calmScheduledReminders.length }} upcoming</span>
+        </div>
+      </div>
+      <div class="ac-notif-stack">
+        <div *ngFor="let rem of calmScheduledReminders" class="ac-notif-card sev-medium">
+          <div class="ac-n-status">
+            <span class="ac-status-pill pill-medium">
+              <span class="ac-status-dot"></span>
+              {{ rem.urgency.badgeText }}
+            </span>
+          </div>
+          <div class="ac-n-main" [title]="rem.product_name + ' — ' + rem.title">
+            <span class="ac-deal-name">{{ rem.product_name }}</span>
+            <span class="ac-deal-code ac-mono">{{ dealCode(rem) }}</span>
+            <span *ngIf="rem.lead_name" class="ac-inline-lead plain">{{ rem.lead_name }}</span>
+            <span class="ac-n-dash" aria-hidden="true">—</span>
+            <span class="ac-n-msg">{{ rem.title }}</span>
+            <span *ngIf="rem.due_at" class="ac-n-due ac-mono">· {{ rem.due_at | date:'d MMM, h:mm a' }}</span>
+          </div>
+          <span class="ac-owner-pill" [title]="reminderOwnerBadge(rem)">{{ reminderOwnerBadge(rem) }}</span>
+          <span class="ac-n-val ac-mono">—</span>
+          <div class="ac-n-actions">
+            <button type="button" class="ac-btn ac-btn-xs" title="Mark done" [disabled]="reminders.busyId() === rem.id"
+              (click)="reminders.markDone(rem.id)">✓</button>
+            <button type="button" class="ac-btn ac-btn-xs ac-btn-ghost" title="Snooze 1 hour"
+              [disabled]="reminders.busyId() === rem.id" (click)="reminders.snooze(rem.id, 60)">1h</button>
+            <button type="button" class="ac-btn ac-btn-xs ac-btn-primary ac-action-cta"
+              (click)="openReminderDeal(rem)">Open →</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </ng-container>
+</div>

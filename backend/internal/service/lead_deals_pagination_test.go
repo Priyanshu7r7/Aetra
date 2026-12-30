@@ -24,6 +24,7 @@ func setupPaginationTestDB(t *testing.T) *gorm.DB {
 
 	if err := db.AutoMigrate(
 		&models.FirmProfile{},
+		&models.FirmDealCounter{},
 		&models.Lead{},
 		&models.PlatformHistory{},
 		&models.LeadProduct{},
@@ -285,25 +286,61 @@ func TestEnterpriseDealNumberingAndResolvers(t *testing.T) {
 		t.Fatalf("expected append-only high-water mark deal_number=5 after permanent purge of #4, got %d", p5.DealNumber)
 	}
 
-	// 2b. Updating buyer profile (with LastDealNumber=0 on payload) must NOT reset last_deal_number.
-	if err := repo.Update(&models.Lead{ID: lead.ID, OrganizationName: "Alpha Grain Updated", ContactName: "Robert Chen", CurrentPlatform: "Direct"}); err != nil {
-		t.Fatalf("repo.Update failed: %v", err)
+	// 2b. Creating a deal under a SECOND buyer in the SAME firm MUST continue the firm-wide sequence (#6), never reset to #1!
+	otherLead := models.Lead{
+		FirmID:           10,
+		OrganizationName: "Beta Spices Ltd",
+		ContactName:      "Priya Nair",
+		Email:            "priya@betaspices.com",
+		CurrentPlatform:  "Direct",
 	}
-	var updatedLead models.Lead
-	if err := db.First(&updatedLead, lead.ID).Error; err != nil {
-		t.Fatalf("reload lead failed: %v", err)
+	if err := svc.CreateLead(&otherLead); err != nil {
+		t.Fatalf("CreateLead otherLead failed: %v", err)
 	}
-	if updatedLead.LastDealNumber != 5 {
-		t.Fatalf("expected LastDealNumber=5 preserved after Update, got %d", updatedLead.LastDealNumber)
+	p6 := &models.LeadProduct{LeadID: otherLead.ID, FirmID: 999, ProductName: "Turmeric Fingers"}
+	if err := repo.CreateProduct(p6); err != nil {
+		t.Fatalf("CreateProduct p6 failed: %v", err)
+	}
+	if p6.DealNumber != 6 || p6.FirmID != 10 {
+		t.Fatalf("expected p6 firm-wide deal_number=6 and firm_id=10 (spoof ignored), got deal_number=%d firm_id=%d", p6.DealNumber, p6.FirmID)
 	}
 
-	// 3. Unique index blocks manual duplicate (lead_id, deal_number).
+	// 2c. Separate firm MUST stay strictly isolated and start at #1.
+	firm2Lead := models.Lead{
+		FirmID:           20,
+		OrganizationName: "Gamma Coffee",
+		ContactName:      "Luis Vega",
+		Email:            "luis@gammacoffee.com",
+		CurrentPlatform:  "Direct",
+	}
+	if err := svc.CreateLead(&firm2Lead); err != nil {
+		t.Fatalf("CreateLead firm2Lead failed: %v", err)
+	}
+	firm2Deal := &models.LeadProduct{LeadID: firm2Lead.ID, ProductName: "Arabica Beans"}
+	if err := repo.CreateProduct(firm2Deal); err != nil {
+		t.Fatalf("CreateProduct firm2Deal failed: %v", err)
+	}
+	if firm2Deal.DealNumber != 1 || firm2Deal.FirmID != 20 {
+		t.Fatalf("expected firm 2 first deal deal_number=1 firm_id=20, got deal_number=%d firm_id=%d", firm2Deal.DealNumber, firm2Deal.FirmID)
+	}
+
+	// 2d. High-water mark in firm_deal_counters reflects #6 for firm 10 and #1 for firm 20.
+	var counter10, counter20 models.FirmDealCounter
+	if err := db.First(&counter10, 10).Error; err != nil || counter10.LastDealNumber != 6 {
+		t.Fatalf("expected firm 10 counter=6, got %d err=%v", counter10.LastDealNumber, err)
+	}
+	if err := db.First(&counter20, 20).Error; err != nil || counter20.LastDealNumber != 1 {
+		t.Fatalf("expected firm 20 counter=1, got %d err=%v", counter20.LastDealNumber, err)
+	}
+
+	// 3. Unique index blocks manual duplicate (firm_id, deal_number) even across DIFFERENT buyers in the same firm.
 	if err := db.Create(&models.LeadProduct{
-		LeadID:      lead.ID,
+		LeadID:      otherLead.ID,
+		FirmID:      10,
 		DealNumber:  5,
-		ProductName: "Duplicate Collision",
+		ProductName: "Cross-Buyer Duplicate Collision",
 	}).Error; err == nil {
-		t.Fatalf("expected unique constraint error for duplicate (lead_id, deal_number)")
+		t.Fatalf("expected unique constraint error for duplicate (firm_id, deal_number)")
 	}
 
 	// 4. Dual-ref resolution supports BOTH public_id ("lead_..."/"deal_...") and legacy numeric IDs, scoped by firm.

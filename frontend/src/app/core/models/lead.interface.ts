@@ -10,6 +10,8 @@ export interface Lead {
   user_id: number;
   owner_user_id?: number;
   owner_name?: string;
+  owner_role?: string;
+  owner_manager_name?: string;
   contact_name: string;
   mobile_no: string;
   phone_no?: string;

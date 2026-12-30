@@ -452,8 +452,8 @@
             <div class="f-field">
               <label class="premium-label">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2" ry="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
-                <ng-container *ngIf="draft.trade_mode === 'weight'">Est. Procurement Rate (per {{ draft.estimated_qty_unit }})</ng-container>
-                <ng-container *ngIf="draft.trade_mode !== 'weight'">Est. Unit Cost</ng-container>
+                <ng-container *ngIf="draft.trade_mode === 'weight'">Procurement Cost (per {{ draft.estimated_qty_unit }})</ng-container>
+                <ng-container *ngIf="draft.trade_mode !== 'weight'">Procurement Cost (per unit)</ng-container>
                 <app-help-tooltip fieldKey="estimated_unit_cost" align="right"></app-help-tooltip>
               </label>
               <div class="price-input-group">
@@ -542,7 +542,7 @@
               <span class="ri-value">{{ draft.target_price ? (draft.target_currency + ' ' + draft.target_price) : '—' }}</span>
             </div>
             <div class="review-item">
-              <span class="ri-label">{{ draft.trade_mode === 'weight' ? 'Est. Procure Rate' : 'Est. Unit Cost' }}</span>
+              <span class="ri-label">{{ draft.trade_mode === 'weight' ? 'Procurement Cost (per ' + draft.estimated_qty_unit + ')' : 'Procurement Cost (per unit)' }}</span>
               <span class="ri-value">{{ draft.estimated_unit_cost ? (draft.unit_cost_currency + ' ' + draft.estimated_unit_cost) : '—' }}</span>
             </div>
 

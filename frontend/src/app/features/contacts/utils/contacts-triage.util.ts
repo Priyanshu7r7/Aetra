@@ -384,6 +384,9 @@ export interface LeadFilterOptions {
   owner?: string;
   year?: string;
   month?: string;
+  stage?: number;
+  risk?: string;
+  dealFilter?: string;
   sortKey: SortKey;
   sortDir: 'asc' | 'desc';
 }
@@ -545,7 +548,50 @@ export function filterAndSortLeads(
     if (countryFilter) {
       const resolved = resolveCountryDisplay(l.buyer_country, countryLookup);
       const code = resolved ? resolved.code.toUpperCase() : String(l.buyer_country || '').trim().toUpperCase();
-      if (code !== countryFilter) return false;
+      const hasDealMarket = (l.products || []).some((p) => {
+        if (isDealClosed(p)) return false;
+        const pResolved = resolveCountryDisplay(p.destination_country, countryLookup);
+        const pCode = pResolved ? pResolved.code.toUpperCase() : String(p.destination_country || '').trim().toUpperCase();
+        return pCode === countryFilter;
+      });
+      if (code !== countryFilter && !hasDealMarket) return false;
+    }
+
+    if (opts.stage && opts.stage >= 1 && opts.stage <= 7) {
+      const hasStageMatch = (l.products || []).some(
+        (p) => !isDealClosed(p) && Number(p.pipeline_stage) === opts.stage
+      );
+      if (!hasStageMatch) return false;
+    }
+
+    if (opts.risk === 'flagged') {
+      const sanctions = String(l.sanctions_status || '').toUpperCase();
+      const dealFlagged = (l.products || []).some((p) => {
+        if (isDealClosed(p)) return false;
+        const oc = String(p.overall_compliance_status || '').toUpperCase();
+        return oc === 'POSSIBLE' || oc === 'MATCH';
+      });
+      if (!trust.isFlagged && sanctions !== 'POSSIBLE' && sanctions !== 'MATCH' && !dealFlagged) {
+        return false;
+      }
+    }
+
+    if (opts.dealFilter === 'cost_missing') {
+      const hasMissingCost = (l.products || []).some((p) => {
+        if (isDealClosed(p)) return false;
+        const c = p.costs;
+        if (!c) return true;
+        const sum =
+          (Number(c.cost_of_goods) || 0) +
+          (Number(c.freight_cost) || 0) +
+          (Number(c.insurance_cost) || 0) +
+          (Number(c.inspection_fees) || 0) +
+          (Number(c.customs_fees) || 0) +
+          (Number(c.bank_charges) || 0) +
+          (Number(c.other_costs) || 0);
+        return !(Number(c.id) > 0) && sum <= 0;
+      });
+      if (!hasMissingCost) return false;
     }
 
     if ((yearFilter || monthFilter) && !leadMatchesPeriod(l, yearFilter, monthFilter)) {

@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterModule, Router } from '@angular/router';
 import { buildDealRoute, buildLeadRoute } from '../../core/utils/route.util';
 import { formatDealCode } from '../../core/utils/deal-format.util';
+import { formatOwnerRole } from '../dashboard/dashboard.util';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { AccessControlService, AssignableOwner } from '../../core/services/access-control.service';
@@ -1148,6 +1149,15 @@ export class LeadDetailComponent implements OnInit, OnDestroy {
     return role === 'firm_owner' || role === 'individual' || role === 'manager' || role === 'super_admin';
   }
 
+  get assignedOwnerLabel(): string {
+    const name = String(this.lead?.owner_name || '').trim();
+    if (!name) return 'Unassigned';
+    const roleLabel = formatOwnerRole(this.lead?.owner_role);
+    const base = roleLabel ? `${name} (${roleLabel})` : name;
+    const mgr = String(this.lead?.owner_manager_name || '').trim();
+    return mgr ? `${base} · Manager: ${mgr}` : base;
+  }
+
   get canReassignLead(): boolean {
     const role = (this.authService.getUserRole() || '').toLowerCase();
     return role === 'firm_owner' || role === 'manager' || role === 'super_admin';
@@ -1187,7 +1197,12 @@ export class LeadDetailComponent implements OnInit, OnDestroy {
     this.accessControl.reassignLeadOwner(this.lead.id, this.selectedLeadOwnerId).subscribe({
       next: (res) => {
         this.zone.run(() => {
-          (this.lead as any).user_id = res.owner_user_id;
+          if (this.lead) {
+            this.lead.user_id = res.owner_user_id;
+            this.lead.owner_name = res.owner_name;
+            this.lead.owner_role = res.owner_role;
+            this.lead.owner_manager_name = res.owner_manager_name || '';
+          }
           this.savingLeadOwner = false;
           this.showReassignLeadModal = false;
           this.toast.success(`Buyer lead assigned to ${res.owner_name}`);

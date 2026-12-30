@@ -76,6 +76,10 @@ func (r *LeadRepository) FindByContactInfo(firmID uint, email string, mobileNo s
 // receive sequential, race-safe deal_number values atomically.
 func (r *LeadRepository) Create(lead *models.Lead) error {
 	return r.db.Transaction(func(tx *gorm.DB) error {
+		for i := range lead.Products {
+			lead.Products[i].FirmID = 0
+			lead.Products[i].DealNumber = 0
+		}
 		return tx.Create(lead).Error
 	})
 }
@@ -96,6 +100,7 @@ func (r *LeadRepository) CreatePlatformHistory(history *models.PlatformHistory) 
 // CreateProduct inserts a new product entry for a lead using an atomic transaction lock.
 func (r *LeadRepository) CreateProduct(product *models.LeadProduct) error {
 	return r.db.Transaction(func(tx *gorm.DB) error {
+		product.FirmID = 0
 		product.DealNumber = 0
 		return tx.Create(product).Error
 	})
@@ -149,7 +154,7 @@ func (r *LeadRepository) FindDeletedProducts(firmID uint, leadID uint) ([]models
 func (r *LeadRepository) UpdateProduct(product *models.LeadProduct) error {
 	return r.db.Model(product).
 		Select("*").
-		Omit("id", "lead_id", "deal_number", "created_at", "deleted_at", "public_id", "share_token", "data_pack_token", "Documents", "Activities", "StageHistory", "Costs", "LcComplianceRecord", "Shipments").
+		Omit("id", "firm_id", "lead_id", "deal_number", "closing_fx_currency", "closing_fx_rate", "closing_fx_locked_at", "created_at", "deleted_at", "public_id", "share_token", "data_pack_token", "Documents", "Activities", "StageHistory", "Costs", "LcComplianceRecord", "Shipments").
 		Updates(product).Error
 }
 

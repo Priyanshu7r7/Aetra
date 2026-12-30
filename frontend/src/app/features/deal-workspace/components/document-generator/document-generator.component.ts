@@ -2562,22 +2562,38 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
       });
     };
 
-    // IMMEDIATELY persist any shipment data the user typed, BEFORE generation
-    // This ensures data is saved even if generation fails (422, network error, etc.)
+    // IMMEDIATELY persist only the shipment/packaging fields the user actually touched, BEFORE generation
+    // Sending a partial payload avoids wiping untouched fields or triggering payment-term permission errors.
     if (this.product && Object.keys(this.generationForm).length > 0) {
-      const syncPayload = { ...this.product };
+      const syncPayload: any = {};
       let needsSync = false;
 
-      // Only update packaging fields if this is a Proforma Invoice, because only PI shows these fields for editing.
-      // If we don't check this, generating a Quotation would wipe out the packaging fields!
+      // Only update packaging fields if this is a Proforma Invoice AND the field exists in the form.
       if (this.generatingDocType === 'ProformaInvoice') {
-        syncPayload.gross_weight = this.generationForm["gross_weight_kg"] ? parseFloat(this.generationForm["gross_weight_kg"]) : 0;
-        syncPayload.net_weight = this.generationForm["net_weight_kg"] ? parseFloat(this.generationForm["net_weight_kg"]) : 0;
-        syncPayload.total_packages = this.generationForm["number_of_packages"] ? parseInt(this.generationForm["number_of_packages"], 10) : 0;
-        syncPayload.package_type = this.generationForm["package_type"] || "";
-        syncPayload.cbm = this.generationForm["cbm"] ? parseFloat(this.generationForm["cbm"]) : 0;
-        syncPayload.shipping_marks = this.generationForm["shipping_marks"] || "";
-        needsSync = true;
+        if (this.generationForm["gross_weight_kg"] !== undefined) {
+          syncPayload.gross_weight = this.generationForm["gross_weight_kg"] ? parseFloat(this.generationForm["gross_weight_kg"]) : 0;
+          needsSync = true;
+        }
+        if (this.generationForm["net_weight_kg"] !== undefined) {
+          syncPayload.net_weight = this.generationForm["net_weight_kg"] ? parseFloat(this.generationForm["net_weight_kg"]) : 0;
+          needsSync = true;
+        }
+        if (this.generationForm["number_of_packages"] !== undefined) {
+          syncPayload.total_packages = this.generationForm["number_of_packages"] ? parseInt(this.generationForm["number_of_packages"], 10) : 0;
+          needsSync = true;
+        }
+        if (this.generationForm["package_type"] !== undefined) {
+          syncPayload.package_type = this.generationForm["package_type"] || "";
+          needsSync = true;
+        }
+        if (this.generationForm["cbm"] !== undefined) {
+          syncPayload.cbm = this.generationForm["cbm"] ? parseFloat(this.generationForm["cbm"]) : 0;
+          needsSync = true;
+        }
+        if (this.generationForm["shipping_marks"] !== undefined) {
+          syncPayload.shipping_marks = this.generationForm["shipping_marks"] || "";
+          needsSync = true;
+        }
       }
 
       if (this.generationForm["container_no"] !== undefined) { syncPayload.container_number = this.generationForm["container_no"] || ""; needsSync = true; }
@@ -2594,25 +2610,28 @@ export class DocumentGeneratorComponent implements OnInit, OnDestroy {
             // Also sync packaging data to the first shipment (single source of truth)
             if (this.generatingDocType === 'ProformaInvoice' && this.shipments?.length > 0) {
               const shipId = this.shipments[0].id;
-              const shipSync: any = {
-                gross_weight: syncPayload.gross_weight,
-                net_weight: syncPayload.net_weight,
-                total_packages: syncPayload.total_packages,
-                package_type: syncPayload.package_type,
-                cbm: syncPayload.cbm,
-                shipping_marks: syncPayload.shipping_marks
-              };
-              this.api.updateProductShipment(this.leadId, this.dealId, shipId, shipSync).subscribe({
-                next: () => triggerGeneration(),
-                error: () => triggerGeneration() // still generate even if shipment sync fails
-              });
+              const shipSync: any = {};
+              if (syncPayload.gross_weight !== undefined) shipSync.gross_weight = syncPayload.gross_weight;
+              if (syncPayload.net_weight !== undefined) shipSync.net_weight = syncPayload.net_weight;
+              if (syncPayload.total_packages !== undefined) shipSync.total_packages = syncPayload.total_packages;
+              if (syncPayload.package_type !== undefined) shipSync.package_type = syncPayload.package_type;
+              if (syncPayload.cbm !== undefined) shipSync.cbm = syncPayload.cbm;
+              if (syncPayload.shipping_marks !== undefined) shipSync.shipping_marks = syncPayload.shipping_marks;
+              if (Object.keys(shipSync).length > 0) {
+                this.api.updateProductShipment(this.leadId, this.dealId, shipId, shipSync).subscribe({
+                  next: () => triggerGeneration(),
+                  error: () => triggerGeneration() // still generate even if shipment sync fails
+                });
+              } else {
+                triggerGeneration();
+              }
             } else {
               triggerGeneration();
             }
           },
           error: (err) => {
             this.zone.run(() => { this.isGeneratingDoc = false; this.cdr.detectChanges(); });
-            this.toast.error('Failed to sync product data before generation');
+            this.toast.error(err?.error?.error || 'Failed to sync product data before generation');
           }
         });
         return; // wait for sync to finish

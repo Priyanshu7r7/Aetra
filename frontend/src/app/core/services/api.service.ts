@@ -395,12 +395,62 @@ export class ApiService {
   }
 
   // ── Analytics ─────────────────────────────────────────────
-  getDashboardAnalytics(): Observable<any> {
-    return this.http.get<any>(`${this.apiUrl}/analytics/dashboard`, this.getHeaders());
+  getDashboardAnalytics(ownerId?: string, period?: string, month?: string): Observable<any> {
+    const params: string[] = [];
+    if (ownerId) params.push(`owner_id=${encodeURIComponent(ownerId)}`);
+    if (period && period !== 'all') params.push(`period=${encodeURIComponent(period)}`);
+    if (period === 'month' && month) params.push(`month=${encodeURIComponent(month)}`);
+    const qs = params.length ? `?${params.join('&')}` : '';
+    return this.http.get<any>(`${this.apiUrl}/analytics/dashboard${qs}`, this.getHeaders());
   }
 
-  exportDealsCSV(): Observable<Blob> {
-    return this.http.get(`${this.apiUrl}/analytics/export`, {
+  getRecentTeamActivity(opts?: {
+    category?: string;
+    actorUserId?: string;
+    beforeTs?: string;
+    beforeId?: number;
+    limit?: number;
+  }): Observable<any> {
+    const params: string[] = [];
+    if (opts?.category && opts.category !== 'all') params.push(`category=${encodeURIComponent(opts.category)}`);
+    if (opts?.actorUserId) params.push(`actor_user_id=${encodeURIComponent(opts.actorUserId)}`);
+    if (opts?.beforeTs && opts?.beforeId) {
+      params.push(`before_ts=${encodeURIComponent(opts.beforeTs)}`);
+      params.push(`before_id=${opts.beforeId}`);
+    }
+    if (opts?.limit) params.push(`limit=${opts.limit}`);
+    const qs = params.length ? `?${params.join('&')}` : '';
+    return this.http.get<any>(`${this.apiUrl}/analytics/activity${qs}`, this.getHeaders());
+  }
+
+  getAnalyticsDeals(opts: {
+    scope: 'closed' | 'open';
+    period?: string;
+    month?: string;
+    ownerId?: string;
+    q?: string;
+    sort?: string;
+    page?: number;
+    limit?: number;
+  }): Observable<any> {
+    const params: string[] = [`scope=${encodeURIComponent(opts.scope)}`];
+    if (opts.period && opts.period !== 'all') params.push(`period=${encodeURIComponent(opts.period)}`);
+    if (opts.period === 'month' && opts.month) params.push(`month=${encodeURIComponent(opts.month)}`);
+    if (opts.ownerId) params.push(`owner_id=${encodeURIComponent(opts.ownerId)}`);
+    if (opts.q?.trim()) params.push(`q=${encodeURIComponent(opts.q.trim())}`);
+    if (opts.sort) params.push(`sort=${encodeURIComponent(opts.sort)}`);
+    if (opts.page) params.push(`page=${opts.page}`);
+    if (opts.limit) params.push(`limit=${opts.limit}`);
+    return this.http.get<any>(`${this.apiUrl}/analytics/deals?${params.join('&')}`, this.getHeaders());
+  }
+
+  exportDealsCSV(ownerId?: string, period?: string, month?: string): Observable<Blob> {
+    const params: string[] = [];
+    if (ownerId) params.push(`owner_id=${encodeURIComponent(ownerId)}`);
+    if (period && period !== 'all') params.push(`period=${encodeURIComponent(period)}`);
+    if (period === 'month' && month) params.push(`month=${encodeURIComponent(month)}`);
+    const qs = params.length ? `?${params.join('&')}` : '';
+    return this.http.get(`${this.apiUrl}/analytics/export${qs}`, {
       headers: new HttpHeaders({ 'Authorization': `Bearer ${this.authService.getToken()}` }),
       responseType: 'blob'
     });

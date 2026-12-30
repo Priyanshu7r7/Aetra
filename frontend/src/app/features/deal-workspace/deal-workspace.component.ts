@@ -1021,7 +1021,7 @@ export class DealWorkspaceComponent implements OnInit, OnDestroy {
       payment_tenor: cleanSingleLine(this.collectingBankForm.payment_tenor)
     };
     this.isSavingCollectingBank = true;
-    this.api.updateLeadProduct(prod.id, { ...prod, ...this.collectingBankForm }).subscribe({
+    this.api.updateLeadProduct(prod.id, { ...this.collectingBankForm }).subscribe({
       next: () => {
         this.zone.run(() => {
           Object.assign(prod, this.collectingBankForm);
@@ -1790,7 +1790,13 @@ export class DealWorkspaceComponent implements OnInit, OnDestroy {
   onDealOwnerReassigned(res: ReassignDealResponse): void {
     const current = this.store.product();
     if (current) {
-      this.store.product.set({ ...current, owner_user_id: res.owner_user_id });
+      this.store.product.set({
+        ...current,
+        owner_user_id: res.owner_user_id,
+        owner_name: res.owner_name,
+        owner_role: res.owner_role,
+        owner_manager_name: res.owner_manager_name || ''
+      });
     }
     this.toast.success(`Deal reassigned to ${res.owner_name}`);
     this.fetchWorkspaceDetails();

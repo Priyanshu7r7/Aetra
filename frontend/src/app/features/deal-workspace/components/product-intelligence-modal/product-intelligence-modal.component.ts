@@ -1,4 +1,4 @@
-import { Component, Input, Output, EventEmitter, OnInit, OnDestroy, ChangeDetectorRef } from '@angular/core';
+import { Component, Input, Output, EventEmitter, OnInit, OnDestroy, ChangeDetectorRef, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Subscription } from 'rxjs';
@@ -138,6 +138,13 @@ export class ProductIntelligenceModalComponent implements OnInit, OnDestroy {
 
   intelligence: ProductIntelligence | null = null;
   snapshots: TariffSnapshot[] = [];
+  isUnlocked = false;
+  isStaleLane = false;
+  isUnlocking = false;
+  tokenCost = 1;
+  tokensBalance: number | null = null;
+  unlockVersion = 0;
+  unlockedAt: string | null = null;
   activeTab: 'overview' | 'steps' | 'audit' = 'overview';
   isExpanded = false;
   isLoading = true;
@@ -173,6 +180,11 @@ export class ProductIntelligenceModalComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.fetchIntelligence(false);
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscapeKey(): void {
+    this.close.emit();
   }
 
   ngOnDestroy(): void {
@@ -425,8 +437,12 @@ export class ProductIntelligenceModalComponent implements OnInit, OnDestroy {
           if (res?.snapshot) {
             this.snapshots = [res.snapshot, ...this.snapshots];
           }
+          if (this.intelligence) {
+            this.intelligence.hs_code = cand.code;
+            this.intelligence.national_hs_code = cand.code;
+          }
           this.actionMessage = `Locked exact HS code ${cand.display_code || cand.code} and saved audit snapshot.`;
-          this.fetchIntelligence(false);
+          this.cdr.detectChanges();
         },
         error: (err) => {
           this.selectingHSCode = '';
@@ -437,17 +453,22 @@ export class ProductIntelligenceModalComponent implements OnInit, OnDestroy {
   }
 
   get updatedLabel(): string {
-    const raw = this.intelligence?.last_updated;
+    const raw = this.unlockedAt || this.intelligence?.last_updated;
     if (!raw) return '';
     const ms = Date.parse(raw);
     if (Number.isNaN(ms)) return '';
     const mins = Math.max(0, Math.floor((Date.now() - ms) / 60000));
     const prefix = this.intelligence?.from_cache ? 'Saved' : 'Updated';
-    if (mins < 1) return `${prefix} · just now`;
-    if (mins < 60) return `${prefix} · ${mins}m ago`;
+    const ver = this.unlockVersion > 0 ? ` v${this.unlockVersion}` : '';
+    if (mins < 1) return `${prefix}${ver} · just now`;
+    if (mins < 60) return `${prefix}${ver} · ${mins}m ago`;
     const hrs = Math.floor(mins / 60);
-    if (hrs < 24) return `${prefix} · ${hrs}h ago`;
-    return `${prefix} · ${Math.floor(hrs / 24)}d ago`;
+    if (hrs < 24) return `${prefix}${ver} · ${hrs}h ago`;
+    return `${prefix}${ver} · ${Math.floor(hrs / 24)}d ago`;
+  }
+
+  get insufficientTokens(): boolean {
+    return this.tokensBalance !== null && this.tokensBalance < this.tokenCost;
   }
 
   get canApplyMfnToPnL(): boolean {
@@ -564,59 +585,75 @@ export class ProductIntelligenceModalComponent implements OnInit, OnDestroy {
       });
   }
 
+  private normalizeIntelPayload(res: any): ProductIntelligence {
+    return {
+      ...res,
+      free_trade_agreements: Array.isArray(res?.free_trade_agreements) ? res.free_trade_agreements : [],
+      non_tariff_barriers: Array.isArray(res?.non_tariff_barriers) ? res.non_tariff_barriers : [],
+      workflow_steps: Array.isArray(res?.workflow_steps) ? res.workflow_steps : [],
+      identified_components: Array.isArray(res?.identified_components) ? res.identified_components : [],
+      required_certificates: Array.isArray(res?.required_certificates) ? res.required_certificates : [],
+      clearing_agencies: Array.isArray(res?.clearing_agencies) ? res.clearing_agencies : [],
+      legal_references: Array.isArray(res?.legal_references) ? res.legal_references : [],
+      tariff_footnotes: Array.isArray(res?.tariff_footnotes) ? res.tariff_footnotes : [],
+      checklist_suggestions: Array.isArray(res?.checklist_suggestions) ? res.checklist_suggestions : [],
+      wto_notices: Array.isArray(res?.wto_notices) ? res.wto_notices : [],
+      hs_candidates: Array.isArray(res?.hs_candidates) ? res.hs_candidates : [],
+      remedy_advisories: Array.isArray(res?.remedy_advisories) ? res.remedy_advisories : []
+    };
+  }
+
+  private applyAccessResponse(res: any, isExplicitUnlock: boolean, forceRefresh: boolean): void {
+    this.isUnlocked = Boolean(res?.unlocked);
+    this.isStaleLane = Boolean(res?.is_stale_lane);
+    if (typeof res?.token_cost === 'number') this.tokenCost = res.token_cost;
+    if (typeof res?.tokens_balance === 'number') this.tokensBalance = res.tokens_balance;
+    this.unlockVersion = Number(res?.unlock_version || 0);
+    this.unlockedAt = res?.unlocked_at || null;
+
+    if (res?.intelligence) {
+      this.intelligence = this.normalizeIntelPayload(res.intelligence);
+      this.loadSnapshots();
+    } else {
+      this.intelligence = null;
+    }
+
+    if (isExplicitUnlock && forceRefresh) {
+      this.startCooldown(60);
+    }
+    if (isExplicitUnlock && Number(res?.tokens_charged || 0) > 0) {
+      this.actionMessage = forceRefresh
+        ? `Refreshed live tariffs & rules (${res.tokens_charged} token used · ${this.tokensBalance ?? '—'} left).`
+        : `Unlocked for this deal (${res.tokens_charged} token used · ${this.tokensBalance ?? '—'} left). Whole team can reopen free.`;
+    }
+  }
+
+  /**
+   * Free read-only status check: never charges tokens silently on drawer open.
+   * Passing forceRefresh = true routes through unlockIntelligence(true) (explicit 1-token refresh).
+   */
   fetchIntelligence(forceRefresh = false): void {
+    if (forceRefresh) {
+      this.unlockIntelligence(true);
+      return;
+    }
     this.activeSub?.unsubscribe();
     this.clearTimers();
     this.error = '';
+    this.actionError = '';
+    this.isRefreshing = false;
+    this.isLoading = true;
 
-    if (forceRefresh && this.intelligence) {
-      this.isRefreshing = true;
-    } else {
-      this.isRefreshing = false;
-      this.isLoading = true;
-      this.startLoadingAnimation();
-    }
-
-    const url = forceRefresh
-      ? `${this.api.apiUrl}/products/${this.productId}/intelligence?force=true`
-      : `${this.api.apiUrl}/products/${this.productId}/intelligence`;
-
-    this.activeSub = this.http.get<ProductIntelligence>(url, this.getHeaders()).subscribe({
+    const url = `${this.api.apiUrl}/products/${this.productId}/intelligence`;
+    this.activeSub = this.http.get<any>(url, this.getHeaders()).subscribe({
       next: (res) => {
         this.clearTimers();
-        if (forceRefresh) {
-          this.startCooldown(60);
-        }
-        this.intelligence = {
-          ...res,
-          free_trade_agreements: Array.isArray(res?.free_trade_agreements) ? res.free_trade_agreements : [],
-          non_tariff_barriers: Array.isArray(res?.non_tariff_barriers) ? res.non_tariff_barriers : [],
-          workflow_steps: Array.isArray(res?.workflow_steps) ? res.workflow_steps : [],
-          identified_components: Array.isArray(res?.identified_components) ? res.identified_components : [],
-          required_certificates: Array.isArray(res?.required_certificates) ? res.required_certificates : [],
-          clearing_agencies: Array.isArray(res?.clearing_agencies) ? res.clearing_agencies : [],
-          legal_references: Array.isArray(res?.legal_references) ? res.legal_references : [],
-          tariff_footnotes: Array.isArray(res?.tariff_footnotes) ? res.tariff_footnotes : [],
-          checklist_suggestions: Array.isArray(res?.checklist_suggestions) ? res.checklist_suggestions : [],
-          wto_notices: Array.isArray(res?.wto_notices) ? res.wto_notices : [],
-          hs_candidates: Array.isArray(res?.hs_candidates) ? res.hs_candidates : [],
-          remedy_advisories: Array.isArray(res?.remedy_advisories) ? res.remedy_advisories : []
-        };
+        this.applyAccessResponse(res, false, false);
         this.isLoading = false;
-        this.isRefreshing = false;
-        this.loadSnapshots();
         this.cdr.detectChanges();
       },
       error: (err) => {
         this.clearTimers();
-        if (err.status === 429 && forceRefresh && this.intelligence) {
-          const retry = Number(err.error?.retry_after_seconds || 60);
-          this.startCooldown(retry);
-          this.actionError = err.error?.error || `Please wait ${retry}s before forcing another live refresh.`;
-          this.isRefreshing = false;
-          this.cdr.detectChanges();
-          return;
-        }
         if (err.status === 400) {
           this.error = 'This product is missing Origin or Destination Country. Please set them in the deal details first.';
         } else if (err.status === 403) {
@@ -624,9 +661,71 @@ export class ProductIntelligenceModalComponent implements OnInit, OnDestroy {
         } else if (err.status === 401) {
           this.error = 'Session expired. Please refresh the page and log in again.';
         } else {
-          this.error = err.error?.error || 'Failed to load lane intelligence. Please retry.';
+          this.error = err.error?.error || 'Failed to check intelligence status. Please retry.';
         }
         this.isLoading = false;
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  /**
+   * Explicit user-confirmed Option 1 unlock or refresh (charges 1 token, auto-refunded on failure).
+   */
+  unlockIntelligence(forceRefresh = false): void {
+    if (!this.productId || this.isUnlocking || this.isRefreshing) return;
+    this.activeSub?.unsubscribe();
+    this.clearTimers();
+    this.error = '';
+    this.actionError = '';
+    this.actionMessage = '';
+
+    if (forceRefresh && this.intelligence) {
+      this.isRefreshing = true;
+    } else {
+      this.isUnlocking = true;
+      this.isLoading = true;
+      this.startLoadingAnimation();
+    }
+
+    const url = `${this.api.apiUrl}/products/${this.productId}/intelligence/unlock`;
+    this.activeSub = this.http.post<any>(url, { force: forceRefresh }, this.getHeaders()).subscribe({
+      next: (res) => {
+        this.clearTimers();
+        this.applyAccessResponse(res, true, forceRefresh);
+        this.isLoading = false;
+        this.isUnlocking = false;
+        this.isRefreshing = false;
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        this.clearTimers();
+        if (typeof err?.error?.tokens_balance === 'number') {
+          this.tokensBalance = err.error.tokens_balance;
+        }
+        if (err.status === 429 && forceRefresh && this.intelligence) {
+          const retry = Number(err.error?.retry_after_seconds || 60);
+          this.startCooldown(retry);
+          this.actionError = err.error?.error || `Please wait ${retry}s before forcing another live refresh.`;
+        } else if (err.status === 402) {
+          const msg = err.error?.error || `Insufficient credits (${this.tokensBalance ?? 0} left). Unlocking requires ${this.tokenCost} token.`;
+          if (this.intelligence) {
+            this.actionError = msg;
+          } else {
+            this.error = '';
+            this.actionError = msg;
+          }
+        } else if (err.status === 400) {
+          this.error = 'This product is missing Origin or Destination Country. Please set them in the deal details first.';
+        } else if (err.status === 403) {
+          this.error = 'You do not have permission to unlock intelligence for this deal.';
+        } else if (err.status === 401) {
+          this.error = 'Session expired. Please refresh the page and log in again.';
+        } else {
+          this.error = err.error?.error || 'Failed to unlock lane intelligence (no token charged). Please retry.';
+        }
+        this.isLoading = false;
+        this.isUnlocking = false;
         this.isRefreshing = false;
         this.cdr.detectChanges();
       }

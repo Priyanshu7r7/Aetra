@@ -29,6 +29,8 @@ export interface ReassignDealResponse {
   deal_id: number;
   owner_user_id: number;
   owner_name: string;
+  owner_role?: string;
+  owner_manager_name?: string;
   previous_name: string;
 }
 
@@ -77,8 +79,8 @@ export class AccessControlService {
     });
   }
 
-  reassignLeadOwner(leadId: number | string, ownerUserId: number): Observable<{ lead_id: number; owner_user_id: number; owner_name: string }> {
-    return this.http.patch<{ lead_id: number; owner_user_id: number; owner_name: string }>(`${this.api.apiUrl}/leads/${leadId}/owner`, {
+  reassignLeadOwner(leadId: number | string, ownerUserId: number): Observable<{ lead_id: number; owner_user_id: number; owner_name: string; owner_role?: string; owner_manager_name?: string }> {
+    return this.http.patch<{ lead_id: number; owner_user_id: number; owner_name: string; owner_role?: string; owner_manager_name?: string }>(`${this.api.apiUrl}/leads/${leadId}/owner`, {
       owner_user_id: ownerUserId
     });
   }

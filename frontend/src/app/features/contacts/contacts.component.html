@@ -128,8 +128,23 @@
       <span class="cc-chip-x" aria-hidden="true">×</span>
     </button>
 
-    <button *ngIf="countryFilter" type="button" class="cc-active-chip" (click)="countryFilter = ''; onSearchChange()">
+    <button *ngIf="countryFilter" type="button" class="cc-active-chip" (click)="clearDrilldownParam('country')">
       <span>Country: {{ activeCountryLabel }}</span>
+      <span class="cc-chip-x" aria-hidden="true">×</span>
+    </button>
+
+    <button *ngIf="stageFilter > 0" type="button" class="cc-active-chip" (click)="clearDrilldownParam('stage')">
+      <span>Stage: {{ activeStageLabel }}</span>
+      <span class="cc-chip-x" aria-hidden="true">×</span>
+    </button>
+
+    <button *ngIf="riskFilter === 'flagged'" type="button" class="cc-active-chip" (click)="clearDrilldownParam('risk')">
+      <span>Risk: Flagged</span>
+      <span class="cc-chip-x" aria-hidden="true">×</span>
+    </button>
+
+    <button *ngIf="dealFilter === 'cost_missing'" type="button" class="cc-active-chip" (click)="clearDrilldownParam('filter')">
+      <span>Deals: Missing Costs</span>
       <span class="cc-chip-x" aria-hidden="true">×</span>
     </button>
 

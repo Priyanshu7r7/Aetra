@@ -443,12 +443,33 @@ func (h *SanctionsHandler) ManualScreen(c *gin.Context) {
 		}
 	}
 
-	// Recalculate overall compliance status for this deal
-	service.RecalculateOverallComplianceStatus(h.db, product.ID)
+	// Recalculate overall compliance status for this deal, attributing strictly to the real user clicking Screen.
+	prevComplianceStatus := product.OverallComplianceStatus
+	manualActor := extractActorContext(c, h.db, ledger.SourceUserUI)
+	_ = service.RecalculateOverallComplianceStatusWithActor(h.db, product.ID, manualActor)
 
 	// Run red flags after manual re-screening
 	// Re-fetch product to get updated sanctions statuses
 	h.db.First(&product, product.ID)
+	// Ensure a manual screening click is recorded in the team activity feed even when status stayed unchanged (no duplicate if status changed).
+	if product.OverallComplianceStatus == prevComplianceStatus && manualActor.UserID > 0 {
+		screenedLabel := strings.Join(typesToScreen, ", ")
+		if screenedLabel == "" {
+			screenedLabel = "DEAL PARTIES"
+		}
+		_, _ = service.NewDealLedgerService(h.db).AppendEvent(service.AppendLedgerEventInput{
+			ProductID:    product.ID,
+			StageID:      product.PipelineStage,
+			EventClass:   models.EventClassComplianceAudit,
+			Visibility:   models.VisibilityComplianceLocked,
+			Platform:     "User Action",
+			ActivityType: "Manual Screening",
+			Direction:    "INTERNAL",
+			Outcome:      product.OverallComplianceStatus,
+			Summary:      fmt.Sprintf("%s manually screened %s (%s)", manualActor.Name, screenedLabel, product.OverallComplianceStatus),
+			Actor:        manualActor,
+		})
+	}
 	flags := service.DetectRedFlags(h.db, product, lead)
 	service.SaveRedFlags(h.db, product.ID, flags)
 
@@ -568,11 +589,12 @@ func (h *SanctionsHandler) CreateOverride(c *gin.Context) {
 		return
 	}
 
+	overrideActor := extractActorContext(c, h.db, ledger.SourceUserUI)
 	if log.DealID != nil {
-		service.RecalculateOverallComplianceStatus(h.db, *log.DealID)
+		_ = service.RecalculateOverallComplianceStatusWithActor(h.db, *log.DealID, overrideActor)
 	}
 	if log.LeadID != nil {
-		_ = service.SyncLeadAndDealsFromBuyerScreening(h.db, *log.LeadID)
+		_ = service.SyncLeadAndDealsFromBuyerScreeningWithActor(h.db, *log.LeadID, overrideActor)
 	}
 
 	c.JSON(http.StatusCreated, override)

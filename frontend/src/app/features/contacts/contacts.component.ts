@@ -2,7 +2,7 @@ import { Component, OnInit, OnDestroy, ChangeDetectorRef, NgZone, HostListener, 
 import { Subject, Subscription, forkJoin, of } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterModule } from '@angular/router';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
 import { Lead } from '../../core/models/lead.interface';
 import { LeadProduct } from '../../core/models/lead-product.interface';
@@ -73,6 +73,9 @@ export class ContactsComponent implements OnInit, OnDestroy {
   ownerFilter = '';
   yearFilter = '';
   monthFilter = '';
+  stageFilter = 0;
+  riskFilter = '';
+  dealFilter = '';
   availableCountryOptions: CountryMeta[] = [];
   roleFacetOptions: FilterFacetOption[] = [];
   countryFacetOptions: FilterFacetOption[] = [];
@@ -117,6 +120,7 @@ export class ContactsComponent implements OnInit, OnDestroy {
 
   private shortcutSub?: Subscription;
   private leadsSub?: Subscription;
+  private querySub?: Subscription;
 
   constructor(
     private api: ApiService,
@@ -127,6 +131,7 @@ export class ContactsComponent implements OnInit, OnDestroy {
     private shortcutService: ShortcutService,
     public authService: AuthService,
     private router: Router,
+    private route: ActivatedRoute,
     public themeService: ThemeService
   ) { }
 
@@ -175,6 +180,17 @@ export class ContactsComponent implements OnInit, OnDestroy {
       this.isLoadingLeads = true;
     }
 
+    this.querySub = this.route.queryParamMap.subscribe((params) => {
+      const stageRaw = Number(params.get('stage') || '0');
+      this.stageFilter = stageRaw >= 1 && stageRaw <= 7 ? stageRaw : 0;
+      this.riskFilter = (params.get('risk') || '').trim().toLowerCase() === 'flagged' ? 'flagged' : '';
+      this.countryFilter = (params.get('country') || '').trim().toUpperCase();
+      const filterParam = (params.get('filter') || '').trim().toLowerCase();
+      this.dealFilter = filterParam === 'cost_missing' ? 'cost_missing' : '';
+      this.applyFilters();
+      this.cdr.detectChanges();
+    });
+
     this.fetchLeads();
     this.api.getFirmProfile().subscribe({
       next: (fp) => {
@@ -198,6 +214,7 @@ export class ContactsComponent implements OnInit, OnDestroy {
     this.shortcutSub?.unsubscribe();
     this.dossierSub?.unsubscribe();
     this.leadsSub?.unsubscribe();
+    this.querySub?.unsubscribe();
   }
 
   @HostListener('window:keydown', ['$event'])
@@ -294,6 +311,9 @@ export class ContactsComponent implements OnInit, OnDestroy {
         owner: this.ownerFilter,
         year: this.yearFilter,
         month: this.monthFilter,
+        stage: this.stageFilter || undefined,
+        risk: this.riskFilter || undefined,
+        dealFilter: this.dealFilter || undefined,
         sortKey: this.sortKey,
         sortDir: this.sortDir
       },
@@ -356,7 +376,38 @@ export class ContactsComponent implements OnInit, OnDestroy {
     if (this.ownerFilter) n++;
     if (this.yearFilter) n++;
     if (this.monthFilter) n++;
+    if (this.stageFilter > 0) n++;
+    if (this.riskFilter) n++;
+    if (this.dealFilter) n++;
     return n;
+  }
+
+  get activeStageLabel(): string {
+    const names: Record<number, string> = {
+      1: 'Buyer Qualif.',
+      2: 'Payment',
+      3: 'Pre-Shipment',
+      4: 'Export Clear.',
+      5: 'Shipment',
+      6: 'Post-Shipment',
+      7: 'Payment Coll.'
+    };
+    return names[this.stageFilter] || `Stage ${this.stageFilter}`;
+  }
+
+  clearDrilldownParam(key: 'stage' | 'risk' | 'country' | 'filter'): void {
+    if (key === 'stage') this.stageFilter = 0;
+    if (key === 'risk') this.riskFilter = '';
+    if (key === 'country') this.countryFilter = '';
+    if (key === 'filter') this.dealFilter = '';
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { [key]: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true
+    });
+    this.applyFilters();
+    this.cdr.detectChanges();
   }
 
   get activeOwnerLabel(): string {
@@ -400,7 +451,16 @@ export class ContactsComponent implements OnInit, OnDestroy {
     this.ownerFilter = '';
     this.yearFilter = '';
     this.monthFilter = '';
+    this.stageFilter = 0;
+    this.riskFilter = '';
+    this.dealFilter = '';
     this.monthFacetOptions = computePeriodFacets(this.leads).months;
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { stage: null, risk: null, country: null, filter: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true
+    });
     this.applyFilters();
     this.cdr.detectChanges();
   }

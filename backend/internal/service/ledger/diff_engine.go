@@ -38,6 +38,17 @@ var orderedProductFields = []fieldDescriptor{
 	{Field: "payment_tenor", Label: "Payment Tenor", Extract: func(p *models.LeadProduct) string { return p.PaymentTenor }},
 	{Field: "bank_name", Label: "Beneficiary Bank", Extract: func(p *models.LeadProduct) string { return p.BankName }},
 	{Field: "bank_swift", Label: "Bank SWIFT", Extract: func(p *models.LeadProduct) string { return p.BankSwift }},
+	{Field: "gross_weight", Label: "Gross Weight", Extract: func(p *models.LeadProduct) string { return fmtFloat(p.GrossWeight) }},
+	{Field: "net_weight", Label: "Net Weight", Extract: func(p *models.LeadProduct) string { return fmtFloat(p.NetWeight) }},
+	{Field: "weight_unit", Label: "Weight Unit", Extract: func(p *models.LeadProduct) string { return p.WeightUnit }},
+	{Field: "total_packages", Label: "Packages", Extract: func(p *models.LeadProduct) string { return fmt.Sprintf("%d", p.TotalPackages) }},
+	{Field: "package_type", Label: "Package Type", Extract: func(p *models.LeadProduct) string { return p.PackageType }},
+	{Field: "cbm", Label: "CBM", Extract: func(p *models.LeadProduct) string { return fmtFloat(p.Cbm) }},
+	{Field: "vessel_name", Label: "Vessel", Extract: func(p *models.LeadProduct) string { return p.VesselName }},
+	{Field: "container_number", Label: "Container No", Extract: func(p *models.LeadProduct) string { return p.ContainerNumber }},
+	{Field: "seal_no", Label: "Seal No", Extract: func(p *models.LeadProduct) string { return p.SealNo }},
+	{Field: "bl_awb_number", Label: "B/L / AWB", Extract: func(p *models.LeadProduct) string { return p.BlAwbNumber }},
+	{Field: "shipping_marks", Label: "Shipping Marks", Extract: func(p *models.LeadProduct) string { return p.ShippingMarks }},
 	{Field: "is_hazardous", Label: "Hazardous Cargo", Extract: func(p *models.LeadProduct) string { return fmt.Sprintf("%t", p.IsHazardous) }},
 }
 

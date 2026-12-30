@@ -120,6 +120,35 @@
   border-color: rgba(245, 158, 11, 0.28);
 }
 
+.bch-owner-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 500;
+  background: rgba(99, 102, 241, 0.12);
+  color: #c7d2fe;
+  border: 1px solid rgba(99, 102, 241, 0.3);
+  cursor: default;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.bch-owner-badge strong {
+  color: var(--text-primary, #f1f5f9);
+  font-weight: 600;
+}
+
+.bch-owner-badge.clickable {
+  cursor: pointer;
+}
+
+.bch-owner-badge.clickable:hover {
+  background: rgba(99, 102, 241, 0.22);
+  border-color: rgba(99, 102, 241, 0.55);
+}
+
 .bch-trust-badge {
   display: inline-flex;
   align-items: center;
@@ -1008,6 +1037,16 @@
   background: #fffbeb;
   border-color: rgba(217, 119, 6, 0.35);
   color: #b45309;
+}
+
+:host-context(html.theme-light) .bch-owner-badge {
+  background: #eef2ff;
+  border-color: rgba(79, 70, 229, 0.32);
+  color: #3730a3;
+}
+
+:host-context(html.theme-light) .bch-owner-badge strong {
+  color: #1e1b4b;
 }
 
 :host-context(html.theme-light) .bch-trust-badge.ok,

@@ -11,10 +11,11 @@ import (
 )
 
 type CurrencyService struct {
-	mu          sync.RWMutex
-	rates       map[string]float64 // Rates anchored to 1 USD
-	lastUpdated time.Time
-	client      *http.Client
+	mu           sync.RWMutex
+	rates        map[string]float64 // Rates anchored to 1 USD
+	lastUpdated  time.Time
+	isLiveSynced bool
+	client       *http.Client
 }
 
 var (
@@ -123,9 +124,18 @@ func (s *CurrencyService) syncRates() {
 			s.rates[strings.ToUpper(k)] = v
 		}
 		s.lastUpdated = time.Now()
+		s.isLiveSynced = true
 		s.mu.Unlock()
 		log.Printf("[CurrencyService] Successfully synchronized %d live world currency rates against USD at %s", len(data.Rates), s.lastUpdated.Format(time.RFC3339))
 	}
+}
+
+// GetSyncStatus reports whether live FX rates have been fetched from open.er-api.com
+// and the timestamp of the last successful sync.
+func (s *CurrencyService) GetSyncStatus() (bool, time.Time) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.isLiveSynced, s.lastUpdated
 }
 
 // GetRate computes the cross-exchange rate from fromCur to toCur in O(1) time complexity.
@@ -177,5 +187,94 @@ func (s *CurrencyService) Convert(fromCur, toCur string, amount float64) (float6
 
 	label := fmt.Sprintf("1 %s = %.4f %s", from, rate, to)
 	return converted, rate, label
+}
+
+// TryConvert strictly converts amount from fromCur to toCur without silently
+// falling back to 1.0 for unknown currency codes. Returns ok=false if either
+// currency code is missing from both live and built-in fallback rate tables.
+func (s *CurrencyService) TryConvert(fromCur, toCur string, amount float64) (converted float64, rate float64, label string, ok bool) {
+	from := strings.ToUpper(strings.TrimSpace(fromCur))
+	to := strings.ToUpper(strings.TrimSpace(toCur))
+
+	if from == "" {
+		from = "USD"
+	}
+	if to == "" {
+		to = "USD"
+	}
+	if from == to {
+		return amount, 1.0, fmt.Sprintf("1 %s = 1.0000 %s", from, to), true
+	}
+
+	s.mu.RLock()
+	rateFrom, okFrom := s.rates[from]
+	rateTo, okTo := s.rates[to]
+	s.mu.RUnlock()
+
+	if !okFrom || rateFrom <= 0 {
+		fb, exists := defaultFallbackRates[from]
+		if !exists || fb <= 0 {
+			return 0, 0, "", false
+		}
+		rateFrom = fb
+	}
+
+	if !okTo || rateTo <= 0 {
+		fb, exists := defaultFallbackRates[to]
+		if !exists || fb <= 0 {
+			return 0, 0, "", false
+		}
+		rateTo = fb
+	}
+
+	rate = rateTo / rateFrom
+	label = fmt.Sprintf("1 %s = %.4f %s", from, rate, to)
+	return amount * rate, rate, label, true
+}
+
+// GetRateFromUSD returns how many units of targetCurrency equal 1 USD, or ok=false if unknown.
+func (s *CurrencyService) GetRateFromUSD(targetCurrency string) (float64, bool) {
+	to := strings.ToUpper(strings.TrimSpace(targetCurrency))
+	if to == "" || to == "USD" {
+		return 1.0, true
+	}
+	s.mu.RLock()
+	rate, ok := s.rates[to]
+	s.mu.RUnlock()
+	if ok && rate > 0 {
+		return rate, true
+	}
+	if fb, exists := defaultFallbackRates[to]; exists && fb > 0 {
+		return fb, true
+	}
+	return 0, false
+}
+
+var euEuroCountries = map[string]struct{}{
+	"AT": {}, "BE": {}, "HR": {}, "CY": {}, "EE": {}, "FI": {}, "FR": {}, "DE": {},
+	"GR": {}, "IE": {}, "IT": {}, "LV": {}, "LT": {}, "LU": {}, "MT": {}, "NL": {},
+	"PT": {}, "SK": {}, "SI": {}, "ES": {},
+}
+
+var countryCurrencyMap = map[string]string{
+	"IN": "INR", "AE": "AED", "GB": "GBP", "UK": "GBP", "AU": "AUD", "US": "USD",
+	"CA": "CAD", "SG": "SGD", "SA": "SAR", "KW": "KWD", "QA": "QAR", "OM": "OMR",
+	"BH": "BHD", "JP": "JPY", "CN": "CNY", "CH": "CHF", "HK": "HKD", "BR": "BRL",
+	"ZA": "ZAR", "EG": "EGP", "RU": "RUB", "TR": "TRY", "MX": "MXN", "ID": "IDR",
+	"TH": "THB", "MY": "MYR", "KR": "KRW", "VN": "VND", "NG": "NGN", "KE": "KES",
+	"BD": "BDT", "PK": "PKR",
+}
+
+// CountryToCurrency maps an exporter's ISO2 firm_country to its home display currency.
+// Defaults to USD when unknown.
+func CountryToCurrency(iso2 string) string {
+	code := strings.ToUpper(strings.TrimSpace(iso2))
+	if _, isEU := euEuroCountries[code]; isEU {
+		return "EUR"
+	}
+	if cur, ok := countryCurrencyMap[code]; ok {
+		return cur
+	}
+	return "USD"
 }
 

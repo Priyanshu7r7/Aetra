@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"os"
 	"strconv"
@@ -132,6 +133,7 @@ func (h *LeadHandler) GetByID(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
 		return
 	}
+	populateLeadAndDealsOwnerMeta(h.service.DB(), lead)
 	if !scope.CanViewCosts() {
 		redactLeadCosts(lead)
 	}
@@ -751,20 +753,28 @@ func (h *LeadHandler) UpdateProduct(c *gin.Context) {
 		if exists {
 			role, _ := roleVal.(string)
 			if role != "" && role != "firm_owner" && role != "admin" && role != "super_admin" && role != "individual" {
-				c.JSON(http.StatusForbidden, gin.H{"error": "Permission Denied: Only Firm Owner or Admin can modify deal payment terms"})
-				return
+				// Allow full-object payloads from managers/employees when payment_deposit_percent is unchanged.
+				var existingDeposit struct {
+					PaymentDepositPercent float64 `gorm:"column:payment_deposit_percent"`
+				}
+				err := h.service.DB().Table("lead_products").
+					Select("payment_deposit_percent").
+					Where("id = ?", uint(id)).
+					Take(&existingDeposit).Error
+				if err != nil || math.Abs(*input.PaymentDepositPercent-existingDeposit.PaymentDepositPercent) > 1e-6 {
+					c.JSON(http.StatusForbidden, gin.H{"error": "Permission Denied: Only Firm Owner or Admin can modify deal payment terms"})
+					return
+				}
 			}
 		}
 	}
 
-	if input.UpdatedBy == "" {
-		if uid, exists := c.Get("user_id"); exists {
-			var u models.User
-			if err := h.service.DB().First(&u, uid).Error; err == nil && u.Name != "" {
-				input.UpdatedBy = u.Name
-			}
-		}
-	}
+	// Always stamp actor identity strictly from JWT context (never trust client-supplied updated_by).
+	verifiedActor := extractActorContext(c, h.service.DB(), "USER_UI")
+	input.UpdatedByUserID = verifiedActor.UserID
+	input.UpdatedBy = verifiedActor.Name
+	input.UpdatedByRole = verifiedActor.Role
+	input.UpdatedByIP = verifiedActor.ClientIP
 
 	scope := requestAccessScope(c, getTargetFirmID(c))
 	if !scope.CanViewCosts() {
@@ -808,7 +818,8 @@ func (h *LeadHandler) UpdateProductStage(c *gin.Context) {
 		return
 	}
 
-	if err := h.service.UpdateProductStage(uint(id), input.Stage); err != nil {
+	actor := extractActorContext(c, h.service.DB(), "USER_UI")
+	if err := h.service.UpdateProductStageWithActor(uint(id), input.Stage, actor); err != nil {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
 		return
 	}
@@ -1167,7 +1178,8 @@ func (h *LeadHandler) UpdatePaymentMethod(c *gin.Context) {
 		return
 	}
 
-	if err := h.service.UpdatePaymentMethod(uint(id), input.PaymentMethod); err != nil {
+	actor := extractActorContext(c, h.service.DB(), "USER_UI")
+	if err := h.service.UpdatePaymentMethodWithActor(uint(id), input.PaymentMethod, actor); err != nil {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
 		return
 	}
@@ -1420,19 +1432,35 @@ func (h *LeadHandler) GetAnalytics(c *gin.Context) {
 	firmID := getTargetFirmID(c)
 	scope := requestAccessScope(c, firmID)
 	hideCosts := !scope.CanViewCosts()
+
+	ownerIDFilter, status, errMsg := parseOwnerIDFilter(c, scope)
+	if status != 0 {
+		c.JSON(status, gin.H{"error": errMsg})
+		return
+	}
+	period, err := parseDashboardPeriod(c.Query("period"), c.Query("month"), time.Now())
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
 	var leads []models.Lead
 	q := authz.ApplySharedLeadScope(h.service.DB().Model(&models.Lead{}), scope, "leads").
 		Preload("Products", func(db *gorm.DB) *gorm.DB {
 			db = db.Where("lead_products.deleted_at IS NULL")
-			if !scope.Unrestricted && !scope.IsSuperAdmin {
-				db = db.Joins("JOIN leads _az_l ON _az_l.id = lead_products.lead_id").
-					Where("COALESCE(lead_products.owner_user_id, _az_l.user_id) IN ?", scope.AllowedUserIDs).
-					Select("lead_products.*")
+			if !scope.Unrestricted && !scope.IsSuperAdmin || ownerIDFilter > 0 {
+				db = db.Joins("JOIN leads _az_l ON _az_l.id = lead_products.lead_id").Select("lead_products.*")
+				if !scope.Unrestricted && !scope.IsSuperAdmin {
+					db = db.Where("COALESCE(lead_products.owner_user_id, _az_l.user_id) IN ?", scope.AllowedUserIDs)
+				}
+				if ownerIDFilter > 0 {
+					db = db.Where("COALESCE(lead_products.owner_user_id, _az_l.user_id) = ?", ownerIDFilter)
+				}
 			}
 			return db
 		}).
 		Preload("Products.Documents", func(db *gorm.DB) *gorm.DB {
-			return db.Select("id, product_id")
+			return db.Select("id, product_id, is_verified")
 		}).
 		Preload("Products.Activities", func(db *gorm.DB) *gorm.DB {
 			return db.Select("id, product_id, created_at, occurred_at, follow_up_date, next_action").Order("created_at DESC")
@@ -1443,7 +1471,7 @@ func (h *LeadHandler) GetAnalytics(c *gin.Context) {
 	if !hideCosts {
 		q = q.Preload("Products.Costs", "deleted_at IS NULL")
 	}
-	err := q.Find(&leads).Error
+	err = q.Find(&leads).Error
 
 	var firmProfile models.FirmProfile
 	h.service.DB().Where("user_id = ?", firmID).First(&firmProfile)
@@ -1462,58 +1490,19 @@ func (h *LeadHandler) GetAnalytics(c *gin.Context) {
 		return
 	}
 
-	totalLeads := len(leads)
-	totalDeals := 0
-	activeDeals := 0
-	completedDeals := 0
-	verifiedLeads := 0
-	scamLeads := 0
-	totalDocs := 0
-
-	pipelineDistribution := []map[string]interface{}{}
-	stageCounts := make(map[int]int)
-	for i := 1; i <= 7; i++ {
-		stageCounts[i] = 0
+	if ownerIDFilter > 0 {
+		filteredLeads := make([]models.Lead, 0, len(leads))
+		for _, lead := range leads {
+			if len(lead.Products) > 0 {
+				filteredLeads = append(filteredLeads, lead)
+			}
+		}
+		leads = filteredLeads
 	}
 
-	monthlyClosures := []map[string]interface{}{}
-	now := time.Now()
-	for i := 11; i >= 0; i-- {
-		t := now.AddDate(0, -i, 0)
-		monthLabel := t.Format("Jan 2006")
-		monthlyClosures = append(monthlyClosures, map[string]interface{}{
-			"month_label": monthLabel,
-			"month_key":   t.Format("2006-01"),
-			"count":       0,
-		})
-	}
-
-	stageLabels := map[int]string{
-		1: "Buyer Qualification",
-		2: "Payment Arrangement",
-		3: "Pre-Shipment",
-		4: "Export Clearance",
-		5: "Shipment",
-		6: "Post-Shipment",
-		7: "Payment Collection",
-	}
-
-	pendingActions := []map[string]interface{}{}
-
-	var totalRevenue float64 = 0
-	var totalCostsAll float64 = 0
-	dealsWithMargin := 0
-	var marginSum float64 = 0
-	dealsWithCostsTracked := 0
-
-	dealsWithRevenueData := 0
-	var totalPipelineValue float64 = 0
-
-	var complianceRiskExposure float64 = 0
-	var dealsUnderComplianceReview int = 0
-
-	// Resolve BOTH lead owner IDs and deal-level owner_user_id overrides in one batched query (O(N), zero N+1).
+	// Resolve BOTH lead owner IDs and deal-level owner_user_id overrides in one batched helper (zero N+1).
 	ownerNameMap := make(map[uint]string, len(leads))
+	ownerMetaMap := make(map[uint]resolvedOwnerMeta, len(leads))
 	ownerIDs := make([]uint, 0, len(leads))
 	ownerSeen := make(map[uint]struct{}, len(leads))
 	queueOwnerID := func(uid uint) {
@@ -1534,262 +1523,166 @@ func (h *LeadHandler) GetAnalytics(c *gin.Context) {
 		}
 	}
 	if len(ownerIDs) > 0 {
-		var users []struct {
-			ID   uint   `gorm:"column:id"`
-			Name string `gorm:"column:name"`
-		}
-		if err := h.service.DB().Table("users").Select("id, name").Where("id IN ?", ownerIDs).Scan(&users).Error; err == nil {
-			for _, u := range users {
-				ownerNameMap[u.ID] = u.Name
-			}
+		ownerMetaMap = resolveOwnerMetaBatch(h.service.DB(), ownerIDs)
+		for uid, m := range ownerMetaMap {
+			ownerNameMap[uid] = m.name
 		}
 	}
-	resolveActionOwner := func(l models.Lead, p models.LeadProduct) (uint, string) {
-		oid := l.UserID
-		if p.OwnerUserID != nil && *p.OwnerUserID > 0 {
-			oid = *p.OwnerUserID
-		}
-		return oid, ownerNameMap[oid]
+
+	fxSvc := utils.GetGlobalCurrencyService()
+	localCurrency := utils.CountryToCurrency(firmProfile.FirmCountry)
+	liveRateFromUSD, okRate := fxSvc.GetRateFromUSD(localCurrency)
+	if !okRate || liveRateFromUSD <= 0 {
+		liveRateFromUSD = 1.0
 	}
-
-	for _, lead := range leads {
-		if lead.Status == "verified" {
-			verifiedLeads++
-		}
-		if lead.Status == "scam" {
-			scamLeads++
-		}
-		for _, p := range lead.Products {
-			totalDeals++
-			totalDocs += len(p.Documents)
-
-			if p.PipelineStage >= 1 && p.PipelineStage <= 7 && p.PaymentReceivedAt == nil {
-				activeDeals++
-				stageCounts[p.PipelineStage]++
-
-				// 1. Stuck Deal Check
-				if len(p.StageHistory) > 0 {
-					var mostRecentStageTime time.Time
-					for _, sh := range p.StageHistory {
-						if sh.CreatedAt.After(mostRecentStageTime) {
-							mostRecentStageTime = sh.CreatedAt
-						}
+	// Backfill closing-day FX snapshot once for any pre-existing closed deal that lacks one.
+	if localCurrency != "USD" {
+		for li := range leads {
+			for pi := range leads[li].Products {
+				p := &leads[li].Products[pi]
+				isClosed := p.PipelineStage >= 8 || (p.PipelineStage >= 7 && p.PaymentReceivedAt != nil && p.ExportDeclarationFiled)
+				if isClosed && (p.ClosingFxRate == nil || *p.ClosingFxRate <= 0) {
+					cur, rate, lockedAt := service.LockClosingFXSnapshot(h.service.DB(), p.ID, firmID, fxSvc)
+					if rate > 0 {
+						rateCopy := rate
+						p.ClosingFxCurrency = cur
+						p.ClosingFxRate = &rateCopy
+						p.ClosingFxLockedAt = lockedAt
 					}
-
-					daysStuck := int(time.Since(mostRecentStageTime).Hours() / 24)
-					if time.Since(mostRecentStageTime).Hours() > stuckDaysLimit*24 {
-						oid, oname := resolveActionOwner(lead, p)
-						pendingActions = append(pendingActions, map[string]interface{}{
-							"product_id":        p.ID,
-							"product_public_id": p.PublicID,
-							"deal_number":       p.DealNumber,
-							"product_name":      p.ProductName,
-							"lead_id":           lead.ID,
-							"lead_public_id":    lead.PublicID,
-							"lead_name":         lead.ContactName,
-							"owner_user_id":     oid,
-							"owner_name":        oname,
-							"action_type":       "stage_stuck",
-							"message":           fmt.Sprintf("Stuck at %s for %d days", stageLabels[p.PipelineStage], daysStuck),
-						})
-					}
-				}
-
-				// 2. Idle Deal Check
-				if time.Since(p.CreatedAt).Hours() > 48 {
-					var lastActivity time.Time
-					if len(p.Activities) == 0 {
-						lastActivity = p.CreatedAt
-					} else {
-						for _, act := range p.Activities {
-							if act.CreatedAt.After(lastActivity) {
-								lastActivity = act.CreatedAt
-							}
-						}
-					}
-
-					daysIdle := int(time.Since(lastActivity).Hours() / 24)
-					if time.Since(lastActivity).Hours() > idleDaysLimit*24 {
-						oid, oname := resolveActionOwner(lead, p)
-						pendingActions = append(pendingActions, map[string]interface{}{
-							"product_id":        p.ID,
-							"product_public_id": p.PublicID,
-							"deal_number":       p.DealNumber,
-							"product_name":      p.ProductName,
-							"lead_id":           lead.ID,
-							"lead_public_id":    lead.PublicID,
-							"lead_name":         lead.ContactName,
-							"owner_user_id":     oid,
-							"owner_name":        oname,
-							"action_type":       "no_activity",
-							"message":           fmt.Sprintf("No activity logged in %d days", daysIdle),
-						})
-					}
-				}
-
-				// 3. Follow-up Due check
-				for _, act := range p.Activities {
-					if act.FollowUpDate != nil && (act.FollowUpDate.Before(now) || act.FollowUpDate.Equal(now)) {
-						// Check if any activity occurred AFTER this follow-up date
-						hasNewerActivity := false
-						for _, otherAct := range p.Activities {
-							otherTime := otherAct.CreatedAt
-							if otherAct.OccurredAt != nil {
-								otherTime = *otherAct.OccurredAt
-							}
-							if otherTime.After(*act.FollowUpDate) {
-								hasNewerActivity = true
-								break
-							}
-						}
-						if !hasNewerActivity {
-							oid, oname := resolveActionOwner(lead, p)
-							nextAct := strings.TrimSpace(act.NextAction)
-							msg := "Follow-up due"
-							if nextAct != "" {
-								msg = "Follow-up due: " + nextAct
-							}
-							pendingActions = append(pendingActions, map[string]interface{}{
-								"product_id":        p.ID,
-								"product_public_id": p.PublicID,
-								"deal_number":       p.DealNumber,
-								"product_name":      p.ProductName,
-								"lead_id":           lead.ID,
-								"lead_public_id":    lead.PublicID,
-								"lead_name":         lead.ContactName,
-								"owner_user_id":     oid,
-								"owner_name":        oname,
-								"action_type":       "follow_up_due",
-								"message":           msg,
-							})
-						}
-					}
-				}
-			}
-
-			if p.PipelineStage >= 1 && p.PipelineStage <= 7 && p.PaymentReceivedAt == nil {
-				if p.OverallComplianceStatus == "POSSIBLE" || p.OverallComplianceStatus == "MATCH" {
-					dealsUnderComplianceReview++
-					complianceRiskExposure += (p.TargetPrice * p.EstimatedQty)
-				}
-			}
-
-			if p.PipelineStage >= 8 || p.PaymentReceivedAt != nil {
-				completedDeals++
-				var closedAt time.Time = p.UpdatedAt
-				if p.PaymentReceivedAt != nil {
-					closedAt = *p.PaymentReceivedAt
-				} else if len(p.StageHistory) > 0 {
-					closedAt = p.StageHistory[0].CreatedAt
-					for _, sh := range p.StageHistory {
-						if sh.CreatedAt.After(closedAt) {
-							closedAt = sh.CreatedAt
-						}
-					}
-				}
-				closedStr := closedAt.Format("2006-01")
-				for i := range monthlyClosures {
-					if monthlyClosures[i]["month_key"] == closedStr {
-						cCount := monthlyClosures[i]["count"].(int)
-						monthlyClosures[i]["count"] = cCount + 1
-					}
-				}
-			}
-
-			var rev float64 = 0
-
-			// Parse price and qty for revenue calculation as requested
-			tPrice, err1 := strconv.ParseFloat(fmt.Sprintf("%v", p.TargetPrice), 64)
-			eQty, err2 := strconv.ParseFloat(fmt.Sprintf("%v", p.EstimatedQty), 64)
-
-			if err1 == nil && err2 == nil && tPrice > 0 && eQty > 0 {
-				rev = tPrice * eQty
-
-				// Calculate total pipeline value and count active deals with valid data
-				if p.PipelineStage >= 1 && p.PipelineStage <= 7 && p.PaymentReceivedAt == nil {
-					totalPipelineValue += rev
-					dealsWithRevenueData++
-				}
-			}
-
-			costs := p.Costs
-			sumCosts := costs.CostOfGoods + costs.FreightCost + costs.InsuranceCost + costs.InspectionFees + costs.CustomsFees + costs.BankCharges + costs.OtherCosts
-
-			if costs.CostOfGoods > 0 {
-				dealsWithCostsTracked++
-			}
-
-			if sumCosts > 0 || costs.ID > 0 {
-				totalRevenue += rev
-				totalCostsAll += sumCosts
-
-				if rev > 0 && costs.ID > 0 {
-					profit := rev - sumCosts
-					margin := (profit / rev) * 100
-					marginSum += margin
-					dealsWithMargin++
 				}
 			}
 		}
 	}
 
-	for i := 1; i <= 7; i++ {
-		pipelineDistribution = append(pipelineDistribution, map[string]interface{}{
-			"stage_number": i,
-			"stage_name":   stageLabels[i],
-			"count":        stageCounts[i],
-		})
+	resp := buildDashboardAnalyticsPayloadWithOptions(
+		leads,
+		ownerNameMap,
+		fxSvc,
+		stuckDaysLimit,
+		idleDaysLimit,
+		hideCosts,
+		time.Now(),
+		func(pa []map[string]interface{}) []map[string]interface{} {
+			return service.NewDealCommitmentsService(h.service.DB()).
+				AppendCommitmentPendingActionsScoped(scope, c.GetString("role"), pa)
+		},
+		localCurrency,
+		liveRateFromUSD,
+		period,
+	)
+
+	attachOwnerMeta := func(key string) {
+		list, ok := resp[key].([]map[string]interface{})
+		if !ok {
+			return
+		}
+		for _, item := range list {
+			var oid uint
+			switch v := item["owner_user_id"].(type) {
+			case uint:
+				oid = v
+			case int:
+				if v > 0 {
+					oid = uint(v)
+				}
+			case float64:
+				if v > 0 {
+					oid = uint(v)
+				}
+			}
+			if oid == 0 {
+				continue
+			}
+			m, found := ownerMetaMap[oid]
+			if !found {
+				continue
+			}
+			if _, exists := item["owner_role"]; !exists {
+				item["owner_role"] = m.role
+			}
+			if _, exists := item["owner_manager_name"]; !exists && m.managerName != "" {
+				item["owner_manager_name"] = m.managerName
+			}
+		}
+	}
+	attachOwnerMeta("pending_actions")
+	attachOwnerMeta("compliance_alerts")
+
+	c.JSON(http.StatusOK, resp)
+}
+
+// GetAnalyticsDeals handles GET /api/analytics/deals (server-side paginated breakdown drawer).
+func (h *LeadHandler) GetAnalyticsDeals(c *gin.Context) {
+	firmID := getTargetFirmID(c)
+	scope := requestAccessScope(c, firmID)
+	if !scope.CanViewCosts() {
+		c.JSON(http.StatusForbidden, gin.H{"error": "permission denied: cost details are restricted"})
+		return
 	}
 
-	finalMonthlyClosures := []map[string]interface{}{}
-	for _, m := range monthlyClosures {
-		finalMonthlyClosures = append(finalMonthlyClosures, map[string]interface{}{
-			"month_label": m["month_label"],
-			"count":       m["count"],
-		})
+	ownerIDFilter, status, errMsg := parseOwnerIDFilter(c, scope)
+	if status != 0 {
+		c.JSON(status, gin.H{"error": errMsg})
+		return
+	}
+	period, err := parseDashboardPeriod(c.Query("period"), c.Query("month"), time.Now())
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
 	}
 
-	avgMargin := float64(0)
-	if dealsWithMargin > 0 {
-		avgMargin = marginSum / float64(dealsWithMargin)
+	dealScope := strings.ToLower(strings.TrimSpace(c.DefaultQuery("scope", "closed")))
+	if dealScope != "closed" && dealScope != "open" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid scope: must be closed or open"})
+		return
 	}
-	grossProfit := totalRevenue - totalCostsAll
-
-	pendingActions = service.NewDealCommitmentsService(h.service.DB()).
-		AppendCommitmentPendingActionsScoped(scope, c.GetString("role"), pendingActions)
-
-	portfolioPL := map[string]interface{}{
-		"total_revenue":                 totalRevenue,
-		"total_costs":                   totalCostsAll,
-		"gross_profit":                  grossProfit,
-		"compliance_risk_exposure":      complianceRiskExposure,
-		"deals_under_compliance_review": dealsUnderComplianceReview,
-		"average_margin_percentage":     avgMargin,
-		"deals_with_costs_tracked":      dealsWithCostsTracked,
+	sortBy := strings.ToLower(strings.TrimSpace(c.DefaultQuery("sort", "newest")))
+	switch sortBy {
+	case "newest", "profit_desc", "margin_asc", "sales_desc":
+	default:
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid sort: must be newest, profit_desc, margin_asc, or sales_desc"})
+		return
 	}
-	if hideCosts {
-		portfolioPL["total_costs"] = nil
-		portfolioPL["gross_profit"] = nil
-		portfolioPL["average_margin_percentage"] = nil
-		portfolioPL["costs_restricted"] = true
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "25"))
+	searchQ := c.Query("q")
+
+	var leads []models.Lead
+	q := authz.ApplySharedLeadScope(h.service.DB().Model(&models.Lead{}), scope, "leads").
+		Preload("Products", func(db *gorm.DB) *gorm.DB {
+			db = db.Where("lead_products.deleted_at IS NULL")
+			if !scope.Unrestricted && !scope.IsSuperAdmin || ownerIDFilter > 0 {
+				db = db.Joins("JOIN leads _az_l ON _az_l.id = lead_products.lead_id").Select("lead_products.*")
+				if !scope.Unrestricted && !scope.IsSuperAdmin {
+					db = db.Where("COALESCE(lead_products.owner_user_id, _az_l.user_id) IN ?", scope.AllowedUserIDs)
+				}
+				if ownerIDFilter > 0 {
+					db = db.Where("COALESCE(lead_products.owner_user_id, _az_l.user_id) = ?", ownerIDFilter)
+				}
+			}
+			return db
+		}).
+		Preload("Products.StageHistory", func(db *gorm.DB) *gorm.DB {
+			return db.Select("id, product_id, stage_id, created_at").Order("created_at DESC")
+		}).
+		Preload("Products.Costs", "deleted_at IS NULL")
+	if err := q.Find(&leads).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{
-		"total_leads":             totalLeads,
-		"total_deals":             totalDeals,
-		"active_deals":            activeDeals,
-		"completed_deals":         completedDeals,
-		"verified_leads":          verifiedLeads,
-		"scam_leads":              scamLeads,
-		"total_docs":              totalDocs,
-		"pipeline_distribution":   pipelineDistribution,
-		"monthly_closures":        finalMonthlyClosures,
-		"pending_actions":         pendingActions,
-		"total_pipeline_value":    totalPipelineValue,
-		"deals_with_revenue_data": dealsWithRevenueData,
-		"revenue_currency_note":   "Values converted to USD equivalent where possible. Multi-currency deals may show approximate totals.",
-		"portfolio_pl":            portfolioPL,
-	})
+	var firmProfile models.FirmProfile
+	h.service.DB().Where("user_id = ?", firmID).First(&firmProfile)
+	fxSvc := utils.GetGlobalCurrencyService()
+	localCurrency := utils.CountryToCurrency(firmProfile.FirmCountry)
+	liveRateFromUSD, okRate := fxSvc.GetRateFromUSD(localCurrency)
+	if !okRate || liveRateFromUSD <= 0 {
+		liveRateFromUSD = 1.0
+	}
+
+	c.JSON(http.StatusOK, buildAnalyticsDealsPayload(
+		leads, fxSvc, dealScope, period, searchQ, sortBy, page, limit, localCurrency, liveRateFromUSD,
+	))
 }
 
 // GetProductHealth returns the health score and breakdown for a deal.
@@ -1899,6 +1792,17 @@ func (h *LeadHandler) ExportCSV(c *gin.Context) {
 	scope := requestAccessScope(c, firmID)
 	hideCosts := !scope.CanViewCosts()
 
+	ownerIDFilter, status, errMsg := parseOwnerIDFilter(c, scope)
+	if status != 0 {
+		c.JSON(status, gin.H{"error": errMsg})
+		return
+	}
+	period, err := parseDashboardPeriod(c.Query("period"), c.Query("month"), time.Now())
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
 	// Fetch firm name for filename
 	var firmName string
 	h.service.DB().Table("firm_profiles").Where("user_id = ?", firmID).Select("company_name").Scan(&firmName)
@@ -1906,25 +1810,36 @@ func (h *LeadHandler) ExportCSV(c *gin.Context) {
 		firmName = fmt.Sprintf("Firm_%d", firmID)
 	}
 	firmName = strings.ReplaceAll(firmName, " ", "_")
-	filename := fmt.Sprintf("Revoxim_Deals_%s_%s.csv", firmName, time.Now().Format("2006-01-02"))
+	suffix := time.Now().Format("2006-01-02")
+	if period.IsFiltered {
+		suffix = strings.ReplaceAll(period.Label, " ", "_")
+	}
+	filename := fmt.Sprintf("Revoxim_Deals_%s_%s.csv", firmName, suffix)
 
 	// Fresh scoped query for export
 	var leads []models.Lead
 	q := authz.ApplySharedLeadScope(h.service.DB().Model(&models.Lead{}), scope, "leads").
 		Preload("Products", func(db *gorm.DB) *gorm.DB {
 			db = db.Where("lead_products.deleted_at IS NULL")
-			if !scope.Unrestricted && !scope.IsSuperAdmin {
-				db = db.Joins("JOIN leads _az_l ON _az_l.id = lead_products.lead_id").
-					Where("COALESCE(lead_products.owner_user_id, _az_l.user_id) IN ?", scope.AllowedUserIDs).
-					Select("lead_products.*")
+			if !scope.Unrestricted && !scope.IsSuperAdmin || ownerIDFilter > 0 {
+				db = db.Joins("JOIN leads _az_l ON _az_l.id = lead_products.lead_id").Select("lead_products.*")
+				if !scope.Unrestricted && !scope.IsSuperAdmin {
+					db = db.Where("COALESCE(lead_products.owner_user_id, _az_l.user_id) IN ?", scope.AllowedUserIDs)
+				}
+				if ownerIDFilter > 0 {
+					db = db.Where("COALESCE(lead_products.owner_user_id, _az_l.user_id) = ?", ownerIDFilter)
+				}
 			}
 			return db
 		}).
-		Preload("Products.Documents", "is_verified = ?", true)
+		Preload("Products.Documents", "is_verified = ?", true).
+		Preload("Products.StageHistory", func(db *gorm.DB) *gorm.DB {
+			return db.Select("id, product_id, stage_id, created_at").Order("created_at DESC")
+		})
 	if !hideCosts {
 		q = q.Preload("Products.Costs")
 	}
-	err := q.Find(&leads).Error
+	err = q.Find(&leads).Error
 
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to retrieve export data"})
@@ -1960,6 +1875,11 @@ func (h *LeadHandler) ExportCSV(c *gin.Context) {
 
 	for _, lead := range leads {
 		for _, p := range lead.Products {
+			if period.IsFiltered {
+				if !isDealClosed(p) || !period.contains(resolveDealClosedAt(p)) {
+					continue
+				}
+			}
 			revenueStr := "N/A"
 			marginStr := "N/A"
 
@@ -1980,8 +1900,8 @@ func (h *LeadHandler) ExportCSV(c *gin.Context) {
 				gProfit := revenue - totalCosts
 				margin := (gProfit / revenue) * 100
 				marginStr = fmt.Sprintf("%.2f%%", margin)
-			} else if revenue > 0 && totalCosts == 0 {
-				marginStr = "100.00%"
+			} else {
+				marginStr = "N/A"
 			}
 
 			paymentRecStr := "Not received"
@@ -2011,7 +1931,10 @@ func (h *LeadHandler) ExportCSV(c *gin.Context) {
 			bankStr := fmt.Sprintf("%.2f", costs.BankCharges)
 			otherStr := fmt.Sprintf("%.2f", costs.OtherCosts)
 			totalCostsStr := fmt.Sprintf("%.2f", totalCosts)
-			grossProfitStr := fmt.Sprintf("%.2f", revenue-totalCosts)
+			grossProfitStr := "N/A"
+			if revenue > 0 && totalCosts > 0 {
+				grossProfitStr = fmt.Sprintf("%.2f", revenue-totalCosts)
+			}
 			if hideCosts {
 				costOfGoodsStr, freightStr, insuranceStr, inspectionStr = "Restricted", "Restricted", "Restricted", "Restricted"
 				customsStr, bankStr, otherStr, totalCostsStr, grossProfitStr, marginStr = "Restricted", "Restricted", "Restricted", "Restricted", "Restricted", "Restricted"
@@ -2055,7 +1978,7 @@ func (h *LeadHandler) ExportCSV(c *gin.Context) {
 				fmt.Sprintf("%d", len(p.Documents)),
 				createdStr,
 			}
-			writer.Write(row)
+			writer.Write(sanitizeCSVRow(row))
 		}
 	}
 }

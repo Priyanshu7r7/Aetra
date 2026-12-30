@@ -16,6 +16,8 @@ type Lead struct {
 	OrganizationName string            `gorm:"not null;default:''" json:"organization_name"`
 	UserID           uint              `gorm:"not null" json:"user_id"`
 	OwnerName        string            `gorm:"-" json:"owner_name,omitempty"`
+	OwnerRole        string            `gorm:"-" json:"owner_role,omitempty"`
+	OwnerManagerName string            `gorm:"-" json:"owner_manager_name,omitempty"`
 	ContactName      string            `gorm:"not null" json:"contact_name"`
 	Product          string            `gorm:"column:product;default:''" json:"product"` // Legacy field
 	MobileNo         string            `gorm:"not null" json:"mobile_no"`

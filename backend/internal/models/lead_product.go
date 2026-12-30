@@ -10,15 +10,31 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+// FirmDealCounter holds the monotonic firm-wide high-water mark for deal_number allocation.
+// Isolated in its own table so firm_profiles updates can never reset or tamper with it.
+type FirmDealCounter struct {
+	FirmID         uint `gorm:"primaryKey;autoIncrement:false" json:"-"`
+	LastDealNumber int  `gorm:"not null;default:0" json:"-"`
+}
+
+// TableName overrides the table name for FirmDealCounter.
+func (FirmDealCounter) TableName() string {
+	return "firm_deal_counters"
+}
+
 // LeadProduct represents a product interest for a lead.
 type LeadProduct struct {
 	ID                 uint                  `gorm:"primaryKey" json:"id"`
 	PublicID           string                `gorm:"uniqueIndex;type:varchar(32)" json:"public_id"`
-	LeadID             uint                  `gorm:"not null;uniqueIndex:idx_lead_products_lead_deal_number" json:"lead_id"`
+	FirmID             uint                  `gorm:"not null;default:0;uniqueIndex:idx_lead_products_firm_deal_number" json:"-"`
+	LeadID             uint                  `gorm:"not null;index" json:"lead_id"`
 	OwnerUserID        *uint                 `gorm:"column:owner_user_id;index" json:"owner_user_id,omitempty"`
+	OwnerName          string                `gorm:"-" json:"owner_name,omitempty"`
+	OwnerRole          string                `gorm:"-" json:"owner_role,omitempty"`
+	OwnerManagerName   string                `gorm:"-" json:"owner_manager_name,omitempty"`
 	LeadPublicID       string                `gorm:"-" json:"lead_public_id,omitempty"`
 	BuyerName          string                `gorm:"-" json:"buyer_name,omitempty"`
-	DealNumber         int                   `gorm:"not null;default:1;uniqueIndex:idx_lead_products_lead_deal_number" json:"deal_number"`
+	DealNumber         int                   `gorm:"not null;default:1;uniqueIndex:idx_lead_products_firm_deal_number" json:"deal_number"`
 	ProductName        string                `gorm:"not null" json:"product_name"`
 	Category           string                `json:"category"`
 	SubCategory        string                `json:"sub_category"`
@@ -93,6 +109,9 @@ type LeadProduct struct {
 	VgmMethod          string         `gorm:"type:varchar(100);default:'Method 2 — Calculation'" json:"vgm_method"`
 	ManualFxRate       *float64       `gorm:"type:decimal(18,6)" json:"manual_fx_rate"`
 	FxRateNote         string         `gorm:"type:varchar(200)" json:"fx_rate_note"`
+	ClosingFxCurrency  string         `gorm:"column:closing_fx_currency;type:varchar(8);not null;default:''" json:"closing_fx_currency,omitempty"`
+	ClosingFxRate      *float64       `gorm:"column:closing_fx_rate;type:decimal(18,6)" json:"closing_fx_rate,omitempty"`
+	ClosingFxLockedAt  *time.Time     `gorm:"column:closing_fx_locked_at" json:"closing_fx_locked_at,omitempty"`
 
 	// Centralized JSON Shipment Data (Phase 3)
 	ContainersData     datatypes.JSON `gorm:"type:jsonb" json:"containers_data"` // DEPRECATED: Move to Shipments
@@ -202,6 +221,9 @@ type UpdateProductInput struct {
 	IsSample           *bool          `json:"is_sample"`
 	HasWoodPackaging   *bool          `json:"has_wood_packaging"`
 	UpdatedBy          string         `json:"updated_by"`
+	UpdatedByUserID    uint           `json:"-"`
+	UpdatedByRole      string         `json:"-"`
+	UpdatedByIP        string         `json:"-"`
 	SyncFirmSectorKeys []string       `json:"sync_firm_sector_keys,omitempty"`
 	// RawKeys tracks which JSON keys were explicitly sent so partial PATCHes don't zero omitted fields while full form clears persist.
 	RawKeys            map[string]bool `json:"-"`
@@ -280,41 +302,82 @@ func (lp *LeadProduct) BeforeCreate(tx *gorm.DB) error {
 		}
 		lp.PublicID = "deal_" + hex.EncodeToString(bytes)
 	}
-	if lp.DealNumber <= 0 && lp.LeadID > 0 && tx != nil {
+	if lp.LeadID > 0 && tx != nil {
 		baseTx := tx.Session(&gorm.Session{NewDB: true})
-		var lastDealNum int
-		if tx.Dialector != nil && tx.Dialector.Name() == "postgres" {
-			var locked struct {
-				LastDealNumber int
-			}
-			_ = baseTx.Table("leads").
-				Select("last_deal_number").
-				Where("id = ?", lp.LeadID).
-				Clauses(clause.Locking{Strength: "UPDATE"}).
-				Scan(&locked).Error
-			lastDealNum = locked.LastDealNumber
-		} else {
-			_ = baseTx.Table("leads").
-				Select("COALESCE(last_deal_number, 0)").
-				Where("id = ?", lp.LeadID).
-				Scan(&lastDealNum).Error
-		}
+		isPostgres := tx.Dialector != nil && tx.Dialector.Name() == "postgres"
 
-		var maxExisting int
-		_ = baseTx.Unscoped().Table("lead_products").
-			Where("lead_id = ?", lp.LeadID).
-			Select("COALESCE(MAX(deal_number), 0)").
-			Scan(&maxExisting).Error
-
-		nextNum := lastDealNum
-		if maxExisting > nextNum {
-			nextNum = maxExisting
+		// Always derive FirmID from the parent Lead so callers cannot spoof cross-tenant firm_id.
+		var leadMeta struct {
+			FirmID uint
 		}
-		nextNum++
-		lp.DealNumber = nextNum
-		_ = baseTx.Table("leads").
+		res := baseTx.Table("leads").
+			Select("firm_id").
 			Where("id = ?", lp.LeadID).
-			UpdateColumn("last_deal_number", nextNum).Error
+			Scan(&leadMeta)
+		if res.Error != nil && isPostgres {
+			return res.Error
+		}
+		if res.Error == nil && res.RowsAffected > 0 {
+			lp.FirmID = leadMeta.FirmID
+		}
+
+		if lp.DealNumber <= 0 {
+			var lastDealNum int
+			hasCounter := isPostgres || baseTx.Migrator().HasTable(&FirmDealCounter{})
+
+			if isPostgres {
+				if err := baseTx.Exec(
+					"INSERT INTO firm_deal_counters (firm_id, last_deal_number) VALUES (?, 0) ON CONFLICT (firm_id) DO NOTHING",
+					lp.FirmID,
+				).Error; err != nil {
+					return err
+				}
+				var locked struct {
+					LastDealNumber int
+				}
+				if err := baseTx.Table("firm_deal_counters").
+					Select("last_deal_number").
+					Where("firm_id = ?", lp.FirmID).
+					Clauses(clause.Locking{Strength: "UPDATE"}).
+					Scan(&locked).Error; err != nil {
+					return err
+				}
+				lastDealNum = locked.LastDealNumber
+			} else if hasCounter {
+				_ = baseTx.Table("firm_deal_counters").
+					Select("COALESCE(last_deal_number, 0)").
+					Where("firm_id = ?", lp.FirmID).
+					Scan(&lastDealNum).Error
+			}
+
+			var maxExisting int
+			if err := baseTx.Unscoped().Table("lead_products").
+				Where("firm_id = ?", lp.FirmID).
+				Select("COALESCE(MAX(deal_number), 0)").
+				Scan(&maxExisting).Error; err != nil && isPostgres {
+				return err
+			}
+
+			nextNum := lastDealNum
+			if maxExisting > nextNum {
+				nextNum = maxExisting
+			}
+			nextNum++
+			lp.DealNumber = nextNum
+
+			if isPostgres {
+				if err := baseTx.Table("firm_deal_counters").
+					Where("firm_id = ?", lp.FirmID).
+					UpdateColumn("last_deal_number", nextNum).Error; err != nil {
+					return err
+				}
+			} else if hasCounter {
+				_ = baseTx.Exec(
+					"INSERT INTO firm_deal_counters (firm_id, last_deal_number) VALUES (?, ?) ON CONFLICT (firm_id) DO UPDATE SET last_deal_number = excluded.last_deal_number",
+					lp.FirmID, nextNum,
+				).Error
+			}
+		}
 	}
 	return nil
 }

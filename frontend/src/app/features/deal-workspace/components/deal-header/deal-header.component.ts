@@ -6,6 +6,7 @@ import { WorkspaceTab } from '../../state/deal-workspace-gate.util';
 import { buildLeadRoute } from '../../../../core/utils/route.util';
 import { formatDealCode } from '../../../../core/utils/deal-format.util';
 import { ToastService } from '../../../../core/services/toast.service';
+import { formatOwnerRole } from '../../../dashboard/dashboard.util';
 
 @Component({
   selector: 'app-deal-header',
@@ -53,6 +54,29 @@ export class DealHeaderComponent {
 
   get dealCodeLabel(): string {
     return formatDealCode(this.product);
+  }
+
+  get assignedOwnerLabel(): string {
+    const dealOwnerName = String(this.product?.owner_name || '').trim();
+    if (dealOwnerName) {
+      const roleLabel = formatOwnerRole(this.product?.owner_role);
+      const base = roleLabel ? `${dealOwnerName} (${roleLabel})` : dealOwnerName;
+      const mgr = String(this.product?.owner_manager_name || '').trim();
+      return mgr ? `${base} · Manager: ${mgr}` : base;
+    }
+    // Only inherit lead owner metadata when the deal has no distinct owner_user_id override.
+    const dealOwnerId = Number(this.product?.owner_user_id) || 0;
+    const leadOwnerId = Number(this.lead?.user_id) || 0;
+    if (dealOwnerId === 0 || dealOwnerId === leadOwnerId) {
+      const leadName = String(this.lead?.owner_name || '').trim();
+      if (leadName) {
+        const roleLabel = formatOwnerRole(this.lead?.owner_role);
+        const base = roleLabel ? `${leadName} (${roleLabel})` : leadName;
+        const mgr = String(this.lead?.owner_manager_name || '').trim();
+        return mgr ? `${base} · Manager: ${mgr}` : base;
+      }
+    }
+    return 'Unassigned';
   }
 
   copyDealCode(): void {

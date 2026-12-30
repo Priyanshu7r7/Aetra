@@ -63,9 +63,9 @@ func TestScannerAndOFAC_ClosedDealsSoftDeletedLeadsAndNoFakeJapanAlert(t *testin
 		LeadID: activeLead.ID, DealNumber: 3, ProductName: "Closed Stage 8",
 		OriginCountry: "IN", DestinationCountry: "Syria", PipelineStage: 8, CreatedAt: oldTime,
 	}
-	// 4. Active deal belonging to soft-deleted lead -> must be skipped by scanner
+	// 4. Active deal belonging to soft-deleted lead -> must be skipped by scanner (unique firm-wide DealNumber=4)
 	orphanDeal := models.LeadProduct{
-		LeadID: deletedLead.ID, DealNumber: 1, ProductName: "Orphan Deal",
+		LeadID: deletedLead.ID, DealNumber: 4, ProductName: "Orphan Deal",
 		OriginCountry: "IN", DestinationCountry: "AE", PipelineStage: 2, CreatedAt: oldTime,
 	}
 	for _, p := range []*models.LeadProduct{&activeJP, &closedStage7, &closedStage8, &orphanDeal} {
@@ -126,7 +126,7 @@ func TestScannerAndOFAC_ClosedDealsSoftDeletedLeadsAndNoFakeJapanAlert(t *testin
 	// Recent DealActivity + ProductStageHistory rows MUST suppress deal_idle & phase_stuck
 	// (tests MAX(created_at) parsing across SQLite TEXT timestamps as well as Postgres).
 	freshDeal := models.LeadProduct{
-		LeadID: activeLead.ID, DealNumber: 4, ProductName: "Fresh Active Deal",
+		LeadID: activeLead.ID, DealNumber: 5, ProductName: "Fresh Active Deal",
 		OriginCountry: "IN", DestinationCountry: "AE", PipelineStage: 2, CreatedAt: oldTime,
 	}
 	if err := db.Create(&freshDeal).Error; err != nil {

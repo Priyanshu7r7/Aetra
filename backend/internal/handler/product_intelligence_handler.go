@@ -1,10 +1,12 @@
 package handler
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
 
+	"exim-backend/internal/authz"
 	"exim-backend/internal/compliance"
 	"exim-backend/internal/middleware"
 	"exim-backend/internal/models"
@@ -53,6 +55,13 @@ func (h *ProductIntelligenceHandler) loadOwnedProduct(c *gin.Context) (*models.L
 			c.JSON(http.StatusForbidden, gin.H{"error": "Access denied"})
 			return nil, nil, "", "", "", false
 		}
+		if scope, hasScope := middleware.GetAccessScope(c); hasScope {
+			allowed, scopeErr := authz.CanAccessDeal(h.db, scope, product.ID, false)
+			if scopeErr != nil || !allowed {
+				c.JSON(http.StatusForbidden, gin.H{"error": "Access denied"})
+				return nil, nil, "", "", "", false
+			}
+		}
 	}
 
 	origin := strings.ToUpper(strings.TrimSpace(product.OriginCountry))
@@ -71,7 +80,7 @@ func (h *ProductIntelligenceHandler) loadOwnedProduct(c *gin.Context) (*models.L
 }
 
 func (h *ProductIntelligenceHandler) resolveActor(c *gin.Context, firmID uint) ledger.ActorContext {
-	return ledger.ResolveActorFromDB(h.db, c.GetUint("user_id"), firmID, c.GetString("role"), "TARIFF_INTEL", c.ClientIP())
+	return ledger.ResolveActorFromDB(h.db, c.GetUint("user_id"), firmID, c.GetString("role"), ledger.SourceUserUI, c.ClientIP())
 }
 
 func (h *ProductIntelligenceHandler) buildInput(c *gin.Context, product *models.LeadProduct, origin, dest, firmCountry string, force bool) service.ProductIntelligenceInput {
@@ -117,8 +126,11 @@ func (h *ProductIntelligenceHandler) buildInput(c *gin.Context, product *models.
 	}
 }
 
+// GetProductIntelligence handles GET /api/products/:id/intelligence.
+// Free O(log N) read-only check: returns the saved CAS snapshot if unlocked for this deal,
+// or status-only paywall metadata (never silently charges tokens on open).
 func (h *ProductIntelligenceHandler) GetProductIntelligence(c *gin.Context) {
-	product, _, origin, dest, firmCountry, ok := h.loadOwnedProduct(c)
+	product, lead, origin, dest, firmCountry, ok := h.loadOwnedProduct(c)
 	if !ok {
 		return
 	}
@@ -127,18 +139,76 @@ func (h *ProductIntelligenceHandler) GetProductIntelligence(c *gin.Context) {
 		return
 	}
 
-	intelligence, err := h.service.GetUnifiedIntelligence(h.buildInput(c, product, origin, dest, firmCountry, c.Query("force") == "true"))
+	access, err := h.service.GetProductIntelAccess(lead.FirmID, h.buildInput(c, product, origin, dest, firmCountry, false))
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to generate intelligence: " + err.Error()})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to check intelligence status: " + err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, access)
+}
+
+// UnlockProductIntelligence handles POST /api/products/:id/intelligence/unlock.
+// Explicit user-confirmed Option 1 unlock/refresh (1 token, atomic, auto-refunded on failure, CAS deduplicated).
+func (h *ProductIntelligenceHandler) UnlockProductIntelligence(c *gin.Context) {
+	product, lead, origin, dest, firmCountry, ok := h.loadOwnedProduct(c)
+	if !ok {
+		return
+	}
+	if origin == "" || dest == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Product must have origin and destination countries set"})
 		return
 	}
 
-	c.JSON(http.StatusOK, intelligence)
+	var req struct {
+		Force bool `json:"force"`
+	}
+	_ = c.ShouldBindJSON(&req)
+
+	actor := h.resolveActor(c, lead.FirmID)
+	access, err := h.service.UnlockOrRefreshIntelligence(
+		h.buildInput(c, product, origin, dest, firmCountry, req.Force),
+		lead.FirmID,
+		actor,
+		req.Force,
+	)
+	if err != nil {
+		if errors.Is(err, service.ErrInsufficientIntelTokens) {
+			c.JSON(http.StatusPaymentRequired, gin.H{
+				"error":          err.Error(),
+				"unlocked":       false,
+				"token_cost":     service.IntelUnlockTokenCost,
+				"tokens_balance": service.GetFirmIntelTokenBalance(h.db, lead.FirmID),
+			})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to unlock intelligence: " + err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, access)
+}
+
+// requireUnlocked returns the latest CAS snapshot or writes HTTP 402 so sibling endpoints cannot bypass billing.
+func (h *ProductIntelligenceHandler) requireUnlocked(c *gin.Context, product *models.LeadProduct, lead *models.Lead, origin, dest, firmCountry string) (*service.ProductIntelligenceView, bool) {
+	view, err := h.service.ReadLatestUnlockedIntelView(lead.FirmID, h.buildInput(c, product, origin, dest, firmCountry, false))
+	if err != nil {
+		if errors.Is(err, service.ErrIntelNotUnlocked) {
+			c.JSON(http.StatusPaymentRequired, gin.H{
+				"error":          err.Error(),
+				"unlocked":       false,
+				"token_cost":     service.IntelUnlockTokenCost,
+				"tokens_balance": service.GetFirmIntelTokenBalance(h.db, lead.FirmID),
+			})
+			return nil, false
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to load unlocked intelligence snapshot"})
+		return nil, false
+	}
+	return view, true
 }
 
 // DownloadReportPDF handles GET /api/products/:id/intelligence/report.pdf
 func (h *ProductIntelligenceHandler) DownloadReportPDF(c *gin.Context) {
-	product, _, origin, dest, firmCountry, ok := h.loadOwnedProduct(c)
+	product, lead, origin, dest, firmCountry, ok := h.loadOwnedProduct(c)
 	if !ok {
 		return
 	}
@@ -146,9 +216,8 @@ func (h *ProductIntelligenceHandler) DownloadReportPDF(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Product must have origin and destination countries set"})
 		return
 	}
-	view, err := h.service.GetUnifiedIntelligence(h.buildInput(c, product, origin, dest, firmCountry, false))
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to build compliance report: " + err.Error()})
+	view, unlocked := h.requireUnlocked(c, product, lead, origin, dest, firmCountry)
+	if !unlocked {
 		return
 	}
 	var latest *models.TariffSnapshot
@@ -168,12 +237,15 @@ func (h *ProductIntelligenceHandler) DownloadReportPDF(c *gin.Context) {
 
 // SelectExactHS handles POST /api/products/:id/intelligence/select-hs
 func (h *ProductIntelligenceHandler) SelectExactHS(c *gin.Context) {
-	product, lead, origin, dest, _, ok := h.loadOwnedProduct(c)
+	product, lead, origin, dest, firmCountry, ok := h.loadOwnedProduct(c)
 	if !ok {
 		return
 	}
 	if origin == "" || dest == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Product must have origin and destination countries set"})
+		return
+	}
+	if _, unlocked := h.requireUnlocked(c, product, lead, origin, dest, firmCountry); !unlocked {
 		return
 	}
 	var req struct {
@@ -216,12 +288,15 @@ func (h *ProductIntelligenceHandler) ListSnapshots(c *gin.Context) {
 
 // SaveSnapshot handles POST /api/products/:id/intelligence/snapshots
 func (h *ProductIntelligenceHandler) SaveSnapshot(c *gin.Context) {
-	product, lead, origin, dest, _, ok := h.loadOwnedProduct(c)
+	product, lead, origin, dest, firmCountry, ok := h.loadOwnedProduct(c)
 	if !ok {
 		return
 	}
 	if origin == "" || dest == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Product must have origin and destination countries set"})
+		return
+	}
+	if _, unlocked := h.requireUnlocked(c, product, lead, origin, dest, firmCountry); !unlocked {
 		return
 	}
 	var req struct {
@@ -250,12 +325,15 @@ func (h *ProductIntelligenceHandler) ApplyToPnL(c *gin.Context) {
 		c.JSON(http.StatusForbidden, gin.H{"error": "cost data is restricted by firm policy"})
 		return
 	}
-	product, lead, origin, dest, _, ok := h.loadOwnedProduct(c)
+	product, lead, origin, dest, firmCountry, ok := h.loadOwnedProduct(c)
 	if !ok {
 		return
 	}
 	if origin == "" || dest == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Product must have origin and destination countries set"})
+		return
+	}
+	if _, unlocked := h.requireUnlocked(c, product, lead, origin, dest, firmCountry); !unlocked {
 		return
 	}
 	var req struct {

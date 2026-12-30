@@ -85,6 +85,26 @@ func (s *GeneratedDocService) isMasterDocType(docType string) bool {
 	return !doccatalog.IsShipmentScoped(docType)
 }
 
+// resolveFirmProfile loads the owning firm's profile using leadFirmID (users.id of firm owner) first,
+// falling back to userID only when leadFirmID is absent (e.g., legacy tests).
+func (s *GeneratedDocService) resolveFirmProfile(userID, leadFirmID uint) *models.FirmProfile {
+	if leadFirmID > 0 {
+		if fp, err := s.firmRepo.FindByUserID(leadFirmID); err == nil && fp != nil {
+			return fp
+		}
+		// Legacy compatibility if a lead row stored firm_profiles.id in firm_id.
+		if fp, err := s.firmRepo.FindByID(leadFirmID); err == nil && fp != nil {
+			return fp
+		}
+	}
+	if userID > 0 {
+		if fp, err := s.firmRepo.FindByUserID(userID); err == nil && fp != nil {
+			return fp
+		}
+	}
+	return &models.FirmProfile{}
+}
+
 // GenerateDocument creates a new document for a deal by assembling data from the lead, product, and firm profile.
 func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docType string, extraData map[string]string) (*models.GeneratedDocument, error) {
 	product, err := s.leadRepo.FindProductByID(productID)
@@ -97,10 +117,7 @@ func (s *GeneratedDocService) GenerateDocument(userID uint, productID uint, docT
 		return nil, fmt.Errorf("lead not found: %w", err)
 	}
 
-	firmProfile, _ := s.firmRepo.FindByUserID(userID)
-	if firmProfile == nil {
-		firmProfile = &models.FirmProfile{} // Fallback to avoid nil pointers
-	}
+	firmProfile := s.resolveFirmProfile(userID, lead.FirmID)
 
 	// 0. Shipment Integration
 	var shipment *models.Shipment
@@ -935,22 +952,13 @@ func (s *GeneratedDocService) GeneratePDF(userID uint, docID uint) ([]byte, stri
 		return nil, "", fmt.Errorf("document not found: %w", err)
 	}
 
-	firmProfile, _ := s.firmRepo.FindByUserID(userID)
-	if firmProfile == nil {
-		// If the user doesn't have a firm (e.g. buyer), get the firm that owns the document
-		var firmID uint
-		s.leadRepo.GetDB().Table("leads").
-			Select("leads.firm_id").
-			Joins("JOIN lead_products ON leads.id = lead_products.lead_id").
-			Where("lead_products.id = ?", doc.ProductID).
-			Scan(&firmID)
-		if firmID > 0 {
-			firmProfile, _ = s.firmRepo.FindByID(firmID)
-		}
-		if firmProfile == nil {
-			firmProfile = &models.FirmProfile{} // Fallback
-		}
-	}
+	var firmID uint
+	s.leadRepo.GetDB().Table("leads").
+		Select("leads.firm_id").
+		Joins("JOIN lead_products ON leads.id = lead_products.lead_id").
+		Where("lead_products.id = ?", doc.ProductID).
+		Scan(&firmID)
+	firmProfile := s.resolveFirmProfile(userID, firmID)
 
 	var pdfBytes []byte
 

@@ -13,6 +13,8 @@ import (
 	"exim-backend/internal/service"
 	"exim-backend/internal/service/ledger"
 
+	"encoding/json"
+	"strings"
 	"time"
 
 	"github.com/gin-contrib/cors"
@@ -74,23 +76,45 @@ func Setup(
 			return nil
 		}
 		actorCtx := ledger.ResolveActorFromDB(tx, actor.UserID, req.FirmID, actor.Role, ledger.SourceUserUI, actor.ClientIP)
-		summary := "Approval " + eventType + ": " + req.EntityType
+		makerCtx := ledger.ResolveActorFromDB(tx, req.MakerUserID, req.FirmID, "", ledger.SourceUserUI, "")
+		decisionWord := strings.ToUpper(strings.TrimSpace(eventType))
+		eventLower := strings.ToLower(strings.TrimSpace(eventType))
+		summary := "Approval " + eventLower + ": " + req.EntityType
 		if req.Summary != "" {
 			summary += " — " + req.Summary
 		}
+		if makerCtx.Name != "" && actorCtx.UserID != req.MakerUserID {
+			summary += " (prepared by " + makerCtx.Name + ", " + eventLower + " by " + actorCtx.Name + ")"
+		}
+		metaBytes, _ := json.Marshal(map[string]interface{}{
+			"kind":          "four_eyes_decision",
+			"approval_id":   req.ID,
+			"entity_type":   req.EntityType,
+			"decision":      decisionWord,
+			"maker_user_id": req.MakerUserID,
+			"maker_name":    makerCtx.Name,
+			"maker_role":    makerCtx.Role,
+			"checker_name":  actorCtx.Name,
+			"checker_role":  actorCtx.Role,
+			"reason":        strings.TrimSpace(reason),
+		})
 		_, err := dealLedgerSvc.AppendEventTx(tx, service.AppendLedgerEventInput{
 			ProductID:        *req.ProductID,
-			EventClass:       "GOVERNANCE_APPROVAL",
-			ActivityType:     "approval_" + eventType,
+			EventClass:       models.EventClassGovernanceApproval,
+			Visibility:       models.VisibilityComplianceLocked,
+			Direction:        "INTERNAL",
+			ActivityType:     "approval_" + eventLower,
 			Summary:          summary,
 			Remarks:          reason,
-			LinkedEntityType: req.EntityType,
-			LinkedEntityID:   &req.EntityID,
+			DiffJSON:         string(metaBytes),
+			LinkedEntityType: "approval_request",
+			LinkedEntityID:   &req.ID,
 			Actor:            actorCtx,
 		})
 		return err
 	})
 	govHandler := handler.NewGovernanceHandler(db, govEngine, billingResolver)
+	activityFeedHandler := handler.NewActivityFeedHandler(db)
 	firmHandler.SetGovernanceEngine(govEngine)
 	shipmentHandler.SetDB(db)
 	verifyHandler := handler.NewVerifyHandler(db)
@@ -342,8 +366,10 @@ func Setup(
 			protected.POST("/leads/products/generated/:docId/send", genDocHandler.SendEmail)
 
 			// Analytics routes (Phase 6)
-			protected.GET("/analytics/dashboard", leadHandler.GetAnalytics)
-			protected.GET("/analytics/export", leadHandler.ExportCSV)
+			protected.GET("/analytics/dashboard", middleware.RequireRole("firm_owner", "individual", "manager", "employee"), leadHandler.GetAnalytics)
+			protected.GET("/analytics/deals", middleware.RequireRole("firm_owner", "individual", "manager", "employee"), leadHandler.GetAnalyticsDeals)
+			protected.GET("/analytics/activity", middleware.RequireRole("firm_owner", "individual", "manager", "employee"), activityFeedHandler.GetRecentActivity)
+			protected.GET("/analytics/export", middleware.RequireRole("firm_owner", "individual", "manager", "employee"), leadHandler.ExportCSV)
 			protected.GET("/leads/products/:id/diary", dealActivityHandler.ExportDealDiary)
 
 			// System routes
@@ -359,7 +385,8 @@ func Setup(
 			protected.GET("/trade-intelligence", ftaHandler.GetCached)
 			protected.POST("/trade-intelligence", middleware.ForceRefreshRateLimit(), ftaHandler.Lookup)
 			protected.GET("/compliance/rules", middleware.APICache(redisClient, 1*time.Hour), complianceHandler.GetRules)
-			protected.GET("/products/:id/intelligence", middleware.ForceRefreshRateLimit(), productIntelligenceHandler.GetProductIntelligence)
+			protected.GET("/products/:id/intelligence", productIntelligenceHandler.GetProductIntelligence)
+			protected.POST("/products/:id/intelligence/unlock", middleware.ForceRefreshRateLimit(), productIntelligenceHandler.UnlockProductIntelligence)
 			protected.GET("/products/:id/intelligence/report.pdf", productIntelligenceHandler.DownloadReportPDF)
 			protected.POST("/products/:id/intelligence/select-hs", productIntelligenceHandler.SelectExactHS)
 			protected.GET("/products/:id/intelligence/snapshots", productIntelligenceHandler.ListSnapshots)
@@ -371,10 +398,11 @@ func Setup(
 			protected.PUT("/leads/products/:id/lc-compliance", lcComplianceHandler.UpdateLcCompliance)
 			protected.GET("/leads/products/:id/compliance-matrix", complianceHandler.GetDealComplianceMatrix)
 
-			// India Compliance routes (403 for non-IN firms — enforced in handler)
-			protected.POST("/compliance/products/:id/mark-payment", globalComplianceHandler.MarkPaymentReceived)
-			protected.PUT("/compliance/products/:id/export-declaration-status", globalComplianceHandler.UpdateExportDeclarationStatus)
-			protected.GET("/compliance/export-declarations", globalComplianceHandler.GetExportDeclarations)
+			// Global Export Compliance routes (firm internal roles only; buyer/super_admin blocked)
+			complianceRoles := middleware.RequireRole("firm_owner", "individual", "manager", "employee")
+			protected.POST("/compliance/products/:id/mark-payment", complianceRoles, globalComplianceHandler.MarkPaymentReceived)
+			protected.PUT("/compliance/products/:id/export-declaration-status", complianceRoles, globalComplianceHandler.UpdateExportDeclarationStatus)
+			protected.GET("/compliance/export-declarations", complianceRoles, globalComplianceHandler.GetExportDeclarations)
 
 			// Sanctions Screening routes
 			protected.GET("/compliance/deal/:dealId/status", sanctionsHandler.GetDealStatus)

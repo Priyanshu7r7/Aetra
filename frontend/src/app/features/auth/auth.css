@@ -4,6 +4,31 @@
   --tilt-y: 0deg;
   --accent-neon: #00f2ff;
   --bg-deep: #020306;
+  color-scheme: dark;
+}
+
+/* Isolate /auth from global html.theme-light overrides in styles.css */
+:host-context(html.theme-light) .metric-card {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+:host-context(html.theme-light) h1,
+:host-context(html.theme-light) h2,
+:host-context(html.theme-light) h3,
+:host-context(html.theme-light) .company-name,
+:host-context(html.theme-light) .form-header h2 {
+  color: #ffffff !important;
+}
+
+:host-context(html.theme-light) .field-input {
+  background: rgba(255, 255, 255, 0.03) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  color: #ffffff !important;
+}
+
+:host-context(html.theme-light) .field-input::placeholder {
+  color: rgba(255, 255, 255, 0.38) !important;
 }
 
 /* 1. Bulletproof Fixed Container (Eliminates all scrolling/clipping) */
@@ -625,6 +650,18 @@
   background: rgba(0, 242, 255, 0.03);
   border-color: var(--accent-neon);
   box-shadow: 0 0 15px rgba(0, 242, 255, 0.15);
+}
+
+.field-input:-webkit-autofill,
+.field-input:-webkit-autofill:hover,
+.field-input:-webkit-autofill:focus,
+.field-input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px #0b101b inset !important;
+  box-shadow: 0 0 0 1000px #0b101b inset !important;
+  -webkit-text-fill-color: #ffffff !important;
+  caret-color: #ffffff !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  transition: background-color 5000s ease-in-out 0s;
 }
 
 .primary-btn {

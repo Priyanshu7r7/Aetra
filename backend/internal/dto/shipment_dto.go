@@ -27,6 +27,12 @@ type ShipmentDTO struct {
 	ExternalShipmentID string     `json:"external_shipment_id"`
 	LastSyncedAt       *time.Time `json:"last_synced_at"`
 
+	// Deal & Lead Enrichment (for Dashboard / navigation links)
+	ProductName     string `json:"product_name,omitempty"`
+	ProductPublicID string `json:"product_public_id,omitempty"`
+	LeadID          uint   `json:"lead_id,omitempty"`
+	LeadPublicID    string `json:"lead_public_id,omitempty"`
+
 	// Logistics Fields
 	NotifyPartyName    string      `json:"notify_party_name"`
 	NotifyPartyAddress string      `json:"notify_party_address"`

@@ -150,6 +150,35 @@
   border-color: var(--tos-border-strong);
 }
 
+.tos-owner-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(99, 102, 241, 0.12);
+  border: 1px solid rgba(99, 102, 241, 0.3);
+  color: var(--tos-text-muted);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: default;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.tos-owner-pill strong {
+  color: var(--tos-text);
+  font-weight: 600;
+}
+
+.tos-owner-pill.clickable {
+  cursor: pointer;
+}
+
+.tos-owner-pill.clickable:hover {
+  background: rgba(99, 102, 241, 0.22);
+  border-color: rgba(99, 102, 241, 0.55);
+}
+
 .tos-closed-pill {
   padding: 2px 8px;
   border-radius: 999px;

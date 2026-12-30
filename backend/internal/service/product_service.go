@@ -415,17 +415,23 @@ func (s *ProductService) UpdateLeadProduct(id uint, input models.UpdateProductIn
 
 	diffs, diffJSON := ledger.ComputeProductDiffs(&beforeSnapshot, product)
 	actor := ledger.ActorContext{
+		UserID:       input.UpdatedByUserID,
 		Name:         strings.TrimSpace(input.UpdatedBy),
+		Role:         strings.TrimSpace(input.UpdatedByRole),
+		ClientIP:     strings.TrimSpace(input.UpdatedByIP),
 		SourceEngine: ledger.SourceProductEngine,
 	}
 	if actor.Name == "" {
-		actor.Name = "Authorized User"
+		actor = ledger.ResolveActorFromDB(s.repo.GetDB(), input.UpdatedByUserID, 0, input.UpdatedByRole, ledger.SourceProductEngine, input.UpdatedByIP)
 	}
 
 	if err := s.repo.GetDB().Transaction(func(tx *gorm.DB) error {
 		txRepo := repository.NewLeadRepository(tx)
 		if err := txRepo.UpdateProduct(product); err != nil {
 			return err
+		}
+		if product.PipelineStage >= 8 || (product.PipelineStage >= 7 && product.PaymentReceivedAt != nil && product.ExportDeclarationFiled) {
+			LockClosingFXSnapshot(tx, product.ID, 0, nil)
 		}
 		if len(diffs) > 0 {
 			_, err := NewDealLedgerService(tx).AppendEventTx(tx, AppendLedgerEventInput{
@@ -1259,6 +1265,11 @@ func (s *ProductService) triggerJITScrape(hsCode, destinationCountry string) {
 
 // UpdateProductStage updates just the pipeline stage of a product interest and logs history.
 func (s *ProductService) UpdateProductStage(id uint, stage int) error {
+	return s.UpdateProductStageWithActor(id, stage, ledger.ActorContext{SourceEngine: ledger.SourceStageEngine})
+}
+
+// UpdateProductStageWithActor updates the pipeline stage and attributes the immutable ledger event to the real actor.
+func (s *ProductService) UpdateProductStageWithActor(id uint, stage int, actor ledger.ActorContext) error {
 	product, err := s.repo.FindProductByID(id)
 	if err != nil {
 		return err
@@ -1276,6 +1287,9 @@ func (s *ProductService) UpdateProductStage(id uint, stage int) error {
 		if err := txRepo.UpdateProduct(product); err != nil {
 			return err
 		}
+		if stage >= 8 || (stage >= 7 && product.PaymentReceivedAt != nil && product.ExportDeclarationFiled) {
+			LockClosingFXSnapshot(tx, id, 0, nil)
+		}
 		if err := txRepo.CreateStageHistory(&models.ProductStageHistory{ProductID: id, StageID: stage}); err != nil {
 			return err
 		}
@@ -1286,6 +1300,12 @@ func (s *ProductService) UpdateProductStage(id uint, stage int) error {
 				Old:   fmt.Sprintf("Stage %d", prevStage),
 				New:   fmt.Sprintf("Stage %d", stage),
 			}})
+			resolvedActor := actor
+			if resolvedActor.Name == "" {
+				resolvedActor = ledger.ResolveActorFromDB(tx, actor.UserID, actor.FirmID, actor.Role, ledger.SourceStageEngine, actor.ClientIP)
+			} else if resolvedActor.SourceEngine == "" {
+				resolvedActor.SourceEngine = ledger.SourceStageEngine
+			}
 			_, err := NewDealLedgerService(tx).AppendEventTx(tx, AppendLedgerEventInput{
 				ProductID:    id,
 				StageID:      stage,
@@ -1297,7 +1317,7 @@ func (s *ProductService) UpdateProductStage(id uint, stage int) error {
 				Outcome:      "CONFIRMED",
 				Summary:      fmt.Sprintf("Deal progressed from Stage %d to Stage %d", prevStage, stage),
 				DiffJSON:     string(diffBytes),
-				Actor:        ledger.ResolveActorFromDB(tx, 0, 0, "user", ledger.SourceStageEngine, ""),
+				Actor:        resolvedActor,
 			})
 			if err != nil {
 				return err
@@ -1322,6 +1342,11 @@ func (s *ProductService) UpdateProductStage(id uint, stage int) error {
 
 // UpdatePaymentMethod updates the payment_method for a deal.
 func (s *ProductService) UpdatePaymentMethod(id uint, method string) error {
+	return s.UpdatePaymentMethodWithActor(id, method, ledger.ActorContext{SourceEngine: ledger.SourceProductEngine})
+}
+
+// UpdatePaymentMethodWithActor updates the payment_method and attributes the ledger revision to the real actor.
+func (s *ProductService) UpdatePaymentMethodWithActor(id uint, method string, actor ledger.ActorContext) error {
 	product, err := s.repo.FindProductByID(id)
 	if err != nil {
 		return err
@@ -1345,6 +1370,12 @@ func (s *ProductService) UpdatePaymentMethod(id uint, method string) error {
 				Old:   prevMethod,
 				New:   method,
 			}})
+			resolvedActor := actor
+			if resolvedActor.Name == "" {
+				resolvedActor = ledger.ResolveActorFromDB(tx, actor.UserID, actor.FirmID, actor.Role, ledger.SourceProductEngine, actor.ClientIP)
+			} else if resolvedActor.SourceEngine == "" {
+				resolvedActor.SourceEngine = ledger.SourceProductEngine
+			}
 			_, err := NewDealLedgerService(tx).AppendEventTx(tx, AppendLedgerEventInput{
 				ProductID:    id,
 				StageID:      product.PipelineStage,
@@ -1356,7 +1387,7 @@ func (s *ProductService) UpdatePaymentMethod(id uint, method string) error {
 				Outcome:      "INFO",
 				Summary:      fmt.Sprintf("Payment method updated from %q to %q", prevMethod, method),
 				DiffJSON:     string(diffBytes),
-				Actor:        ledger.ResolveActorFromDB(tx, 0, 0, "user", ledger.SourceProductEngine, ""),
+				Actor:        resolvedActor,
 			})
 			return err
 		}
@@ -1582,6 +1613,9 @@ func (s *ProductService) DuplicateProduct(firmID uint, productID uint, targetLea
 		PaymentReceivedAt:        nil,
 		ExportDeclarationFiled:   false,
 		ExportDeclarationFiledAt: nil,
+		ClosingFxCurrency:        "",
+		ClosingFxRate:            nil,
+		ClosingFxLockedAt:        nil,
 		HealthScore:              0,
 		CreatedAt:                time.Now(),
 	}

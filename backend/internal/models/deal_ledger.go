@@ -8,11 +8,12 @@ import (
 
 // Ledger event classes govern immutability and privacy boundaries.
 const (
-	EventClassComplianceAudit = "COMPLIANCE_AUDIT"
-	EventClassSystemDiff      = "SYSTEM_DIFF"
-	EventClassMilestone       = "MILESTONE"
-	EventClassTradeComms      = "TRADE_COMMS"
-	EventClassRetraction      = "RETRACTION"
+	EventClassComplianceAudit   = "COMPLIANCE_AUDIT"
+	EventClassSystemDiff        = "SYSTEM_DIFF"
+	EventClassMilestone         = "MILESTONE"
+	EventClassTradeComms        = "TRADE_COMMS"
+	EventClassRetraction        = "RETRACTION"
+	EventClassGovernanceApproval = "GOVERNANCE_APPROVAL"
 )
 
 // Ledger visibility scopes.
@@ -50,7 +51,7 @@ const (
 // IsImmutableClass returns true when an event class cannot be edited or deleted once recorded.
 func IsImmutableClass(eventClass string) bool {
 	switch eventClass {
-	case EventClassComplianceAudit, EventClassSystemDiff, EventClassMilestone, EventClassRetraction:
+	case EventClassComplianceAudit, EventClassSystemDiff, EventClassMilestone, EventClassRetraction, EventClassGovernanceApproval:
 		return true
 	default:
 		return false

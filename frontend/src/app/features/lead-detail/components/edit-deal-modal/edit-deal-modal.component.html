@@ -385,8 +385,8 @@
 
               <div class="form-group mt-1">
                 <label>
-                  <ng-container *ngIf="formData.trade_mode === 'weight'">Est. Procurement Rate (per {{ formData.estimated_qty_unit || 'MT' }})</ng-container>
-                  <ng-container *ngIf="formData.trade_mode !== 'weight'">Est. Unit Cost</ng-container>
+                  <ng-container *ngIf="formData.trade_mode === 'weight'">Procurement Cost (per {{ formData.estimated_qty_unit || 'MT' }})</ng-container>
+                  <ng-container *ngIf="formData.trade_mode !== 'weight'">Procurement Cost (per unit)</ng-container>
                 </label>
                 <div class="input-with-currency">
                   <input type="number" class="input-premium" name="estimated_unit_cost" [(ngModel)]="formData.estimated_unit_cost" min="0" step="0.01" placeholder="0.00">
