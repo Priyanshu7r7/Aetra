@@ -148,6 +148,13 @@ func (s *AuthService) Login(email, password string) (*models.User, string, error
 // inside an atomic seat-cap lock (SELECT ... FOR UPDATE on firm_subscriptions).
 // firm_owner → manager, manager → employee.
 func (s *AuthService) CreateSubUser(creator *models.User, name, email, password string) (*models.User, error) {
+	return s.CreateSubUserWithManager(creator, name, email, password, nil)
+}
+
+// CreateSubUserWithManager atomically creates a sub-user inside the seat-lock transaction with
+// an optional explicit reporting manager. When a firm_owner selects a same-firm manager, the new
+// user is inserted directly as role='employee' reporting to that manager (zero two-step drift).
+func (s *AuthService) CreateSubUserWithManager(creator *models.User, name, email, password string, managerID *uint) (*models.User, error) {
 	if creator == nil || creator.ID == 0 || creator.DeletedAt.Valid {
 		return nil, errors.New("creator account is inactive")
 	}
@@ -170,12 +177,18 @@ func (s *AuthService) CreateSubUser(creator *models.User, name, email, password 
 		return nil, errors.New("you are not allowed to create users")
 	}
 
+	// Pre-hash password outside DB lock so bcrypt CPU time never holds row/advisory locks.
+	if managerID != nil && *managerID > 0 && *managerID != creator.ID && creator.Role != "firm_owner" {
+		return nil, errors.New("only firm owners can assign a custom reporting manager at creation")
+	}
+
 	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {
 		return nil, err
 	}
 
 	firmIDCopy := firmID
+	mgrIDCopy := creator.ID
 	user := &models.User{
 		Name:         name,
 		Email:        email,
@@ -183,9 +196,35 @@ func (s *AuthService) CreateSubUser(creator *models.User, name, email, password 
 		Role:         childRole,
 		FirmID:       &firmIDCopy,
 		CreatedByID:  &creator.ID,
+		ManagerID:    &mgrIDCopy,
 	}
 
+	// Validate reporting manager and insert user atomically under both seat lock and firm org lock
+	// so concurrent manager offboarding can never leave a dangling manager_id.
 	if err := billing.WithSeatLock(s.userRepo.GetDB(), firmID, func(tx *gorm.DB) error {
+		if managerID != nil && *managerID > 0 && *managerID != creator.ID {
+			if err := AcquireFirmOrgLock(tx, firmID); err != nil {
+				return err
+			}
+			orgMap, err := LoadFirmOrgMap(tx, firmID)
+			if err != nil {
+				return err
+			}
+			mgrNode, ok := orgMap[*managerID]
+			if !ok {
+				return ErrOrgManagerNotFound
+			}
+			isSameFirmMgr := mgrNode.Role == "manager" && mgrNode.FirmID != nil && *mgrNode.FirmID == firmID
+			isFirmOwner := mgrNode.ID == firmID && (mgrNode.Role == "firm_owner" || mgrNode.Role == "individual")
+			if !isSameFirmMgr && !isFirmOwner {
+				return ErrOrgInvalidMgrRole
+			}
+			resolved := mgrNode.ID
+			user.ManagerID = &resolved
+			if isSameFirmMgr {
+				user.Role = "employee"
+			}
+		}
 		return tx.Create(user).Error
 	}); err != nil {
 		return nil, err
@@ -199,9 +238,14 @@ func (s *AuthService) GetUserByID(id uint) (*models.User, error) {
 	return s.userRepo.FindByID(id)
 }
 
-// GetTeam returns users created by the given user.
-func (s *AuthService) GetTeam(creatorID uint) ([]models.User, error) {
-	return s.userRepo.FindByCreatedBy(creatorID)
+// GetTeam returns active direct reports (for managers) or all active firm members (for firm owners),
+// driven strictly by explicit manager_id rather than immutable created_by_id.
+func (s *AuthService) GetTeam(actorID uint) ([]models.User, error) {
+	actor, err := s.userRepo.FindByID(actorID)
+	if err == nil && actor != nil && actor.Role == "firm_owner" {
+		return s.userRepo.FindActiveByFirm(actorID)
+	}
+	return s.userRepo.FindByManager(actorID)
 }
 
 // GetAllPlatformTenants returns all firm_owner and individual users (for super_admin).

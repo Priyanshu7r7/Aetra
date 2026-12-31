@@ -42,7 +42,7 @@ func (h *AccessControlHandler) GetAccessPolicy(c *gin.Context) {
 	firmID := getTargetFirmID(c)
 	scope := requestAccessScope(c, firmID)
 
-	mode := authz.VisibilityOpen
+	mode := authz.VisibilityTeamPrivate
 	hideCosts := false
 	var row struct {
 		DealVisibilityMode     string `gorm:"column:deal_visibility_mode"`
@@ -53,7 +53,9 @@ func (h *AccessControlHandler) GetAccessPolicy(c *gin.Context) {
 		Where("user_id = ? AND deleted_at IS NULL", firmID).
 		Limit(1).
 		Take(&row).Error; err == nil {
-		if strings.EqualFold(strings.TrimSpace(row.DealVisibilityMode), authz.VisibilityTeamPrivate) {
+		if strings.EqualFold(strings.TrimSpace(row.DealVisibilityMode), authz.VisibilityOpen) {
+			mode = authz.VisibilityOpen
+		} else if strings.EqualFold(strings.TrimSpace(row.DealVisibilityMode), authz.VisibilityTeamPrivate) {
 			mode = authz.VisibilityTeamPrivate
 		}
 		hideCosts = row.HideCostsFromEmployees

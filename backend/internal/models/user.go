@@ -19,6 +19,7 @@ type User struct {
 	Country         string         `json:"country,omitempty"`
 	FirmID          *uint          `json:"firm_id,omitempty"`
 	CreatedByID     *uint          `json:"created_by_id,omitempty"`
+	ManagerID       *uint          `gorm:"index" json:"manager_id,omitempty"`
 	Desk            string         `gorm:"type:varchar(24);not null;default:'general'" json:"desk"`
 	PermissionsJSON datatypes.JSON `gorm:"column:permissions_json;type:jsonb;not null;default:'{}'" json:"permissions_json,omitempty"`
 	DelegateUserID  *uint          `gorm:"column:delegate_user_id" json:"delegate_user_id,omitempty"`

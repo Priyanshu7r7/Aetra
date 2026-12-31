@@ -8,7 +8,7 @@ import { buildDealRoute } from '../../../../core/utils/route.util';
 import { formatDealCode } from '../../../../core/utils/deal-format.util';
 import { formatOwnerRole } from '../../dashboard.util';
 
-export type ActivityCategory = 'all' | 'edits' | 'stages' | 'approvals' | 'ownership';
+export type ActivityCategory = 'all' | 'edits' | 'docs' | 'stages' | 'approvals' | 'ownership';
 
 export interface ActivityDiffPreview {
   field: string;
@@ -73,6 +73,7 @@ export class RecentActivityCardComponent implements OnInit, OnChanges {
   readonly tabs: { key: ActivityCategory; label: string }[] = [
     { key: 'all', label: 'All' },
     { key: 'edits', label: 'Edits' },
+    { key: 'docs', label: 'Docs' },
     { key: 'stages', label: 'Stages' },
     { key: 'approvals', label: 'Approvals' },
     { key: 'ownership', label: 'Ownership' },
@@ -190,6 +191,8 @@ export class RecentActivityCardComponent implements OnInit, OnChanges {
       if (dec === 'REJECTED' || dec === 'RETURNED') return 'tag-critical';
       return 'tag-warn';
     }
+    if (item.activity_type === 'Document Deleted') return 'tag-critical';
+    if (item.activity_type === 'Document Finalized') return 'tag-warn';
     if (item.event_class === 'MILESTONE') return 'tag-warn';
     return 'tag-stone';
   }
@@ -199,6 +202,14 @@ export class RecentActivityCardComponent implements OnInit, OnChanges {
       return item.four_eyes.decision || 'APPROVAL';
     }
     if (item.event_class === 'MILESTONE') return 'STAGE';
+    if (item.activity_type === 'Document Generated') return 'DOC';
+    if (item.activity_type === 'Document Finalized') return 'FINAL';
+    if (item.activity_type === 'Document Edited') return 'DOC EDIT';
+    if (item.activity_type === 'Document Deleted') return 'REMOVED';
+    if (item.activity_type === 'Intelligence Unlock' || item.activity_type === 'Intelligence Refresh') return 'INTEL';
+    if (item.activity_type === 'Tariff Applied to P&L') return 'TARIFF';
+    if (item.activity_type === 'Tariff Snapshot') return 'SNAPSHOT';
+    if (item.activity_type === 'Advisory Verification') return 'ADVISORY';
     if (item.activity_type === 'Manual Screening' || item.activity_type === 'Sanctions Screening') return 'SCREENING';
     if (item.activity_type === 'Ownership') return 'OWNER';
     if (item.activity_type === 'Terms Revision') return 'TERMS';

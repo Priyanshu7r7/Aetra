@@ -506,7 +506,8 @@ func (h *LeadHandler) notifyArchiveAction(firmID, actorID uint, actorName, actor
 		Where("user_id = ? AND deleted_at IS NULL", firmID).
 		Limit(1).Take(&modeRow).Error
 
-	if strings.EqualFold(strings.TrimSpace(modeRow.DealVisibilityMode), authz.VisibilityTeamPrivate) {
+	// Fail closed: treat missing or unrecognized deal_visibility_mode as team_private.
+	if !strings.EqualFold(strings.TrimSpace(modeRow.DealVisibilityMode), authz.VisibilityOpen) {
 		// In team_private mode, notify ONLY the Firm Owner + the actor's ancestor Manager chain
 		// (never unrelated sibling managers).
 		allowedIDs := map[uint]struct{}{firmID: {}}
@@ -515,12 +516,12 @@ func (h *LeadHandler) notifyArchiveAction(firmID, actorID uint, actorName, actor
 			cur := actorID
 			for depth := 0; depth < 16; depth++ {
 				var parent struct {
-					CreatedByID *uint `gorm:"column:created_by_id"`
+					ManagerID *uint `gorm:"column:manager_id"`
 				}
-				if err := h.service.DB().Table("users").Select("created_by_id").Where("id = ? AND deleted_at IS NULL", cur).Limit(1).Take(&parent).Error; err != nil || parent.CreatedByID == nil || *parent.CreatedByID == 0 {
+				if err := h.service.DB().Table("users").Select("manager_id").Where("id = ? AND deleted_at IS NULL", cur).Limit(1).Take(&parent).Error; err != nil || parent.ManagerID == nil || *parent.ManagerID == 0 {
 					break
 				}
-				pID := *parent.CreatedByID
+				pID := *parent.ManagerID
 				if _, seen := visited[pID]; seen {
 					break
 				}

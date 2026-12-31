@@ -10,6 +10,7 @@ import (
 
 	"exim-backend/internal/models"
 	"exim-backend/internal/service"
+	"exim-backend/internal/service/ledger"
 	"exim-backend/internal/worker"
 
 	"github.com/gin-gonic/gin"
@@ -104,6 +105,9 @@ func (h *GeneratedDocHandler) Generate(c *gin.Context) {
 			Update("created_by_user_id", creatorID).Error
 		doc.CreatedByUserID = &creatorID
 	}
+	if doc != nil && doc.ProductID > 0 {
+		h.logDocActivity(c, doc.ProductID, doc.ID, "Document Generated", doc.DocType, doc.DocNumber, doc.Version, "generated", "INFO")
+	}
 
 	c.JSON(http.StatusCreated, doc)
 }
@@ -196,6 +200,9 @@ func (h *GeneratedDocHandler) Delete(c *gin.Context) {
 	}
 	docID := uint(parsedDocID)
 
+	var docMeta models.GeneratedDocument
+	_ = h.docService.DB().Select("id, product_id, doc_type, doc_number, version").First(&docMeta, docID).Error
+
 	if err := h.docService.DeleteDocument(docID); err != nil {
 		msg := err.Error()
 		switch {
@@ -207,6 +214,9 @@ func (h *GeneratedDocHandler) Delete(c *gin.Context) {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": msg})
 		}
 		return
+	}
+	if docMeta.ProductID > 0 {
+		h.logDocActivity(c, docMeta.ProductID, docMeta.ID, "Document Deleted", docMeta.DocType, docMeta.DocNumber, docMeta.Version, "deleted draft", "INFO")
 	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "document deleted"})
@@ -248,6 +258,9 @@ func (h *GeneratedDocHandler) UpdateData(c *gin.Context) {
 		return
 	}
 
+	if updated != nil && updated.ProductID > 0 {
+		h.logDocActivity(c, updated.ProductID, updated.ID, "Document Edited", updated.DocType, updated.DocNumber, updated.Version, "edited draft", "INFO")
+	}
 	c.JSON(http.StatusOK, updated)
 }
 
@@ -281,6 +294,9 @@ func (h *GeneratedDocHandler) Finalize(c *gin.Context) {
 		}
 	}
 
+	var docMeta models.GeneratedDocument
+	_ = h.docService.DB().Select("id, product_id, doc_type, doc_number, version").First(&docMeta, docID).Error
+
 	if err := h.docService.FinalizeDocument(docID); err != nil {
 		msg := err.Error()
 		switch {
@@ -294,6 +310,9 @@ func (h *GeneratedDocHandler) Finalize(c *gin.Context) {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": msg})
 		}
 		return
+	}
+	if docMeta.ProductID > 0 {
+		h.logDocActivity(c, docMeta.ProductID, docMeta.ID, "Document Finalized", docMeta.DocType, docMeta.DocNumber, docMeta.Version, "finalized", "CONFIRMED")
 	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "document finalized"})
@@ -411,4 +430,60 @@ func (h *GeneratedDocHandler) SendEmail(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "Email sent"})
+}
+
+func (h *GeneratedDocHandler) logDocActivity(c *gin.Context, productID, docID uint, activityType, docType, docNumber string, version int, verb, outcome string) {
+	actor := extractActorContext(c, h.docService.DB(), ledger.SourceUserUI)
+	if actor.UserID == 0 {
+		return
+	}
+	label := humanDocLabel(docType)
+	ref := strings.TrimSpace(docNumber)
+	if version > 0 {
+		if ref != "" {
+			ref = fmt.Sprintf("%s · v%d", ref, version)
+		} else {
+			ref = fmt.Sprintf("v%d", version)
+		}
+	}
+	summary := fmt.Sprintf("%s %s %s", actor.Name, verb, label)
+	if ref != "" {
+		summary += " (" + ref + ")"
+	}
+	var linkedID *uint
+	if docID > 0 {
+		idCopy := docID
+		linkedID = &idCopy
+	}
+	_, _ = service.NewDealLedgerService(h.docService.DB()).AppendEvent(service.AppendLedgerEventInput{
+		ProductID:        productID,
+		EventClass:       models.EventClassComplianceAudit,
+		Visibility:       models.VisibilityComplianceLocked,
+		Platform:         "User Action",
+		ActivityType:     activityType,
+		Direction:        "INTERNAL",
+		Outcome:          outcome,
+		Summary:          summary,
+		LinkedEntityType: "generated_document",
+		LinkedEntityID:   linkedID,
+		Actor:            actor,
+	})
+}
+
+func humanDocLabel(docType string) string {
+	var b strings.Builder
+	for i, r := range docType {
+		if i > 0 && r >= 'A' && r <= 'Z' {
+			prev := rune(docType[i-1])
+			if (prev >= 'a' && prev <= 'z') || (prev >= '0' && prev <= '9') {
+				b.WriteByte(' ')
+			}
+		}
+		b.WriteRune(r)
+	}
+	out := strings.TrimSpace(b.String())
+	if out == "" {
+		return "Document"
+	}
+	return out
 }

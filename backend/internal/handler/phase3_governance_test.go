@@ -65,11 +65,11 @@ func TestPhase3_GovernanceSecurityGuards(t *testing.T) {
 	}
 	db.Create(&fp)
 
-	mgrA := models.User{Name: "Mgr A", Email: "ma@p3.com", PasswordHash: "x", Role: "manager", FirmID: &fid, CreatedByID: &owner.ID}
-	mgrB := models.User{Name: "Mgr B", Email: "mb@p3.com", PasswordHash: "x", Role: "manager", FirmID: &fid, CreatedByID: &owner.ID}
+	mgrA := models.User{Name: "Mgr A", Email: "ma@p3.com", PasswordHash: "x", Role: "manager", FirmID: &fid, CreatedByID: &owner.ID, ManagerID: &owner.ID}
+	mgrB := models.User{Name: "Mgr B", Email: "mb@p3.com", PasswordHash: "x", Role: "manager", FirmID: &fid, CreatedByID: &owner.ID, ManagerID: &owner.ID}
 	db.Create(&mgrA)
 	db.Create(&mgrB)
-	empA := models.User{Name: "Emp A", Email: "ea@p3.com", PasswordHash: "x", Role: "employee", FirmID: &fid, CreatedByID: &mgrA.ID}
+	empA := models.User{Name: "Emp A", Email: "ea@p3.com", PasswordHash: "x", Role: "employee", FirmID: &fid, CreatedByID: &mgrA.ID, ManagerID: &mgrA.ID}
 	db.Create(&empA)
 
 	makeRouter := func(uid uint, role string) *gin.Engine {

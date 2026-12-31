@@ -90,13 +90,13 @@ func TestPhase5_DowngradeBlocksNewSeatKeepsTeamPrivateAndResolvesPending(t *test
 		GovernanceMode:         "strict_four_eyes",
 		ApprovalSLAHours:       24,
 	})
-	mgrA := models.User{Name: "MgrA", Email: "ma@p5.com", PasswordHash: "x", Role: "manager", FirmID: &fid, CreatedByID: &fid}
-	mgrB := models.User{Name: "MgrB", Email: "mb@p5.com", PasswordHash: "x", Role: "manager", FirmID: &fid, CreatedByID: &fid}
+	mgrA := models.User{Name: "MgrA", Email: "ma@p5.com", PasswordHash: "x", Role: "manager", FirmID: &fid, CreatedByID: &fid, ManagerID: &fid}
+	mgrB := models.User{Name: "MgrB", Email: "mb@p5.com", PasswordHash: "x", Role: "manager", FirmID: &fid, CreatedByID: &fid, ManagerID: &fid}
 	db.Create(&mgrA)
 	db.Create(&mgrB)
-	empA1 := models.User{Name: "EmpA1", Email: "a1@p5.com", PasswordHash: "x", Role: "employee", FirmID: &fid, CreatedByID: &mgrA.ID}
-	empA2 := models.User{Name: "EmpA2", Email: "a2@p5.com", PasswordHash: "x", Role: "employee", FirmID: &fid, CreatedByID: &mgrA.ID}
-	empB1 := models.User{Name: "EmpB1", Email: "b1@p5.com", PasswordHash: "x", Role: "employee", FirmID: &fid, CreatedByID: &mgrB.ID}
+	empA1 := models.User{Name: "EmpA1", Email: "a1@p5.com", PasswordHash: "x", Role: "employee", FirmID: &fid, CreatedByID: &mgrA.ID, ManagerID: &mgrA.ID}
+	empA2 := models.User{Name: "EmpA2", Email: "a2@p5.com", PasswordHash: "x", Role: "employee", FirmID: &fid, CreatedByID: &mgrA.ID, ManagerID: &mgrA.ID}
+	empB1 := models.User{Name: "EmpB1", Email: "b1@p5.com", PasswordHash: "x", Role: "employee", FirmID: &fid, CreatedByID: &mgrB.ID, ManagerID: &mgrB.ID}
 	db.Create(&empA1)
 	db.Create(&empA2)
 	db.Create(&empB1)

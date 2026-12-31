@@ -183,6 +183,8 @@ func (s *ActivityFeedService) ListRecentFirmActivity(scope authz.AccessScope, fi
 		switch strings.ToLower(strings.TrimSpace(filter.Category)) {
 		case "edits":
 			q = q.Where("a.activity_type IN ('Field Revision', 'Terms Revision')")
+		case "docs":
+			q = q.Where("a.activity_type IN ('Document Generated', 'Document Finalized', 'Document Edited', 'Document Deleted')")
 		case "stages":
 			q = q.Where("a.event_class = ?", models.EventClassMilestone)
 		case "approvals":

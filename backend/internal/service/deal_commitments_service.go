@@ -249,23 +249,23 @@ func (s *DealCommitmentsService) ListGlobalCommitmentAlertsScoped(scope authz.Ac
 	}
 	if len(ownerIDs) > 0 {
 		type userMetaRow struct {
-			ID          uint   `gorm:"column:id"`
-			Name        string `gorm:"column:name"`
-			Role        string `gorm:"column:role"`
-			FirmID      *uint  `gorm:"column:firm_id"`
-			CreatedByID *uint  `gorm:"column:created_by_id"`
+			ID        uint   `gorm:"column:id"`
+			Name      string `gorm:"column:name"`
+			Role      string `gorm:"column:role"`
+			FirmID    *uint  `gorm:"column:firm_id"`
+			ManagerID *uint  `gorm:"column:manager_id"`
 		}
 		var users []userMetaRow
-		if err := s.db.Table("users").Select("id, name, role, firm_id, created_by_id").Where("id IN ? AND deleted_at IS NULL", ownerIDs).Scan(&users).Error; err == nil {
+		if err := s.db.Table("users").Select("id, name, role, firm_id, manager_id").Where("id IN ? AND deleted_at IS NULL", ownerIDs).Scan(&users).Error; err == nil {
 			mgrIDs := make([]uint, 0)
 			mgrSeen := make(map[uint]struct{})
 			for _, u := range users {
 				ownerNameMap[u.ID] = u.Name
 				ownerRoleMap[u.ID] = u.Role
-				if strings.ToLower(strings.TrimSpace(u.Role)) == "employee" && u.CreatedByID != nil && *u.CreatedByID > 0 {
-					if _, seen := mgrSeen[*u.CreatedByID]; !seen {
-						mgrSeen[*u.CreatedByID] = struct{}{}
-						mgrIDs = append(mgrIDs, *u.CreatedByID)
+				if strings.ToLower(strings.TrimSpace(u.Role)) == "employee" && u.ManagerID != nil && *u.ManagerID > 0 {
+					if _, seen := mgrSeen[*u.ManagerID]; !seen {
+						mgrSeen[*u.ManagerID] = struct{}{}
+						mgrIDs = append(mgrIDs, *u.ManagerID)
 					}
 				}
 			}
@@ -277,10 +277,10 @@ func (s *DealCommitmentsService) ListGlobalCommitmentAlertsScoped(scope authz.Ac
 						mgrMap[m.ID] = m
 					}
 					for _, u := range users {
-						if strings.ToLower(strings.TrimSpace(u.Role)) != "employee" || u.CreatedByID == nil || *u.CreatedByID == 0 {
+						if strings.ToLower(strings.TrimSpace(u.Role)) != "employee" || u.ManagerID == nil || *u.ManagerID == 0 {
 							continue
 						}
-						mgr, ok := mgrMap[*u.CreatedByID]
+						mgr, ok := mgrMap[*u.ManagerID]
 						if !ok || strings.ToLower(strings.TrimSpace(mgr.Role)) != "manager" {
 							continue
 						}

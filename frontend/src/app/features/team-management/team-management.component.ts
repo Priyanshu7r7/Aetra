@@ -23,7 +23,8 @@ import {
 export class TeamManagementComponent implements OnInit {
   team: TeamSummaryMember[] = [];
   showTeamModal = false;
-  newTeamMember = { name: '', email: '', password: '' };
+  newTeamMember: { name: string; email: string; password: string; manager_id: number | null } = { name: '', email: '', password: '', manager_id: null };
+  updatingManagerId = 0;
   isCreatingMember = false;
   teamError = '';
   loadError = '';
@@ -43,7 +44,7 @@ export class TeamManagementComponent implements OnInit {
   policyMessage = '';
   policyError = '';
   canManagePolicy = false;
-  visibilityMode: DealVisibilityMode = 'open';
+  visibilityMode: DealVisibilityMode = 'team_private';
   hideCostsFromEmployees = false;
 
   // Billing usage meter & upgrade requests
@@ -86,7 +87,65 @@ export class TeamManagementComponent implements OnInit {
   }
 
   get memberLabel(): string {
-    return this.isManager ? 'Employee' : 'Manager';
+    return this.isManager ? 'Employee' : 'Team Member';
+  }
+
+  get managerOptions(): TeamSummaryMember[] {
+    return this.team.filter(m => (m.role || '').toLowerCase() === 'manager');
+  }
+
+  get currentUserId(): number {
+    return Number(this.authService.getCurrentUser()?.id || 0);
+  }
+
+  private isDescendant(ancestorId: number, candidateId: number): boolean {
+    if (!ancestorId || !candidateId || ancestorId === candidateId) return false;
+    const visited = new Set<number>();
+    let cur: number | null | undefined = candidateId;
+    while (cur && cur > 0) {
+      if (visited.has(cur)) return false;
+      visited.add(cur);
+      const node = this.team.find(m => m.id === cur);
+      if (!node || !node.manager_id) return false;
+      if (node.manager_id === ancestorId) return true;
+      cur = node.manager_id;
+    }
+    return false;
+  }
+
+  managerOptionsFor(member: TeamSummaryMember): TeamSummaryMember[] {
+    return this.managerOptions.filter(m => m.id !== member.id && !this.isDescendant(member.id, m.id));
+  }
+
+  onManagerChange(member: TeamSummaryMember, rawVal: string | number | null): void {
+    const parsed = rawVal === '' || rawVal === null || rawVal === undefined ? null : Number(rawVal);
+    if (parsed !== null && Number.isNaN(parsed)) return;
+    if ((member.manager_id ?? null) === parsed) return;
+    this.updatingManagerId = member.id;
+    this.policyMessage = '';
+    this.policyError = '';
+    this.accessControl.updateUserManager(member.id, parsed).subscribe({
+      next: (res) => {
+        this.zone.run(() => {
+          this.updatingManagerId = 0;
+          this.policyMessage = res.manager_name
+            ? `${res.user_name} now reports to ${res.manager_name}.`
+            : `${res.user_name} now reports directly to Firm Owner.`;
+          this.fetchTeam();
+          this.cdr.detectChanges();
+        });
+      },
+      error: (err) => {
+        this.zone.run(() => {
+          this.updatingManagerId = 0;
+          this.policyError = err?.error?.error || 'Could not update reporting manager.';
+          // Reset row reference so the <select> snaps back cleanly to the saved manager_id.
+          this.team = this.team.map(m => m.id === member.id ? { ...m } : m);
+          this.fetchTeam();
+          this.cdr.detectChanges();
+        });
+      }
+    });
   }
 
   ngOnInit() {
@@ -246,7 +305,7 @@ export class TeamManagementComponent implements OnInit {
     this.accessControl.getAccessPolicy().subscribe({
       next: (p) => {
         this.zone.run(() => {
-          this.visibilityMode = p?.deal_visibility_mode === 'team_private' ? 'team_private' : 'open';
+          this.visibilityMode = p?.deal_visibility_mode === 'open' ? 'open' : 'team_private';
           this.hideCostsFromEmployees = !!p?.hide_costs_from_employees;
           this.canManagePolicy = !!p?.can_manage_policy;
           this.policyLoading = false;
@@ -374,7 +433,7 @@ export class TeamManagementComponent implements OnInit {
   openTeamModal() {
     this.showTeamModal = true;
     this.teamError = '';
-    this.newTeamMember = { name: '', email: '', password: '' };
+    this.newTeamMember = { name: '', email: '', password: '', manager_id: this.isManager ? null : (this.currentUserId || null) };
   }
 
   closeTeamModal() {
@@ -386,12 +445,30 @@ export class TeamManagementComponent implements OnInit {
     this.isCreatingMember = true;
     this.teamError = '';
 
-    this.http.post(`${this.api.apiUrl}/users`, this.newTeamMember).subscribe({
-      next: () => {
-        this.isCreatingMember = false;
-        this.closeTeamModal();
-        this.fetchTeam();
-        this.fetchEntitlements();
+    const payload: any = {
+      name: this.newTeamMember.name,
+      email: this.newTeamMember.email,
+      password: this.newTeamMember.password
+    };
+    if (!this.isManager && this.newTeamMember.manager_id && this.newTeamMember.manager_id > 0) {
+      payload.manager_id = Number(this.newTeamMember.manager_id);
+    }
+
+    this.http.post<any>(`${this.api.apiUrl}/users`, payload).subscribe({
+      next: (created) => {
+        this.zone.run(() => {
+          this.isCreatingMember = false;
+          const mgrName = !this.isManager && payload.manager_id && payload.manager_id !== this.currentUserId
+            ? (this.managerOptions.find(m => m.id === payload.manager_id)?.name || '')
+            : '';
+          this.policyMessage = mgrName
+            ? `${created?.name || payload.name} added and reports to ${mgrName}.`
+            : `${created?.name || payload.name} added to your team.`;
+          this.closeTeamModal();
+          this.fetchTeam();
+          this.fetchEntitlements();
+          this.cdr.detectChanges();
+        });
       },
       error: (err) => {
         this.zone.run(() => {

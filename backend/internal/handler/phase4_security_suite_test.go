@@ -74,22 +74,22 @@ func TestPhase4_FullCrossTeamSecuritySuite(t *testing.T) {
 	_ = db.Create(&models.FirmProfile{UserID: f1, CompanyName: "Firm 1", DealVisibilityMode: authz.VisibilityTeamPrivate, HideCostsFromEmployees: true}).Error
 	_ = db.Create(&models.FirmProfile{UserID: f2, CompanyName: "Firm 2", DealVisibilityMode: authz.VisibilityOpen}).Error
 
-	mgrA := models.User{Name: "Mgr A", Email: "ma@t.com", Role: "manager", FirmID: &f1, CreatedByID: &f1, PasswordHash: "x"}
-	mgrB := models.User{Name: "Mgr B", Email: "mb@t.com", Role: "manager", FirmID: &f1, CreatedByID: &f1, PasswordHash: "x"}
+	mgrA := models.User{Name: "Mgr A", Email: "ma@t.com", Role: "manager", FirmID: &f1, CreatedByID: &f1, ManagerID: &f1, PasswordHash: "x"}
+	mgrB := models.User{Name: "Mgr B", Email: "mb@t.com", Role: "manager", FirmID: &f1, CreatedByID: &f1, ManagerID: &f1, PasswordHash: "x"}
 	_ = db.Create(&mgrA).Error
 	_ = db.Create(&mgrB).Error
 
-	empA1 := models.User{Name: "Emp A1", Email: "ea1@t.com", Role: "employee", FirmID: &f1, CreatedByID: &mgrA.ID, PasswordHash: "x"}
-	empA2 := models.User{Name: "Emp A2", Email: "ea2@t.com", Role: "employee", FirmID: &f1, CreatedByID: &empA1.ID, PasswordHash: "x"}
-	empB1 := models.User{Name: "Emp B1", Email: "eb1@t.com", Role: "employee", FirmID: &f1, CreatedByID: &mgrB.ID, PasswordHash: "x"}
+	empA1 := models.User{Name: "Emp A1", Email: "ea1@t.com", Role: "employee", FirmID: &f1, CreatedByID: &mgrA.ID, ManagerID: &mgrA.ID, PasswordHash: "x"}
+	empA2 := models.User{Name: "Emp A2", Email: "ea2@t.com", Role: "employee", FirmID: &f1, CreatedByID: &empA1.ID, ManagerID: &empA1.ID, PasswordHash: "x"}
+	empB1 := models.User{Name: "Emp B1", Email: "eb1@t.com", Role: "employee", FirmID: &f1, CreatedByID: &mgrB.ID, ManagerID: &mgrB.ID, PasswordHash: "x"}
 	buyer := models.User{Name: "Buyer", Email: "buyer@t.com", Role: "buyer", FirmID: &f1, PasswordHash: "x"}
 	_ = db.Create(&empA1).Error
 	_ = db.Create(&empA2).Error
 	_ = db.Create(&empB1).Error
 	_ = db.Create(&buyer).Error
 
-	// Inject corrupted cycle: mgrA.created_by_id = empA2.ID (BFS must remain safe & isolated)
-	_ = db.Model(&models.User{}).Where("id = ?", mgrA.ID).Update("created_by_id", empA2.ID).Error
+	// Inject corrupted cycle: mgrA.manager_id = empA2.ID (BFS must remain safe & isolated)
+	_ = db.Model(&models.User{}).Where("id = ?", mgrA.ID).Update("manager_id", empA2.ID).Error
 
 	// Shared lead owned by Emp A1 with Deal A1 (Emp A1) and Deal B1 (Emp B1)
 	sharedLead := models.Lead{FirmID: f1, UserID: empA1.ID, ContactName: "Shared Buyer", MobileNo: "1", CurrentPlatform: "Email"}
@@ -279,16 +279,16 @@ func TestPhase4_FullCrossTeamSecuritySuite(t *testing.T) {
 	// 7. Reassign-and-deactivate self-loop protection:
 	// Reset mgrA's parent to owner1 (clean tree: owner1 -> mgrA -> empA1 -> empA2),
 	// then deactivate empA1 transferring work to subordinate empA2.
-	// empA2 MUST be promoted to mgrA (NOT empA2.created_by_id = empA2.id!).
-	_ = db.Model(&models.User{}).Where("id = ?", mgrA.ID).Update("created_by_id", f1).Error
+	// empA2 MUST be promoted to mgrA (NOT empA2.manager_id = empA2.id!).
+	_ = db.Model(&models.User{}).Where("id = ?", mgrA.ID).Update("manager_id", f1).Error
 	resolver.InvalidateFirm(f1)
 	if code := doReq(rMgrA, "POST", fmt.Sprintf("/api/users/%d/reassign-and-deactivate", empA1.ID), map[string]any{"target_user_id": empA2.ID}).Code; code != http.StatusOK {
 		t.Fatalf("reassign-and-deactivate empA1->empA2 expected 200, got %d", code)
 	}
 	var promoted models.User
 	_ = db.First(&promoted, empA2.ID).Error
-	if promoted.CreatedByID == nil || *promoted.CreatedByID == empA2.ID || *promoted.CreatedByID != mgrA.ID {
-		t.Fatalf("expected empA2 re-parented to mgrA (%d) without self-loop, got %+v", mgrA.ID, promoted.CreatedByID)
+	if promoted.ManagerID == nil || *promoted.ManagerID == empA2.ID || *promoted.ManagerID != mgrA.ID {
+		t.Fatalf("expected empA2 re-parented to mgrA (%d) without self-loop, got %+v", mgrA.ID, promoted.ManagerID)
 	}
 	sMgrAAfter, _ := resolver.Resolve(f1, mgrA.ID, "manager")
 	if !sMgrAAfter.CanAccessUser(empA2.ID) {

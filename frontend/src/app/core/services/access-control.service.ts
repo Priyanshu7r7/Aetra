@@ -40,6 +40,8 @@ export interface TeamSummaryMember {
   email: string;
   role: string;
   desk?: string;
+  manager_id?: number | null;
+  manager_name?: string;
   team_size: number;
   lead_count: number;
   deal_count: number;
@@ -88,6 +90,12 @@ export class AccessControlService {
   reassignAndDeactivateUser(userId: number, targetUserId: number): Observable<{ deactivated_user_id: number; reassigned_to_id: number; leads_moved: number; deals_moved: number }> {
     return this.http.post<{ deactivated_user_id: number; reassigned_to_id: number; leads_moved: number; deals_moved: number }>(`${this.api.apiUrl}/users/${userId}/reassign-and-deactivate`, {
       target_user_id: targetUserId
+    });
+  }
+
+  updateUserManager(userId: number, managerId: number | null): Observable<{ user_id: number; user_name: string; previous_manager_id?: number | null; manager_id?: number | null; manager_name?: string }> {
+    return this.http.put<{ user_id: number; user_name: string; previous_manager_id?: number | null; manager_id?: number | null; manager_name?: string }>(`${this.api.apiUrl}/users/${userId}/manager`, {
+      manager_id: managerId
     });
   }
 }

@@ -25,8 +25,8 @@ type firmPolicy struct {
 }
 
 type userNode struct {
-	ID          uint
-	CreatedByID *uint
+	ID        uint
+	ManagerID *uint
 }
 
 // Resolver computes and briefly caches per-(firm, user, role) AccessScopes.
@@ -211,8 +211,8 @@ func (r *Resolver) loadFirmPolicy(firmID uint) (firmPolicy, error) {
 		Take(&row).Error
 	if err != nil {
 		if err == gorm.ErrRecordNotFound {
-			// New firm without saved profile yet defaults to open mode, matching migration default.
-			return firmPolicy{mode: VisibilityOpen, hideCosts: false}, nil
+			// Secure-by-default: new firms without a saved Firm Profile start in team_private mode.
+			return firmPolicy{mode: VisibilityTeamPrivate, hideCosts: false}, nil
 		}
 		return firmPolicy{}, err
 	}
@@ -223,11 +223,11 @@ func (r *Resolver) loadFirmPolicy(firmID uint) (firmPolicy, error) {
 }
 
 // collectSubtreeIDs loads the firm's active users once and runs iterative cycle-safe BFS
-// over created_by_id edges so arbitrary hierarchy depths resolve in O(V + E).
+// over explicit manager_id edges so arbitrary hierarchy depths resolve in O(V + E).
 func (r *Resolver) collectSubtreeIDs(firmID, rootUserID uint) ([]uint, error) {
 	var rows []userNode
 	if err := r.db.Table("users").
-		Select("id, created_by_id").
+		Select("id, manager_id").
 		Where("firm_id = ? AND deleted_at IS NULL AND LOWER(role) IN ('firm_owner', 'individual', 'manager', 'employee')", firmID).
 		Find(&rows).Error; err != nil {
 		return nil, err
@@ -239,10 +239,10 @@ func (r *Resolver) collectSubtreeIDs(firmID, rootUserID uint) ([]uint, error) {
 		if u.ID == rootUserID {
 			rootFound = true
 		}
-		if u.CreatedByID == nil || *u.CreatedByID == 0 || *u.CreatedByID == u.ID {
+		if u.ManagerID == nil || *u.ManagerID == 0 || *u.ManagerID == u.ID {
 			continue
 		}
-		parent := *u.CreatedByID
+		parent := *u.ManagerID
 		children[parent] = append(children[parent], u.ID)
 	}
 	// Fail closed if the manager is soft-deleted or no longer belongs to firmID.

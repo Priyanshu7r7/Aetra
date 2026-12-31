@@ -16,6 +16,7 @@ var allowedActivityCategories = map[string]bool{
 	"":          true,
 	"all":       true,
 	"edits":     true,
+	"docs":      true,
 	"stages":    true,
 	"approvals": true,
 	"ownership": true,

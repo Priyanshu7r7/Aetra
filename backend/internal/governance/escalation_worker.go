@@ -186,13 +186,13 @@ func (w *EscalationWorker) RunOnce(now time.Time, batchSize int) (int, error) {
 
 func findDirectManagerID(db *gorm.DB, userID uint) uint {
 	var row struct {
-		CreatedByID *uint `gorm:"column:created_by_id"`
+		ManagerID *uint `gorm:"column:manager_id"`
 	}
-	if err := db.Table("users").Select("created_by_id").Where("id = ? AND deleted_at IS NULL", userID).Limit(1).Take(&row).Error; err != nil {
+	if err := db.Table("users").Select("manager_id").Where("id = ? AND deleted_at IS NULL", userID).Limit(1).Take(&row).Error; err != nil {
 		return 0
 	}
-	if row.CreatedByID == nil {
+	if row.ManagerID == nil {
 		return 0
 	}
-	return *row.CreatedByID
+	return *row.ManagerID
 }

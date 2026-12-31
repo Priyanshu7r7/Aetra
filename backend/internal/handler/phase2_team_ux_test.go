@@ -61,12 +61,12 @@ func TestPhase2_CreateLeadAssignToAndOwnerNames(t *testing.T) {
 	firmID := owner.ID
 	db.Create(&models.FirmProfile{UserID: firmID, DealVisibilityMode: authz.VisibilityTeamPrivate, ScreeningTokensBalance: 100})
 
-	mgrA := models.User{Name: "Manager A", Email: "ma@p2.com", PasswordHash: "x", Role: "manager", FirmID: &firmID, CreatedByID: &owner.ID}
-	mgrB := models.User{Name: "Manager B", Email: "mb@p2.com", PasswordHash: "x", Role: "manager", FirmID: &firmID, CreatedByID: &owner.ID}
+	mgrA := models.User{Name: "Manager A", Email: "ma@p2.com", PasswordHash: "x", Role: "manager", FirmID: &firmID, CreatedByID: &owner.ID, ManagerID: &owner.ID}
+	mgrB := models.User{Name: "Manager B", Email: "mb@p2.com", PasswordHash: "x", Role: "manager", FirmID: &firmID, CreatedByID: &owner.ID, ManagerID: &owner.ID}
 	db.Create(&mgrA)
 	db.Create(&mgrB)
-	empA := models.User{Name: "Emp Alpha", Email: "ea@p2.com", PasswordHash: "x", Role: "employee", FirmID: &firmID, CreatedByID: &mgrA.ID}
-	empB := models.User{Name: "Emp Beta", Email: "eb@p2.com", PasswordHash: "x", Role: "employee", FirmID: &firmID, CreatedByID: &mgrB.ID}
+	empA := models.User{Name: "Emp Alpha", Email: "ea@p2.com", PasswordHash: "x", Role: "employee", FirmID: &firmID, CreatedByID: &mgrA.ID, ManagerID: &mgrA.ID}
+	empB := models.User{Name: "Emp Beta", Email: "eb@p2.com", PasswordHash: "x", Role: "employee", FirmID: &firmID, CreatedByID: &mgrB.ID, ManagerID: &mgrB.ID}
 	db.Create(&empA)
 	db.Create(&empB)
 

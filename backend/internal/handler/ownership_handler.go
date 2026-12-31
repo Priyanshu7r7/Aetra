@@ -35,14 +35,16 @@ func (h *OwnershipHandler) SetBillingResolver(r *billing.Resolver) {
 }
 
 type teamSummaryMember struct {
-	ID        uint   `json:"id"`
-	Name      string `json:"name"`
-	Email     string `json:"email"`
-	Role      string `json:"role"`
-	Desk      string `json:"desk"`
-	TeamSize  int64  `json:"team_size"`
-	LeadCount int64  `json:"lead_count"`
-	DealCount int64  `json:"deal_count"`
+	ID          uint   `json:"id"`
+	Name        string `json:"name"`
+	Email       string `json:"email"`
+	Role        string `json:"role"`
+	Desk        string `json:"desk"`
+	ManagerID   *uint  `json:"manager_id,omitempty"`
+	ManagerName string `json:"manager_name,omitempty"`
+	TeamSize    int64  `json:"team_size"`
+	LeadCount   int64  `json:"lead_count"`
+	DealCount   int64  `json:"deal_count"`
 }
 
 // GetAssignableUsers handles GET /api/users/assignable.
@@ -85,16 +87,22 @@ func (h *OwnershipHandler) GetMyTeamSummary(c *gin.Context) {
 	}
 
 	var rows []struct {
-		ID    uint   `gorm:"column:id"`
-		Name  string `gorm:"column:name"`
-		Email string `gorm:"column:email"`
-		Role  string `gorm:"column:role"`
-		Desk  string `gorm:"column:desk"`
+		ID        uint   `gorm:"column:id"`
+		Name      string `gorm:"column:name"`
+		Email     string `gorm:"column:email"`
+		Role      string `gorm:"column:role"`
+		Desk      string `gorm:"column:desk"`
+		ManagerID *uint  `gorm:"column:manager_id"`
 	}
-	if err := h.db.Table("users").
-		Select("id, name, email, role, COALESCE(NULLIF(LOWER(desk), ''), 'general') AS desk").
-		Where("created_by_id = ? AND deleted_at IS NULL AND LOWER(role) IN ('manager', 'employee')", actorID).
-		Order("name ASC").
+	tq := h.db.Table("users").
+		Select("id, name, email, role, COALESCE(NULLIF(LOWER(desk), ''), 'general') AS desk, manager_id").
+		Where("deleted_at IS NULL AND LOWER(role) IN ('manager', 'employee')")
+	if scope.IsOwnerLike() {
+		tq = tq.Where("firm_id = ?", scope.FirmID)
+	} else {
+		tq = tq.Where("manager_id = ?", actorID)
+	}
+	if err := tq.Order("CASE LOWER(role) WHEN 'manager' THEN 1 ELSE 2 END, name ASC").
 		Scan(&rows).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to load team summary"})
 		return
@@ -120,8 +128,8 @@ func (h *OwnershipHandler) GetMyTeamSummary(c *gin.Context) {
 	dealMap := make(map[uint]int64, len(ids))
 
 	var tRows, lRows, dRows []countRow
-	_ = h.db.Table("users").Select("created_by_id AS uid, COUNT(*) AS cnt").
-		Where("created_by_id IN ? AND deleted_at IS NULL", ids).Group("created_by_id").Scan(&tRows).Error
+	_ = h.db.Table("users").Select("manager_id AS uid, COUNT(*) AS cnt").
+		Where("manager_id IN ? AND deleted_at IS NULL", ids).Group("manager_id").Scan(&tRows).Error
 	_ = h.db.Table("leads").Select("user_id AS uid, COUNT(*) AS cnt").
 		Where("firm_id = ? AND user_id IN ? AND deleted_at IS NULL", scope.FirmID, ids).Group("user_id").Scan(&lRows).Error
 	_ = h.db.Table("lead_products lp").Select("COALESCE(lp.owner_user_id, l.user_id) AS uid, COUNT(*) AS cnt").
@@ -139,16 +147,44 @@ func (h *OwnershipHandler) GetMyTeamSummary(c *gin.Context) {
 		dealMap[r.UID] = r.Cnt
 	}
 
+	mgrNameMap := make(map[uint]string)
+	mgrIDs := make([]uint, 0)
+	mgrSeen := make(map[uint]struct{})
 	for _, r := range rows {
+		if r.ManagerID != nil && *r.ManagerID > 0 {
+			if _, ok := mgrSeen[*r.ManagerID]; !ok {
+				mgrSeen[*r.ManagerID] = struct{}{}
+				mgrIDs = append(mgrIDs, *r.ManagerID)
+			}
+		}
+	}
+	if len(mgrIDs) > 0 {
+		var mgrRows []struct {
+			ID   uint   `gorm:"column:id"`
+			Name string `gorm:"column:name"`
+		}
+		_ = h.db.Table("users").Select("id, name").Where("id IN ? AND deleted_at IS NULL", mgrIDs).Scan(&mgrRows).Error
+		for _, m := range mgrRows {
+			mgrNameMap[m.ID] = m.Name
+		}
+	}
+
+	for _, r := range rows {
+		mgrName := ""
+		if r.ManagerID != nil {
+			mgrName = mgrNameMap[*r.ManagerID]
+		}
 		out = append(out, teamSummaryMember{
-			ID:        r.ID,
-			Name:      r.Name,
-			Email:     r.Email,
-			Role:      r.Role,
-			Desk:      r.Desk,
-			TeamSize:  teamMap[r.ID],
-			LeadCount: leadMap[r.ID],
-			DealCount: dealMap[r.ID],
+			ID:          r.ID,
+			Name:        r.Name,
+			Email:       r.Email,
+			Role:        r.Role,
+			Desk:        r.Desk,
+			ManagerID:   r.ManagerID,
+			ManagerName: mgrName,
+			TeamSize:    teamMap[r.ID],
+			LeadCount:   leadMap[r.ID],
+			DealCount:   dealMap[r.ID],
 		})
 	}
 	c.JSON(http.StatusOK, out)
@@ -191,15 +227,15 @@ func resolveOwnerMetaBatch(db *gorm.DB, ids []uint) map[uint]resolvedOwnerMeta {
 	}
 
 	type userRow struct {
-		ID          uint   `gorm:"column:id"`
-		Name        string `gorm:"column:name"`
-		Role        string `gorm:"column:role"`
-		FirmID      *uint  `gorm:"column:firm_id"`
-		CreatedByID *uint  `gorm:"column:created_by_id"`
+		ID        uint   `gorm:"column:id"`
+		Name      string `gorm:"column:name"`
+		Role      string `gorm:"column:role"`
+		FirmID    *uint  `gorm:"column:firm_id"`
+		ManagerID *uint  `gorm:"column:manager_id"`
 	}
 	var users []userRow
 	if err := db.Table("users").
-		Select("id, name, role, firm_id, created_by_id").
+		Select("id, name, role, firm_id, manager_id").
 		Where("id IN ? AND deleted_at IS NULL", unique).
 		Scan(&users).Error; err != nil {
 		return out
@@ -209,10 +245,10 @@ func resolveOwnerMetaBatch(db *gorm.DB, ids []uint) map[uint]resolvedOwnerMeta {
 	mgrSeen := make(map[uint]struct{})
 	for _, u := range users {
 		out[u.ID] = resolvedOwnerMeta{name: u.Name, role: u.Role}
-		if strings.ToLower(strings.TrimSpace(u.Role)) == "employee" && u.CreatedByID != nil && *u.CreatedByID > 0 {
-			if _, ok := mgrSeen[*u.CreatedByID]; !ok {
-				mgrSeen[*u.CreatedByID] = struct{}{}
-				mgrIDs = append(mgrIDs, *u.CreatedByID)
+		if strings.ToLower(strings.TrimSpace(u.Role)) == "employee" && u.ManagerID != nil && *u.ManagerID > 0 {
+			if _, ok := mgrSeen[*u.ManagerID]; !ok {
+				mgrSeen[*u.ManagerID] = struct{}{}
+				mgrIDs = append(mgrIDs, *u.ManagerID)
 			}
 		}
 	}
@@ -233,10 +269,10 @@ func resolveOwnerMetaBatch(db *gorm.DB, ids []uint) map[uint]resolvedOwnerMeta {
 	}
 
 	for _, u := range users {
-		if strings.ToLower(strings.TrimSpace(u.Role)) != "employee" || u.CreatedByID == nil || *u.CreatedByID == 0 {
+		if strings.ToLower(strings.TrimSpace(u.Role)) != "employee" || u.ManagerID == nil || *u.ManagerID == 0 {
 			continue
 		}
-		mgr, ok := mgrMap[*u.CreatedByID]
+		mgr, ok := mgrMap[*u.ManagerID]
 		if !ok || strings.ToLower(strings.TrimSpace(mgr.Role)) != "manager" {
 			continue
 		}
@@ -432,13 +468,13 @@ func (h *OwnershipHandler) ReassignAndDeactivate(c *gin.Context) {
 	}
 
 	var oldUser struct {
-		ID          uint   `gorm:"column:id"`
-		Role        string `gorm:"column:role"`
-		FirmID      *uint  `gorm:"column:firm_id"`
-		CreatedByID *uint  `gorm:"column:created_by_id"`
+		ID        uint   `gorm:"column:id"`
+		Role      string `gorm:"column:role"`
+		FirmID    *uint  `gorm:"column:firm_id"`
+		ManagerID *uint  `gorm:"column:manager_id"`
 	}
 	if err := h.db.Table("users").
-		Select("id, role, firm_id, created_by_id").
+		Select("id, role, firm_id, manager_id").
 		Where("id = ? AND deleted_at IS NULL", oldUserID).
 		Limit(1).Take(&oldUser).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
@@ -518,21 +554,32 @@ func (h *OwnershipHandler) ReassignAndDeactivate(c *gin.Context) {
 			dealsMoved = dRes.RowsAffected
 		}
 
-		// Re-parent direct reports without ever creating a self-loop (target.created_by_id == target.id).
-		if err := tx.Model(&models.User{}).
-			Where("firm_id = ? AND created_by_id = ? AND id != ? AND deleted_at IS NULL", targetFirmID, oldUserID, req.TargetUserID).
-			Update("created_by_id", req.TargetUserID).Error; err != nil {
+		if err := service.AcquireFirmOrgLock(tx, targetFirmID); err != nil {
 			return err
 		}
-		// If the replacement owner previously reported to oldUser, promote them to oldUser's parent
-		// (or firm owner) so they remain reachable in the org hierarchy.
-		fallbackParent := targetFirmID
-		if oldUser.CreatedByID != nil && *oldUser.CreatedByID > 0 && *oldUser.CreatedByID != oldUserID && *oldUser.CreatedByID != req.TargetUserID {
-			fallbackParent = *oldUser.CreatedByID
+		orgMap, err := service.LoadFirmOrgMap(tx, targetFirmID)
+		if err != nil {
+			return err
 		}
+
+		// If the replacement owner sits anywhere below oldUser (depth 1, 2, ...), promote them
+		// to oldUser's parent FIRST so re-parenting oldUser's direct reports never forms a cycle.
+		fallbackParent := targetFirmID
+		if oldUser.ManagerID != nil && *oldUser.ManagerID > 0 && *oldUser.ManagerID != oldUserID && *oldUser.ManagerID != req.TargetUserID {
+			fallbackParent = *oldUser.ManagerID
+		}
+		if service.IsDescendantInOrgMap(orgMap, oldUserID, req.TargetUserID) {
+			if err := tx.Model(&models.User{}).
+				Where("firm_id = ? AND id = ? AND deleted_at IS NULL", targetFirmID, req.TargetUserID).
+				Update("manager_id", fallbackParent).Error; err != nil {
+				return err
+			}
+		}
+
+		// Re-parent direct reports via explicit manager_id without creating a self-loop.
 		if err := tx.Model(&models.User{}).
-			Where("firm_id = ? AND id = ? AND created_by_id = ? AND deleted_at IS NULL", targetFirmID, req.TargetUserID, oldUserID).
-			Update("created_by_id", fallbackParent).Error; err != nil {
+			Where("firm_id = ? AND manager_id = ? AND id != ? AND deleted_at IS NULL", targetFirmID, oldUserID, req.TargetUserID).
+			Update("manager_id", req.TargetUserID).Error; err != nil {
 			return err
 		}
 

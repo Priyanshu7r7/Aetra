@@ -48,12 +48,12 @@ func TestAccessControl_PolicyAndReassignment(t *testing.T) {
 	owner := models.User{Name: "Owner", Email: "o@t.com", Role: "firm_owner", PasswordHash: "x"}
 	_ = db.Create(&owner).Error
 	f1 := owner.ID
-	mgrA := models.User{Name: "Mgr A", Email: "ma@t.com", Role: "manager", FirmID: &f1, CreatedByID: &f1, PasswordHash: "x"}
-	mgrB := models.User{Name: "Mgr B", Email: "mb@t.com", Role: "manager", FirmID: &f1, CreatedByID: &f1, PasswordHash: "x"}
+	mgrA := models.User{Name: "Mgr A", Email: "ma@t.com", Role: "manager", FirmID: &f1, CreatedByID: &f1, ManagerID: &f1, PasswordHash: "x"}
+	mgrB := models.User{Name: "Mgr B", Email: "mb@t.com", Role: "manager", FirmID: &f1, CreatedByID: &f1, ManagerID: &f1, PasswordHash: "x"}
 	_ = db.Create(&mgrA).Error
 	_ = db.Create(&mgrB).Error
-	empA1 := models.User{Name: "Emp A1", Email: "ea1@t.com", Role: "employee", FirmID: &f1, CreatedByID: &mgrA.ID, PasswordHash: "x"}
-	empB1 := models.User{Name: "Emp B1", Email: "eb1@t.com", Role: "employee", FirmID: &f1, CreatedByID: &mgrB.ID, PasswordHash: "x"}
+	empA1 := models.User{Name: "Emp A1", Email: "ea1@t.com", Role: "employee", FirmID: &f1, CreatedByID: &mgrA.ID, ManagerID: &mgrA.ID, PasswordHash: "x"}
+	empB1 := models.User{Name: "Emp B1", Email: "eb1@t.com", Role: "employee", FirmID: &f1, CreatedByID: &mgrB.ID, ManagerID: &mgrB.ID, PasswordHash: "x"}
 	buyer := models.User{Name: "Buyer", Email: "buyer@t.com", Role: "buyer", FirmID: &f1, PasswordHash: "x"}
 	_ = db.Create(&empA1).Error
 	_ = db.Create(&empB1).Error
@@ -111,10 +111,20 @@ func TestAccessControl_PolicyAndReassignment(t *testing.T) {
 	rMgrA := makeRouter(mgrA.ID, "manager")
 	rEmpA := makeRouter(empA1.ID, "employee")
 
-	// 1. Prime cache as open, then flip to team_private via API -> MUST invalidate immediately!
+	// 1. Missing FirmProfile defaults securely to team_private; flipping open -> team_private MUST invalidate immediately!
 	sBefore, _ := resolver.Resolve(f1, mgrA.ID, "manager")
-	if !sBefore.Unrestricted {
-		t.Fatalf("expected initial open mode")
+	if sBefore.Unrestricted {
+		t.Fatalf("expected initial secure-by-default team_private mode")
+	}
+	if w := doJSON(rOwner, "PUT", "/api/firm/access-policy", map[string]any{
+		"deal_visibility_mode":      "open",
+		"hide_costs_from_employees": true,
+	}); w.Code != http.StatusOK {
+		t.Fatalf("owner policy open update expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	sOpen, _ := resolver.Resolve(f1, mgrA.ID, "manager")
+	if !sOpen.Unrestricted {
+		t.Fatalf("expected immediate open mode after policy save, got %+v", sOpen)
 	}
 	if w := doJSON(rOwner, "PUT", "/api/firm/access-policy", map[string]any{
 		"deal_visibility_mode":      "team_private",

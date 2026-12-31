@@ -70,10 +70,28 @@ func (r *UserRepository) FindPlatformTenants() ([]models.User, error) {
 	return users, nil
 }
 
-// FindByCreatedBy returns all users created by a specific parent user.
+// FindByCreatedBy returns all users created by a specific parent user (audit only).
 func (r *UserRepository) FindByCreatedBy(creatorID uint) ([]models.User, error) {
 	var users []models.User
 	if err := r.db.Where("created_by_id = ?", creatorID).Find(&users).Error; err != nil {
+		return nil, err
+	}
+	return users, nil
+}
+
+// FindByManager returns all active team members directly reporting to managerID.
+func (r *UserRepository) FindByManager(managerID uint) ([]models.User, error) {
+	var users []models.User
+	if err := r.db.Where("manager_id = ? AND deleted_at IS NULL AND LOWER(role) IN ('manager', 'employee')", managerID).Find(&users).Error; err != nil {
+		return nil, err
+	}
+	return users, nil
+}
+
+// FindActiveByFirm returns all active team sub-users belonging to firmID (excludes buyers).
+func (r *UserRepository) FindActiveByFirm(firmID uint) ([]models.User, error) {
+	var users []models.User
+	if err := r.db.Where("firm_id = ? AND deleted_at IS NULL AND LOWER(role) IN ('manager', 'employee')", firmID).Find(&users).Error; err != nil {
 		return nil, err
 	}
 	return users, nil
@@ -101,8 +119,8 @@ func (r *UserRepository) PurgeFirmData(id uint) error {
 			return err
 		}
 
-		// 3. Delete any sub-users created by this user
-		if err := tx.Unscoped().Where("created_by_id = ?", id).Delete(&models.User{}).Error; err != nil {
+		// 3. Delete sub-users belonging to this firm (never by creator audit field alone)
+		if err := tx.Unscoped().Where("firm_id = ? AND id <> ?", id, id).Delete(&models.User{}).Error; err != nil {
 			return err
 		}
 

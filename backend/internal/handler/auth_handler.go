@@ -238,9 +238,10 @@ func (h *AuthHandler) GetMe(c *gin.Context) {
 // CreateUser creates a sub-user (firm_owner→manager, manager→employee).
 func (h *AuthHandler) CreateUser(c *gin.Context) {
 	var input struct {
-		Name     string `json:"name" binding:"required"`
-		Email    string `json:"email" binding:"required,email"`
-		Password string `json:"password" binding:"required,min=6"`
+		Name      string `json:"name" binding:"required"`
+		Email     string `json:"email" binding:"required,email"`
+		Password  string `json:"password" binding:"required,min=6"`
+		ManagerID *uint  `json:"manager_id"`
 	}
 
 	if err := c.ShouldBindJSON(&input); err != nil {
@@ -259,13 +260,15 @@ func (h *AuthHandler) CreateUser(c *gin.Context) {
 		return
 	}
 
-	user, err := h.authService.CreateSubUser(creator, input.Name, input.Email, input.Password)
+	user, err := h.authService.CreateSubUserWithManager(creator, input.Name, input.Email, input.Password, input.ManagerID)
 	if err != nil {
 		switch {
 		case errors.Is(err, billing.ErrSeatLimitReached):
 			c.JSON(http.StatusPaymentRequired, gin.H{"error": err.Error(), "code": "SEAT_LIMIT_REACHED"})
 		case errors.Is(err, billing.ErrSubscriptionReadOnly):
 			c.JSON(http.StatusPaymentRequired, gin.H{"error": err.Error(), "code": "SUBSCRIPTION_READ_ONLY"})
+		case errors.Is(err, service.ErrOrgManagerNotFound), errors.Is(err, service.ErrOrgInvalidMgrRole):
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		default:
 			c.JSON(http.StatusForbidden, gin.H{"error": err.Error()})
 		}

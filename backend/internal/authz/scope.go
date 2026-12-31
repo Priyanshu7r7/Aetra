@@ -111,9 +111,9 @@ func (s AccessScope) CanManageTeam() bool {
 
 func normalizeMode(mode string) string {
 	switch strings.ToLower(strings.TrimSpace(mode)) {
-	case "", VisibilityOpen:
+	case VisibilityOpen:
 		return VisibilityOpen
-	case VisibilityTeamPrivate:
+	case "", VisibilityTeamPrivate:
 		return VisibilityTeamPrivate
 	default:
 		// Fail closed on unexpected non-empty values rather than widening visibility.

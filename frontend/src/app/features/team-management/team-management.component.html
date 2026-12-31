@@ -157,6 +157,7 @@
           <th>Authorized User</th>
           <th>Official Email</th>
           <th>System Role</th>
+          <th>Reports To</th>
           <th>Workload</th>
           <th class="actions-col"></th>
         </tr>
@@ -174,6 +175,19 @@
             <span class="badge-premium role-badge shadow-glow-mini">{{ member.role }}</span>
             <span *ngIf="hasFeature('functional_desks') && member.desk && member.desk !== 'general'"
                   class="desk-badge" style="margin-left:0.4rem;">{{ getDeskLabel(member.desk) }}</span>
+          </td>
+          <td class="secondary-text">
+            <select *ngIf="canManagePolicy"
+                    class="sla-input"
+                    style="min-width:140px;padding:0.25rem 0.5rem;"
+                    [disabled]="updatingManagerId === member.id"
+                    [ngModel]="member.manager_id ?? currentUserId"
+                    (ngModelChange)="onManagerChange(member, $event)"
+                    aria-label="Reports to manager">
+              <option [ngValue]="currentUserId">Firm Owner (You)</option>
+              <option *ngFor="let mgr of managerOptionsFor(member)" [ngValue]="mgr.id">{{ mgr.name }} (Manager)</option>
+            </select>
+            <span *ngIf="!canManagePolicy">{{ member.manager_name || 'Firm Owner' }}</span>
           </td>
           <td class="secondary-text">
             <span *ngIf="member.team_size > 0">{{ member.team_size }} member(s) · </span>{{ member.lead_count }} lead(s) · {{ member.deal_count }} deal(s)
@@ -229,6 +243,13 @@
         <div class="form-field full">
           <label>Access Password</label>
           <input type="password" [(ngModel)]="newTeamMember.password" placeholder="Minimum 6 characters">
+        </div>
+        <div class="form-field full" *ngIf="!isManager && managerOptions.length > 0">
+          <label>Reports To</label>
+          <select [(ngModel)]="newTeamMember.manager_id">
+            <option [ngValue]="currentUserId">Firm Owner (Creates Manager)</option>
+            <option *ngFor="let mgr of managerOptions" [ngValue]="mgr.id">{{ mgr.name }} (Creates Employee under Manager)</option>
+          </select>
         </div>
       </div>
     </div>

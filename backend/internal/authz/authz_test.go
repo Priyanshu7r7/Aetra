@@ -57,20 +57,20 @@ func TestResolver_HierarchyCycleSafetyCacheAndModes(t *testing.T) {
 	_ = db.Create(&models.FirmProfile{UserID: f1, CompanyName: "Firm 1", DealVisibilityMode: VisibilityTeamPrivate, HideCostsFromEmployees: true}).Error
 	_ = db.Create(&models.FirmProfile{UserID: f2, CompanyName: "Firm 2", DealVisibilityMode: VisibilityOpen, HideCostsFromEmployees: false}).Error
 
-	mgrA := models.User{Name: "Mgr A", Email: "ma@t.com", Role: "manager", FirmID: &f1, CreatedByID: &f1, PasswordHash: "x"}
-	mgrB := models.User{Name: "Mgr B", Email: "mb@t.com", Role: "manager", FirmID: &f1, CreatedByID: &f1, PasswordHash: "x"}
+	mgrA := models.User{Name: "Mgr A", Email: "ma@t.com", Role: "manager", FirmID: &f1, CreatedByID: &f1, ManagerID: &f1, PasswordHash: "x"}
+	mgrB := models.User{Name: "Mgr B", Email: "mb@t.com", Role: "manager", FirmID: &f1, CreatedByID: &f1, ManagerID: &f1, PasswordHash: "x"}
 	_ = db.Create(&mgrA).Error
 	_ = db.Create(&mgrB).Error
 
-	empA1 := models.User{Name: "Emp A1", Email: "ea1@t.com", Role: "employee", FirmID: &f1, CreatedByID: &mgrA.ID, PasswordHash: "x"}
-	empA2 := models.User{Name: "Emp A2", Email: "ea2@t.com", Role: "employee", FirmID: &f1, CreatedByID: &empA1.ID, PasswordHash: "x"} // 2nd-level child
-	empB1 := models.User{Name: "Emp B1", Email: "eb1@t.com", Role: "employee", FirmID: &f1, CreatedByID: &mgrB.ID, PasswordHash: "x"}
+	empA1 := models.User{Name: "Emp A1", Email: "ea1@t.com", Role: "employee", FirmID: &f1, CreatedByID: &mgrA.ID, ManagerID: &mgrA.ID, PasswordHash: "x"}
+	empA2 := models.User{Name: "Emp A2", Email: "ea2@t.com", Role: "employee", FirmID: &f1, CreatedByID: &empA1.ID, ManagerID: &empA1.ID, PasswordHash: "x"} // 2nd-level child
+	empB1 := models.User{Name: "Emp B1", Email: "eb1@t.com", Role: "employee", FirmID: &f1, CreatedByID: &mgrB.ID, ManagerID: &mgrB.ID, PasswordHash: "x"}
 	_ = db.Create(&empA1).Error
 	_ = db.Create(&empA2).Error
 	_ = db.Create(&empB1).Error
 
-	// Inject corrupted cycle: mgrA.created_by_id = empA2.ID -> BFS MUST terminate cleanly!
-	_ = db.Model(&models.User{}).Where("id = ?", mgrA.ID).Update("created_by_id", empA2.ID).Error
+	// Inject corrupted cycle: mgrA.manager_id = empA2.ID -> BFS MUST terminate cleanly!
+	_ = db.Model(&models.User{}).Where("id = ?", mgrA.ID).Update("manager_id", empA2.ID).Error
 	// Stray buyer row referencing mgrA must never enter mgrA's AllowedUserIDs.
 	strayBuyer := models.User{Name: "Stray Buyer", Email: "sb@t.com", Role: "buyer", FirmID: &f1, CreatedByID: &mgrA.ID, PasswordHash: "x"}
 	_ = db.Create(&strayBuyer).Error
@@ -197,12 +197,12 @@ func TestResourceChecksAndSharedLeadScope(t *testing.T) {
 	f1, f2 := owner1.ID, owner2.ID
 	_ = db.Create(&models.FirmProfile{UserID: f1, DealVisibilityMode: VisibilityTeamPrivate}).Error
 
-	mgrA := models.User{Name: "MA", Email: "ma@t.com", Role: "manager", FirmID: &f1, CreatedByID: &f1, PasswordHash: "x"}
-	mgrB := models.User{Name: "MB", Email: "mb@t.com", Role: "manager", FirmID: &f1, CreatedByID: &f1, PasswordHash: "x"}
+	mgrA := models.User{Name: "MA", Email: "ma@t.com", Role: "manager", FirmID: &f1, CreatedByID: &f1, ManagerID: &f1, PasswordHash: "x"}
+	mgrB := models.User{Name: "MB", Email: "mb@t.com", Role: "manager", FirmID: &f1, CreatedByID: &f1, ManagerID: &f1, PasswordHash: "x"}
 	_ = db.Create(&mgrA).Error
 	_ = db.Create(&mgrB).Error
-	empA1 := models.User{Name: "EA1", Email: "ea1@t.com", Role: "employee", FirmID: &f1, CreatedByID: &mgrA.ID, PasswordHash: "x"}
-	empB1 := models.User{Name: "EB1", Email: "eb1@t.com", Role: "employee", FirmID: &f1, CreatedByID: &mgrB.ID, PasswordHash: "x"}
+	empA1 := models.User{Name: "EA1", Email: "ea1@t.com", Role: "employee", FirmID: &f1, CreatedByID: &mgrA.ID, ManagerID: &mgrA.ID, PasswordHash: "x"}
+	empB1 := models.User{Name: "EB1", Email: "eb1@t.com", Role: "employee", FirmID: &f1, CreatedByID: &mgrB.ID, ManagerID: &mgrB.ID, PasswordHash: "x"}
 	_ = db.Create(&empA1).Error
 	_ = db.Create(&empB1).Error
 

@@ -49,7 +49,7 @@ type FirmProfile struct {
 	ExportDeclarationDaysLimit int            `gorm:"default:30" json:"export_declaration_days_limit"`
 	MarginDropAlertThreshold   float64        `gorm:"default:2.0" json:"margin_drop_alert_threshold"`
 	ScreeningTokensBalance     int            `gorm:"not null;default:100" json:"screening_tokens_balance"`
-	DealVisibilityMode         string         `gorm:"type:varchar(20);not null;default:'open'" json:"deal_visibility_mode"`
+	DealVisibilityMode         string         `gorm:"type:varchar(20);not null;default:'team_private'" json:"deal_visibility_mode"`
 	HideCostsFromEmployees     bool           `gorm:"not null;default:false" json:"hide_costs_from_employees"`
 	PrevBankSnapshotJSON       datatypes.JSON `gorm:"column:prev_bank_snapshot_json;type:jsonb;not null;default:'{}'" json:"-"`
 	BankChangedUnacked         bool           `gorm:"column:bank_changed_unacked;not null;default:false" json:"bank_changed_unacked"`
